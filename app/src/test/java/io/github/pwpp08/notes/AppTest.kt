@@ -43,8 +43,9 @@ import io.github.pwpp08.notes.ui.NotesApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -88,7 +89,8 @@ class AppTest {
 
     @After fun closeAll() {
         for ((db, scope) in open) {
-            scope.cancel()
+            // A read still under way would otherwise find its database closed.
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
             db.close()
         }
         open.clear()
@@ -97,8 +99,9 @@ class AppTest {
     private fun LibraryStore.ready(): Library = runBlocking { library.first { it != null }!! }
 
     private fun seed(rows: Rows) {
-        store()
-        runBlocking { open.last().first.library().save(rows) }
+        val db = NotesDatabase.open(context, File(files.root, "notes.db").path)
+        runBlocking { db.library().save(rows) }
+        db.close()
     }
 
     private fun sample(): Rows {
