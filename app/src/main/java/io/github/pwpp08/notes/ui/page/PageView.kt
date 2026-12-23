@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.graphics.withMatrix
 import androidx.core.graphics.withSave
+import androidx.ink.authoring.ExperimentalInkHandoffApi
 import androidx.ink.authoring.InProgressStrokeId
 import androidx.ink.authoring.InProgressStrokesFinishedListener
 import androidx.ink.authoring.InProgressStrokesView
@@ -391,6 +392,7 @@ class PageView(
         private val toScreen = Matrix()
 
         /** Views leave the screen in order, so this comes just before the wet layer goes. */
+        @OptIn(ExperimentalInkHandoffApi::class)
         override fun onDetachedFromWindow() {
             wet.flush(500, TimeUnit.MILLISECONDS)
             super.onDetachedFromWindow()
