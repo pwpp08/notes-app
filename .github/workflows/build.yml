@@ -23,8 +23,8 @@ jobs:
         include:
           - {only: CloseTest#written, flush: "yes"}
           - {only: InkTest, flush: "yes"}
-          - {only: "InkTest ", flush: "yes"}
-          - {only: "InkTest  ", flush: "yes"}
+          - {only: "CloseTest#written ", flush: "yes"}
+          - {only: AppTest, flush: "yes"}
     steps:
       - uses: actions/checkout@v4
       - name: Test the AI function

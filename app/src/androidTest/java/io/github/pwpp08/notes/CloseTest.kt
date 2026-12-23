@@ -86,7 +86,7 @@ class CloseTest {
                 scenario.onActivity { a -> gone = find(a.window.decorView) == null }
                 gone.takeIf { it }
             }
-            if (i % 10 == 0) Log.i("NotesProbe", "left $i, ${runBlocking { ink.open("b").strokes.size }} strokes")
+            Log.i("NotesProbe", "left $i, ${runBlocking { ink.open("b").strokes.size }} strokes")
         }
         scenario.close()
         scope.cancel()

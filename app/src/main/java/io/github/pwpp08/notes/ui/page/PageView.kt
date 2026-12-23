@@ -200,6 +200,7 @@ class PageView(
                 }
                 strokeId = wet.startStroke(event, pointer, brush(kind, preset.color, preset.size, inkColor), toPage)
                     .also { pending[it] = kind to preset }
+                android.util.Log.i("NotesProbe", "start")
             }
             Job.Erase -> rubTo(x, y)
             Job.Lasso -> {
@@ -301,7 +302,10 @@ class PageView(
      */
     @OptIn(ExperimentalInkHandoffApi::class)
     fun finishWriting() {
-        wet.flush(500, TimeUnit.MILLISECONDS)
+        val t = System.nanoTime()
+        val waiting = pending.size
+        val ok = wet.flush(2000, TimeUnit.MILLISECONDS)
+        android.util.Log.i("NotesProbe", "flush $ok, waiting $waiting, left ${pending.size}, ${(System.nanoTime() - t) / 1000000} ms")
     }
 
     /** What a touch at this point does to the selection, or null when it misses. */
