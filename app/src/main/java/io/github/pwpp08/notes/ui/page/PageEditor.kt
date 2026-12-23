@@ -4,7 +4,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.ink.brush.Brush
+import androidx.ink.brush.BrushBehavior
+import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushTip
 import androidx.ink.brush.StockBrushes
+import androidx.ink.brush.behavior.DampingNode
+import androidx.ink.brush.behavior.OutOfRange
+import androidx.ink.brush.behavior.ProgressDomain
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.TargetNode
 import androidx.ink.geometry.ImmutableAffineTransform
 import androidx.ink.geometry.Intersection.intersects
 import androidx.ink.geometry.MutableParallelogram
@@ -26,8 +35,34 @@ import java.io.ByteArrayOutputStream
 /** How finely ink is shaped, in page units. Fine enough to stay smooth at full zoom. */
 private const val EPSILON = 0.05f
 
-// The first version of each brush, by name, so a library update never changes old notes.
-private val penFamily by lazy { StockBrushes.pressurePen(StockBrushes.PressurePenVersion.V1) }
+/**
+ * Our own pen, because the stock one shows pressure only near the top of the range. Half as
+ * thick at the lightest touch, as thick as chosen at ordinary pressure, and 1.6 times when
+ * pressed hard. Ink without pressure, such as a finger's, keeps the chosen thickness.
+ * Old notes are drawn with this too, so changing it changes them.
+ */
+private val penFamily by lazy {
+    val pressure = SourceNode(
+        source = SourceNode.Source.NORMALIZED_PRESSURE,
+        sourceValueRangeStart = 0f,
+        sourceValueRangeEnd = 1f,
+        sourceOutOfRangeBehavior = OutOfRange.CLAMP,
+    )
+    // Just enough smoothing to hide the sensor's steps without lagging behind the hand.
+    val smooth = DampingNode(dampOver = ProgressDomain.TIME_IN_SECONDS, strength = 0.04f, input = pressure)
+    val thickness = TargetNode(
+        target = TargetNode.Target.SIZE_MULTIPLIER,
+        targetModifierRangeStart = 0.5f,
+        targetModifierRangeEnd = 1.6f,
+        input = smooth,
+    )
+    BrushFamily(
+        tip = BrushTip(scaleX = 1f, scaleY = 1f, cornerRounding = 1f, behaviors = listOf(BrushBehavior(terminalNode = thickness))),
+        paint = BrushPaint(),
+    )
+}
+
+// By version, so that a library update never changes old notes.
 private val highlighterFamily by lazy { StockBrushes.highlighter(version = StockBrushes.HighlighterVersion.V1) }
 
 fun brush(kind: StrokeKind, color: Int, size: Float, ink: Int): Brush = Brush.createWithColorIntArgb(

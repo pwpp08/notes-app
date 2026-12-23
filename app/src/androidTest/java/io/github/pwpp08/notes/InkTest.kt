@@ -140,32 +140,52 @@ class InkTest : TabletTest() {
      * Android strips the device from injected events, and Ink takes pressure only from a device
      * that can feel it. So these go straight to the page, as if from the tablet's own pen.
      */
-    @Test fun pressureIsSaved() {
-        openDoc("Mind map")
-        val feeling = InputDevice.getDeviceIds().toList().mapNotNull(InputDevice::getDevice)
+    private fun press(points: List<Point>, pressure: (Float) -> Float) {
+        val (id, source) = InputDevice.getDeviceIds().toList().mapNotNull(InputDevice::getDevice)
             .firstNotNullOf { it.getMotionRange(MotionEvent.AXIS_PRESSURE)?.source?.let { source -> it.id to source } }
         compose.runOnUiThread {
+            val page = page()
             val down = SystemClock.uptimeMillis()
-            for (i in 0..20) {
+            points.forEachIndexed { i, (x, y) ->
                 val action = when (i) {
                     0 -> MotionEvent.ACTION_DOWN
-                    20 -> MotionEvent.ACTION_UP
+                    points.lastIndex -> MotionEvent.ACTION_UP
                     else -> MotionEvent.ACTION_MOVE
+                }
+                val at = MotionEvent.PointerCoords().apply {
+                    this.x = page.viewport.run { x * scale + this.x }
+                    this.y = page.viewport.run { y * scale + this.y }
+                    this.pressure = pressure(i / points.lastIndex.toFloat())
                 }
                 val event = MotionEvent.obtain(
                     down, down + 8 * i, action, 1,
-                    arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }),
-                    arrayOf(MotionEvent.PointerCoords().apply { x = 200f + 20 * i; y = 400f; pressure = 0.1f + 0.04f * i }),
-                    0, 0, 1f, 1f, feeling.first, 0, feeling.second, 0,
+                    arrayOf(MotionEvent.PointerProperties().apply { this.id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }),
+                    arrayOf(at), 0, 0, 1f, 1f, id, 0, source, 0,
                 )
-                page().dispatchTouchEvent(event)
+                page.dispatchTouchEvent(event)
                 event.recycle()
             }
         }
-        awaitStrokes("b", 1)
-        val saved = Mark.of(strokes("b").single(), Color.BLACK).stroke.inputs
-        assertTrue("pressure is there", saved.hasPressure())
-        assertTrue("and grows along the line", saved.get(saved.size - 1).pressure > saved.get(0).pressure + 0.3f)
+        compose.waitForIdle()
+    }
+
+    @Test fun pressingHarderMakesAThickerLine() {
+        openDoc("Mind map")
+        press(line(100f, 100f, 600f, 100f, 60)) { 0.1f }
+        press(line(100f, 140f, 600f, 140f, 60)) { 0.45f }
+        press(line(100f, 180f, 600f, 180f, 60)) { 1f }
+        awaitStrokes("b", 3)
+        val marks = strokes("b").map { Mark.of(it, Color.BLACK) }
+        assertTrue("pressure is saved", marks.all { it.stroke.inputs.hasPressure() })
+        val (light, normal, heavy) = marks.map { it.bounds!!.bottom - it.bounds!!.top }
+        assertTrue("$light, $normal, $heavy", normal > 1.4f * light && heavy > 1.4f * normal)
+
+        // For the picture: a swell, a fade, and loops that lean into each downstroke.
+        press(line(100f, 230f, 600f, 230f, 60)) { sin(it * Math.PI.toFloat()) }
+        press(line(100f, 270f, 600f, 270f, 60)) { 1 - it }
+        press(List(201) { 120f + it * 2.3f + 22 * sin(it * 0.25f) to 370f - 42 * cos(it * 0.25f) }) {
+            0.5f + 0.45f * sin(it * 50f)
+        }
         shot("page-pressure")
     }
 
