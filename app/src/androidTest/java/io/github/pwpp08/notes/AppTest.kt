@@ -1,159 +1,34 @@
 package io.github.pwpp08.notes
 
-import android.app.Application
-import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.isPopup
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.test.core.app.ApplicationProvider
-import io.github.pwpp08.notes.data.Doc
-import io.github.pwpp08.notes.data.DocType
-import io.github.pwpp08.notes.data.Folder
-import io.github.pwpp08.notes.data.FolderColor
-import io.github.pwpp08.notes.data.Library
-import io.github.pwpp08.notes.data.LibraryStore
-import io.github.pwpp08.notes.data.NotesDatabase
-import io.github.pwpp08.notes.data.OldLibraryFile
-import io.github.pwpp08.notes.data.Rows
-import io.github.pwpp08.notes.data.Space
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.ThemeChoice
-import io.github.pwpp08.notes.ui.NotesApp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-// The Tab S9 FE is 2304 x 1440 pixels. At its usual density that is about 1280 x 800dp.
-private const val LANDSCAPE = "w1280dp-h800dp-land-xhdpi"
-private const val PORTRAIT = "w800dp-h1280dp-port-xhdpi"
-
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = LANDSCAPE)
-class AppTest {
-    @get:Rule val compose = createComposeRule()
-    @get:Rule val files = TemporaryFolder()
-
-    private val context: Context = ApplicationProvider.getApplicationContext<Application>()
-    private val oldFile by lazy { File(files.root, "library.json") }
-    private val open = mutableListOf<Pair<NotesDatabase, CoroutineScope>>()
-
-    /** Opening a second store on the same files stands in for closing and starting the app. */
-    private fun store(): LibraryStore {
-        closeAll()
-        val db = NotesDatabase.open(context, File(files.root, "notes.db").path)
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        open += db to scope
-        return LibraryStore(
-            context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
-            OldLibraryFile(oldFile), File(files.root, "pictures"), scope,
-        )
-    }
-
-    @After fun closeAll() {
-        for ((db, scope) in open) {
-            // A read still under way would otherwise find its database closed.
-            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
-            db.close()
-        }
-        open.clear()
-    }
-
-    private fun LibraryStore.ready(): Library = runBlocking { library.first { it != null }!! }
-
-    private fun seed(rows: Rows) {
-        val db = NotesDatabase.open(context, File(files.root, "notes.db").path)
-        runBlocking { db.library().save(rows) }
-        db.close()
-    }
-
-    private fun sample(): Rows {
-        val now = System.currentTimeMillis()
-        fun folder(n: Long, id: String, parent: String?, name: String, color: FolderColor, pinned: Boolean = false) =
-            Folder(id, "uni", parent, name, color, pinned, createdAt = n)
-        return Rows(
-            spaces = listOf(Space("my-space", "My Space", createdAt = 1), Space("uni", "University", createdAt = 2)),
-            folders = listOf(
-                folder(1, "y1", null, "Year 1", FolderColor.Blue),
-                folder(2, "el", "y1", "Electronics 1", FolderColor.Orange, pinned = true),
-                folder(3, "ma", "y1", "Engineering Mathematics", FolderColor.Green, pinned = true),
-            ),
-            docs = listOf(
-                Doc("a", "uni", "ma", "Power series", DocType.Notebook, now - 60_000),
-                Doc("b", "uni", "y1", "Mind map", DocType.Canvas, now - 7_200_000),
-                Doc("c", "uni", "y1", "Untitled Canvas", DocType.Canvas, now - 172_800_000),
-                Doc("d", "my-space", null, "Reading list", DocType.Notebook, now - 1_209_600_000),
-                Doc("e", "my-space", null, "Old sketches", DocType.Canvas, now - 1_209_600_000, trashedAt = now - 86_400_000),
-            ),
-        )
-    }
-
-    private fun show(rows: Rows? = null, theme: ThemeChoice = ThemeChoice.Light): LibraryStore {
-        if (rows != null) seed(rows)
-        val store = store()
-        store.setYou(if (rows == null) "" else "Jo Smith", theme)
-        compose.setContent { NotesApp(store) }
-        await("Recents")
-        return store
-    }
-
-    private fun count(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().size
-
-    private fun await(text: String) = compose.waitUntil("\"$text\" to show", 30_000) { count(hasText(text)) > 0 }
-
-    private fun awaitGone(text: String) = compose.waitUntil("\"$text\" to go", 30_000) { count(hasText(text)) == 0 }
-
-    /** Taps in the open dialog or menu when it has the text, since windows come in no fixed order. */
-    private fun tap(text: String) {
-        await(text)
-        val onTop = hasText(text) and (hasAnyAncestor(isDialog()) or hasAnyAncestor(isPopup()))
-        compose.onAllNodes(if (count(onTop) > 0) onTop else hasText(text)).onLast().performClick()
-    }
-
-    private fun shot(name: String, node: SemanticsNodeInteraction = compose.onRoot()) {
-        val folder = File(System.getProperty("screenshots")!!).apply { mkdirs() }
-        File(folder, "$name.png").outputStream().use {
-            node.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
-    }
-
+@RunWith(AndroidJUnit4::class)
+class AppTest : TabletTest() {
     private fun tourOf(theme: ThemeChoice, suffix: String) {
         show(sample(), theme)
         shot("home-$suffix")
@@ -174,8 +49,8 @@ class AppTest {
 
     @Test fun tourDark() = tourOf(ThemeChoice.Dark, "dark")
 
-    @Test @Config(qualifiers = PORTRAIT)
-    fun portrait() {
+    @Test fun portrait() {
+        turnUpright()
         show(sample())
         shot("home-portrait")
         compose.onNodeWithContentDescription("University").performClick()
@@ -194,9 +69,9 @@ class AppTest {
         tap("My Space")
         tap("Electronics 1")
         await("University / Year 1 / Electronics 1")
-        shot("create-dialog", compose.onNode(isDialog()))
+        shot("create-dialog")
         tap("Create")
-        await("This page is saved. You can write on it from step 3.")
+        compose.waitUntil("the page to open", 30_000) { count(hasContentDescription("Eraser")) > 0 }
 
         val library = store().ready()
         assertEquals("University / Year 1 / Electronics 1", library.where(library.docs.single { it.name == "Untitled Notebook" }))
@@ -212,7 +87,7 @@ class AppTest {
         tap("Maths")
         compose.waitUntil { compose.onAllNodesWithText("Year 1").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithContentDescription("More").performClick()
-        shot("folder-menu", compose.onNode(isPopup()))
+        shot("folder-menu")
         tap("Pin")
         await("Pinned")
         val (year, maths) = store.ready().folders
@@ -242,13 +117,13 @@ class AppTest {
         compose.onNodeWithContentDescription("More about Revision map").performClick()
         tap("Move")
         await("Move here")
-        shot("move-dialog", compose.onNode(isDialog()))
+        shot("move-dialog")
         tap("My Space")
         tap("Move here")
         compose.waitUntil("the move to be saved", 30_000) { store.library.value!!.doc("b")!!.spaceId == "my-space" }
 
         tap("Revision map")
-        await("This page is saved. You can write on it from step 3.")
+        compose.waitUntil("the page to open", 30_000) { count(hasContentDescription("Eraser")) > 0 }
         compose.onNodeWithContentDescription("More").performClick()
         tap("Move to trash")
         // The open document closes, and Undo brings it back.
@@ -304,6 +179,27 @@ class AppTest {
             val name = store.library.first { it!!.spaces.single().picture != null }!!.spaces.single().picture!!
             assertTrue(File(store.pictures, name).length() > 0)
             assertFalse(store.setPicture(space, Uri.fromFile(File(files.root, "missing.png"))))
+        }
+    }
+
+    @Test fun aDatabaseFromTestBuild7IsUpgraded() {
+        // The tables exactly as build 7 made them, from schemas/1.json.
+        SQLiteDatabase.openOrCreateDatabase(databaseFile, null).use { db ->
+            db.execSQL("CREATE TABLE spaces (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `picture` TEXT, `createdAt` INTEGER NOT NULL, `changedAt` INTEGER NOT NULL, `trashedAt` INTEGER, PRIMARY KEY(`id`))")
+            db.execSQL("CREATE TABLE folders (`id` TEXT NOT NULL, `spaceId` TEXT NOT NULL, `parentId` TEXT, `name` TEXT NOT NULL, `color` TEXT NOT NULL, `pinned` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `changedAt` INTEGER NOT NULL, `trashedAt` INTEGER, PRIMARY KEY(`id`))")
+            db.execSQL("CREATE TABLE docs (`id` TEXT NOT NULL, `spaceId` TEXT NOT NULL, `folderId` TEXT, `name` TEXT NOT NULL, `type` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `editedAt` INTEGER NOT NULL, `changedAt` INTEGER NOT NULL, `trashedAt` INTEGER, PRIMARY KEY(`id`))")
+            db.execSQL("CREATE TABLE room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)")
+            db.execSQL("INSERT INTO room_master_table VALUES(42, 'a591c7b3011c85a9687c92f093000400')")
+            db.execSQL("INSERT INTO spaces VALUES('s', 'Egyetem', NULL, 1, 1, NULL)")
+            db.version = 1
+        }
+        assertEquals(listOf("Egyetem"), store().ready().spaces.map { it.name })
+        assertEquals(0, runBlocking { ink.open("d") }.strokes.size)
+    }
+
+    @Test fun theAppItselfStarts() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            await("New Canvas")
         }
     }
 }

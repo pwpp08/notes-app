@@ -55,7 +55,7 @@ import io.github.pwpp08.notes.ui.theme.NotesType
 import java.time.LocalTime
 
 @Composable
-fun Screen(library: Library, place: String, actions: Actions) {
+fun Screen(library: Library, place: String, actions: Actions, page: @Composable (Doc) -> Unit) {
     val folder = library.folder(place.removePrefix("folder:"))
     val space = library.space(folder?.spaceId ?: place.removePrefix("space:"))
     val doc = library.doc(place.removePrefix("doc:"))
@@ -70,8 +70,7 @@ fun Screen(library: Library, place: String, actions: Actions) {
                 Empty(R.drawable.ic_git_branch, "AI Tutors", "Your own tutors arrive in step 8, after writing and PDFs.")
             place == Place.FLASHCARDS ->
                 Empty(R.drawable.ic_gallery_vertical_end, "Flashcards", "Decks and daily review arrive in step 7.")
-            doc != null ->
-                Empty(doc.type.icon(), doc.name, "This page is saved. You can write on it from step 3.")
+            doc != null -> page(doc)
             space != null ->
                 Contents(library, space, folder, actions)
             else -> Empty(R.drawable.ic_folder, "Not found", "This item is no longer in your library.")

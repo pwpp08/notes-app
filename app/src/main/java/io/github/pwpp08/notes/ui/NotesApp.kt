@@ -37,11 +37,14 @@ import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
+import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.ui.page.PageScreen
+import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesTheme
 import io.github.pwpp08.notes.ui.theme.NotesType
@@ -94,7 +97,7 @@ interface Actions {
 private class Notice(val text: String, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore) {
+fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -106,14 +109,14 @@ fun NotesApp(store: LibraryStore) {
         SystemBars(dark)
         Box(Modifier.fillMaxSize().background(colors.page)) {
             CompositionLocalProvider(LocalPictures provides store.pictures) {
-                if (library != null) LoadedApp(store, library)
+                if (library != null) LoadedApp(store, library) { doc -> PageScreen(doc, ink, tools) }
             }
         }
     }
 }
 
 @Composable
-private fun LoadedApp(store: LibraryStore, library: Library) {
+private fun LoadedApp(store: LibraryStore, library: Library, page: @Composable (Doc) -> Unit) {
     val scope = rememberCoroutineScope()
     var trail by rememberSaveable { mutableStateOf(arrayListOf(Place.HOME)) }
     var ask by remember { mutableStateOf<Ask?>(null) }
@@ -185,7 +188,8 @@ private fun LoadedApp(store: LibraryStore, library: Library) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 1000.dp
-        var expanded by rememberSaveable(wide) { mutableStateOf(wide) }
+        // Writing needs the room, so the sidebar starts folded away inside a document.
+        var expanded by rememberSaveable(wide, hereDoc != null) { mutableStateOf(wide && hereDoc == null) }
         // The sidebar's color runs under the status bar; its content does not.
         Row(Modifier.fillMaxSize()) {
             Sidebar(
@@ -201,7 +205,7 @@ private fun LoadedApp(store: LibraryStore, library: Library) {
             )
             Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
             Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding()) {
-                Screen(library, place, actions)
+                Screen(library, place, actions, page)
                 notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter)) { notice = null } }
             }
         }

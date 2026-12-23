@@ -1,0 +1,244 @@
+package io.github.pwpp08.notes
+
+import android.accessibilityservice.AccessibilityService
+import android.graphics.Color
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.pwpp08.notes.data.StrokeKind
+import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.ui.page.Mark
+import io.github.pwpp08.notes.ui.page.PageView
+import io.github.pwpp08.notes.ui.page.Tools
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.math.cos
+import kotlin.math.sin
+
+private typealias Point = Pair<Float, Float>
+
+/** Draws with a pretend S Pen: real events, sent through Android to the open page. */
+@RunWith(AndroidJUnit4::class)
+class InkTest : TabletTest() {
+    private fun find(view: View): PageView? = when (view) {
+        is PageView -> view
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
+        else -> null
+    }
+
+    private fun page(): PageView = find(compose.activity.window.decorView)!!
+
+    private fun openDoc(name: String, theme: ThemeChoice = ThemeChoice.Light) {
+        show(sample(), theme)
+        tap(name)
+        awaitPage()
+    }
+
+    private fun awaitPage() {
+        compose.waitUntil("the page to open", 30_000) { count(hasContentDescription("Eraser")) > 0 }
+        compose.waitForIdle()
+        compose.waitUntil("the page to be laid out", 30_000) { page().width > 0 }
+    }
+
+    private fun strokes(doc: String): List<StrokeRow> = runBlocking { ink.open(doc).strokes }
+
+    private fun awaitStrokes(doc: String, count: Int) {
+        compose.waitUntil("$count strokes to be saved", 30_000) { strokes(doc).size == count }
+    }
+
+    /** From page units to pixels on the screen. */
+    private fun Point.onScreen(): Point {
+        val at = IntArray(2)
+        val v = page().also { it.getLocationOnScreen(at) }.viewport
+        return first * v.scale + v.x + at[0] to second * v.scale + v.y + at[1]
+    }
+
+    private fun send(action: Int, at: List<Point>, tool: Int, down: Long, buttons: Int = 0, pressure: Float = 0.5f) {
+        val event = MotionEvent.obtain(
+            down, SystemClock.uptimeMillis(), action, at.size,
+            Array(at.size) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = tool } },
+            Array(at.size) { i ->
+                MotionEvent.PointerCoords().apply {
+                    x = at[i].first
+                    y = at[i].second
+                    this.pressure = pressure
+                    size = 1f
+                }
+            },
+            0, buttons, 1f, 1f, 0, 0,
+            if (tool == MotionEvent.TOOL_TYPE_STYLUS) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_TOUCHSCREEN, 0,
+        )
+        assertTrue(device.injectInputEvent(event, true))
+        event.recycle()
+    }
+
+    private fun pen(points: List<Point>, buttons: Int = 0, cancel: Boolean = false) {
+        val down = SystemClock.uptimeMillis()
+        val path = points.map { it.onScreen() }
+        val pen = MotionEvent.TOOL_TYPE_STYLUS
+        send(MotionEvent.ACTION_DOWN, path.take(1), pen, down, buttons)
+        path.drop(1).forEachIndexed { i, p ->
+            SystemClock.sleep(8)
+            send(MotionEvent.ACTION_MOVE, listOf(p), pen, down, buttons, 0.3f + 0.6f * i / path.size)
+        }
+        send(if (cancel) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, path.takeLast(1), pen, down, buttons)
+        compose.waitForIdle()
+    }
+
+    private fun line(x0: Float, y0: Float, x1: Float, y1: Float, steps: Int = 20) =
+        List(steps + 1) { x0 + (x1 - x0) * it / steps to y0 + (y1 - y0) * it / steps }
+
+    private fun ring(x: Float, y: Float, radius: Float) =
+        List(41) { x + radius * cos(it * 0.157f) to y + radius * sin(it * 0.157f) }
+
+    private fun fingerTap(fingers: Int) {
+        SystemClock.sleep(700) // The pen has to be away first, or this would be a resting hand.
+        val down = SystemClock.uptimeMillis()
+        val at = List(fingers) { (300f + 60 * it to 400f).onScreen() }
+        val finger = MotionEvent.TOOL_TYPE_FINGER
+        send(MotionEvent.ACTION_DOWN, at.take(1), finger, down)
+        for (i in 1 until fingers) send(MotionEvent.ACTION_POINTER_DOWN or (i shl 8), at.take(i + 1), finger, down)
+        for (i in fingers - 1 downTo 1) send(MotionEvent.ACTION_POINTER_UP or (i shl 8), at.take(i + 1), finger, down)
+        send(MotionEvent.ACTION_UP, at.take(1), finger, down)
+        compose.waitForIdle()
+    }
+
+    private fun press(button: String) = compose.onNodeWithContentDescription(button).performClick()
+
+    private fun darkAt(point: Point): Boolean {
+        val (x, y) = point.onScreen()
+        val image = device.takeScreenshot()
+        return (-3..3).any { Color.luminance(image.getPixel(x.toInt(), y.toInt() + it)) < 0.3f }
+    }
+
+    @Test fun inkLandsUnderThePenAndSurvivesARestart() {
+        openDoc("Mind map")
+        pen(line(100f, 200f, 400f, 200f))
+        awaitStrokes("b", 1)
+        SystemClock.sleep(500)
+        assertTrue("ink where the pen was", darkAt(250f to 200f))
+        assertTrue("clean paper below it", !darkAt(250f to 230f))
+
+        store()
+        val saved = strokes("b").single()
+        val box = Mark.of(saved, Color.BLACK).bounds!!
+        assertEquals(250f, box.centerX, 4f)
+        assertEquals(200f, box.centerY, 4f)
+        assertTrue("the pen's pressure is kept", Mark.of(saved, Color.BLACK).stroke.inputs.hasPressure())
+    }
+
+    @Test fun aCanceledStrokeLeavesNothing() {
+        openDoc("Mind map")
+        pen(line(100f, 200f, 400f, 200f), cancel = true)
+        pen(line(100f, 300f, 400f, 300f))
+        awaitStrokes("b", 1)
+    }
+
+    @Test fun theButtonErasesAndTwoFingersUndo() {
+        openDoc("Mind map")
+        pen(line(100f, 200f, 400f, 200f))
+        pen(line(100f, 300f, 400f, 300f))
+        awaitStrokes("b", 2)
+
+        pen(line(250f, 150f, 250f, 250f), buttons = MotionEvent.BUTTON_STYLUS_PRIMARY)
+        awaitStrokes("b", 1)
+        fingerTap(2)
+        awaitStrokes("b", 2)
+        fingerTap(3)
+        awaitStrokes("b", 1)
+        press("Undo")
+        awaitStrokes("b", 2)
+        press("Undo")
+        press("Undo")
+        awaitStrokes("b", 0)
+    }
+
+    @Test fun aFingerMovesThePageButDoesNotWrite() {
+        openDoc("Mind map")
+        val before = page().viewport
+        val down = SystemClock.uptimeMillis()
+        val path = line(300f, 300f, 420f, 380f).map { it.onScreen() }
+        val finger = MotionEvent.TOOL_TYPE_FINGER
+        send(MotionEvent.ACTION_DOWN, path.take(1), finger, down)
+        for (p in path.drop(1)) send(MotionEvent.ACTION_MOVE, listOf(p), finger, down)
+        send(MotionEvent.ACTION_UP, path.takeLast(1), finger, down)
+        compose.waitForIdle()
+        assertTrue(page().viewport.x > before.x && page().viewport.y > before.y)
+        assertEquals(0, strokes("b").size)
+
+        // Ink still lands under the pen after the page has moved.
+        pen(line(200f, 200f, 300f, 200f))
+        awaitStrokes("b", 1)
+        assertEquals(250f, Mark.of(strokes("b").single(), Color.BLACK).bounds!!.centerX, 4f)
+    }
+
+    @Test fun lassoMovesRecolorsCopiesAndDeletes() {
+        openDoc("Mind map")
+        pen(line(200f, 300f, 300f, 300f))
+        pen(line(200f, 500f, 300f, 500f))
+        awaitStrokes("b", 2)
+        press("Lasso")
+        pen(ring(250f, 300f, 90f))
+        compose.waitUntil("the menu", 30_000) { count(hasContentDescription("Copy")) > 0 }
+        shot("page-lasso")
+
+        pen(line(250f, 300f, 350f, 340f))
+        compose.waitUntil("the move to be saved", 30_000) { strokes("b").first().place.c in 98f..102f }
+        assertEquals(40f, strokes("b").first().place.f, 2f)
+        press("Red")
+        compose.waitUntil("the color to be saved", 30_000) { strokes("b").first().color == 0xFFFF383C.toInt() }
+
+        press("Copy")
+        press("Paste")
+        awaitStrokes("b", 3)
+        press("Delete")
+        awaitStrokes("b", 2)
+        press("Undo")
+        awaitStrokes("b", 3)
+        assertEquals("the stroke outside the loop is untouched", 0f, strokes("b")[1].place.c)
+    }
+
+    @Test fun highlighterLiesUnderInkAndPresetsLast() {
+        openDoc("Power series")
+        press("Highlighter")
+        press("Highlighter")
+        press("Green")
+        shot("page-highlighter-menu")
+        device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        compose.waitUntil("the menu to close", 30_000) { count(hasContentDescription("Green")) == 0 }
+        pen(line(200f, 200f, 400f, 200f))
+        awaitStrokes("a", 1)
+        val drawn = strokes("a").single()
+        assertEquals(StrokeKind.Highlighter to 0x6634C759, drawn.kind to drawn.color)
+        val later = Tools(context.getSharedPreferences("test-tools", 0))
+        assertEquals(0x6634C759, later.current(StrokeKind.Highlighter).color)
+    }
+
+    private fun handwriting(theme: ThemeChoice, name: String) {
+        openDoc("Power series", theme)
+        press("Highlighter")
+        pen(line(120f, 214f, 420f, 214f))
+        press("Pen")
+        for (row in 0..3) for (word in 0..3) {
+            val x = 110f + word * 150
+            val y = 210f + row * 70
+            pen(List(60) { x + it * 1.8f + 7 * sin(it * 0.6f) to y + 14 * sin(it * 0.45f) * (0.6f + 0.4f * cos(it * 0.13f + word)) })
+        }
+        awaitStrokes("a", 17)
+        shot(name)
+    }
+
+    @Test fun handwritingLight() = handwriting(ThemeChoice.Light, "page-light")
+
+    @Test fun handwritingDark() = handwriting(ThemeChoice.Dark, "page-dark")
+}

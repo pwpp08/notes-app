@@ -4,12 +4,16 @@ kotlin = "2.4.21"
 composeBom = "2026.12.00"
 activity = "1.13.0"
 core = "1.19.1"
+ink = "1.0.0"
+motionPrediction = "1.0.0"
 coroutines = "1.11.0"
 ksp = "2.3.16"
 room = "3.0.3"
 sqlite = "2.7.1"
 junit = "4.13.2"
-robolectric = "4.18.1"
+testCore = "1.7.0"
+testExtJunit = "1.3.0"
+testRunner = "1.7.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
@@ -19,7 +23,16 @@ compose-ui = { module = "androidx.compose.ui:ui" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 junit = { module = "junit:junit", version.ref = "junit" }
-robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+androidx-test-core = { module = "androidx.test:core", version.ref = "testCore" }
+androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "testExtJunit" }
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "testRunner" }
+ink-authoring = { module = "androidx.ink:ink-authoring", version.ref = "ink" }
+ink-brush = { module = "androidx.ink:ink-brush", version.ref = "ink" }
+ink-geometry = { module = "androidx.ink:ink-geometry", version.ref = "ink" }
+ink-rendering = { module = "androidx.ink:ink-rendering", version.ref = "ink" }
+ink-storage = { module = "androidx.ink:ink-storage", version.ref = "ink" }
+ink-strokes = { module = "androidx.ink:ink-strokes", version.ref = "ink" }
+motion-prediction = { module = "androidx.input:input-motionprediction", version.ref = "motionPrediction" }
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "core" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }

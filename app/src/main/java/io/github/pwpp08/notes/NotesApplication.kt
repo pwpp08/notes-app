@@ -1,22 +1,30 @@
 package io.github.pwpp08.notes
 
 import android.app.Application
+import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.NotesDatabase
 import io.github.pwpp08.notes.data.OldLibraryFile
+import io.github.pwpp08.notes.ui.page.Tools
 import kotlinx.coroutines.MainScope
 import java.io.File
 
 class NotesApplication : Application() {
-    /** Lives as long as the app, so turning the tablet never interrupts a save. */
+    /** Lives as long as the app, so turning the tablet or leaving a page never interrupts a save. */
+    private val scope = MainScope()
+    private val database by lazy { NotesDatabase.open(this) }
+    private val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
+
+    val ink by lazy { InkStore(database.ink(), scope) }
+    val tools by lazy { Tools(settings) }
     val store by lazy {
         LibraryStore(
             context = this,
-            dao = NotesDatabase.open(this).library(),
-            settings = getSharedPreferences("settings", MODE_PRIVATE),
+            dao = database.library(),
+            settings = settings,
             oldFile = OldLibraryFile(File(filesDir, "library.json")),
             pictures = File(filesDir, "pictures"),
-            scope = MainScope(),
+            scope = scope,
         )
     }
 }

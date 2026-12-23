@@ -1,6 +1,7 @@
 package io.github.pwpp08.notes.data
 
 import android.content.Context
+import androidx.room3.AutoMigration
 import androidx.room3.Dao
 import androidx.room3.Database
 import androidx.room3.Delete
@@ -12,10 +13,14 @@ import androidx.room3.Upsert
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import kotlinx.coroutines.flow.Flow
 
-/** Pages and strokes join in step 3, once the pen decides how a stroke is stored. */
-@Database(entities = [Space::class, Folder::class, Doc::class], version = 1)
+@Database(
+    entities = [Space::class, Folder::class, Doc::class, Page::class, StrokeRow::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class NotesDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
+    abstract fun ink(): InkDao
 
     companion object {
         fun open(context: Context, name: String = "notes.db"): NotesDatabase =
@@ -46,10 +51,15 @@ interface LibraryDao {
         putDocs(rows.docs)
     }
 
+    @Query("DELETE FROM pages WHERE docId NOT IN (SELECT id FROM docs)") suspend fun dropLoosePages()
+    @Query("DELETE FROM strokes WHERE pageId NOT IN (SELECT id FROM pages)") suspend fun dropLooseStrokes()
+
     @Transaction
     suspend fun delete(rows: Rows) {
         dropSpaces(rows.spaces)
         dropFolders(rows.folders)
         dropDocs(rows.docs)
+        dropLoosePages()
+        dropLooseStrokes()
     }
 }

@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Test the AI function
@@ -26,8 +26,22 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - name: Test and build
-        run: ./gradlew testDebugUnitTest assembleDebug -PbuildNumber=${{ github.run_number }} --continue
+      - name: Let the virtual tablet use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build
+        run: ./gradlew testDebugUnitTest assembleDebug -PbuildNumber=${{ github.run_number }}
+      - name: Test on a virtual tablet
+        run: ./gradlew tabletDebugAndroidTest -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+      - name: Gather the screenshots and say what failed
+        if: always()
+        run: |
+          mkdir -p app/build/screenshots
+          find app/build/outputs -name '*.png' -exec cp {} app/build/screenshots/ \;
+          ls app/build/screenshots
+          find app/build/outputs/androidTest-results -name '*.xml' -exec grep -hE -A12 '<(testsuite|failure)' {} \; || true
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v4
@@ -48,7 +62,6 @@ jobs:
             --title "Test build ${{ github.run_number }}" \
             --notes "Open this page on the tablet, download the .apk file below and tap it to install." \
             notes-test-${{ github.run_number }}.apk app/build/screenshots/*.png
-          # Until the database layout is checked in, offer it for download too.
-          if ! git ls-files --error-unmatch app/schemas > /dev/null 2>&1; then
-            gh release upload "test-${{ github.run_number }}" $(find app/schemas -name '*.json')
-          fi
+          # A new database layout is offered for download until it is checked in.
+          new=$(git ls-files --others --exclude-standard app/schemas)
+          if [ -n "$new" ]; then gh release upload "test-${{ github.run_number }}" $new; fi

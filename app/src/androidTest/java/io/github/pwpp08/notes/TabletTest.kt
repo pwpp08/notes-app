@@ -1,0 +1,145 @@
+package io.github.pwpp08.notes
+
+import android.app.Application
+import android.app.UiAutomation
+import android.content.Context
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.pwpp08.notes.data.Doc
+import io.github.pwpp08.notes.data.DocType
+import io.github.pwpp08.notes.data.Folder
+import io.github.pwpp08.notes.data.FolderColor
+import io.github.pwpp08.notes.data.InkStore
+import io.github.pwpp08.notes.data.Library
+import io.github.pwpp08.notes.data.LibraryStore
+import io.github.pwpp08.notes.data.NotesDatabase
+import io.github.pwpp08.notes.data.OldLibraryFile
+import io.github.pwpp08.notes.data.Rows
+import io.github.pwpp08.notes.data.Space
+import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.ui.NotesApp
+import io.github.pwpp08.notes.ui.page.Tools
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/** Runs the whole app on a tablet, on files of its own. */
+abstract class TabletTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val files = TemporaryFolder()
+
+    protected val context: Context = ApplicationProvider.getApplicationContext<Application>()
+    protected val device: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    protected val oldFile by lazy { File(files.root, "library.json") }
+    protected val databaseFile by lazy { File(files.root, "notes.db") }
+    protected val tools = Tools(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE).apply { edit().clear().commit() })
+    protected lateinit var ink: InkStore
+    private val open = mutableListOf<Pair<NotesDatabase, CoroutineScope>>()
+
+    /** Opening a second store on the same files stands in for closing and starting the app. */
+    protected fun store(): LibraryStore {
+        closeAll()
+        val db = NotesDatabase.open(context, databaseFile.path)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        open += db to scope
+        ink = InkStore(db.ink(), scope)
+        return LibraryStore(
+            context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
+            OldLibraryFile(oldFile), File(files.root, "pictures"), scope,
+        )
+    }
+
+    @After fun closeAll() {
+        for ((db, scope) in open) {
+            // A read still under way would otherwise find its database closed.
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+            db.close()
+        }
+        open.clear()
+    }
+
+    protected fun LibraryStore.ready(): Library = runBlocking { library.first { it != null }!! }
+
+    private fun seed(rows: Rows) {
+        val db = NotesDatabase.open(context, databaseFile.path)
+        runBlocking { db.library().save(rows) }
+        db.close()
+    }
+
+    protected fun sample(): Rows {
+        val now = System.currentTimeMillis()
+        fun folder(n: Long, id: String, parent: String?, name: String, color: FolderColor, pinned: Boolean = false) =
+            Folder(id, "uni", parent, name, color, pinned, createdAt = n)
+        return Rows(
+            spaces = listOf(Space("my-space", "My Space", createdAt = 1), Space("uni", "University", createdAt = 2)),
+            folders = listOf(
+                folder(1, "y1", null, "Year 1", FolderColor.Blue),
+                folder(2, "el", "y1", "Electronics 1", FolderColor.Orange, pinned = true),
+                folder(3, "ma", "y1", "Engineering Mathematics", FolderColor.Green, pinned = true),
+            ),
+            docs = listOf(
+                Doc("a", "uni", "ma", "Power series", DocType.Notebook, now - 60_000),
+                Doc("b", "uni", "y1", "Mind map", DocType.Canvas, now - 7_200_000),
+                Doc("c", "uni", "y1", "Untitled Canvas", DocType.Canvas, now - 172_800_000),
+                Doc("d", "my-space", null, "Reading list", DocType.Notebook, now - 1_209_600_000),
+                Doc("e", "my-space", null, "Old sketches", DocType.Canvas, now - 1_209_600_000, trashedAt = now - 86_400_000),
+            ),
+        )
+    }
+
+    protected fun show(rows: Rows? = null, theme: ThemeChoice = ThemeChoice.Light): LibraryStore {
+        if (rows != null) seed(rows)
+        val store = store()
+        store.setYou(if (rows == null) "" else "Jo Smith", theme)
+        compose.setContent { NotesApp(store, ink, tools) }
+        await("Recents")
+        return store
+    }
+
+    protected fun turnUpright() {
+        compose.runOnUiThread { compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        compose.waitUntil("the screen to turn", 30_000) {
+            compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        }
+    }
+
+    protected fun count(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().size
+
+    protected fun await(text: String) = compose.waitUntil("\"$text\" to show", 30_000) { count(hasText(text)) > 0 }
+
+    protected fun awaitGone(text: String) = compose.waitUntil("\"$text\" to go", 30_000) { count(hasText(text)) == 0 }
+
+    /** Taps in the open dialog or menu when it has the text, since windows come in no fixed order. */
+    protected fun tap(text: String) {
+        await(text)
+        val onTop = hasText(text) and (hasAnyAncestor(isDialog()) or hasAnyAncestor(isPopup()))
+        compose.onAllNodes(if (count(onTop) > 0) onTop else hasText(text)).onLast().performClick()
+    }
+
+    protected fun shot(name: String) {
+        compose.waitForIdle()
+        Thread.sleep(500) // The screen shows the last frame a moment after the app is idle.
+        val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+        File(folder, "$name.png").outputStream().use { device.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}

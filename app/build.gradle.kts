@@ -23,6 +23,7 @@ android {
         // The build server passes its run number, so every test build installs over the last one.
         versionCode = providers.gradleProperty("buildNumber").orNull?.toInt() ?: 1
         versionName = "0.1.$versionCode"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -52,13 +53,16 @@ android {
     }
 
     testOptions {
-        unitTests.isIncludeAndroidResources = true
-        unitTests.all {
-            it.maxHeapSize = "3g"
-            it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
-            it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
-            it.systemProperty("screenshots", layout.buildDirectory.dir("screenshots").get().asFile.path)
-            it.outputs.dir(layout.buildDirectory.dir("screenshots"))
+        // The ink library runs on Android only, so screens and ink are tested on a virtual
+        // tablet with the same size in dp as the Tab S9 FE.
+        managedDevices {
+            localDevices {
+                create("tablet") {
+                    device = "Pixel Tablet"
+                    apiLevel = 34
+                    systemImageSource = "aosp"
+                }
+            }
         }
     }
 }
@@ -72,13 +76,23 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.room.runtime)
     implementation(libs.sqlite.framework)
+    implementation(libs.ink.authoring)
+    implementation(libs.ink.brush)
+    implementation(libs.ink.geometry)
+    implementation(libs.ink.rendering)
+    implementation(libs.ink.storage)
+    implementation(libs.ink.strokes)
+    implementation(libs.motion.prediction)
     ksp(libs.room.compiler)
 
     debugImplementation(platform(libs.compose.bom))
     debugImplementation(libs.compose.ui.test.manifest)
 
-    testImplementation(platform(libs.compose.bom))
-    testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.junit)
-    testImplementation(libs.robolectric)
+
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }
