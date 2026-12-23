@@ -21,10 +21,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {only: CloseTest#idle, flush: "no"}
-          - {only: CloseTest#written, flush: "no"}
-          - {only: InkTest#leavingAPageRightAfterWritingIsSafe, flush: "no"}
-          - {only: "InkTest#leavingAPageRightAfterWritingIsSafe ", flush: "no"}
+          - {only: CloseTest#written, flush: "yes"}
+          - {only: InkTest, flush: "yes"}
+          - {only: "InkTest ", flush: "yes"}
+          - {only: "InkTest  ", flush: "yes"}
     steps:
       - uses: actions/checkout@v4
       - name: Test the AI function

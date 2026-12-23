@@ -30,6 +30,14 @@ private typealias Point = Pair<Float, Float>
 /** Draws with a pretend S Pen: real events, sent through Android to the open page. */
 @RunWith(AndroidJUnit4::class)
 open class InkTest : TabletTest() {
+    private fun first(body: () -> Unit) = try {
+        body()
+    } catch (e: Throwable) {
+        android.util.Log.e("NotesProbe", "FIRST", e)
+        SystemClock.sleep(1000)
+        throw e
+    }
+
     private fun find(view: View): PageView? = when (view) {
         is PageView -> view
         is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
@@ -126,7 +134,7 @@ open class InkTest : TabletTest() {
         return (-3..3).any { Color.luminance(image.getPixel(x.toInt(), y.toInt() + it)) < 0.3f }
     }
 
-    @Test fun inkLandsUnderThePenAndSurvivesARestart() {
+    @Test fun inkLandsUnderThePenAndSurvivesARestart() = first {
         openDoc("Mind map")
         pen(line(100f, 200f, 400f, 200f))
         awaitStrokes("b", 1)
@@ -139,10 +147,11 @@ open class InkTest : TabletTest() {
         val box = Mark.of(saved, Color.BLACK).bounds!!
         assertEquals(250f, box.centerX, 4f)
         assertEquals(200f, box.centerY, 4f)
+        android.util.Log.i("NotesProbe", "device $feeling, pressure ${Mark.of(saved, Color.BLACK).stroke.inputs.run { List(size) { get(it).pressure } }}")
         assertTrue("the pen's pressure is kept", Mark.of(saved, Color.BLACK).stroke.inputs.hasPressure())
     }
 
-    @Test fun aCanceledStrokeLeavesNothing() {
+    @Test fun aCanceledStrokeLeavesNothing() = first {
         openDoc("Mind map")
         pen(line(100f, 200f, 400f, 200f), cancel = true)
         pen(line(100f, 300f, 400f, 300f))
@@ -150,7 +159,7 @@ open class InkTest : TabletTest() {
     }
 
     /** The page may be left while the last ink is still on its way to the screen. */
-    @Test fun leavingAPageRightAfterWritingIsSafe() {
+    @Test fun leavingAPageRightAfterWritingIsSafe() = first {
         for (id in InputDevice.getDeviceIds()) android.util.Log.i("NotesProbe", "$id ${InputDevice.getDevice(id)?.motionRanges?.map { "${it.axis}/${it.source}" }}")
         try {
         show(sample())
@@ -174,7 +183,7 @@ open class InkTest : TabletTest() {
         }
     }
 
-    @Test fun theButtonErasesAndTwoFingersUndo() {
+    @Test fun theButtonErasesAndTwoFingersUndo() = first {
         openDoc("Mind map")
         pen(line(100f, 200f, 400f, 200f))
         pen(line(100f, 300f, 400f, 300f))
@@ -193,7 +202,7 @@ open class InkTest : TabletTest() {
         awaitStrokes("b", 0)
     }
 
-    @Test fun aFingerMovesThePageButDoesNotWrite() {
+    @Test fun aFingerMovesThePageButDoesNotWrite() = first {
         openDoc("Mind map")
         val before = page().viewport
         val down = SystemClock.uptimeMillis()
@@ -212,7 +221,7 @@ open class InkTest : TabletTest() {
         assertEquals(250f, Mark.of(strokes("b").single(), Color.BLACK).bounds!!.centerX, 4f)
     }
 
-    @Test fun lassoMovesRecolorsCopiesAndDeletes() {
+    @Test fun lassoMovesRecolorsCopiesAndDeletes() = first {
         openDoc("Mind map")
         pen(line(200f, 300f, 300f, 300f))
         pen(line(200f, 500f, 300f, 500f))
@@ -238,7 +247,7 @@ open class InkTest : TabletTest() {
         assertEquals("the stroke outside the loop is untouched", 0f, strokes("b")[1].place.c)
     }
 
-    @Test fun highlighterLiesUnderInkAndPresetsLast() {
+    @Test fun highlighterLiesUnderInkAndPresetsLast() = first {
         openDoc("Power series")
         press("Highlighter")
         press("Highlighter")
