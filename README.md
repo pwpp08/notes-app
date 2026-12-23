@@ -11,6 +11,8 @@ Steps 1 and 2: Home, spaces with pictures, nested folders, pins, search, rename,
 
 Step 3: pages with pen, highlighter, eraser, lasso, undo and redo, and three presets each for pen and highlighter.
 
+Step 6: widgets that float over a page or dock in the side panel: timer, to-do, calculator, browser, YouTube, document and graph. They live in `ui/widgets`; `data/Widgets.kt` saves them. Wolfram Alpha is left out because its terms forbid showing it inside another app, and the graph is our own because Desmos charges for apps with other users.
+
 The library is a Room database. `data/Library.kt` holds the rules for what is where, `data/LibraryStore.kt` is the only way in and out. Ink goes through `data/InkStore.kt`, which writes changes in the order they were made. Any change to the tables needs a new version number and a migration; the layouts so far are in `app/schemas`.
 
 `ui/page/PageView.kt` turns pen and finger into ink with Android's Ink library. A line being written lives in a separate fast layer and moves to the page a moment later, so everything that leaves a page calls `Tools.finishWriting()` first. Strokes are saved as what the pen did, plus where they were moved to. Ink is a preview version (1.1.0-alpha14) because 1.0.0 crashes when a page closes right after writing; move to 1.1.0 once it is final.

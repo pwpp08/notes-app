@@ -1,0 +1,50 @@
+package io.github.pwpp08.notes.ui.widgets
+
+import kotlin.math.abs
+
+/** Where a widget is, in dp. */
+data class Frame(val x: Float, val y: Float, val width: Float, val height: Float) {
+    val right get() = x + width
+    val bottom get() = y + height
+
+    fun overlaps(other: Frame) = x < other.right && other.x < right && y < other.bottom && other.y < bottom
+
+    /** Made to fit in an area, smaller if it must be, and moved in from outside. */
+    fun within(areaWidth: Float, areaHeight: Float): Frame {
+        val w = minOf(width, areaWidth)
+        val h = minOf(height, areaHeight)
+        return Frame(x.coerceIn(0f, areaWidth - w), y.coerceIn(0f, areaHeight - h), w, h)
+    }
+
+    /** Pulled to the nearest edges, and so into corners, when let go close to them. */
+    fun snapped(areaWidth: Float, areaHeight: Float) = copy(
+        x = near(x, width, areaWidth),
+        y = near(y, height, areaHeight),
+    )
+
+    private fun near(at: Float, size: Float, area: Float): Float {
+        val far = area - size - EDGE
+        return when {
+            abs(at - EDGE) < PULL -> EDGE
+            abs(at - far) < PULL && far > 0 -> far
+            else -> at
+        }
+    }
+
+    companion object {
+        /** The gap that is kept to the edges. */
+        const val EDGE = 12f
+        private const val PULL = 40f
+
+        /** The first corner that is free, or a little below and beside the last widget. */
+        fun free(width: Float, height: Float, taken: List<Frame>, areaWidth: Float, areaHeight: Float): Frame {
+            val right = areaWidth - width - EDGE
+            val bottom = areaHeight - height - EDGE
+            val corners = listOf(right to EDGE, EDGE to EDGE, right to bottom, EDGE to bottom)
+                .map { (x, y) -> Frame(x, y, width, height).within(areaWidth, areaHeight) }
+            corners.find { corner -> taken.none { it.overlaps(corner) } }?.let { return it }
+            val last = taken.last()
+            return Frame(last.x + 32, last.y + 32, width, height).within(areaWidth, areaHeight)
+        }
+    }
+}

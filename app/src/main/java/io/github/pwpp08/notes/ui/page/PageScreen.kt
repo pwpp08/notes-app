@@ -58,6 +58,7 @@ import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
@@ -68,12 +69,15 @@ import io.github.pwpp08.notes.ui.theme.LocalNotesColors
 import io.github.pwpp08.notes.ui.theme.NotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.ui.widgets.WidgetLayer
+import io.github.pwpp08.notes.ui.widgets.WidgetTools
+import io.github.pwpp08.notes.ui.widgets.rememberWidgets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** An open document: the page, with the tools floating on its right. */
 @Composable
-fun PageScreen(doc: Doc, store: InkStore, tools: Tools, onDesk: (Desk) -> Unit) {
+fun PageScreen(doc: Doc, store: InkStore, widgets: WidgetStore, tools: Tools, onDesk: (Desk) -> Unit) {
     val ink = colors.ink.toArgb()
     val editor by produceState<PageEditor?>(null, doc.id) {
         val open = store.open(doc.id)
@@ -82,7 +86,7 @@ fun PageScreen(doc: Doc, store: InkStore, tools: Tools, onDesk: (Desk) -> Unit) 
     val desk = if (doc.type == DocType.Notebook) doc.desk ?: Desk.Plain else Desk.Plain
     // The trays take on the desk's color.
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk)) {
-        editor?.let { Page(doc, it, tools, ink, desk, onDesk) }
+        editor?.let { Page(doc, it, widgets, tools, ink, desk, onDesk) }
     }
 }
 
@@ -93,7 +97,7 @@ private fun NotesColors.on(desk: Desk) = when (desk) {
 }
 
 @Composable
-private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Desk, onDesk: (Desk) -> Unit) {
+private fun Page(doc: Doc, editor: PageEditor, widgetStore: WidgetStore, tools: Tools, ink: Int, desk: Desk, onDesk: (Desk) -> Unit) {
     var view by remember(editor) { mutableStateOf<PageView?>(null) }
     val paper = PaperColors(
         desk = colors.desk.toArgb(),
@@ -102,10 +106,12 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Des
         label = colors.surface.toArgb(), onLabel = colors.ink3.toArgb(),
     )
     val side = rememberSidePanel()
+    val widgets = rememberWidgets(doc.id, widgetStore, side)
     val tabs = buildList {
         if (doc.type == DocType.Notebook) view?.let {
             add(PanelTab("pages", "Pages", R.drawable.ic_gallery_vertical_end, width = 232.dp) { PagesPanel(editor, it, paper) })
         }
+        widgets?.let { addAll(it.tabs()) }
     }
     LaunchedEffect(editor, ink) { editor.setInk(ink) }
     DisposableEffect(view) {
@@ -127,7 +133,9 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Des
                     },
                 )
             }
-            Toolbar(editor, tools, Modifier.align(Alignment.CenterEnd).padding(16.dp), onPaste = { view?.paste() }) {
+            // To the left of the toolbar, which stays in reach whatever is open.
+            widgets?.let { WidgetLayer(it, Modifier.padding(end = 90.dp)) }
+            Toolbar(editor, tools, Modifier.align(Alignment.CenterEnd).padding(16.dp), onPaste = { view?.paste() }, first = { widgets?.let { WidgetTools(it) } }) {
                 if (tabs.isNotEmpty()) {
                     ToolButton("Side panel", R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
                 }
@@ -142,7 +150,7 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Des
 internal fun Modifier.tray() = shadow(8.dp, NotesShapes.toolbar).background(colors.glass).padding(5.dp)
 
 @Composable
-private fun Toolbar(editor: PageEditor, tools: Tools, modifier: Modifier, onPaste: () -> Unit, more: @Composable () -> Unit) = Column(
+private fun Toolbar(editor: PageEditor, tools: Tools, modifier: Modifier, onPaste: () -> Unit, first: @Composable () -> Unit, more: @Composable () -> Unit) = Column(
     // Taps between the buttons stop here instead of reaching the page.
     modifier.tray().clickable(interactionSource = null, indication = null) {},
     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -155,6 +163,7 @@ private fun Toolbar(editor: PageEditor, tools: Tools, modifier: Modifier, onPast
         if (tool != Tool.Lasso) editor.deselect()
         tools.tool = tool
     }
+    Group(first)
     Group {
         PenTool("Pen", R.drawable.ic_pen_tool, Tool.Pen, StrokeKind.Pen, tools, ::pick)
         PenTool("Highlighter", R.drawable.ic_highlighter, Tool.Highlighter, StrokeKind.Highlighter, tools, ::pick)
