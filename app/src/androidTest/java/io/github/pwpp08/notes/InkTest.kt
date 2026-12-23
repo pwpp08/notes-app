@@ -63,6 +63,11 @@ open class InkTest : TabletTest() {
         return first * v.scale + v.x + at[0] to second * v.scale + v.y + at[1]
     }
 
+    /** Pressure only counts when the event comes from a device that can feel it. */
+    private val feeling = InputDevice.getDeviceIds().firstOrNull { id ->
+        InputDevice.getDevice(id)?.getMotionRange(MotionEvent.AXIS_PRESSURE, InputDevice.SOURCE_TOUCHSCREEN) != null
+    } ?: 0
+
     private fun send(action: Int, at: List<Point>, tool: Int, down: Long, buttons: Int = 0, pressure: Float = 0.5f) {
         val event = MotionEvent.obtain(
             down, SystemClock.uptimeMillis(), action, at.size,
@@ -75,7 +80,7 @@ open class InkTest : TabletTest() {
                     size = 1f
                 }
             },
-            0, buttons, 1f, 1f, 0, 0,
+            0, buttons, 1f, 1f, feeling, 0,
             if (tool == MotionEvent.TOOL_TYPE_STYLUS) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_TOUCHSCREEN, 0,
         )
         assertTrue(device.injectInputEvent(event, true))
@@ -146,12 +151,12 @@ open class InkTest : TabletTest() {
 
     /** The page may be left while the last ink is still on its way to the screen. */
     @Test fun leavingAPageRightAfterWritingIsSafe() {
-        for (id in InputDevice.getDeviceIds()) android.util.Log.i("NotesProbe", InputDevice.getDevice(id).toString().replace("\n", " "))
+        for (id in InputDevice.getDeviceIds()) android.util.Log.i("NotesProbe", "$id ${InputDevice.getDevice(id)?.motionRanges?.map { "${it.axis}/${it.source}" }}")
         show(sample())
         for (i in 1..20) {
             tap("Mind map")
             awaitPage()
-            pen(line(100f, 200f, 400f, 200f), cancel = i % 2 == 0)
+            pen(line(100f, 200f, 400f, 200f), cancel = true)
             pen(line(100f, 200f + 15 * i, 400f, 200f + 15 * i))
             device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             compose.waitUntil("the page to close", 30_000) { count(hasContentDescription("Eraser")) == 0 }

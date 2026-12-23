@@ -20,7 +20,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        only: [CloseTest#idle, CloseTest#written, RepeatedTest#aFingerMovesThePageButDoesNotWrite, InkTest#leavingAPageRightAfterWritingIsSafe]
+        include:
+          - {only: InkTest, flush: "no"}
+          - {only: "InkTest ", flush: "no"}
+          - {only: InkTest, flush: "yes"}
+          - {only: CloseTest, flush: "yes"}
     steps:
       - uses: actions/checkout@v4
       - name: Test the AI function
@@ -35,11 +39,13 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - if: matrix.flush == 'no'
+        run: sed -i 's/^ *wet.flush(.*$//' app/src/main/java/io/github/pwpp08/notes/ui/page/PageView.kt && ! grep -n 'wet.flush' app/src/main/java/io/github/pwpp08/notes/ui/page/PageView.kt
       - name: Build
         run: ./gradlew assembleDebug -PbuildNumber=${{ github.run_number }}
       - name: Test on a virtual tablet
         timeout-minutes: 20
-        run: ./gradlew tabletDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.${{ matrix.only }}' -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+        run: ./gradlew tabletDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.'${{ matrix.only }} -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
       - name: Gather the screenshots and say what failed
         if: always()
         run: |

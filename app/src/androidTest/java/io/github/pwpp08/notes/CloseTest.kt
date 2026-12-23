@@ -56,6 +56,7 @@ class CloseTest {
         }
         val ink = InkStore(db.ink(), scope)
         val store = LibraryStore(context, db.library(), context.getSharedPreferences("test", 0), OldLibraryFile(File(files.root, "o")), File(files.root, "p"), scope)
+        store.setYou("Jo", ThemeChoice.Light)
         val tools = Tools(context.getSharedPreferences("test-tools", 0))
         for (i in 1..15) {
             val scenario = ActivityScenario.launch(ComponentActivity::class.java)
