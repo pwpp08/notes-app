@@ -162,13 +162,13 @@ internal fun Side(
         modifier.fillMaxWidth().semantics { contentDescription = name },
         textStyle = NotesType.body.copy(color = colors.ink),
         cursorBrush = SolidColor(colors.blue),
-        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 6),
+        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = if (picture == null) 2 else 1, maxHeightInLines = 6),
         decorator = { input ->
             Row(
                 Modifier.border(1.dp, colors.line, NotesShapes.button).padding(start = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.weight(1f).heightIn(min = 72.dp).padding(vertical = 12.dp)) {
+                Box(Modifier.weight(1f).heightIn(min = if (picture == null) 72.dp else 48.dp).padding(vertical = 12.dp)) {
                     if (text.text.isEmpty()) Txt(if (name == "Front") "Question" else "Answer", color = colors.ink3)
                     input()
                 }

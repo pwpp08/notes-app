@@ -117,15 +117,21 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
     val now = maxOf(minutes(), remember(study) { System.currentTimeMillis() })
     var naming by rememberSaveable { mutableStateOf(false) }
     val anki = rememberAnki(store)
+
+    @Composable
+    fun DeckButtons() {
+        Button("Import Anki deck", anki.import, icon = R.drawable.ic_download)
+        Gap(width = 8.dp)
+        Button("New deck", { naming = true }, icon = R.drawable.ic_plus, primary = study.decks.isEmpty())
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 720.dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp)) {
             Row(Modifier.padding(top = 30.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt("Flashcards", Modifier.weight(1f).semantics { heading() }, NotesType.pageTitle)
-                Button(if (wide) "Import Anki deck" else "Import", anki.import, icon = R.drawable.ic_download)
-                Gap(width = 8.dp)
-                Button("New deck", { naming = true }, icon = R.drawable.ic_plus, primary = study.decks.isEmpty())
+                if (wide) DeckButtons()
             }
+            if (!wide) Row(Modifier.padding(bottom = 8.dp)) { DeckButtons() }
             Line()
             Gap(height = 32.dp)
             if (wide) {
@@ -220,7 +226,7 @@ private fun Streak(study: Study, now: Long, modifier: Modifier) = Panel(modifier
             streak > 0 -> "Keep today alive"
             else -> "Review a card to start"
         },
-        style = NotesType.caption, color = colors.ink3,
+        style = NotesType.caption, color = colors.ink3, maxLines = 2,
     )
 }
 
@@ -232,7 +238,7 @@ private fun Today(study: Study, now: Long, modifier: Modifier) = Panel(modifier)
         Txt("Today", color = colors.ink3)
     }
     Txt("${study.reviewsOn(study.today(now))}", style = NotesType.pageTitle)
-    Txt(if (left.total == 0) "Reviews done" else "Reviews done, ${counted(left.total, "card")} left", style = NotesType.caption, color = colors.ink3)
+    Txt(if (left.total == 0) "Reviews done" else "Reviews done, ${counted(left.total, "card")} left", style = NotesType.caption, color = colors.ink3, maxLines = 2)
 }
 
 /** A square for every day, a column for every week, this week on the right. */

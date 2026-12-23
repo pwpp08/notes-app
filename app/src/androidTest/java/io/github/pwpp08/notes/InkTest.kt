@@ -251,6 +251,7 @@ class InkTest : TabletTest() {
         compose.waitUntil("the menu", 30_000) { count(hasContentDescription("Flashcard")) > 0 }
         press("Flashcard")
         await("New deck: Mind map")
+        compose.waitUntil("the picture", 30_000) { count(hasContentDescription("Picture")) == 1 }
         shot("lasso-card-question")
         tap("Circle the answer")
         await("Circle the answer, then tap Flashcard")
@@ -258,6 +259,7 @@ class InkTest : TabletTest() {
         compose.waitUntil("the menu", 30_000) { count(hasContentDescription("Flashcard")) > 0 }
         press("Flashcard")
         await("Add card")
+        compose.waitUntil("both pictures", 30_000) { count(hasContentDescription("Picture")) == 2 }
         shot("lasso-card-both")
         tap("Add card")
         compose.waitUntil("the card to be saved", 30_000) { cards.study.value!!.decks.singleOrNull()?.let { cards.study.value!!.cardsIn(it.id).size } == 1 }

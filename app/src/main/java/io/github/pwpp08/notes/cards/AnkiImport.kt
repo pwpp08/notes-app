@@ -29,7 +29,7 @@ class Imported(val decks: List<String>, val new: Int, val updated: Int, val revi
         ).joinToString(" and ") + if (decks.size == 1) " in \u201C${decks[0]}\u201D." else " in ${decks.size} decks.",
         if (reviews > 0) "Your ${counted(reviews, "earlier review")} came along, so cards keep their place." else null,
         if (missingPictures > 0) "${counted(missingPictures, "picture")} could not be read." else null,
-        if (sounds > 0) "Sounds were left out." else null,
+        if (sounds > 0 && new + updated > 0) "Sounds were left out." else null,
     ).joinToString(" ")
 }
 
