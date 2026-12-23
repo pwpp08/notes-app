@@ -274,12 +274,25 @@ class CardTest : TabletTest() {
         shot("toolbar-narrow")
         val at = tools.toolbarAt
         assertTrue("$at", at.left >= 0 && at.right <= page().width)
-        for (tool in listOf("Paper", "Pen", "Redo")) {
-            val button = compose.onNodeWithContentDescription(tool).performScrollTo()
-            shot("toolbar-narrow-${tool.lowercase()}")
-            val seen = button.fetchSemanticsNode().boundsInRoot
+        fun inReach(tool: String) {
+            val seen = compose.onNodeWithContentDescription(tool).fetchSemanticsNode().boundsInRoot
             assertEquals("$tool lies at $seen, the toolbar at $at", 44f, seen.width / page().resources.displayMetrics.density, 1f)
         }
+        // By finger, from one end to the other and back.
+        fun push(tool: String, by: Float) {
+            compose.onNodeWithContentDescription(tool).performTouchInput {
+                down(center)
+                repeat(20) { moveBy(Offset(by * density / 20, 0f)) }
+                up()
+            }
+            compose.waitForIdle()
+        }
+        compose.onNodeWithContentDescription("Paper").performScrollTo()
+        push("Paper", 500f)
+        inReach("Pen")
+        shot("toolbar-narrow-start")
+        push("Pen", -500f)
+        inReach("Paper")
         assertEquals(1, count(hasText("Add page")))
     }
 }

@@ -152,9 +152,10 @@ internal fun Toolbar(editor: PageEditor, tools: Tools, onPaste: () -> Unit, more
 private fun Modifier.hint(scroll: ScrollState, into: Color) = drawWithContent {
     drawContent()
     val far = 28.dp.toPx()
-    val clear = into.copy(alpha = 0f)
-    fun fade(before: Boolean) {
-        val shades = if (before) listOf(into, clear) else listOf(clear, into)
+    // Stronger the more there is, so that it comes and goes smoothly.
+    fun fade(more: Int, before: Boolean) {
+        val edge = into.copy(alpha = (more / far).coerceIn(0f, 1f))
+        val shades = listOf(edge, into.copy(alpha = 0f)).let { if (before) it else it.reversed() }
         if (size.height > size.width) {
             val from = if (before) 0f else size.height - far
             drawRect(Brush.verticalGradient(shades, from, from + far), Offset(0f, from), Size(size.width, far))
@@ -163,8 +164,8 @@ private fun Modifier.hint(scroll: ScrollState, into: Color) = drawWithContent {
             drawRect(Brush.horizontalGradient(shades, from, from + far), Offset(from, 0f), Size(far, size.height))
         }
     }
-    if (scroll.canScrollBackward) fade(before = true)
-    if (scroll.canScrollForward) fade(before = false)
+    fade(scroll.value, before = true)
+    if (scroll.maxValue != Int.MAX_VALUE) fade(scroll.maxValue - scroll.value, before = false)
 }
 
 /** Where things are, so that a finger on the handle can be followed across the page. */
