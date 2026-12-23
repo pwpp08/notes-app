@@ -1,5 +1,8 @@
 package io.github.pwpp08.notes.cards
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import io.github.pwpp08.notes.data.newId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,13 +32,22 @@ data class NewCard(
 class CardStore(
     private val dao: CardDao,
     val pictures: File,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val state = MutableStateFlow<Study?>(null)
 
     /** Null for the moment it takes to read them. */
     val study: StateFlow<Study?> = state
+
+    /** The card being made from circled ink, if any, and the deck the last one went to. */
+    var lassoCard by mutableStateOf<LassoCard?>(null)
+    var lastDeck: String? = null
+
+    /** For work that must go on when the screen that began it is gone. */
+    internal fun work(block: suspend CardStore.() -> Unit) {
+        scope.launch { block() }
+    }
 
     /** Grades given or taken back that the database has not shown us yet. */
     private val ahead = MutableStateFlow<Map<Review, Boolean>>(emptyMap())
@@ -113,6 +125,8 @@ class CardStore(
         File(pictures, name).writeBytes(bytes)
         name
     }
+
+    internal suspend fun dropPicture(name: String) = deleteUnused(listOf(name))
 
     /** Imported cards can share a picture, so it goes only with the last card that shows it. */
     private suspend fun deleteUnused(names: List<String>) {

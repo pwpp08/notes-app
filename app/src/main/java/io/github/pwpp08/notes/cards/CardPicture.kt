@@ -6,6 +6,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -15,7 +16,14 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +77,27 @@ internal fun read(file: File, most: Int = 1600): android.graphics.Bitmap? {
     return BitmapFactory.decodeFile(file.path, less)
 }
 
-/** One side of a card. The one place to change when equations can be drawn. */
+/** One side of a card: bold, slanted and lists for now. The one place to change when equations can be drawn. */
 @Composable
-fun CardText(text: String, style: TextStyle, modifier: Modifier = Modifier) =
-    BasicText(text, modifier, style.copy(color = colors.ink))
+fun CardText(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    val list = text.lines().any { it.startsWith("- ") }
+    BasicText(remember(text) { styled(text) }, modifier, style.copy(color = colors.ink, textAlign = if (list) TextAlign.Start else style.textAlign))
+}
+
+private val marks = Regex("""\*\*(\S(?:.*?\S)?)\*\*|(?<![*\w])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![*\w])""")
+
+internal fun styled(text: String): AnnotatedString = buildAnnotatedString {
+    var at = 0
+    for (m in marks.findAll(text)) {
+        append(text, at, m.range.first)
+        val bold = m.groups[1]
+        withStyle(if (bold != null) SpanStyle(fontWeight = FontWeight(600)) else SpanStyle(fontStyle = FontStyle.Italic)) {
+            append((bold ?: m.groups[2]!!).value)
+        }
+        at = m.range.last + 1
+    }
+    append(text, at, text.length)
+}
+
+/** A side as one plain line, for lists of cards. */
+internal fun oneLine(text: String) = styled(text).text.replace(Regex("\\s+"), " ").trim()

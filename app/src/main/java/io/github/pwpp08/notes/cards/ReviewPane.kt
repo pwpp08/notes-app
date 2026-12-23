@@ -182,7 +182,7 @@ private fun Face(
                 cameraDistance = 16 * density
             }
             .shadow(8.dp, NotesShapes.panel).background(colors.surface, NotesShapes.panel)
-            .clip(NotesShapes.panel)
+            .clip(NotesShapes.panel).border(1.dp, colors.line, NotesShapes.panel)
             .clickable(onClickLabel = if (flipped) "Show the question" else "Show the answer", onClick = onFlip),
     ) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {

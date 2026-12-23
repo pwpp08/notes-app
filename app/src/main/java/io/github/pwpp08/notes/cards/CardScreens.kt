@@ -131,9 +131,9 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
             if (wide) {
                 Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     DailyReview(study, now, onOpen, Modifier.weight(2f).fillMaxHeight())
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Streak(study, now, Modifier.fillMaxWidth())
-                        Today(study, now, Modifier.fillMaxWidth())
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Streak(study, now, Modifier.fillMaxWidth().weight(1f))
+                        Today(study, now, Modifier.fillMaxWidth().weight(1f))
                     }
                 }
             } else {
@@ -396,7 +396,7 @@ private fun DeckScreen(store: CardStore, study: Study, deck: Deck, onOpen: (Stri
         ) {
             close()
             onOpen(CardPlace.HOME)
-            scope.launch { store.deleteDeck(deck) }
+            store.work { deleteDeck(deck) }
         }
     }
     anki.Messages()
@@ -430,8 +430,6 @@ private fun CardRow(card: Card, schedule: Schedule?, now: Long, onClick: () -> U
 }
 
 private const val DAY = 86_400_000L
-
-private fun oneLine(text: String) = text.replace(Regex("\\s+"), " ").trim()
 
 /** Import and export with the system's own file picker, and what came of it. */
 class Anki internal constructor(val import: () -> Unit, val export: (Deck) -> Unit, val Messages: @Composable () -> Unit)

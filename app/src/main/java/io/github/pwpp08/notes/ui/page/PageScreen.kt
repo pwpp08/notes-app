@@ -52,6 +52,8 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.cards.FlashcardTool
+import io.github.pwpp08.notes.cards.LassoCardMaker
 import io.github.pwpp08.notes.data.Desk
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
@@ -134,6 +136,7 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Des
                 PaperTool(editor, doc.type, desk, onDesk)
             }
             view?.let { SelectionMenu(editor, tools, it) }
+            LassoCardMaker(doc.name)
         }
     }
 }
@@ -307,6 +310,7 @@ private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageV
     ) {
         for (color in penColors) ColorDot(color, false, Modifier.width(40.dp)) { editor.recolor(color) }
         ToolButton("Copy", R.drawable.ic_copy, false) { tools.clipboard = editor.copied() }
+        FlashcardTool(editor)
         ToolButton("Delete", R.drawable.ic_trash_2, false, tint = colors.red) { editor.delete() }
     }
 }
