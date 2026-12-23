@@ -26,6 +26,7 @@ import androidx.input.motionprediction.MotionEventPredictor
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.StrokeKind
+import java.util.concurrent.TimeUnit
 import kotlin.math.atan2
 import kotlin.math.hypot
 
@@ -386,7 +387,14 @@ class PageView(
     private inner class Dry : View(context) {
         private val renderer = ViewStrokeRenderer(CanvasStrokeRenderer.create(), this)
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val matrix = Matrix()
+        // Not "matrix": inside withSave that would mean the canvas's own.
+        private val toScreen = Matrix()
+
+        /** Views leave the screen in order, so this comes just before the wet layer goes. */
+        override fun onDetachedFromWindow() {
+            wet.flush(500, TimeUnit.MILLISECONDS)
+            super.onDetachedFromWindow()
+        }
 
         override fun onDraw(canvas: Canvas) {
             val v = viewport
@@ -408,10 +416,10 @@ class PageView(
                         val moving = busy && m.row.id in selected
                         if (!moving && m.bounds?.touches(seen) != true) continue
                         val at = if (moving) m.row.place.then(live) else m.row.place
-                        matrix.setValues(floatArrayOf(at.a, at.b, at.c, at.d, at.e, at.f, 0f, 0f, 1f))
-                        matrix.postScale(v.scale, v.scale)
-                        matrix.postTranslate(v.x, v.y)
-                        withMatrix(matrix) { scope.drawStroke(m.stroke) }
+                        toScreen.setValues(floatArrayOf(at.a, at.b, at.c, at.d, at.e, at.f, 0f, 0f, 1f))
+                        toScreen.postScale(v.scale, v.scale)
+                        toScreen.postTranslate(v.x, v.y)
+                        withMatrix(toScreen) { scope.drawStroke(m.stroke) }
                     }
                 }
             }
