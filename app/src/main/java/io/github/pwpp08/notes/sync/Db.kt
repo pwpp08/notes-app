@@ -117,7 +117,6 @@ object Synced {
         Link("chat_messages", "chatId", "chats"),
         Link("tutor_blocks", "tutorId", "tutors"),
         Link("cards", "deckId", "decks"),
-        Link("reviews", "cardId", "cards"),
     )
 
     /** Columns that only make sense as a set, so that a move and a turn never mix into neither. */
