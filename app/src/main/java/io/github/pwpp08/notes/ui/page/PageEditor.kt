@@ -162,6 +162,10 @@ class PageEditor(
     var marks = strokes.map { row -> leafOf[row.pageId].let { Mark.of(row, ink, it?.left ?: 0f, it?.top ?: 0f) } }.sortedWith(drawingOrder)
         private set
     val history = History()
+
+    /** What the documents placed here look like, by their id. [refresh] sets it. */
+    var faces by mutableStateOf<Map<String, Face>>(emptyMap())
+        private set
     var selection by mutableStateOf<Selection?>(null)
         private set
 
@@ -189,6 +193,12 @@ class PageEditor(
         val left = (leafOf[item.pageId]?.left ?: 0f) + item.x
         val top = (leafOf[item.pageId]?.top ?: 0f) + item.y
         return Bounds(left, top, left + item.width, top + item.height)
+    }
+
+    fun refresh(faces: Map<String, Face>) {
+        this.faces = faces
+        version++
+        onChange()
     }
 
     fun setInk(color: Int) {
@@ -388,7 +398,7 @@ class PageEditor(
         selectOnly(new.map { it.id }.toSet())
     }
 
-    private companion object {
+    companion object {
         val drawingOrder = compareBy<Mark>({ it.row.kind == StrokeKind.Pen }, { it.row.z })
     }
 }

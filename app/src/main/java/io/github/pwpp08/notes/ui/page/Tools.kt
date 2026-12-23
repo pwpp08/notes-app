@@ -4,11 +4,24 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.IntRect
 import androidx.core.content.edit
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 
 enum class Tool { Pen, Highlighter, Eraser, Lasso }
+
+/** Where the toolbar can be. */
+enum class Edge(val label: String) {
+    Left("To the left"), Right("To the right"), Top("To the top"), Bottom("To the bottom");
+
+    /** True when the buttons stand one above the other. */
+    val upright get() = this == Left || this == Right
+
+    /** What the toolbar covers of a page's height, in dp. */
+    val clearTop get() = if (this == Top) 74f else 0f
+    val clearBottom get() = if (this == Bottom) 74f else 0f
+}
 
 data class Preset(val color: Int, val size: Float)
 
@@ -43,6 +56,32 @@ class Tools(private val settings: SharedPreferences) {
     /** Off by default, so a resting hand never leaves a mark. For tablets without a pen. */
     var fingerWrites by mutableStateOf(settings.getBoolean("fingerWrites", false))
         private set
+
+    /** The same in every document, and remembered. */
+    var edge by mutableStateOf(Edge.entries.find { it.name == settings.getString("toolbar", null) } ?: Edge.Right)
+        private set
+
+    fun dock(to: Edge) {
+        edge = to
+        settings.edit { putString("toolbar", to.name) }
+    }
+
+    /** What the toolbar covers of the open page, in pixels from the page's corner. Empty when there is none. */
+    var toolbarAt by mutableStateOf(IntRect.Zero)
+
+    /** How each document was moved and zoomed when it was left, by its id. Kept while the app is open. */
+    val places = mutableMapOf<String, Viewport>()
+
+    /** The page a document was left at, to show it there on its card. Null for its first page. */
+    fun lastPage(doc: String): String? = settings.getString("page:$doc", null)
+
+    fun leave(doc: String, at: Viewport, page: String?) {
+        places[doc] = at
+        if (page != lastPage(doc)) settings.edit { putString("page:$doc", page) }
+    }
+
+    /** The card that has just grown into the document being opened. */
+    var arriving: Growing? = null
 
     /** Copied strokes, kept while the app is open so they can go to another page. */
     var clipboard by mutableStateOf<List<StrokeRow>>(emptyList())

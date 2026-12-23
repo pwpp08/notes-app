@@ -146,6 +146,12 @@ interface InkDao {
     @Query("SELECT * FROM items WHERE pageId IN (SELECT id FROM pages WHERE docId = :docId) ORDER BY z, id")
     suspend fun items(docId: String): List<PlacedItem>
 
+    @Query("SELECT * FROM strokes WHERE pageId = :pageId ORDER BY z, id")
+    suspend fun strokesOn(pageId: String): List<StrokeRow>
+
+    @Query("SELECT * FROM items WHERE pageId = :pageId ORDER BY z, id")
+    suspend fun itemsOn(pageId: String): List<PlacedItem>
+
     @Upsert suspend fun putItems(items: List<PlacedItem>)
 
     @Query("DELETE FROM items WHERE id IN (:ids)")

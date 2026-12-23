@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -50,17 +51,19 @@ import io.github.pwpp08.notes.data.Folder
 import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.Space
+import io.github.pwpp08.notes.ui.theme.NotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import java.time.LocalTime
 
+/** [from] is the document this one was opened from, if it was. */
 @Composable
-fun Screen(library: Library, place: String, actions: Actions, page: @Composable (Doc) -> Unit) {
+fun Screen(library: Library, place: String, from: Doc?, actions: Actions, page: @Composable (Doc) -> Unit) {
     val folder = library.folder(place.removePrefix("folder:"))
     val space = library.space(folder?.spaceId ?: place.removePrefix("space:"))
     val doc = library.doc(place.removePrefix("doc:"))
     Column(Modifier.fillMaxSize()) {
-        TopBar(library, place, space, folder, doc, actions)
+        TopBar(library, place, space, folder, doc, from, actions)
         when {
             place == Place.HOME -> Home(library, actions)
             place == Place.RECENTS -> Recents(library, actions)
@@ -85,6 +88,7 @@ private fun TopBar(
     space: Space?,
     folder: Folder?,
     doc: Doc?,
+    from: Doc?,
     actions: Actions,
 ) = Row(
     Modifier.fillMaxWidth().padding(start = 32.dp, end = 26.dp, top = 12.dp),
@@ -107,6 +111,10 @@ private fun TopBar(
             }
         }
         if (doc != null) add(Crumb(doc.name, place) { Icon(doc.type.icon(), tint = doc.type.tint()) })
+    }
+    if (doc != null && from != null) {
+        Button("Back to ${from.name}", { actions.open(Place.doc(from.id)) }, Modifier.widthIn(max = 280.dp), R.drawable.ic_arrow_left)
+        Gap(width = 8.dp)
     }
     // Deep folders scroll sideways, starting at the end so the current place is always in view.
     Row(
@@ -298,7 +306,9 @@ internal fun DocType.icon() = when (this) {
 }
 
 @Composable
-internal fun DocType.tint() = when (this) {
+internal fun DocType.tint() = tint(colors)
+
+internal fun DocType.tint(colors: NotesColors) = when (this) {
     DocType.Canvas -> colors.blue
     DocType.Notebook -> colors.green
 }

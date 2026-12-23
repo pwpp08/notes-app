@@ -8,7 +8,9 @@ import androidx.core.graphics.withMatrix
 import androidx.core.graphics.withSave
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import io.github.pwpp08.notes.data.Affine
+import io.github.pwpp08.notes.data.ItemKind
 import io.github.pwpp08.notes.data.Paper
+import io.github.pwpp08.notes.data.PlacedItem
 
 class PaperColors(
     val desk: Int, val paper: Int, val line: Int, val dot: Int, val accent: Int, val handle: Int,
@@ -24,19 +26,36 @@ class Painter(private val dp: Float, private val font: Typeface? = null) {
         typeface = font
     }
 
+    val cards by lazy { CardPainter(this, font) }
+
     // Not "matrix": inside withSave that would mean the canvas's own.
     private val toScreen = Matrix()
 
     /** One page of a notebook with its ink, cut off at the paper's edge. */
-    fun page(canvas: Canvas, leaf: Leaf, marks: List<Mark>, v: Viewport, colors: PaperColors, skip: Set<String> = emptySet()) {
+    fun page(
+        canvas: Canvas, leaf: Leaf, marks: List<Mark>, v: Viewport, colors: PaperColors, skip: Set<String> = emptySet(),
+        items: List<PlacedItem> = emptyList(), faces: Map<String, Face> = emptyMap(),
+    ) {
         val s = v.toScreen(leaf.bounds)
         canvas.withSave {
             clipRect(s.left, s.top, s.right, s.bottom)
             drawColor(colors.paper)
             pattern(this, leaf.page.paper ?: Paper.Grid, v, s, colors)
+            placed(this, leaf, items, v, colors, faces, skip)
             for (m in marks) {
                 if (m.row.pageId == leaf.page.id && m.row.id !in skip) stroke(this, m, m.at, v)
             }
+        }
+    }
+
+    /** What is placed on a page, lowest first. [faces] says what documents look like. */
+    fun placed(
+        canvas: Canvas, leaf: Leaf, items: List<PlacedItem>, v: Viewport, colors: PaperColors,
+        faces: Map<String, Face>, skip: Set<String> = emptySet(),
+    ) {
+        for (item in items) if (item.pageId == leaf.page.id && item.id !in skip) when (item.kind) {
+            ItemKind.Document -> cards.draw(canvas, item.boundsOn(leaf), item.turn, v, colors, faces[item.shownDoc])
+            ItemKind.Image -> Unit
         }
     }
 
@@ -67,15 +86,16 @@ class Painter(private val dp: Float, private val font: Typeface? = null) {
         return step * v.scale
     }
 
-    private fun first(start: Float, step: Float) = start + step * maxOf(1f, kotlin.math.ceil(-start / step))
+    private fun first(start: Float, step: Float, seen: Int) = start + step * maxOf(1f, kotlin.math.ceil((seen - start) / step))
 
     private fun rows(canvas: Canvas, v: Viewport, s: Bounds, apart: Float, color: Int) {
         paint.color = color
         paint.strokeWidth = dp.coerceAtMost(v.scale)
         val step = step(v, apart)
-        var y = first(s.top, step)
-        while (y < minOf(s.bottom, canvas.height.toFloat())) {
-            canvas.drawLine(maxOf(s.left, 0f), y, minOf(s.right, canvas.width.toFloat()), y, paint)
+        val seen = canvas.clipBounds // Not the screen: on a turned card that lies askew.
+        var y = first(s.top, step, seen.top)
+        while (y < minOf(s.bottom, seen.bottom.toFloat())) {
+            canvas.drawLine(maxOf(s.left, seen.left.toFloat()), y, minOf(s.right, seen.right.toFloat()), y, paint)
             y += step
         }
     }
@@ -84,20 +104,22 @@ class Painter(private val dp: Float, private val font: Typeface? = null) {
         paint.color = color
         paint.strokeWidth = dp.coerceAtMost(v.scale)
         val step = step(v, apart)
-        var x = first(s.left, step)
-        while (x < minOf(s.right, canvas.width.toFloat())) {
-            canvas.drawLine(x, maxOf(s.top, 0f), x, minOf(s.bottom, canvas.height.toFloat()), paint)
+        val seen = canvas.clipBounds
+        var x = first(s.left, step, seen.left)
+        while (x < minOf(s.right, seen.right.toFloat())) {
+            canvas.drawLine(x, maxOf(s.top, seen.top.toFloat()), x, minOf(s.bottom, seen.bottom.toFloat()), paint)
             x += step
         }
     }
 
     private fun dots(canvas: Canvas, v: Viewport, s: Bounds, color: Int) {
         val step = step(v, 24f)
+        val seen = canvas.clipBounds
         val points = ArrayList<Float>()
-        var y = first(s.top, step)
-        while (y < minOf(s.bottom, canvas.height.toFloat())) {
-            var x = first(s.left, step)
-            while (x < minOf(s.right, canvas.width.toFloat())) {
+        var y = first(s.top, step, seen.top)
+        while (y < minOf(s.bottom, seen.bottom.toFloat())) {
+            var x = first(s.left, step, seen.left)
+            while (x < minOf(s.right, seen.right.toFloat())) {
                 points += x
                 points += y
                 x += step

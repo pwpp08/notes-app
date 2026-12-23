@@ -35,6 +35,18 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 
 /**
+ * How a document looks when it opens: as it was [left], or else with the whole width of the sheet
+ * but no larger than life, at [leaf]. [top] is what a toolbar covers there.
+ */
+fun opening(type: DocType, left: Viewport?, leaf: Leaf?, width: Float, dp: Float, top: Float): Viewport {
+    if (left != null) return left
+    if (type == DocType.Canvas) return Viewport(dp, 0f, 0f)
+    val scale = minOf(1.25f * dp, (width - 160 * dp) / SHEET_WIDTH)
+    val down = if (leaf == null || leaf.index == 0) 0f else 24 * dp - leaf.top * scale
+    return Viewport(scale, (width - SHEET_WIDTH * scale) / 2, top + down)
+}
+
+/**
  * Shows a document and turns pen and finger into ink, erasing, selecting and moving about.
  * A plain view rather than Compose, because the pen must reach the screen in the same frame.
  */
@@ -60,6 +72,25 @@ class PageView(
     var viewport by mutableStateOf(Viewport(dp, 0f, 0f))
         private set
 
+    /** Where to open: as it was left, or else at this page. Set before the view is laid out. */
+    var start: Viewport? = null
+    var startPage: String? = null
+
+    /** A quick tap with one finger, in the measure of the document, when nothing is selected. */
+    var onTap: (Float, Float) -> Unit = { _, _ -> }
+
+    private var clearTop = 0f
+    private var clearBottom = 0f
+
+    /** Lets a notebook be scrolled this much further, past a toolbar that lies above or below it. */
+    fun keepClear(top: Float, bottom: Float) {
+        if (top == clearTop && bottom == clearBottom) return
+        val by = if (type == DocType.Notebook) top - clearTop else 0f
+        clearTop = top
+        clearBottom = bottom
+        if (width > 0) look(viewport.copy(y = viewport.y + by))
+    }
+
     /** True while a selection is being dragged, when its menu would be in the way. */
     var busy by mutableStateOf(false)
         private set
@@ -69,7 +100,8 @@ class PageView(
         private set
 
     /** All pages together, or null for a canvas, which has no edges. */
-    private val stack get() = if (type == DocType.Notebook) editor.leaves.map { it.bounds }.reduce(Bounds::plus) else null
+    private val stack get() = if (type == DocType.Notebook) editor.leaves.map { it.bounds }.reduce(Bounds::plus)
+        .let { it.copy(top = it.top - clearTop / viewport.scale, bottom = it.bottom + clearBottom / viewport.scale) } else null
 
     /** The page in the middle of the screen. */
     val current get() = editor.leafNear(viewport.toPageY(height / 2f)).index
@@ -95,10 +127,7 @@ class PageView(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (type == DocType.Notebook && oldw == 0) {
-            // Start with the whole width of the sheet, but no larger than life.
-            viewport = Viewport(minOf(1.25f * dp, (w - 160 * dp) / SHEET_WIDTH), 0f, 0f)
-        }
+        if (oldw == 0) viewport = opening(type, start, editor.leaves.find { it.page.id == startPage }, w.toFloat(), dp, clearTop)
         look(viewport)
     }
 
@@ -143,7 +172,7 @@ class PageView(
     fun goTo(index: Int) {
         val leaf = editor.leaves.getOrNull(index) ?: return
         val from = viewport
-        val to = from.copy(y = 24 * dp - leaf.top * from.scale)
+        val to = from.copy(y = clearTop + 24 * dp - leaf.top * from.scale)
             .keeping(stack ?: return, width.toFloat(), height.toFloat(), 24 * dp)
         scroller.forceFinished(true)
         scroller.startScroll(from.x.toInt(), from.y.toInt(), (to.x - from.x).toInt(), (to.y - from.y).toInt(), 350)
@@ -445,7 +474,7 @@ class PageView(
             if (moved && most == 1 && hypot(vx, vy) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) fling(vx, vy)
             if (moved || event.eventTime - since > 350) return
             when (most) {
-                1 -> editor.deselect()
+                1 -> if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
                 2 -> editor.undo()
                 3 -> editor.redo()
             }
@@ -474,12 +503,13 @@ class PageView(
             if (type == DocType.Canvas) {
                 canvas.drawColor(colors.paper)
                 painter.pattern(canvas, editor.leaves[0].page.paper ?: Paper.Dots, v, endless(v), colors)
+                painter.placed(canvas, editor.leaves[0], editor.items, v, colors, editor.faces, selected)
                 for (m in marks) if (m.row.id !in selected) painter.stroke(canvas, m, m.at, v)
             } else {
                 canvas.drawColor(colors.desk)
                 for (leaf in editor.leaves) {
                     if (!leaf.bounds.grown(SHEET_GAP).touches(seen)) continue
-                    painter.page(canvas, leaf, marks, v, colors, selected)
+                    painter.page(canvas, leaf, marks, v, colors, selected, editor.items, editor.faces)
                     painter.number(canvas, leaf, v, colors)
                 }
             }

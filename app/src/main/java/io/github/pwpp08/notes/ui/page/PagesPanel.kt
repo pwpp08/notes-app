@@ -103,7 +103,12 @@ private fun Thumbnail(editor: PageEditor, leaf: Leaf, on: Boolean, paper: PaperC
     ) {
         editor.version // Drawn again after every change.
         val scale = size.width / leaf.bounds.run { right - left }
-        drawIntoCanvas { painter.page(it.nativeCanvas, leaf, editor.marks, Viewport(scale, -leaf.bounds.left * scale, -leaf.top * scale), paper) }
+        drawIntoCanvas {
+            painter.page(
+                it.nativeCanvas, leaf, editor.marks, Viewport(scale, -leaf.bounds.left * scale, -leaf.top * scale), paper,
+                items = editor.items, faces = editor.faces,
+            )
+        }
     }
     Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).padding(start = 48.dp), contentAlignment = Alignment.Center) {
@@ -122,7 +127,7 @@ private fun Thumbnail(editor: PageEditor, leaf: Leaf, on: Boolean, paper: PaperC
 fun PaperTool(editor: PageEditor, type: DocType, desk: Desk, onDesk: (Desk) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
     ToolButton("Paper", R.drawable.ic_sliders_horizontal, open) { open = true }
-    if (open) Popup(LeftOf, onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
+    if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
         Column(
             Modifier.padding(8.dp).tray().width(292.dp).clip(NotesShapes.control).background(colors.surface).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
