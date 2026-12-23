@@ -3,6 +3,7 @@ package io.github.pwpp08.notes.ai
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import io.github.pwpp08.notes.data.newId
 import org.w3c.dom.Element
 import org.xml.sax.SAXException
@@ -23,9 +24,11 @@ val contextTypes = arrayOf("application/pdf", "image/png", "image/jpeg", "image/
 
 /** Copies a chosen file into [folder]. Word and PowerPoint become plain text, which is all Gemini can read of them. */
 fun copyIn(context: Context, from: Uri, folder: File, ownerId: String, now: Long): ContextFile {
-    val given = context.contentResolver.getType(from).orEmpty()
     val name = context.contentResolver.query(from, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-        ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "File"
+        ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: from.lastPathSegment?.substringAfterLast('/') ?: "File"
+    // Some apps hand over a file without saying what it is.
+    val given = context.contentResolver.getType(from)?.takeIf { it != "application/octet-stream" }
+        ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()).orEmpty()
     val id = newId()
     val file = File(folder, id)
     folder.mkdirs()

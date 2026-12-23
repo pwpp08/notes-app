@@ -12,6 +12,8 @@ export interface Server {
   /** How many questions this person has asked this month, and how many they may. */
   usage(userId: string): Promise<{ used: number; limit: number }>;
   fetch: typeof fetch;
+  /** How long a model may stay silent before the next one is asked, in milliseconds. */
+  patience?: number;
 }
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -45,13 +47,30 @@ async function answer(request: Request, server: Server, key: string, user: strin
   if (typeof ask === "string") return fail(400, ask);
   if (!(await server.takeOne(user))) return fail(429, "You have used all your questions for this month.");
 
-  for (const { model, search } of attemptsFor(ask.action)) {
-    const reply = await server.fetch(`${API}/${model}:streamGenerateContent?alt=sse`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify(buildRequest(ask, search)),
-      signal: request.signal,
-    });
+  const attempts = attemptsFor(ask.action);
+  // Google's busy spells often pass in a second, so the list is gone through once more.
+  attempts.push(...attempts.filter((a) => !a.search));
+  for (const [i, { model, search }] of attempts.entries()) {
+    if (request.signal.aborted) break;
+    // A busy model can also keep a question waiting without a word. Then the next one is
+    // quicker. Checking takes the most thought, so it gets longer.
+    const patience = new AbortController();
+    const timer = setTimeout(() => patience.abort(), i === attempts.length - 1 ? 60_000 : server.patience ?? (ask.action === "check" ? 12_000 : 7_000));
+    let reply: Response;
+    try {
+      reply = await server.fetch(`${API}/${model}:streamGenerateContent?alt=sse`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify(buildRequest(ask, search)),
+        signal: AbortSignal.any([request.signal, patience.signal]),
+      });
+    } catch (e) {
+      console.error(model, patience.signal.aborted ? "kept us waiting" : String(e));
+      continue;
+    } finally {
+      // Only the wait for the first words is limited, not the answer.
+      clearTimeout(timer);
+    }
     if (reply.ok) {
       return new Response(reply.body, {
         headers: { "content-type": "text/event-stream", "cache-control": "no-store", "x-model": model },

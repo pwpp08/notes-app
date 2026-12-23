@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -129,9 +130,10 @@ class TutorTest : TabletTest() {
         awaitPart("What it says")
         shot("tutor-arriving")
         tutorServer.held.value = false
-        press("Try again")
-        compose.waitUntil("the second answer", 30_000) { tutorServer.asked.size == 2 && count(hasContentDescription("Try again")) > 0 }
+        compose.waitUntil("the first answer", 30_000) { count(hasContentDescription("Try again")) > 0 }
         shot("tutor-explain")
+        compose.onNodeWithContentDescription("Try again").performScrollTo().performClick()
+        compose.waitUntil("the second answer", 30_000) { tutorServer.asked.size == 2 && count(hasContentDescription("Try again")) > 0 }
         val (first, again) = tutorServer.asked
         assertEquals("explain", first.getString("action"))
         assertTrue(first.getJSONObject("image").getString("data").length > 1000)
@@ -146,9 +148,7 @@ class TutorTest : TabletTest() {
         assertEquals("the question and its answer", 2, typed.getJSONArray("history").length())
         assertTrue("sees the open page", typed.getJSONObject("image").getString("data").length > 1000)
 
-        press("Pen")
-        compose.waitForIdle()
-        assertEquals("the ring goes with the tool", null, find(compose.activity.window.decorView)!!.circled)
+        assertEquals("the ring goes once it is sent", null, find(compose.activity.window.decorView)!!.circled)
     }
 
     @Test fun theDarkChatFindsVideos() {
@@ -175,7 +175,7 @@ class TutorTest : TabletTest() {
     @Test fun theAccountShowsWhatIsLeft() {
         signIn()
         show(sample())
-        press("Name and theme")
+        tap("Jo Smith")
         tap("Account")
         await("12 of 200 questions used this month")
         shot("tutor-account")

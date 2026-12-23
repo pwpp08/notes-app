@@ -153,6 +153,8 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Des
                 AskTray(it, onSend = { action, picture ->
                     talk.ask(action, picture)
                     side.show("tutor")
+                    // Back to writing, and the page is free of the menu while the answer comes.
+                    tools.tool = Tool.Pen
                 }, Modifier.align(Alignment.CenterEnd).padding(end = 84.dp))
             }
             view?.let { SelectionMenu(editor, tools, it) }

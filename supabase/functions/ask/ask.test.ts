@@ -58,10 +58,25 @@ test("answers stream through, and the key goes in a header, not the address", as
 test("Flash-Lite steps in when Flash is over its limit", async () => {
   const { s } = server([429, 200]);
   assert.equal((await handle(post({ action: "check", image }), s)).headers.get("x-model"), LITE);
-  assert.equal((await handle(post({ action: "check", image }), server([429, 503]).s)).status, 503);
+  assert.equal((await handle(post({ action: "check", image }), server([429, 503, 503, 503]).s)).status, 503);
   const refused = server([400, 200]);
   assert.equal((await handle(post({ action: "check", image }), refused.s)).status, 502);
   assert.equal(refused.calls.length, 1);
+});
+
+test("a model that says nothing is left for the next", async () => {
+  const asked: string[] = [];
+  const { s, count } = server([], {
+    patience: 20,
+    fetch: ((url: string, init: RequestInit) => {
+      asked.push(url);
+      if (asked.length > 1) return Promise.resolve(new Response("data: {}\n\n"));
+      return new Promise((_, no) => init.signal!.addEventListener("abort", () => no(init.signal!.reason)));
+    }) as typeof fetch,
+  });
+  const reply = await handle(post({ action: "check", image }), s);
+  assert.equal(reply.headers.get("x-model"), LITE);
+  assert.equal(count.givenBack, 0);
 });
 
 test("no sign-in, no questions left and no key each stop the call", async () => {
@@ -74,7 +89,7 @@ test("no sign-in, no questions left and no key each stop the call", async () => 
 });
 
 test("a question without an answer is given back, an answered one is not", async () => {
-  for (const [statuses, back] of [[[200], 0], [[429, 200], 0], [[429, 503], 1], [[400], 1]] as const) {
+  for (const [statuses, back] of [[[200], 0], [[429, 200], 0], [[429, 503, 503, 503], 1], [[503, 503, 200], 0], [[400], 1]] as const) {
     const { s, count } = server([...statuses]);
     await handle(post({ action: "next", image }), s);
     assert.equal(count.givenBack, back);
