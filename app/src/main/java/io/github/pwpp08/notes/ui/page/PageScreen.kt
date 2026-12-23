@@ -27,7 +27,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +61,9 @@ import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
+import io.github.pwpp08.notes.ui.panel.PanelTab
+import io.github.pwpp08.notes.ui.panel.SidePanel
+import io.github.pwpp08.notes.ui.panel.rememberSidePanel
 import io.github.pwpp08.notes.ui.theme.LocalNotesColors
 import io.github.pwpp08.notes.ui.theme.NotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
@@ -93,13 +95,18 @@ private fun NotesColors.on(desk: Desk) = when (desk) {
 @Composable
 private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Desk, onDesk: (Desk) -> Unit) {
     var view by remember(editor) { mutableStateOf<PageView?>(null) }
-    var panel by rememberSaveable { mutableStateOf(false) }
     val paper = PaperColors(
         desk = colors.desk.toArgb(),
         paper = (if (doc.type == DocType.Canvas) colors.page else colors.paper).toArgb(),
         line = colors.grid.toArgb(), dot = colors.dot.toArgb(), accent = colors.blue.toArgb(), handle = colors.surface.toArgb(),
         label = colors.surface.toArgb(), onLabel = colors.ink3.toArgb(),
     )
+    val side = rememberSidePanel()
+    val tabs = buildList {
+        if (doc.type == DocType.Notebook) view?.let {
+            add(PanelTab("pages", "Pages", R.drawable.ic_gallery_vertical_end, width = 232.dp) { PagesPanel(editor, it, paper) })
+        }
+    }
     LaunchedEffect(editor, ink) { editor.setInk(ink) }
     DisposableEffect(view) {
         val finish = view?.let { it::finishWriting }
@@ -108,7 +115,7 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Des
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { tools.finishWriting() }
     Row(Modifier.fillMaxSize().padding(top = 12.dp).background(if (doc.type == DocType.Canvas) colors.page else colors.desk)) {
-        if (panel && doc.type == DocType.Notebook) view?.let { PagesPanel(editor, it, paper) }
+        SidePanel(side, tabs)
         Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
             key(editor) {
                 AndroidView(
@@ -121,8 +128,8 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Des
                 )
             }
             Toolbar(editor, tools, Modifier.align(Alignment.CenterEnd).padding(16.dp), onPaste = { view?.paste() }) {
-                if (doc.type == DocType.Notebook) {
-                    ToolButton("Pages", R.drawable.ic_panel_left, panel) { panel = !panel }
+                if (tabs.isNotEmpty()) {
+                    ToolButton("Side panel", R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
                 }
                 PaperTool(editor, doc.type, desk, onDesk)
             }
