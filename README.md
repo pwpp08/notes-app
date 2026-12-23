@@ -15,6 +15,12 @@ The library is a Room database. `data/Library.kt` holds the rules for what is wh
 
 `ui/page/PageView.kt` turns pen and finger into ink with Android's Ink library. A line being written lives in a separate fast layer and moves to the page a moment later, so everything that leaves a page calls `Tools.finishWriting()` first. Strokes are saved as what the pen did, plus where they were moved to. Ink is a preview version (1.1.0-alpha14) because 1.0.0 crashes when a page closes right after writing; move to 1.1.0 once it is final.
 
+Step 5, in `pdf/`: PDFs are documents of type `Pdf` whose pages point at the pages of one file (`Page.pdfPage`). The file is kept as it came; ink, margins and page order live in the database.
+
+- `PdfPages` draws with Android's own `PdfRenderer`, in the background: a rough picture of each page, then sharp tiles for the zoom in use.
+- `PdfText` reads the words with PdfBox and keeps them in the cache folder. Android's own text search needs a newer system than some tablets have, and so does Jetpack PDF, which passes on to it.
+- `PdfExport` adds ink to the original pages as shapes, so text and links stay. `toPdf` holds the arithmetic for turned and cropped pages.
+
 ## Build
 
 `./gradlew assembleDebug` needs JDK 17 or newer and the Android SDK. Every push to `main` runs the tests and publishes an install file under Releases, along with screenshots of the main screens.

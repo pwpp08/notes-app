@@ -23,7 +23,9 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 `PlacedItem` in `data/Ink.kt` is one row for anything placed on a page: a picture or another document (`shownDoc`, any type). `addItem`, `changeItem` and `removeItem` on the editor can be undone.
 
 - A snapshot is an `Image` with `sourceDoc`, `sourcePage` and `sourceArea`, or `sourceUrl`.
-- Drawn things (paper, PDF pages, pictures, ink) belong in `Painter.page`, which draws the open page and its thumbnail. Order: paper, PDF page, items, highlighter, pen.
+- Drawn things (paper, PDF pages, pictures, ink) belong in `Painter.page`, which draws the open page and its thumbnail. Order: paper, PDF page, items, highlighter, pen. `Painter.pdf` draws the PDF.
+- `Tools.copy` takes strokes or a `Snapshot`; the last one copied is what Paste puts down. For a snapshot of something else, such as a web page, make a `Snapshot` with a PNG and a `sourceUrl`.
+- `LocalGoToSource.current(item)` opens the document a snapshot came from at the very place, by way of `Tools.goal`.
 - Widgets float over the screen and are not part of the document. They are composables in the `Box` of `Page` in `ui/page/PageScreen.kt`, between `PageView` and `Toolbar`. Pen input outside them must still reach `PageView`.
 
 ## The rest

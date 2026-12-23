@@ -149,7 +149,7 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
         }
     }
 
-    // Making the pieces: the newest wish first, rough before sharp, and forgotten once out of sight
+    // Making the pieces: rough before sharp, and sharp ones are forgotten once out of sight
 
     private val wishes = LinkedHashMap<Piece, Long>()
     private var worker: Job? = null

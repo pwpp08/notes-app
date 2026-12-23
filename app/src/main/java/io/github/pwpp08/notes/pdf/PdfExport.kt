@@ -54,7 +54,10 @@ fun toPdf(crop: Bounds, turn: Int, width: Float, height: Float): Affine {
  * links; ink is added as shapes, so it is sharp at any size. Always dark ink on white paper.
  */
 class PdfExport(private val context: Context, private val images: File) {
-    /** [source] is the PDF the document was made from, if any. */
+    /** How see-through ink is, written once for all strokes that share it. */
+    private val looks = mutableMapOf<Pair<Int, Boolean>, PDExtendedGraphicsState>()
+
+    /** Once for each export. [source] is the PDF the document was made from, if any. */
     fun write(contents: InkStore.Contents, source: File?, margins: Boolean, plain: Paper, to: OutputStream) {
         PDFBoxResourceLoader.init(context)
         val memory = MemoryUsageSetting.setupTempFileOnly().setTempDir(context.cacheDir)
@@ -176,10 +179,15 @@ class PdfExport(private val context: Context, private val images: File) {
         val color = mark.stroke.brush.colorIntArgb
         out.saveGraphicsState()
         out.setNonStrokingColor(AWTColor(Color.red(color), Color.green(color), Color.blue(color)))
-        val state = PDExtendedGraphicsState()
-        state.nonStrokingAlphaConstant = Color.alpha(color) / 255f
-        if (mark.row.kind == StrokeKind.Highlighter) state.blendMode = BlendMode.MULTIPLY
-        out.setGraphicsStateParameters(state)
+        val under = mark.row.kind == StrokeKind.Highlighter
+        out.setGraphicsStateParameters(
+            looks.getOrPut(Color.alpha(color) to under) {
+                PDExtendedGraphicsState().apply {
+                    nonStrokingAlphaConstant = Color.alpha(color) / 255f
+                    if (under) blendMode = BlendMode.MULTIPLY
+                }
+            },
+        )
         val shape = mark.stroke.shape
         val at = MutableVec()
         for (group in 0 until shape.getRenderGroupCount()) {
