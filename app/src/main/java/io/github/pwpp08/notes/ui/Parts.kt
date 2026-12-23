@@ -1,0 +1,228 @@
+package io.github.pwpp08.notes.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.data.FolderColor
+import io.github.pwpp08.notes.ui.theme.LocalNotesColors
+import io.github.pwpp08.notes.ui.theme.NotesShapes
+import io.github.pwpp08.notes.ui.theme.NotesType
+
+val colors @Composable get() = LocalNotesColors.current
+
+@Composable
+fun Txt(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = NotesType.body,
+    color: Color = colors.ink,
+    maxLines: Int = 1,
+) = BasicText(text, modifier, style.copy(color = color), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+
+/** [label] is read aloud by TalkBack. Leave it null when text beside the icon says the same. */
+@Composable
+fun Icon(
+    @DrawableRes id: Int,
+    label: String? = null,
+    tint: Color = colors.ink,
+    size: Dp = 20.dp,
+    modifier: Modifier = Modifier,
+) = Image(painterResource(id), label, modifier.size(size), colorFilter = ColorFilter.tint(tint))
+
+/** The icon is small but the touch area is always 48dp. */
+@Composable
+fun IconButton(
+    @DrawableRes id: Int,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = colors.ink,
+    iconSize: Dp = 20.dp,
+) = Box(
+    modifier.size(48.dp).clip(NotesShapes.control).clickable(role = Role.Button, onClick = onClick),
+    contentAlignment = Alignment.Center,
+) { Icon(id, label, tint, iconSize) }
+
+/** Drawn 32dp high inside a 48dp touch area. Use one primary button per screen. */
+@Composable
+fun Button(
+    text: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = null,
+    primary: Boolean = false,
+    label: String? = null,
+) {
+    val content = if (primary) colors.onAction else colors.ink
+    Box(
+        modifier.height(48.dp).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.height(32.dp)
+                .background(if (primary) colors.action else colors.surface, NotesShapes.button)
+                .border(1.dp, if (primary) colors.action else colors.line, NotesShapes.button)
+                .padding(horizontal = if (text == null) 8.dp else 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) Icon(icon, label, content, 16.dp)
+            if (text != null) Txt(text, color = content)
+        }
+    }
+}
+
+@Composable
+fun WideButton(text: String, onClick: () -> Unit, enabled: Boolean = true) = Box(
+    Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button)
+        .background(if (enabled) colors.action else colors.disabled)
+        .clickable(enabled, role = Role.Button, onClick = onClick),
+    contentAlignment = Alignment.Center,
+) { Txt(text, color = if (enabled) colors.onAction else colors.onDisabled) }
+
+@Composable
+fun FolderColor.color() = when (this) {
+    FolderColor.Blue -> colors.folderBlue
+    FolderColor.Green -> colors.folderGreen
+    FolderColor.Orange -> colors.folderOrange
+}
+
+private val folderBack = PathParser()
+    .parsePathString("M1 18Q1 1 18 1H54C70 1 78 17 94 17H144Q169 17 169 44V80H1Z").toPath()
+
+/** The large folder, 170 by 124dp, in two flat tones. */
+@Composable
+fun FolderPicture(color: Color, modifier: Modifier = Modifier) {
+    val shade = colors.ink.copy(alpha = .07f)
+    Canvas(modifier.size(170.dp, 124.dp)) {
+        scale(size.width / 170f, size.height / 124f, Offset.Zero) {
+            drawPath(folderBack, color)
+            for (tone in listOf(color, shade)) {
+                drawRoundRect(tone, Offset(0f, 35f), Size(170f, 89f), CornerRadius(16f))
+            }
+        }
+    }
+}
+
+private val hills = listOf("M0 14 7 5l5 6 3-3 5 6v6H0z", "M0 9l7-3 5 2 8-4v16H0z")
+    .map { PathParser().parsePathString(it).toPath() }
+private val shore = PathParser().parsePathString("M0 15c6-2 12 2 20-1v6H0z").toPath()
+
+/** Stands in for a space's own picture until pictures can be chosen in step 2. */
+@Composable
+fun SpacePicture(spaceId: String, modifier: Modifier = Modifier, size: Dp = 20.dp) {
+    val kind = spaceId.hashCode().mod(2)
+    val sky = colors.skyPanel
+    val hill = if (kind == 0) colors.violet else colors.blue
+    val sand = colors.amberDesk
+    Canvas(modifier.size(size).clip(RoundedCornerShape(4.dp)).background(sky)) {
+        scale(this.size.width / 20f, Offset.Zero) {
+            drawPath(hills[kind], hill)
+            drawPath(shore, sand)
+        }
+    }
+}
+
+@Composable
+fun NotesDialog(title: String, onClose: () -> Unit, content: @Composable () -> Unit) =
+    Dialog(onDismissRequest = onClose) {
+        Column(
+            Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                .background(colors.surface, NotesShapes.panel)
+                .border(1.dp, colors.line, NotesShapes.panel)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(title, Modifier.weight(1f), NotesType.cardTitle)
+                IconButton(R.drawable.ic_x, "Close", onClose)
+            }
+            content()
+        }
+    }
+
+@Composable
+fun Field(label: String, value: String, placeholder: String, onChange: (String) -> Unit) {
+    Txt(label, style = NotesType.caption, color = colors.ink3)
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+        singleLine = true,
+        textStyle = NotesType.body.copy(color = colors.ink),
+        cursorBrush = SolidColor(colors.blue),
+        decorationBox = { input ->
+            Box(
+                Modifier.height(48.dp).border(1.dp, colors.line, NotesShapes.button).padding(horizontal = 12.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (value.isEmpty()) Txt(placeholder, color = colors.ink3)
+                input()
+            }
+        },
+    )
+}
+
+/** A row of equal choices, for example Light and Dark. */
+@Composable
+fun <T> Choices(options: List<T>, chosen: T, onChoose: (T) -> Unit, content: @Composable RowScope.(T) -> Unit) =
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (option in options) Row(
+            Modifier.weight(1f).height(48.dp).clip(NotesShapes.button)
+                .background(if (option == chosen) colors.panel else colors.surface)
+                .border(
+                    if (option == chosen) 1.5.dp else 1.dp,
+                    if (option == chosen) colors.ink2 else colors.line,
+                    NotesShapes.button,
+                )
+                .clickable(role = Role.RadioButton) { onChoose(option) },
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) { content(option) }
+    }
+
+@Composable
+fun Gap(width: Dp = 0.dp, height: Dp = 0.dp) = Spacer(Modifier.width(width).height(height))
