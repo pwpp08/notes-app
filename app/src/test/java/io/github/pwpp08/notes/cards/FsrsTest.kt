@@ -58,15 +58,14 @@ class FsrsTest {
                 val dues = Grade.entries.map { g -> fsrs.after("card$c", s, g, at).due }
                 assertEquals(dues.sorted(), dues)
                 s = fsrs.after("card$c", s, Grade.entries[1 + (c + it) % 3], at)
-                at = s!!.due
+                at = s.due
             }
         }
     }
 
     @Test fun theSpreadStaysCloseAndReachesEveryDay() {
         val seen = (0 until 4000).map { fsrs.spread(30, "card$it", 3) }.toSortedSet()
-        assertEquals((26..34).toList(), seen.toList().filter { it in 26..34 })
-        assertTrue("$seen", seen.first() >= 25 && seen.last() <= 35)
+        assertEquals((27..33).toList(), seen.toList())
         assertEquals(2, fsrs.spread(2, "x", 0))
     }
 
