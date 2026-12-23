@@ -110,8 +110,8 @@ fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
         SystemBars(dark)
         Box(Modifier.fillMaxSize().background(colors.page)) {
             CompositionLocalProvider(LocalPictures provides store.pictures) {
-                if (library != null) LoadedApp(store, library, tools::finishWriting) { doc ->
-                    PageScreen(doc, ink, tools) { desk -> scope.launch { store.setDesk(doc, desk) } }
+                if (library != null) LoadedApp(store, library, tools::finishWriting) { doc, onNotice ->
+                    PageScreen(doc, ink, tools, onNotice) { desk -> scope.launch { store.setDesk(doc, desk) } }
                 }
             }
         }
@@ -119,7 +119,12 @@ fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
 }
 
 @Composable
-private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit, page: @Composable (Doc) -> Unit) {
+private fun LoadedApp(
+    store: LibraryStore,
+    library: Library,
+    onLeave: () -> Unit,
+    page: @Composable (Doc, onNotice: (String) -> Unit) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var trail by rememberSaveable { mutableStateOf(arrayListOf(Place.HOME)) }
     var ask by remember { mutableStateOf<Ask?>(null) }
@@ -214,7 +219,7 @@ private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit
             )
             Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
             Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding()) {
-                Screen(library, place, actions, page)
+                Screen(library, place, actions) { doc -> page(doc) { notice = Notice(it) } }
                 notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter)) { notice = null } }
             }
         }
