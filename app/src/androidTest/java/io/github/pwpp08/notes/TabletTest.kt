@@ -15,6 +15,7 @@ import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.pwpp08.notes.data.Doc
@@ -70,6 +71,8 @@ abstract class TabletTest {
     }
 
     @After fun closeAll() {
+        // The screen goes first, or it would go on reading from a closed database.
+        if (open.isNotEmpty()) compose.activityRule.scenario.moveToState(Lifecycle.State.DESTROYED)
         for ((db, scope) in open) {
             // A read still under way would otherwise find its database closed.
             runBlocking { scope.coroutineContext.job.cancelAndJoin() }

@@ -43,6 +43,16 @@ jobs:
           ls app/build/screenshots
           find app/build/outputs/androidTest-results -name '*.xml' -exec grep -hE -A12 '<(testsuite |testcase|failure)' {} \; || true
           find app/build/outputs -name 'logcat*' -exec grep -hE -A40 'FATAL EXCEPTION|Fatal signal|DEBUG +: (signal|Abort|#)|F DEBUG' {} \; | head -200 || true
+      - name: Show the screenshots on their own branch
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd app/build/screenshots
+          git init -q -b screenshots
+          git add .
+          git -c user.name=build -c user.email=build@localhost commit -qm "Screenshots of build ${{ github.run_number }}" --allow-empty
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" screenshots
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v4

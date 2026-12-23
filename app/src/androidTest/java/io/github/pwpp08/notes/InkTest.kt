@@ -125,7 +125,7 @@ class InkTest : TabletTest() {
         openDoc("Mind map")
         pen(line(100f, 200f, 400f, 200f))
         awaitStrokes("b", 1)
-        SystemClock.sleep(500)
+        shot("page-first-line")
         assertTrue("ink where the pen was", darkAt(250f to 200f))
         assertTrue("clean paper below it", !darkAt(250f to 230f))
 
@@ -139,9 +139,11 @@ class InkTest : TabletTest() {
 
     @Test fun aCanceledStrokeLeavesNothing() {
         openDoc("Mind map")
-        pen(line(100f, 200f, 400f, 200f), cancel = true)
-        pen(line(100f, 300f, 400f, 300f))
-        awaitStrokes("b", 1)
+        for (i in 1..8) {
+            pen(line(100f, 200f, 400f, 200f), cancel = true)
+            pen(line(100f, 200f + 30 * i, 400f, 200f + 30 * i))
+            awaitStrokes("b", i)
+        }
     }
 
     @Test fun theButtonErasesAndTwoFingersUndo() {
