@@ -1,0 +1,120 @@
+package io.github.pwpp08.notes.cards
+
+import io.github.pwpp08.notes.data.newId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.ZoneId
+
+/** A card still to be saved. Both sides are Markdown with LaTeX between dollar signs. */
+data class NewCard(
+    val front: String,
+    val back: String,
+    /** Files already in the card pictures folder, from [CardStore.addPicture]. */
+    val frontPicture: String? = null,
+    val backPicture: String? = null,
+)
+
+/** The one way in and out of the flashcards. Every function returns once its change is on disk. */
+class CardStore(
+    private val dao: CardDao,
+    val pictures: File,
+    scope: CoroutineScope,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val state = MutableStateFlow<Study?>(null)
+
+    /** Null for the moment it takes to read them. */
+    val study: StateFlow<Study?> = state
+
+    /** Grades given or taken back that the database has not shown us yet. */
+    private val ahead = MutableStateFlow<Map<Review, Boolean>>(emptyMap())
+
+    /** Grades are written one after another, so taking one back always comes after giving it. */
+    private val queue = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+
+    init {
+        scope.launch { for (write in queue) write() }
+        scope.launch {
+            combine(dao.decks(), dao.cards(), dao.reviews()) { decks, cards, reviews ->
+                Study.of(decks, cards, reviews, StudyDays(ZoneId.systemDefault())) to reviews.toHashSet()
+            }.flowOn(Dispatchers.Default).collect { (read, reviews) ->
+                ahead.update { all -> all.filter { (review, given) -> (review in reviews) != given } }
+                state.value = ahead.value.entries.fold(read) { s, (review, given) -> if (given) s.plus(review) else s.minus(review) }
+            }
+        }
+    }
+
+    private suspend fun current() = state.filterNotNull().first()
+
+    suspend fun addDeck(name: String): Deck {
+        val deck = Deck(newId(), name, createdAt = now())
+        dao.putDecks(listOf(deck))
+        state.first { it?.deck(deck.id) != null }
+        return deck
+    }
+
+    suspend fun changeDeck(deck: Deck) = dao.putDecks(listOf(deck.copy(changedAt = now())))
+
+    suspend fun deleteDeck(deck: Deck) {
+        val files = current().cardsIn(deck.id).flatMap { listOfNotNull(it.frontPicture, it.backPicture) }
+        dao.deleteDeck(deck.id)
+        deletePictures(files)
+    }
+
+    /** Adds [cards] to the end of the deck, in this order. */
+    suspend fun addCards(deckId: String, cards: List<NewCard>): List<Card> {
+        val start = maxOf(now(), (current().cardsIn(deckId).lastOrNull()?.createdAt ?: 0) + 1)
+        val rows = cards.mapIndexed { i, c ->
+            Card(newId(), deckId, c.front, c.back, c.frontPicture, c.backPicture, createdAt = start + i)
+        }
+        dao.putCards(rows)
+        return rows
+    }
+
+    suspend fun changeCard(card: Card) {
+        val old = current().card(card.id)
+        dao.putCards(listOf(card.copy(changedAt = now())))
+        if (old != null) deletePictures(listOfNotNull(old.frontPicture, old.backPicture) - setOfNotNull(card.frontPicture, card.backPicture))
+    }
+
+    suspend fun deleteCard(card: Card) {
+        dao.dropCard(card.id)
+        deletePictures(listOfNotNull(card.frontPicture, card.backPicture))
+    }
+
+    /** Shows in [study] at once and is saved right after, even when the screen is left. */
+    fun grade(card: Card, grade: Grade): Review {
+        val review = Review(newId(), card.id, grade, now())
+        ahead.update { it + (review to true) }
+        state.update { it?.plus(review) }
+        queue.trySend { dao.putReviews(listOf(review)) }
+        return review
+    }
+
+    fun takeBack(review: Review) {
+        ahead.update { it - review + (review to false) }
+        state.update { it?.minus(review) }
+        queue.trySend { dao.dropReview(review.id) }
+    }
+
+    suspend fun addPicture(bytes: ByteArray, name: String): String = withContext(Dispatchers.IO) {
+        pictures.mkdirs()
+        File(pictures, name).writeBytes(bytes)
+        name
+    }
+
+    private suspend fun deletePictures(names: List<String>) = withContext(Dispatchers.IO) {
+        for (name in names) File(pictures, name).delete()
+    }
+}
