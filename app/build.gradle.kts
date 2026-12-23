@@ -83,12 +83,16 @@ dependencies {
     implementation(libs.ink.storage)
     implementation(libs.ink.strokes)
     implementation(libs.motion.prediction)
+    implementation(libs.latex.renderer)
+    implementation(libs.latex.fonts)
     ksp(libs.room.compiler)
 
     debugImplementation(platform(libs.compose.bom))
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    // Android has this built in, but its copy for tests on a computer is empty.
+    testImplementation(libs.json)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)

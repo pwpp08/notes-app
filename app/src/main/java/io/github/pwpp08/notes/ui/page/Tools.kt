@@ -8,7 +8,7 @@ import androidx.core.content.edit
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 
-enum class Tool { Pen, Highlighter, Eraser, Lasso }
+enum class Tool { Pen, Highlighter, Eraser, Lasso, Ask }
 
 data class Preset(val color: Int, val size: Float)
 

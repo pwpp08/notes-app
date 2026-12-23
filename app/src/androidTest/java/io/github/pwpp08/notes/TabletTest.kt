@@ -18,6 +18,9 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.pwpp08.notes.ai.Account
+import io.github.pwpp08.notes.ai.Backend
+import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
@@ -55,6 +58,8 @@ abstract class TabletTest {
     protected val databaseFile by lazy { File(files.root, "notes.db") }
     protected val tools = Tools(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE).apply { edit().clear().commit() })
     protected lateinit var ink: InkStore
+    protected lateinit var tutor: Tutor
+    protected val tutorServer = FakeTutorServer()
     private val open = mutableListOf<Pair<NotesDatabase, CoroutineScope>>()
 
     /** Opening a second store on the same files stands in for closing and starting the app. */
@@ -64,9 +69,13 @@ abstract class TabletTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         open += db to scope
         ink = InkStore(db.ink(), scope)
+        val account = Account(Backend("https://nowhere.invalid", "key"), File(files.root, "session.json"), scope)
+        val tutor = Tutor(db.tutors(), tutorServer, account, File(files.root, "context"), scope)
+        this.tutor = tutor
         return LibraryStore(
             context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
             OldLibraryFile(oldFile), File(files.root, "pictures"), scope,
+            onDeleted = { docs -> tutor.forget(docs.map { it.id }) },
         )
     }
 
@@ -114,7 +123,7 @@ abstract class TabletTest {
         if (rows != null) seed(rows)
         val store = store()
         store.setYou(if (rows == null) "" else "Jo Smith", theme)
-        compose.setContent { NotesApp(store, ink, tools) }
+        compose.setContent { NotesApp(store, ink, tools, tutor) }
         await("Recents")
         return store
     }

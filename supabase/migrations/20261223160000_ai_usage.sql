@@ -7,6 +7,9 @@ create table public.ai_usage (
 );
 
 alter table public.ai_usage enable row level security;
+revoke all on public.ai_usage from anon, authenticated;
+grant select on public.ai_usage to authenticated;
+grant all on public.ai_usage to service_role;
 
 create policy "People can see their own use" on public.ai_usage
   for select to authenticated using ((select auth.uid()) = user_id);

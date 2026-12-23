@@ -2,6 +2,7 @@ package io.github.pwpp08.notes.ui.page
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Matrix
@@ -63,6 +64,22 @@ class PageView(
     /** True while a selection is being dragged, when its menu would be in the way. */
     var busy by mutableStateOf(false)
         private set
+
+    /** What was circled for the tutor, drawn on the page until it is replaced or cleared. */
+    var circled by mutableStateOf<Loop?>(null)
+        private set
+
+    /** The ring around it, in the color of what will be asked. */
+    var ringColor = 0
+        set(value) {
+            field = value
+            over.invalidate()
+        }
+
+    fun clearCircled() {
+        circled = null
+        over.invalidate()
+    }
 
     /** How far a notebook is pulled up past its end, from 0 to 1. Letting go at 1 adds a page. */
     var pull by mutableFloatStateOf(0f)
@@ -152,7 +169,7 @@ class PageView(
 
     // Pen and finger
 
-    private enum class Job { Ink, Erase, Lasso, Move, Scale, Rotate }
+    private enum class Job { Ink, Erase, Lasso, Circle, Move, Scale, Rotate }
 
     private var job: Job? = null
     private var pointer = -1
@@ -232,6 +249,7 @@ class PageView(
             }
             Tool.Eraser -> Job.Erase
             Tool.Lasso -> Job.Lasso
+            Tool.Ask -> Job.Circle
         }
         when (job) {
             Job.Ink -> {
@@ -250,7 +268,8 @@ class PageView(
                     .also { pending[it] = Pending(kind, preset, leaf.page.id) }
             }
             Job.Erase -> rubTo(x, y)
-            Job.Lasso -> {
+            Job.Lasso, Job.Circle -> {
+                if (job == Job.Circle) circled = null
                 loop.clear()
                 loop += px
                 loop += py
@@ -280,7 +299,7 @@ class PageView(
         val box = editor.selection?.bounds
         when (job) {
             Job.Erase -> rubTo(x, y)
-            Job.Lasso -> {
+            Job.Lasso, Job.Circle -> {
                 loop += viewport.toPageX(x)
                 loop += viewport.toPageY(y)
             }
@@ -324,6 +343,12 @@ class PageView(
             Job.Erase -> editor.finishRubbing(keep)
             Job.Lasso -> {
                 if (keep) editor.select(Loop(loop.toFloatArray()))
+                loop.clear()
+            }
+            Job.Circle -> {
+                // A tap or a slip of the pen circles nothing.
+                val ring = Loop(loop.toFloatArray())
+                if (keep) circled = ring.takeIf { r -> r.bounds?.let { minOf(it.right - it.left, it.bottom - it.top) * viewport.scale > 24 * dp } == true }
                 loop.clear()
             }
             Job.Move, Job.Scale, Job.Rotate -> if (keep && change != Affine()) editor.place(change)
@@ -456,6 +481,33 @@ class PageView(
 
     fun paste() = editor.paste(tools.clipboard, viewport.toPageX(width / 2f), viewport.toPageY(height / 2f))
 
+    // For the tutor
+
+    /** The circled part of the page with its ring and a little around it, or null when nothing is circled. */
+    fun circledPicture(): Bitmap? = circled?.let { ring ->
+        val box = ring.bounds ?: return null
+        val area = box.grown(24f + 0.08f * maxOf(box.right - box.left, box.bottom - box.top))
+        picture(area) { canvas, v -> over.drawRing(canvas, ring.points.asList(), v, closed = true) }
+    }
+
+    /** What is on the screen now, without tools and panels. */
+    fun seenPicture(): Bitmap? {
+        if (width == 0 || height == 0) return null
+        finishWriting()
+        return viewport.run { picture(Bounds(toPageX(0f), toPageY(0f), toPageX(width.toFloat()), toPageY(height.toFloat()))) { _, _ -> } }
+    }
+
+    private fun picture(area: Bounds, more: (Canvas, Viewport) -> Unit): Bitmap? {
+        val scale = minOf(3f, 1536 / maxOf(area.right - area.left, area.bottom - area.top))
+        val w = ((area.right - area.left) * scale).toInt().coerceAtLeast(1)
+        val h = ((area.bottom - area.top) * scale).toInt().coerceAtLeast(1)
+        val v = Viewport(scale, -area.left * scale, -area.top * scale)
+        return hardwarePicture(w, h) {
+            dry.draw(it, v, w, h)
+            more(it, v)
+        }
+    }
+
     // Drawing
 
     private val eraserRadius get() = 9 * dp
@@ -467,7 +519,10 @@ class PageView(
         private val painter = Painter(dp, ResourcesCompat.getFont(context, R.font.space_grotesk))
 
         override fun onDraw(canvas: Canvas) {
-            val v = viewport
+            draw(canvas, viewport, width, height)
+        }
+
+        fun draw(canvas: Canvas, v: Viewport, width: Int, height: Int) {
             val seen = Bounds(v.toPageX(0f), v.toPageY(0f), v.toPageX(width.toFloat()), v.toPageY(height.toFloat()))
             val selected = if (busy) editor.selection?.ids.orEmpty() else emptySet()
             val marks = editor.visible.filter { it.bounds?.touches(seen) == true }
@@ -518,11 +573,32 @@ class PageView(
             line.strokeWidth = 1.5f * dp
         }
 
+        /** The thick ring for the tutor, rounded like a marker's. */
+        fun drawRing(canvas: Canvas, points: List<Float>, v: Viewport, closed: Boolean) {
+            if (points.size < 4) return
+            line.color = ringColor
+            line.strokeWidth = 7 * dp
+            line.strokeCap = Paint.Cap.ROUND
+            line.strokeJoin = Paint.Join.ROUND
+            canvas.drawPath(
+                Path().apply {
+                    moveTo(points[0] * v.scale + v.x, points[1] * v.scale + v.y)
+                    for (i in 2 until points.size step 2) lineTo(points[i] * v.scale + v.x, points[i + 1] * v.scale + v.y)
+                    if (closed) close()
+                },
+                line,
+            )
+            line.color = colors.accent
+            line.strokeWidth = 1.5f * dp
+        }
+
         private val dashes = DashPathEffect(floatArrayOf(6 * dp, 5 * dp), 0f)
 
         override fun onDraw(canvas: Canvas) {
             line.color = colors.accent
             if (pull > 0) drawPull(canvas)
+            if (job == Job.Circle) drawRing(canvas, loop, viewport, closed = false)
+            circled?.let { drawRing(canvas, it.points.asList(), viewport, closed = true) }
             if (job == Job.Erase) canvas.drawCircle(lastX, lastY, eraserRadius, line)
             if (job == Job.Lasso && loop.size >= 4) {
                 line.pathEffect = dashes

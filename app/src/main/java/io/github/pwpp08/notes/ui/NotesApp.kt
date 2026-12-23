@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -34,6 +35,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.pwpp08.notes.ai.AccountDialog
+import io.github.pwpp08.notes.ai.LocalTutor
+import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
@@ -79,8 +83,12 @@ sealed interface Ask {
     data class Move(val item: Item) : Ask
     data class DeleteForever(val items: List<Item>) : Ask
     data object You : Ask
+    data object Account : Ask
     data class NotYet(val title: String, val text: String) : Ask
 }
+
+/** Opens another [Place], for what is too deep down to be handed [Actions]. */
+val LocalGoTo = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 /** What the screens can set in motion. */
 interface Actions {
@@ -97,7 +105,7 @@ interface Actions {
 private class Notice(val text: String, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
+fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools, tutor: Tutor) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -109,7 +117,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
     NotesTheme(dark) {
         SystemBars(dark)
         Box(Modifier.fillMaxSize().background(colors.page)) {
-            CompositionLocalProvider(LocalPictures provides store.pictures) {
+            CompositionLocalProvider(LocalPictures provides store.pictures, LocalTutor provides tutor) {
                 if (library != null) LoadedApp(store, library, tools::finishWriting) { doc ->
                     PageScreen(doc, ink, tools) { desk -> scope.launch { store.setDesk(doc, desk) } }
                 }
@@ -214,7 +222,7 @@ private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit
             )
             Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
             Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding()) {
-                Screen(library, place, actions, page)
+                CompositionLocalProvider(LocalGoTo provides actions::open) { Screen(library, place, actions, page) }
                 notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter)) { notice = null } }
             }
         }
@@ -247,7 +255,8 @@ private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit
             close()
             scope.launch { store.deleteForever(a.items) }
         }
-        Ask.You -> YouDialog(library, close, store::setYou)
+        Ask.You -> YouDialog(library, close, store::setYou, onAccount = { ask = Ask.Account })
+        Ask.Account -> AccountDialog(LocalTutor.current, close)
         is Ask.NotYet -> NotYetDialog(a, close)
     }
 }

@@ -11,16 +11,27 @@ import androidx.room3.RoomDatabase
 import androidx.room3.Transaction
 import androidx.room3.Upsert
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import io.github.pwpp08.notes.ai.Chat
+import io.github.pwpp08.notes.ai.ChatMessage
+import io.github.pwpp08.notes.ai.ContextFile
+import io.github.pwpp08.notes.ai.LocalUpload
+import io.github.pwpp08.notes.ai.TutorBlock
+import io.github.pwpp08.notes.ai.TutorDao
+import io.github.pwpp08.notes.ai.TutorRow
 import kotlinx.coroutines.flow.Flow
 
 @Database(
-    entities = [Space::class, Folder::class, Doc::class, Page::class, StrokeRow::class, PlacedItem::class],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    entities = [
+        Space::class, Folder::class, Doc::class, Page::class, StrokeRow::class, PlacedItem::class,
+        TutorRow::class, TutorBlock::class, Chat::class, ChatMessage::class, ContextFile::class, LocalUpload::class,
+    ],
+    version = 4,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class NotesDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
     abstract fun ink(): InkDao
+    abstract fun tutors(): TutorDao
 
     companion object {
         fun open(context: Context, name: String = "notes.db"): NotesDatabase =

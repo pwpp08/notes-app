@@ -52,6 +52,10 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.ai.AskTray
+import io.github.pwpp08.notes.ai.LocalTutor
+import io.github.pwpp08.notes.ai.TutorPanel
+import io.github.pwpp08.notes.ai.webp
 import io.github.pwpp08.notes.data.Desk
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
@@ -101,17 +105,25 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Des
         line = colors.grid.toArgb(), dot = colors.dot.toArgb(), accent = colors.blue.toArgb(), handle = colors.surface.toArgb(),
         label = colors.surface.toArgb(), onLabel = colors.ink3.toArgb(),
     )
+    val tutor = LocalTutor.current
     val side = rememberSidePanel()
     val tabs = buildList {
         if (doc.type == DocType.Notebook) view?.let {
             add(PanelTab("pages", "Pages", R.drawable.ic_gallery_vertical_end, width = 232.dp) { PagesPanel(editor, it, paper) })
         }
+        add(PanelTab("tutor", "Tutor", R.drawable.ic_graduation_cap) { TutorPanel(doc, tutor, Modifier.fillMaxSize()) })
     }
     LaunchedEffect(editor, ink) { editor.setInk(ink) }
     DisposableEffect(view) {
         val finish = view?.let { it::finishWriting }
         tools.writing = finish
         onDispose { if (tools.writing === finish) tools.writing = null }
+    }
+    val talk = remember(tutor, doc.id) { tutor.chat(doc.id) }
+    DisposableEffect(talk, view) {
+        val see = view?.let { v -> { v.seenPicture()?.webp() } }
+        talk.see = see
+        onDispose { if (talk.see === see) talk.see = null }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { tools.finishWriting() }
     Row(Modifier.fillMaxSize().padding(top = 12.dp).background(if (doc.type == DocType.Canvas) colors.page else colors.desk)) {
@@ -128,10 +140,20 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Des
                 )
             }
             Toolbar(editor, tools, Modifier.align(Alignment.CenterEnd).padding(16.dp), onPaste = { view?.paste() }) {
+                ToolButton("Ask the tutor", R.drawable.ic_sparkles, tools.tool == Tool.Ask) {
+                    editor.deselect()
+                    tools.tool = Tool.Ask
+                }
                 if (tabs.isNotEmpty()) {
                     ToolButton("Side panel", R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
                 }
                 PaperTool(editor, doc.type, desk, onDesk)
+            }
+            if (tools.tool == Tool.Ask) view?.let {
+                AskTray(it, onSend = { action, picture ->
+                    talk.ask(action, picture)
+                    side.show("tutor")
+                }, Modifier.align(Alignment.CenterEnd).padding(end = 84.dp))
             }
             view?.let { SelectionMenu(editor, tools, it) }
         }

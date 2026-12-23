@@ -173,7 +173,7 @@ fun NameDialog(title: String, start: String, button: String, onClose: () -> Unit
 }
 
 @Composable
-fun YouDialog(library: Library, onClose: () -> Unit, onChange: (String, ThemeChoice) -> Unit) =
+fun YouDialog(library: Library, onClose: () -> Unit, onChange: (String, ThemeChoice) -> Unit, onAccount: () -> Unit) =
     NotesDialog("Name and theme", onClose) {
         var name by rememberSaveable { mutableStateOf(library.userName) }
         Field("Your name", name, "Shown in the greeting") {
@@ -182,6 +182,7 @@ fun YouDialog(library: Library, onClose: () -> Unit, onChange: (String, ThemeCho
         }
         Txt("Theme", style = NotesType.caption, color = colors.ink3)
         Choices(ThemeChoice.entries, library.theme, { onChange(name, it) }) { Txt(it.label) }
+        WideButton("Account", onAccount)
     }
 
 @Composable

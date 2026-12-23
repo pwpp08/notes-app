@@ -1,0 +1,68 @@
+package io.github.pwpp08.notes.ai
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.pwpp08.notes.ui.Icon
+import io.github.pwpp08.notes.ui.Txt
+import io.github.pwpp08.notes.ui.colors
+import io.github.pwpp08.notes.ui.page.PageView
+import io.github.pwpp08.notes.ui.page.tray
+import io.github.pwpp08.notes.ui.theme.NotesShapes
+
+/** Next, Find, Explain and Check, beside the toolbar while the tutor tool is in hand. */
+@Composable
+fun AskTray(view: PageView, onSend: (Action, ByteArray) -> Unit, modifier: Modifier = Modifier) {
+    var action by rememberSaveable { mutableStateOf(Action.Next) }
+    val ring = action.tint.toArgb()
+    LaunchedEffect(view, ring) { view.ringColor = ring }
+    // The ring goes with the tool.
+    DisposableEffect(view) { onDispose { view.clearCircled() } }
+    Column(
+        // Taps between the buttons stop here instead of reaching the page.
+        modifier.tray().width(164.dp).clickable(interactionSource = null, indication = null) {},
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Column(Modifier.clip(NotesShapes.control).background(colors.surface).padding(4.dp)) {
+            for (a in Action.entries) Row(
+                Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button).background(if (a == action) a.soft else colors.surface)
+                    .clickable(role = Role.RadioButton) { action = a }
+                    .semantics { selected = a == action }
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(a.icon, tint = a.tint)
+                Txt(a.label)
+            }
+        }
+        val ready = view.circled != null
+        Box(
+            Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.control).background(if (ready) colors.action else colors.disabled)
+                .clickable(ready, role = Role.Button) { view.circledPicture()?.let { onSend(action, it.webp()) } },
+            contentAlignment = Alignment.Center,
+        ) { Txt(if (ready) "Send ${action.label}" else "Circle first", color = if (ready) colors.onAction else colors.onDisabled) }
+    }
+}

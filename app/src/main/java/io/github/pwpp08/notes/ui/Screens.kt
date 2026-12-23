@@ -44,6 +44,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.ai.LocalTutor
+import io.github.pwpp08.notes.ai.TutorsScreen
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
@@ -67,7 +69,7 @@ fun Screen(library: Library, place: String, actions: Actions, page: @Composable 
             place == Place.SEARCH -> Search(library, actions)
             place == Place.TRASH -> Trash(library, actions)
             place == Place.TUTORS ->
-                Empty(R.drawable.ic_git_branch, "AI Tutors", "Your own tutors arrive in step 8, after writing and PDFs.")
+                TutorsScreen(LocalTutor.current)
             place == Place.FLASHCARDS ->
                 Empty(R.drawable.ic_gallery_vertical_end, "Flashcards", "Decks and daily review arrive in step 7.")
             doc != null -> page(doc)

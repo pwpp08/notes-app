@@ -1,0 +1,148 @@
+package io.github.pwpp08.notes.ai
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.time.Instant
+
+/** A bit of an answer, as it arrives. */
+sealed interface Piece {
+    data class Words(val text: String) : Piece
+    /** The pages a search answer rests on, and Google's own suggestions to show with them. */
+    data class Sources(val pages: List<Page>, val html: String?) : Piece {
+        data class Page(val title: String, val url: String)
+    }
+    /** The answer ended before it was finished. */
+    data class CutOff(val why: String) : Piece
+}
+
+data class Usage(val used: Int, val limit: Int)
+data class Uploaded(val uri: String, val expiresAt: Long)
+
+/** The function that asks Gemini. Tests use a stand-in. Everything here throws [TutorProblem]. */
+interface TutorServer {
+    /** [question] is what supabase/functions/ask expects. */
+    fun ask(question: JSONObject): Flow<Piece>
+    suspend fun upload(file: File, mimeType: String): Uploaded
+    suspend fun usage(): Usage
+}
+
+class SupabaseTutorServer(private val account: Account) : TutorServer {
+    private val path = "/functions/v1/ask"
+
+    private suspend fun token(): String {
+        if (!account.backend.ready) throw TutorProblem("The tutor isn't connected to its server yet.")
+        return account.token() ?: throw TutorProblem("Sign in to use the tutor.", signIn = true)
+    }
+
+    private fun refused(call: HttpURLConnection): TutorProblem {
+        val said = try { JSONObject(call.body()).optString("message") } catch (_: JSONException) { "" }
+        return TutorProblem(said.ifEmpty { "The tutor is not answering. Try again in a minute." }, signIn = call.responseCode == 401)
+    }
+
+    override fun ask(question: JSONObject): Flow<Piece> = callbackFlow {
+        val token = token()
+        val call = account.backend.open("POST", path, token)
+        // Reading blocks, so it runs beside this and stops when the call is closed under it.
+        launch {
+            try {
+                call.send(question.toString())
+                if (call.responseCode != 200) throw refused(call)
+                call.inputStream.bufferedReader().useLines { lines ->
+                    for (piece in pieces(lines)) send(piece)
+                }
+                close()
+            } catch (e: IOException) {
+                close(offline(e))
+            } catch (e: TutorProblem) {
+                close(e)
+            }
+        }
+        awaitClose { call.disconnect() }
+    }.flowOn(Dispatchers.IO)
+
+    override suspend fun upload(file: File, mimeType: String): Uploaded {
+        val token = token()
+        return withContext(Dispatchers.IO) {
+            try {
+                val call = account.backend.open("POST", "$path/file", token)
+                call.setRequestProperty("Content-Type", mimeType)
+                call.doOutput = true
+                call.setFixedLengthStreamingMode(file.length())
+                call.outputStream.use { to -> file.inputStream().use { it.copyTo(to) } }
+                if (call.responseCode != 200) throw refused(call)
+                JSONObject(call.body()).run { Uploaded(getString("uri"), Instant.parse(getString("expiresAt")).toEpochMilli()) }
+            } catch (e: IOException) {
+                throw offline(e)
+            }
+        }
+    }
+
+    override suspend fun usage(): Usage {
+        val token = token()
+        return withContext(Dispatchers.IO) {
+            try {
+                val call = account.backend.open("GET", path, token)
+                if (call.responseCode != 200) throw refused(call)
+                JSONObject(call.body()).run { Usage(getInt("used"), getInt("limit")) }
+            } catch (e: IOException) {
+                throw offline(e)
+            }
+        }
+    }
+}
+
+/** Reads Gemini's event stream: one JSON object after each "data:". */
+internal fun pieces(lines: Sequence<String>): Sequence<Piece> = sequence {
+    var spoke = false
+    var ended = false
+    for (line in lines) {
+        if (!line.startsWith("data:")) continue
+        val event = try { JSONObject(line.removePrefix("data:").trim()) } catch (_: JSONException) { continue }
+        val answer = event.optJSONArray("candidates")?.optJSONObject(0)
+        if (answer == null) {
+            if (event.optJSONObject("promptFeedback")?.has("blockReason") == true) throw TutorProblem("The tutor can't answer that one.")
+            continue
+        }
+        val text = answer.optJSONObject("content")?.optJSONArray("parts").objects()
+            .filter { !it.optBoolean("thought") }.joinToString("") { it.optString("text") }
+        if (text.isNotEmpty()) {
+            spoke = true
+            yield(Piece.Words(text))
+        }
+        answer.optJSONObject("groundingMetadata")?.let { yield(sources(it)) }
+        when (answer.optString("finishReason")) {
+            "" -> Unit
+            "STOP" -> ended = true
+            "MAX_TOKENS" -> {
+                ended = true
+                yield(Piece.CutOff("The answer was too long and stops here."))
+            }
+            else -> if (spoke) {
+                ended = true
+                yield(Piece.CutOff("The tutor stopped here."))
+            } else throw TutorProblem("The tutor can't answer that one.")
+        }
+    }
+    if (!spoke) throw TutorProblem("The tutor had no answer. Try again.")
+    if (!ended) yield(Piece.CutOff("The connection was lost, so the answer stops here."))
+}
+
+private fun sources(found: JSONObject) = Piece.Sources(
+    found.optJSONArray("groundingChunks").objects().mapNotNull { it.optJSONObject("web") }
+        .map { Piece.Sources.Page(it.optString("title").ifEmpty { it.optString("uri") }, it.optString("uri")) }
+        .filter { it.url.startsWith("https://") }.distinctBy { it.title },
+    found.optJSONObject("searchEntryPoint")?.optString("renderedContent")?.ifEmpty { null },
+)
+
+internal fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }

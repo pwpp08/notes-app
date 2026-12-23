@@ -7,6 +7,8 @@ create table public.invites (
 );
 
 alter table public.invites enable row level security;
+revoke all on public.invites from anon, authenticated;
+grant all on public.invites to service_role;
 
 -- Checks and uses a code in one statement, so its last use cannot be taken twice.
 create function public.use_invite(p_code text)
