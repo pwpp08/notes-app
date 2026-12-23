@@ -19,6 +19,14 @@ val highlighterSizes = listOf(12f, 18f, 26f)
 
 /** The pens on the toolbar. Changing a pen changes its preset, and presets last between days. */
 class Tools(private val settings: SharedPreferences) {
+    /** Set by the open page. */
+    var writing: (() -> Unit)? = null
+
+    /** Makes sure the newest ink is on the page and on its way to being saved. */
+    fun finishWriting() {
+        writing?.invoke()
+    }
+
     var tool by mutableStateOf(Tool.Pen)
 
     var pens by mutableStateOf(read("pens") ?: listOf(Preset(penColors[0], 2.5f), Preset(penColors[1], 2.5f), Preset(penColors[2], 2.5f)))

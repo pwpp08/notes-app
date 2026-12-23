@@ -295,6 +295,15 @@ class PageView(
         wet.removeFinishedStrokes(strokes.keys)
     }
 
+    /**
+     * Brings ink that is still on its way over to the page now. Must run before the page is
+     * taken off the screen: by then the wet layer has let go of it.
+     */
+    @OptIn(ExperimentalInkHandoffApi::class)
+    fun finishWriting() {
+        wet.flush(500, TimeUnit.MILLISECONDS)
+    }
+
     /** What a touch at this point does to the selection, or null when it misses. */
     private fun grip(x: Float, y: Float): Job? {
         val s = viewport.toScreen(editor.selection?.bounds ?: return null).grown(selectionPadding)
@@ -390,13 +399,6 @@ class PageView(
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         // Not "matrix": inside withSave that would mean the canvas's own.
         private val toScreen = Matrix()
-
-        /** Views leave the screen in order, so this comes just before the wet layer goes. */
-        @OptIn(ExperimentalInkHandoffApi::class)
-        override fun onDetachedFromWindow() {
-            wet.flush(500, TimeUnit.MILLISECONDS)
-            super.onDetachedFromWindow()
-        }
 
         override fun onDraw(canvas: Canvas) {
             val v = viewport

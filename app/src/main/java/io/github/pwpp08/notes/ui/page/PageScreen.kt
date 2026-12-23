@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -46,6 +47,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
@@ -81,6 +84,12 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int) {
         line = colors.grid.toArgb(), dot = colors.dot.toArgb(), accent = colors.blue.toArgb(), handle = colors.surface.toArgb(),
     )
     LaunchedEffect(editor, ink) { editor.setInk(ink) }
+    DisposableEffect(view) {
+        val finish = view?.let { it::finishWriting }
+        tools.writing = finish
+        onDispose { if (tools.writing === finish) tools.writing = null }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { tools.finishWriting() }
     Box(Modifier.fillMaxSize().padding(top = 12.dp).clipToBounds()) {
         key(editor) {
             AndroidView(

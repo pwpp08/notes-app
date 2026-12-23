@@ -109,26 +109,32 @@ fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
         SystemBars(dark)
         Box(Modifier.fillMaxSize().background(colors.page)) {
             CompositionLocalProvider(LocalPictures provides store.pictures) {
-                if (library != null) LoadedApp(store, library) { doc -> PageScreen(doc, ink, tools) }
+                if (library != null) LoadedApp(store, library, tools::finishWriting) { doc -> PageScreen(doc, ink, tools) }
             }
         }
     }
 }
 
 @Composable
-private fun LoadedApp(store: LibraryStore, library: Library, page: @Composable (Doc) -> Unit) {
+private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit, page: @Composable (Doc) -> Unit) {
     val scope = rememberCoroutineScope()
     var trail by rememberSaveable { mutableStateOf(arrayListOf(Place.HOME)) }
     var ask by remember { mutableStateOf<Ask?>(null) }
     var notice by remember { mutableStateOf<Notice?>(null) }
     val place = trail.last()
 
-    /** Sidebar destinations start a fresh trail, so Back always leads Home and then out. */
-    fun jump(to: String) {
-        trail = if (to == Place.HOME) arrayListOf(Place.HOME) else arrayListOf(Place.HOME, to)
+    /** Every way of moving through the app comes past here, so fresh ink is safe before its page goes. */
+    fun go(to: List<String>) {
+        onLeave()
+        trail = ArrayList(to)
     }
 
-    BackHandler(trail.size > 1) { trail = ArrayList(trail.dropLast(1)) }
+    /** Sidebar destinations start a fresh trail, so Back always leads Home and then out. */
+    fun jump(to: String) {
+        go(if (to == Place.HOME) listOf(Place.HOME) else listOf(Place.HOME, to))
+    }
+
+    BackHandler(trail.size > 1) { go(trail.dropLast(1)) }
 
     // New things land where the person is looking, or in the first space from anywhere else.
     val hereDoc = library.doc(place.removePrefix("doc:"))
@@ -150,7 +156,7 @@ private fun LoadedApp(store: LibraryStore, library: Library, page: @Composable (
     val actions = object : Actions {
         override fun open(place: String) {
             val seen = trail.indexOf(place)
-            trail = ArrayList(if (seen >= 0) trail.take(seen + 1) else trail + place)
+            go(if (seen >= 0) trail.take(seen + 1) else trail + place)
         }
 
         override fun newDocument(type: DocType) {
@@ -171,7 +177,7 @@ private fun LoadedApp(store: LibraryStore, library: Library, page: @Composable (
         override fun trash(item: Item) {
             // Step out of whatever is about to disappear.
             val gone = trail.indexOf(item.place())
-            if (gone > 0) trail = ArrayList(trail.take(gone))
+            if (gone > 0) go(trail.take(gone))
             scope.launch {
                 store.trash(item)
                 notice = Notice("\u201C${item.name}\u201D is in the trash.") { restore(item) }
