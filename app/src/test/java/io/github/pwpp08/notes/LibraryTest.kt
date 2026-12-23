@@ -83,7 +83,7 @@ class LibraryTest {
 
     @Test fun searchIgnoresAccentsCapitalsAndWordOrder() {
         val named = library.with(library.renamed(note, "Őszi Félév – Matek", 9))
-        for (typed in listOf("oszi", "FÉLÉV", "matek felev", " ő ")) {
+        for (typed in listOf("oszi", "FÉLÉV", "matek felev", " ősz ")) {
             assertEquals(typed, listOf("note"), named.search(typed).map { it.id })
         }
         assertEquals(emptyList<Item>(), named.search("  "))

@@ -55,6 +55,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.maxHeapSize = "3g"
+            it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
             it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
             it.systemProperty("screenshots", layout.buildDirectory.dir("screenshots").get().asFile.path)
             it.outputs.dir(layout.buildDirectory.dir("screenshots"))
