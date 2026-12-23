@@ -1,7 +1,7 @@
 // Run with: node --test supabase/functions/ask/ask.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACTIONS, buildRequest, FLASH, LITE, readAsk, RECIPES } from "./gemini.ts";
+import { ACTIONS, buildRequest, FILES, FLASH, LITE, readAsk, RECIPES } from "./gemini.ts";
 import { handle, type Server } from "./handler.ts";
 
 const image = { mimeType: "image/png", data: "aGk=" };
@@ -9,17 +9,20 @@ const post = (body: unknown) => new Request("https://x.test", { method: "POST", 
 
 function server(statuses: number[], more: Partial<Server> = {}) {
   const calls: { url: string; init: RequestInit }[] = [];
+  const count = { givenBack: 0 };
   const s: Server = {
     key: "test-key",
     userOf: async () => "user",
     takeOne: async () => true,
+    giveBack: async () => void count.givenBack++,
+    usage: async () => ({ used: 3, limit: 200 }),
     fetch: (async (url: string, init: RequestInit) => {
       calls.push({ url, init });
       return new Response("data: {}\n\n", { status: statuses[calls.length - 1] });
     }) as typeof fetch,
     ...more,
   };
-  return { s, calls };
+  return { s, calls, count };
 }
 
 test("Flash is never asked for minimal thinking, which it rejects", () => {
@@ -67,5 +70,79 @@ test("no sign-in, no questions left and no key each stop the call", async () => 
     const { s, calls } = server([200], more);
     assert.equal((await handle(post(ask), s)).status, status);
     assert.equal(calls.length, 0);
+  }
+});
+
+test("a question without an answer is given back, an answered one is not", async () => {
+  for (const [statuses, back] of [[[200], 0], [[429, 200], 0], [[429, 503], 1], [[400], 1]] as const) {
+    const { s, count } = server([...statuses]);
+    await handle(post({ action: "next", image }), s);
+    assert.equal(count.givenBack, back);
+  }
+});
+
+test("a tutor changes how it teaches but not the house style", () => {
+  const tutor = { name: "Ada", blocks: [{ title: "Personality", text: "Warm" }, { title: "Goal", text: " " }] };
+  const text = buildRequest({ action: "next", image, tutor }).systemInstruction.parts[0].text;
+  assert.match(text, /narrow panel/);
+  assert.match(text, /Be Ada/);
+  assert.match(text, /- Personality: Warm/);
+  assert.doesNotMatch(text, /Goal/);
+  assert.equal(typeof readAsk({ action: "next", image, tutor: { name: "x", blocks: [{ title: "a", text: "b".repeat(3000) }] } }), "string");
+});
+
+test("course material goes before the question, and only from Gemini's own store", () => {
+  const file = { uri: `${FILES}abc`, mimeType: "application/pdf", name: "Slides.pdf" };
+  const parts = buildRequest({ action: "explain", image, files: [file] }).contents[0].parts;
+  assert.deepEqual(parts[1], { fileData: { fileUri: file.uri, mimeType: file.mimeType } });
+  assert.deepEqual(parts[2], { inlineData: image });
+  assert.equal(typeof readAsk({ action: "explain", image, files: [file] }), "object");
+  assert.equal(typeof readAsk({ action: "explain", image, files: [{ ...file, uri: "https://evil.test/x" }] }), "string");
+});
+
+test("what was circled earlier stays in the conversation", () => {
+  const history = [{ role: "user" as const, text: "Explain", image }, { role: "model" as const, text: "It is" }];
+  const { contents } = buildRequest({ action: "chat", text: "Why?", history });
+  assert.deepEqual(contents[0].parts[0], { inlineData: image });
+  assert.equal(contents.length, 3);
+});
+
+test("a file is handed to Gemini once and named afterwards", async () => {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const { s } = server([], {
+    takeOne: async () => assert.fail("counted"),
+    fetch: (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return calls.length === 1
+        ? new Response("", { headers: { "x-goog-upload-url": "https://upload.test/1" } })
+        : Response.json({ file: { uri: `${FILES}abc`, state: "ACTIVE", expirationTime: "2026-12-25T00:00:00Z" } });
+    }) as typeof fetch,
+  });
+  const send = (type: string, body: BodyInit) =>
+    handle(new Request("https://x.test/ask/file", { method: "POST", headers: { "content-type": type }, body }), s);
+  assert.deepEqual(await (await send("application/pdf", "%PDF")).json(), {
+    uri: `${FILES}abc`, mimeType: "application/pdf", expiresAt: "2026-12-25T00:00:00Z",
+  });
+  assert.equal(calls[1].url, "https://upload.test/1");
+  assert.equal((await send("application/zip", "PK")).status, 400);
+  assert.equal((await send("text/plain", new Uint8Array(20_000_001))).status, 413);
+  assert.equal(calls.length, 2);
+});
+
+test("the month's use can be read without asking anything", async () => {
+  const { s, calls } = server([]);
+  assert.deepEqual(await (await handle(new Request("https://x.test/ask"), s)).json(), { used: 3, limit: 200 });
+  assert.equal((await handle(new Request("https://x.test/ask"), { ...s, userOf: async () => null })).status, 401);
+  assert.equal(calls.length, 0);
+});
+
+test("find goes on without search when the key has none", async () => {
+  for (const refusal of [400, 429]) {
+    const { s, calls } = server([refusal, 200]);
+    const r = await handle(post({ action: "find", image }), s);
+    assert.equal(r.headers.get("x-model"), FLASH);
+    const [first, second] = calls.map((c) => JSON.parse(c.init.body as string));
+    assert.ok("tools" in first && !("tools" in second));
+    assert.match(second.contents[0].parts[1].text, /youtube\.com\/results/);
   }
 });
