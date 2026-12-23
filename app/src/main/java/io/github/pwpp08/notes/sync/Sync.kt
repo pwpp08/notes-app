@@ -107,6 +107,7 @@ class Sync(
         attempt {
             server.deleteAccount()
             changes.startOver(null)
+            session.forget()
             State.SignedOut
         }
         _state.value == State.SignedOut

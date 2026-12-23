@@ -267,6 +267,8 @@ class SyncTest {
         assertTrue(a.sync.deleteAccount())
         assertNull(Changes(a).account())
         assertEquals(1L, a.one("SELECT COUNT(*) FROM strokes"))
+        assertNull(session.userId.value)
+        session.userId.value = "jo"
         assertEquals(emptyList<RowState>(), fake.pull(0, 10))
     }
 

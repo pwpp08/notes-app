@@ -18,8 +18,11 @@ interface Session {
     /** Null while signed out. */
     val userId: StateFlow<String?>
 
-    /** A token that is still valid, or null when signed out. */
+    /** A token that is still valid, or null when signed out. Throws an IOException when there is no connection. */
     suspend fun token(): String?
+
+    /** Signs out on this tablet without asking the server, once the account is gone. */
+    fun forget()
 }
 
 /** The server refused. Trying the same again will not help. */

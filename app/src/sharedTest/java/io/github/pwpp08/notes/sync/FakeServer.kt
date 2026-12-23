@@ -8,6 +8,9 @@ import java.io.IOException
 class TestSession(user: String?, override val url: String = "", var token: String? = "token") : Session {
     override val key = "key"
     override val userId = MutableStateFlow(user)
+    override fun forget() {
+        userId.value = null
+    }
     override suspend fun token() = token.takeIf { userId.value != null }
 }
 

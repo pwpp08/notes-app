@@ -110,6 +110,9 @@ object Synced {
         Link("pages", "docId", "docs"),
         Link("strokes", "pageId", "pages"),
         Link("items", "pageId", "pages"),
+        Link("chats", "docId", "docs"),
+        Link("chat_messages", "chatId", "chats"),
+        Link("tutor_blocks", "tutorId", "tutors"),
         Link("cards", "deckId", "decks"),
         Link("reviews", "cardId", "cards"),
     )
