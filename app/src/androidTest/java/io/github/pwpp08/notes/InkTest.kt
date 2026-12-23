@@ -139,11 +139,23 @@ class InkTest : TabletTest() {
 
     @Test fun aCanceledStrokeLeavesNothing() {
         openDoc("Mind map")
-        for (i in 1..8) {
-            pen(line(100f, 200f, 400f, 200f), cancel = true)
-            pen(line(100f, 200f + 30 * i, 400f, 200f + 30 * i))
-            awaitStrokes("b", i)
+        pen(line(100f, 200f, 400f, 200f), cancel = true)
+        pen(line(100f, 300f, 400f, 300f))
+        awaitStrokes("b", 1)
+    }
+
+    /** The page may be left while the last ink is still on its way to the screen. */
+    @Test fun leavingAPageRightAfterWritingIsSafe() {
+        show(sample())
+        for (i in 1..20) {
+            tap("Mind map")
+            awaitPage()
+            pen(line(100f, 200f, 400f, 200f), cancel = i % 2 == 0)
+            pen(line(100f, 200f + 15 * i, 400f, 200f + 15 * i))
+            device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            compose.waitUntil("the page to close", 30_000) { count(hasContentDescription("Eraser")) == 0 }
         }
+        awaitStrokes("b", 20)
     }
 
     @Test fun theButtonErasesAndTwoFingersUndo() {
