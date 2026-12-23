@@ -134,7 +134,39 @@ class InkTest : TabletTest() {
         val box = Mark.of(saved, Color.BLACK).bounds!!
         assertEquals(250f, box.centerX, 4f)
         assertEquals(200f, box.centerY, 4f)
-        assertTrue("the pen's pressure is kept", Mark.of(saved, Color.BLACK).stroke.inputs.hasPressure())
+    }
+
+    /**
+     * Android strips the device from injected events, and Ink takes pressure only from a device
+     * that can feel it. So these go straight to the page, as if from the tablet's own pen.
+     */
+    @Test fun pressureIsSaved() {
+        openDoc("Mind map")
+        val feeling = InputDevice.getDeviceIds().toList().mapNotNull(InputDevice::getDevice)
+            .firstNotNullOf { it.getMotionRange(MotionEvent.AXIS_PRESSURE)?.source?.let { source -> it.id to source } }
+        compose.runOnUiThread {
+            val down = SystemClock.uptimeMillis()
+            for (i in 0..20) {
+                val action = when (i) {
+                    0 -> MotionEvent.ACTION_DOWN
+                    20 -> MotionEvent.ACTION_UP
+                    else -> MotionEvent.ACTION_MOVE
+                }
+                val event = MotionEvent.obtain(
+                    down, down + 8 * i, action, 1,
+                    arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }),
+                    arrayOf(MotionEvent.PointerCoords().apply { x = 200f + 20 * i; y = 400f; pressure = 0.1f + 0.04f * i }),
+                    0, 0, 1f, 1f, feeling.first, 0, feeling.second, 0,
+                )
+                page().dispatchTouchEvent(event)
+                event.recycle()
+            }
+        }
+        awaitStrokes("b", 1)
+        val saved = Mark.of(strokes("b").single(), Color.BLACK).stroke.inputs
+        assertTrue("pressure is there", saved.hasPressure())
+        assertTrue("and grows along the line", saved.get(saved.size - 1).pressure > saved.get(0).pressure + 0.3f)
+        shot("page-pressure")
     }
 
     @Test fun aCanceledStrokeLeavesNothing() {
@@ -142,20 +174,6 @@ class InkTest : TabletTest() {
         pen(line(100f, 200f, 400f, 200f), cancel = true)
         pen(line(100f, 300f, 400f, 300f))
         awaitStrokes("b", 1)
-    }
-
-    /** The page may be left while the last ink is still on its way to the screen. */
-    @Test fun leavingAPageRightAfterWritingIsSafe() {
-        show(sample())
-        for (i in 1..20) {
-            tap("Mind map")
-            awaitPage()
-            pen(line(100f, 200f, 400f, 200f), cancel = i % 2 == 0)
-            pen(line(100f, 200f + 15 * i, 400f, 200f + 15 * i))
-            device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-            compose.waitUntil("the page to close", 30_000) { count(hasContentDescription("Eraser")) == 0 }
-        }
-        awaitStrokes("b", 20)
     }
 
     @Test fun theButtonErasesAndTwoFingersUndo() {

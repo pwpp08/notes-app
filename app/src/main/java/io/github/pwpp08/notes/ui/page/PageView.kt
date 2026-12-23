@@ -301,7 +301,8 @@ class PageView(
      */
     @OptIn(ExperimentalInkHandoffApi::class)
     fun finishWriting() {
-        wet.flush(500, TimeUnit.MILLISECONDS)
+        // Normally a few milliseconds; the limit only matters on a tablet that is badly stuck.
+        wet.flush(2, TimeUnit.SECONDS)
     }
 
     /** What a touch at this point does to the selection, or null when it misses. */
