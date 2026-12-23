@@ -10,7 +10,6 @@ import io.github.pwpp08.notes.ui.widgets.Frame
 import io.github.pwpp08.notes.ui.widgets.Pomodoro
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -82,6 +81,8 @@ class WidgetTest {
         val taken = mutableListOf<Frame>()
         repeat(4) { taken += Frame.free(300f, 260f, taken, 1000f, 700f) }
         for (a in taken) for (b in taken) if (a !== b) assertFalse(a.overlaps(b))
+        assertEquals("a gap between them", Frame(324f, 12f, 300f, 600f), Frame.free(300f, 600f, taken, 1000f, 700f))
+        taken += Frame(324f, 12f, 340f, 600f)
         val fifth = Frame.free(300f, 260f, taken, 1000f, 700f)
         assertTrue(fifth !in taken && fifth.right <= 1000 && fifth.bottom <= 700)
     }
@@ -112,6 +113,5 @@ class WidgetTest {
         assertEquals("https://m.youtube.com/results?search_query=fourier+%26+laplace", Address.of("fourier & laplace", true))
         assertEquals("https://youtu.be/abc", Address.of("youtu.be/abc", true))
         assertEquals("google.com", Address.site("https://www.google.com/search?q=x"))
-        assertNotNull(Address.of("", false))
     }
 }

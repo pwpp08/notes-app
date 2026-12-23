@@ -9,6 +9,8 @@ data class Frame(val x: Float, val y: Float, val width: Float, val height: Float
 
     fun overlaps(other: Frame) = x < other.right && other.x < right && y < other.bottom && other.y < bottom
 
+    fun grown(by: Float) = Frame(x - by, y - by, width + 2 * by, height + 2 * by)
+
     /** Made to fit in an area, smaller if it must be, and moved in from outside. */
     fun within(areaWidth: Float, areaHeight: Float): Frame {
         val w = minOf(width, areaWidth)
@@ -36,13 +38,15 @@ data class Frame(val x: Float, val y: Float, val width: Float, val height: Float
         const val EDGE = 12f
         private const val PULL = 40f
 
-        /** The first corner that is free, or a little below and beside the last widget. */
+        /** The first corner that is free, or else the first gap, or a little below and beside the last widget. */
         fun free(width: Float, height: Float, taken: List<Frame>, areaWidth: Float, areaHeight: Float): Frame {
             val right = areaWidth - width - EDGE
             val bottom = areaHeight - height - EDGE
-            val corners = listOf(right to EDGE, EDGE to EDGE, right to bottom, EDGE to bottom)
+            val gaps = generateSequence(EDGE) { it + EDGE }.takeWhile { it <= bottom }
+                .flatMap { y -> generateSequence(EDGE) { it + EDGE }.takeWhile { it <= right }.map { x -> x to y } }
+            val places = (sequenceOf(right to EDGE, EDGE to EDGE, right to bottom, EDGE to bottom) + gaps)
                 .map { (x, y) -> Frame(x, y, width, height).within(areaWidth, areaHeight) }
-            corners.find { corner -> taken.none { it.overlaps(corner) } }?.let { return it }
+            places.find { place -> taken.none { it.overlaps(place.grown(EDGE - 1)) } }?.let { return it }
             val last = taken.last()
             return Frame(last.x + 32, last.y + 32, width, height).within(areaWidth, areaHeight)
         }

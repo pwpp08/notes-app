@@ -102,8 +102,8 @@ class WidgetsTest : TabletTest() {
         SystemClock.sleep(1000)
 
         val screen = compose.activity.window.decorView
-        val free = Offset(screen.width * .45f, screen.height * .5f)
-        pen(free, free + Offset(200f, 60f))
+        val free = Offset(screen.width * .2f, screen.height * .75f)
+        pen(free, free + Offset(180f, 60f))
         compose.waitUntil("the stroke to be saved", 30_000) { strokes() == 1 }
 
         val seven = middle("7")

@@ -198,7 +198,7 @@ private fun Modifier.handles(onPress: () -> Unit) = pointerInput(Unit) {
 @Composable
 private fun Corner(row: WidgetRow, modifier: Modifier) {
     val color = row.color.color()
-    Canvas(modifier.size(36.dp).semantics { contentDescription = "Resize ${row.name}" }) {
+    Canvas(modifier.size(32.dp).semantics { contentDescription = "Resize ${row.name}" }) {
         val r = 10.dp.toPx()
         val end = size.width - 1.dp.toPx()
         drawArc(
@@ -262,8 +262,8 @@ private fun WidgetMenu(host: WidgetHost, row: WidgetRow) {
         }
     }, buildList {
         val ink = colors.ink
-        if (row.docked) add(MenuItem("Move to the page", R.drawable.ic_picture_in_picture_2, ink) { host.undock(row.id) })
-        else add(MenuItem("Move to the side", R.drawable.ic_panel_left, ink) { host.dock(row.id) })
+        if (row.docked) add(MenuItem("To the page", R.drawable.ic_picture_in_picture_2, ink) { host.undock(row.id) })
+        else add(MenuItem("To the side", R.drawable.ic_panel_left, ink) { host.dock(row.id) })
         val next = WidgetColor.entries[(row.color.ordinal + 1) % WidgetColor.entries.size]
         add(MenuItem("Change color", row.kind.look.icon, next.color()) { host.widgets.change(row.id) { it.copy(color = next) } })
         add(MenuItem("Hide", R.drawable.ic_eye_off, ink) { if (host.visible(row)) host.toggle(row) })

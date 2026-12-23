@@ -136,7 +136,8 @@ fun TodoWidget(widgets: DocWidgets, row: WidgetRow) = Box(Modifier.fillMaxSize()
         }
     }
     Box(
-        Modifier.align(Alignment.BottomEnd).padding(6.dp).size(48.dp).shadow(4.dp, NotesShapes.control)
+        // Clear of the corner that changes the size.
+        Modifier.align(Alignment.BottomEnd).padding(end = 34.dp, bottom = 6.dp).size(48.dp).shadow(4.dp, NotesShapes.control)
             .background(row.color.color()).clickable(role = Role.Button, onClick = ::add)
             .semantics { contentDescription = "Add to-do" },
         contentAlignment = Alignment.Center,
@@ -203,7 +204,7 @@ private val spoken = mapOf(
 
 @Composable
 fun CalculatorWidget(calculator: Calculator, row: WidgetRow) = Column(
-    Modifier.fillMaxSize().padding(4.dp),
+    Modifier.fillMaxSize().padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = 18.dp),
     verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
     val more = row.scientific != false
