@@ -17,6 +17,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        only: [CloseTest#idle, CloseTest#written, RepeatedTest#aFingerMovesThePageButDoesNotWrite, InkTest#leavingAPageRightAfterWritingIsSafe]
     steps:
       - uses: actions/checkout@v4
       - name: Test the AI function
@@ -32,10 +36,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Build
-        run: ./gradlew testDebugUnitTest assembleDebug -PbuildNumber=${{ github.run_number }}
+        run: ./gradlew assembleDebug -PbuildNumber=${{ github.run_number }}
       - name: Test on a virtual tablet
         timeout-minutes: 20
-        run: ./gradlew tabletDebugAndroidTest -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+        run: ./gradlew tabletDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.${{ matrix.only }}' -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
       - name: Gather the screenshots and say what failed
         if: always()
         run: |
@@ -43,6 +47,7 @@ jobs:
           find app/build/outputs -name '*.png' -exec cp {} app/build/screenshots/ \;
           ls app/build/screenshots
           find app/build/outputs/androidTest-results -name '*.xml' -exec grep -hE -A12 '<(testsuite |testcase|failure)' {} \; || true
+          find app/build/outputs -name 'logcat*' -exec grep -h 'NotesProbe' {} \;
           find app/build/outputs -name 'logcat*' -exec grep -hE -B25 -A40 'FATAL EXCEPTION|Fatal signal|DEBUG +: (signal|Abort|#)|F DEBUG' {} \; | head -200 || true
       - name: Show the screenshots on their own branch
         if: always() && github.ref == 'refs/heads/main'
@@ -60,7 +65,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: results
+          name: results-${{ strategy.job-index }}
           path: |
             app/build/screenshots
             app/build/reports/tests

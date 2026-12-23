@@ -29,7 +29,7 @@ private typealias Point = Pair<Float, Float>
 
 /** Draws with a pretend S Pen: real events, sent through Android to the open page. */
 @RunWith(AndroidJUnit4::class)
-class InkTest : TabletTest() {
+open class InkTest : TabletTest() {
     private fun find(view: View): PageView? = when (view) {
         is PageView -> view
         is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
@@ -146,6 +146,7 @@ class InkTest : TabletTest() {
 
     /** The page may be left while the last ink is still on its way to the screen. */
     @Test fun leavingAPageRightAfterWritingIsSafe() {
+        for (id in InputDevice.getDeviceIds()) android.util.Log.i("NotesProbe", InputDevice.getDevice(id).toString().replace("\n", " "))
         show(sample())
         for (i in 1..20) {
             tap("Mind map")
@@ -154,6 +155,8 @@ class InkTest : TabletTest() {
             pen(line(100f, 200f + 15 * i, 400f, 200f + 15 * i))
             device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             compose.waitUntil("the page to close", 30_000) { count(hasContentDescription("Eraser")) == 0 }
+            val now = strokes("b").size
+            android.util.Log.i("NotesProbe", "round $i: $now strokes")
         }
         awaitStrokes("b", 20)
     }
