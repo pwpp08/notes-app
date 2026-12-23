@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -56,12 +54,9 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 
-/** Small pictures of all pages, beside the notebook. */
+/** Small pictures of all pages, for the side panel. */
 @Composable
-fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column(
-    Modifier.padding(start = 16.dp, top = 12.dp, bottom = 16.dp).width(212.dp).fillMaxHeight()
-        .shadow(8.dp, NotesShapes.panel).background(colors.glass).padding(10.dp),
-) {
+fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column {
     val current by remember(view) { derivedStateOf { view.current } }
     val list = rememberLazyListState()
     LaunchedEffect(current) {

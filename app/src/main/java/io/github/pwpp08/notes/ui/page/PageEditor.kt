@@ -179,6 +179,11 @@ class PageEditor(
     /** The page at this height in the document, counting the gap below it. A canvas has only one. */
     fun leafNear(y: Float) = leaves.lastOrNull { it.top <= y } ?: leaves.first()
 
+    /** Rubbed out in the gesture under way; saved together when it ends. */
+    private val rubbed = linkedMapOf<String, Mark>()
+
+    val visible get() = if (rubbed.isEmpty()) marks else marks.filter { it.row.id !in rubbed }
+
     /** Where an item is in the measure of the document, before it is turned. */
     fun boundsOf(item: PlacedItem): Bounds {
         val left = (leafOf[item.pageId]?.left ?: 0f) + item.x
