@@ -20,11 +20,11 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 
 ## Things on a page
 
-`PlacedItem` in `data/Ink.kt` is one row for anything placed on a page: a picture, another document (`shownDoc`, any type) or a widget (`widget`, with its memory in a table of your own by item id). `addItem`, `changeItem` and `removeItem` on the editor can be undone.
+`PlacedItem` in `data/Ink.kt` is one row for anything placed on a page: a picture or another document (`shownDoc`, any type). `addItem`, `changeItem` and `removeItem` on the editor can be undone.
 
 - A snapshot is an `Image` with `sourceDoc`, `sourcePage` and `sourceArea`, or `sourceUrl`.
 - Drawn things (paper, PDF pages, pictures, ink) belong in `Painter.page`, which draws the open page and its thumbnail. Order: paper, PDF page, items, highlighter, pen.
-- Live things (widgets) are composables in the `Box` of `Page` in `ui/page/PageScreen.kt`, placed with `view.viewport`. Pen input outside them must still reach `PageView`.
+- Widgets float over the screen and are not part of the document. They are composables in the `Box` of `Page` in `ui/page/PageScreen.kt`, between `PageView` and `Toolbar`. Pen input outside them must still reach `PageView`.
 
 ## The rest
 

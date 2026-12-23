@@ -84,11 +84,12 @@ class StrokeRow(
     }
 }
 
-enum class ItemKind { Image, Document, Widget }
+enum class ItemKind { Image, Document }
 
 /**
- * Something placed on a page, under the ink: a picture, another document, or a widget. Its
- * place is measured like ink, from the top left corner of its page.
+ * Something placed on a page, under the ink: a picture or another document. Its place is
+ * measured like ink, from the top left corner of its page. Widgets are not here: they float
+ * over the screen and have a table of their own.
  */
 @Entity(tableName = "items", indices = [Index("pageId")])
 data class PlacedItem(
@@ -107,8 +108,6 @@ data class PlacedItem(
     val image: String? = null,
     /** The document shown here, whatever its type. It lives on elsewhere when this is deleted. */
     val shownDoc: String? = null,
-    /** Which widget this is. What a widget remembers goes in a table of its own, by this item's id. */
-    val widget: String? = null,
     /** Where a snapshot came from, to go back to: a document, a page of it, and "left,top,right,bottom" there. */
     val sourceDoc: String? = null,
     val sourcePage: String? = null,
