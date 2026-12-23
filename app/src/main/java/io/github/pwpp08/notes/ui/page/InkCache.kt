@@ -235,7 +235,7 @@ class InkCache(private val view: View, private val dp: Float, private val editor
 
     /** The sheet from before a zoom, shown where the new one has nothing yet. */
     private var back: Sheet? = null
-    private var scale = 0f
+    private var last = Viewport(0f, 0f, 0f)
     private var zoomedAt = 0L
 
     private fun sheet(scale: Float) = Sheet(scale, Painter(dp))
@@ -317,8 +317,10 @@ class InkCache(private val view: View, private val dp: Float, private val editor
         if (view.width == 0 || view.height == 0) return
         if (!canvas.isHardwareAccelerated) return drawPlainly(canvas, v)
         val start = System.nanoTime()
-        if (v.scale != scale) zoomedAt = start
-        scale = v.scale
+        if (v.scale != last.scale) zoomedAt = start
+        // While nothing moves, a longer frame goes unnoticed and gets everything done sooner.
+        val patience = if (v == last) 3 else 1
+        last = v
         val fresh = front == null
         var now = front ?: sheet(v.scale).also { front = it }
         val stretch = v.scale / now.scale
@@ -345,7 +347,7 @@ class InkCache(private val view: View, private val dp: Float, private val editor
         fun covered(cell: Cell) = back?.cells?.values?.any { it.built && it.area.contains(cell.area.centerX, cell.area.centerY) } == true
         fun Cell.away() = hypot(area.centerX - middle.left, area.centerY - middle.top)
         missing.sortBy { it.away() }
-        val limit = if (fresh) Long.MAX_VALUE else start + 8_000_000
+        val limit = if (fresh) Long.MAX_VALUE else start + patience * 8_000_000
         missing.removeAll { cell -> System.nanoTime() < limit && cell.build(limit, hurry = !covered(cell)) }
         if (missing.isNotEmpty()) more = true
         else seen.each(now) { cell ->
@@ -355,13 +357,13 @@ class InkCache(private val view: View, private val dp: Float, private val editor
             }
         }
         if (!more && !zooming) {
-            val spare = start + 4_000_000
+            val spare = start + patience * 4_000_000
             span(now, v, 1).each(now) { cell ->
                 cell.check()
                 if (!cell.built && (System.nanoTime() > spare || !cell.build(spare, false))) more = true
             }
         }
-        val near = span(now, v, 2)
+        val near = span(now, v, if (zooming) 1 else 2)
         now.cells.values.removeAll { !near.holds(it) }
 
         val old = back

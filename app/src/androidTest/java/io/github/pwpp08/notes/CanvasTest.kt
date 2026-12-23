@@ -86,6 +86,7 @@ class CanvasTest : TabletTest() {
         tap("Mind map")
         compose.waitUntil("the page to open", 30_000) { count(hasContentDescription("Eraser")) > 0 }
         compose.waitUntil("the page to be laid out", 30_000) { page.width > 0 }
+        say("the page is there after ${SystemClock.uptimeMillis() - start} ms")
         settle()
         val took = SystemClock.uptimeMillis() - start
         say("opening: $took ms, ${page.cache.recorded} strokes recorded")
