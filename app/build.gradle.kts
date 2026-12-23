@@ -5,7 +5,9 @@ plugins {
 
 android {
     namespace = "io.github.pwpp08.notes"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "io.github.pwpp08.notes"
