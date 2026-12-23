@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.pwpp08.notes.backup.Backups
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
@@ -55,6 +56,7 @@ abstract class TabletTest {
     protected val databaseFile by lazy { File(files.root, "notes.db") }
     protected val tools = Tools(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE).apply { edit().clear().commit() })
     protected lateinit var ink: InkStore
+    protected lateinit var database: NotesDatabase
     private val open = mutableListOf<Pair<NotesDatabase, CoroutineScope>>()
 
     /** Opening a second store on the same files stands in for closing and starting the app. */
@@ -63,6 +65,7 @@ abstract class TabletTest {
         val db = NotesDatabase.open(context, databaseFile.path)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         open += db to scope
+        database = db
         ink = InkStore(db.ink(), scope)
         return LibraryStore(
             context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
@@ -114,10 +117,14 @@ abstract class TabletTest {
         if (rows != null) seed(rows)
         val store = store()
         store.setYou(if (rows == null) "" else "Jo Smith", theme)
-        compose.setContent { NotesApp(store, ink, tools) }
+        val backups = backups(store)
+        compose.setContent { NotesApp(store, ink, tools, backups) }
         await("Recents")
         return store
     }
+
+    /** For tests of backup and sync. */
+    protected open fun backups(store: LibraryStore): Backups? = null
 
     protected fun turnUpright() {
         compose.runOnUiThread { compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }

@@ -261,7 +261,38 @@ class PageEditor(
         show(change, ready)
     }
 
-    private fun show(change: InkChange, ready: Map<String, Mark> = emptyMap()) {
+    /**
+     * Takes over what another tablet changed. [seen] is the [version] from before the rows were
+     * read; false means something was drawn since, so they have to be read again. This cannot be
+     * undone from here, but what the person did themselves still can.
+     */
+    fun takeOver(pages: List<Page>, strokes: List<StrokeRow>, items: List<PlacedItem>, seen: Int): Boolean {
+        if (version != seen) return false
+        // A document that was deleted elsewhere closes by itself.
+        if (pages.isEmpty()) return true
+        val oldPages = leaves.associate { it.page.id to it.page }
+        val oldItems = this.items.associateBy { it.id }
+        val oldStrokes = marks.associate { it.row.id to it.row }
+        fun StrokeRow.same(o: StrokeRow) = changedAt == o.changedAt && pageId == o.pageId && z == o.z && color == o.color &&
+            size == o.size && kind == o.kind && place == o.place && inputs.contentEquals(o.inputs)
+        val change = InkChange(
+            removed = strokes.map { it.id }.toSet().let { ids -> oldStrokes.values.filter { it.id !in ids } },
+            added = strokes.filter { new -> oldStrokes[new.id]?.same(new) != true },
+            pagesRemoved = oldPages.values - pages.toSet(),
+            pagesAdded = pages.filter { it != oldPages[it.id] },
+            itemsRemoved = oldItems.values - items.toSet(),
+            itemsAdded = items.filter { it != oldItems[it.id] },
+        )
+        val lists = change.run { listOf(removed, added, pagesRemoved, pagesAdded, itemsRemoved, itemsAdded) }
+        if (lists.all { it.isEmpty() }) return true
+        topZ = maxOf(topZ, strokes.maxOfOrNull { it.z } ?: 0, items.maxOfOrNull { it.z } ?: 0)
+        val touched = (change.removed + change.added).map { it.id }.toSet()
+        if (selection?.ids?.any { it in touched } == true) selection = null
+        show(change, keep = false)
+        return true
+    }
+
+    private fun show(change: InkChange, ready: Map<String, Mark> = emptyMap(), keep: Boolean = true) {
         val old = marks.associateBy { it.row.id }
         if (change.pagesRemoved.isNotEmpty() || change.pagesAdded.isNotEmpty()) {
             val moved = (change.pagesRemoved + change.pagesAdded).map { it.id }.toSet()
@@ -278,7 +309,7 @@ class PageEditor(
             .map { m -> leafOf[m.row.pageId].let { if (it == null || it.top == m.top && it.left == m.left) m else mark(m.row, m.stroke) } }
         marks = (kept + new).sortedWith(drawingOrder)
         version++
-        save(change)
+        if (keep) save(change)
         onChange()
     }
 

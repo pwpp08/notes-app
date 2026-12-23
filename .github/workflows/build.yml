@@ -24,8 +24,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Test the AI function
-        run: node --test supabase/functions/ask/ask.test.ts
+      - name: Test the server functions
+        run: node --test supabase/functions/*/*.test.ts
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

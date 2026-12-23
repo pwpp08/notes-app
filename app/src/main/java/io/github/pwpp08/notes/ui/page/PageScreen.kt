@@ -79,6 +79,15 @@ fun PageScreen(doc: Doc, store: InkStore, tools: Tools, onDesk: (Desk) -> Unit) 
         val open = store.open(doc.id)
         value = withContext(Dispatchers.Default) { PageEditor(open.pages, open.strokes, open.items, ink) { store.save(doc.id, it) } }
     }
+    LaunchedEffect(editor) {
+        val open = editor ?: return@LaunchedEffect
+        store.arrived.collect {
+            do {
+                val seen = open.version
+                val now = store.read(doc.id)
+            } while (!open.takeOver(now.pages, now.strokes, now.items, seen))
+        }
+    }
     val desk = if (doc.type == DocType.Notebook) doc.desk ?: Desk.Plain else Desk.Plain
     // The trays take on the desk's color.
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk)) {

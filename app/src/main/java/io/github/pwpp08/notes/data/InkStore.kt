@@ -2,7 +2,11 @@ package io.github.pwpp08.notes.data
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -30,6 +34,21 @@ class InkStore(
             listOf(Page(newId(), docId, position = 0, createdAt = now())).also { dao.putPages(it) }
         }
         return Contents(pages, dao.strokes(docId), dao.items(docId))
+    }
+
+    private val _arrived = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Pages, ink or items came in from another tablet or a backup, so an open document has to look again. */
+    val arrived: SharedFlow<Unit> = _arrived.asSharedFlow()
+
+    fun changedElsewhere() {
+        _arrived.tryEmit(Unit)
+    }
+
+    /** What is saved now, without adding a page when there is none. */
+    suspend fun read(docId: String): Contents {
+        finishWriting()
+        return Contents(dao.pages(docId), dao.strokes(docId), dao.items(docId))
     }
 
     fun save(docId: String, change: InkChange) {
