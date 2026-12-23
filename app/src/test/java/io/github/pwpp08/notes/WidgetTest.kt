@@ -75,6 +75,7 @@ class WidgetTest {
         assertEquals(loose, loose.snapped(1000f, 700f))
         assertEquals(Frame(800f, 0f, 200f, 100f), Frame(1500f, -80f, 200f, 100f).within(1000f, 700f))
         assertEquals("larger than the screen", Frame(0f, 0f, 300f, 200f), Frame(50f, 50f, 900f, 900f).within(300f, 200f))
+        assertEquals("beside the keyboard", Frame(50f, 0f, 200f, 380f), Frame(50f, 90f, 200f, 520f).within(1000f, 300f, 200f, 380f))
     }
 
     @Test fun newWidgetsTakeFreeCorners() {

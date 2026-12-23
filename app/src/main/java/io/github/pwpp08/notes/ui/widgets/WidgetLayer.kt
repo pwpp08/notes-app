@@ -130,7 +130,7 @@ fun WidgetLayer(host: WidgetHost, modifier: Modifier = Modifier) = BoxWithConstr
 private fun FloatingWidget(host: WidgetHost, row: WidgetRow, areaWidth: Float, areaHeight: Float) {
     val look = row.kind.look
     val expanded = host.expanded == row.id
-    val saved = Frame(row.x, row.y, row.width, row.height).within(areaWidth, areaHeight)
+    val saved = Frame(row.x, row.y, row.width, row.height).within(areaWidth, areaHeight, look.minWidth, look.minHeight)
     // Follows the finger here, and is saved once when it lets go.
     var moving by remember { mutableStateOf<Frame?>(null) }
     val frame = if (expanded) Frame(12f, 0f, areaWidth - 12, areaHeight - 12) else moving ?: saved
@@ -152,7 +152,7 @@ private fun FloatingWidget(host: WidgetHost, row: WidgetRow, areaWidth: Float, a
             ) { change, by ->
                 change.consume()
                 held = how(held, by.x.toDp().value, by.y.toDp().value)
-                moving = held.within(areaWidth, areaHeight)
+                moving = held.within(areaWidth, areaHeight, look.minWidth, look.minHeight)
             }
         }
 

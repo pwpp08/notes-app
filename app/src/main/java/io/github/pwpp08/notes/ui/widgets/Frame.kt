@@ -11,11 +11,14 @@ data class Frame(val x: Float, val y: Float, val width: Float, val height: Float
 
     fun grown(by: Float) = Frame(x - by, y - by, width + 2 * by, height + 2 * by)
 
-    /** Made to fit in an area, smaller if it must be, and moved in from outside. */
-    fun within(areaWidth: Float, areaHeight: Float): Frame {
-        val w = minOf(width, areaWidth)
-        val h = minOf(height, areaHeight)
-        return Frame(x.coerceIn(0f, areaWidth - w), y.coerceIn(0f, areaHeight - h), w, h)
+    /**
+     * Moved in from outside an area, and made smaller if it must be, but never below the least
+     * it can work with: the keyboard may leave little room, and then a part goes under it.
+     */
+    fun within(areaWidth: Float, areaHeight: Float, minWidth: Float = 0f, minHeight: Float = 0f): Frame {
+        val w = minOf(width, maxOf(areaWidth, minWidth))
+        val h = minOf(height, maxOf(areaHeight, minHeight))
+        return Frame(x.coerceIn(0f, maxOf(0f, areaWidth - w)), y.coerceIn(0f, maxOf(0f, areaHeight - h)), w, h)
     }
 
     /** Pulled to the nearest edges, and so into corners, when let go close to them. */

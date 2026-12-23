@@ -6,6 +6,7 @@ import android.graphics.pdf.PdfDocument
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.WindowInsets
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -98,19 +99,22 @@ class WidgetsTest : TabletTest() {
         line.performImeAction()
         compose.waitUntil("a second line", 30_000) { count(hasSetTextAction() and hasContentDescription("To-do")) == 2 }
         press("Start timer")
+        shot("widgets-typing")
         add("Calculator")
-        SystemClock.sleep(1000)
+        // The keyboard makes room when it goes, and nothing may move under the pen.
+        compose.runOnUiThread { compose.activity.window.insetsController!!.hide(WindowInsets.Type.ime()) }
+        SystemClock.sleep(2000)
 
         val screen = compose.activity.window.decorView
         val free = Offset(screen.width * .2f, screen.height * .75f)
         pen(free, free + Offset(180f, 60f))
         compose.waitUntil("the stroke to be saved", 30_000) { strokes() == 1 }
 
+        shot("widgets-light")
         val seven = middle("7")
         pen(seven, seven + Offset(2f, 2f))
         awaitNode("Result 7")
         assertEquals("a tap on a widget leaves no ink", 1, strokes())
-        shot("widgets-light")
 
         assertEquals("the empty line is not kept", listOf("2023 Past Paper 1"), runBlocking { widgets.open("b") }.todos.map { it.text }.filter { it.isNotEmpty() })
         assertTrue(saved().single { it.kind == WidgetKind.Timer }.startedAt != null)
