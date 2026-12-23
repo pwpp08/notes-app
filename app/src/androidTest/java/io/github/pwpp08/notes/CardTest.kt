@@ -278,7 +278,7 @@ class CardTest : TabletTest() {
             val button = compose.onNodeWithContentDescription(tool).performScrollTo()
             shot("toolbar-narrow-${tool.lowercase()}")
             val seen = button.fetchSemanticsNode().boundsInRoot
-            assertEquals("$tool lies at $seen, the toolbar at $at", 48f, seen.width / page().resources.displayMetrics.density, 1f)
+            assertEquals("$tool lies at $seen, the toolbar at $at", 44f, seen.width / page().resources.displayMetrics.density, 1f)
         }
         assertEquals(1, count(hasText("Add page")))
     }

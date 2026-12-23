@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.ui.page
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -25,7 +26,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInParent
@@ -129,18 +134,37 @@ internal fun Toolbar(editor: PageEditor, tools: Tools, onPaste: () -> Unit, more
             if (edge.upright) Column(bar) {
                 Handle()
                 Column(
-                    Modifier.weight(1f, fill = false).clip(NotesShapes.control).verticalScroll(scroll),
+                    Modifier.weight(1f, fill = false).clip(NotesShapes.control).hint(scroll, colors.glass).verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) { Groups(editor, tools, onPaste, more) }
             } else Row(bar) {
                 Handle()
                 Row(
-                    Modifier.weight(1f, fill = false).clip(NotesShapes.control).horizontalScroll(scroll),
+                    Modifier.weight(1f, fill = false).clip(NotesShapes.control).hint(scroll, colors.glass).horizontalScroll(scroll),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) { Groups(editor, tools, onPaste, more) }
             }
         }
     }
+}
+
+/** Lets the buttons fade out at an end where there are more of them. */
+private fun Modifier.hint(scroll: ScrollState, into: Color) = drawWithContent {
+    drawContent()
+    val far = 28.dp.toPx()
+    val clear = into.copy(alpha = 0f)
+    fun fade(before: Boolean) {
+        val shades = if (before) listOf(into, clear) else listOf(clear, into)
+        if (size.height > size.width) {
+            val from = if (before) 0f else size.height - far
+            drawRect(Brush.verticalGradient(shades, from, from + far), Offset(0f, from), Size(size.width, far))
+        } else {
+            val from = if (before) 0f else size.width - far
+            drawRect(Brush.horizontalGradient(shades, from, from + far), Offset(from, 0f), Size(far, size.height))
+        }
+    }
+    if (scroll.canScrollBackward) fade(before = true)
+    if (scroll.canScrollForward) fade(before = false)
 }
 
 /** Where things are, so that a finger on the handle can be followed across the page. */
