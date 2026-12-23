@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.ImageFiles
+import io.github.pwpp08.notes.data.ItemKind
 import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StoredImage
 import io.github.pwpp08.notes.data.StrokeRow
@@ -311,6 +312,21 @@ class PicturesTest : TabletTest() {
             }
             (found > 50).also { if (!it) SystemClock.sleep(200) }
         }
+    }
+
+    @Test fun whatCannotBeDrawnKeepsItsPlace() {
+        show(sample())
+        openDoc("Mind map")
+        compose.runOnUiThread {
+            page().editor.run {
+                addItem(leaves[0]) { page, z -> PlacedItem("gone", page, z, ItemKind.Image, 200f, 200f, 300f, 200f, image = "gone.png", createdAt = 1) }
+                addItem(leaves[0]) { page, z -> PlacedItem("doc", page, z, ItemKind.Document, 560f, 200f, 300f, 200f, shownDoc = "a", createdAt = 1) }
+            }
+        }
+        compose.waitForIdle()
+        awaitItems("b", "both to be saved") { it.size == 2 }
+        assertTrue("a quiet box", !near(colorAt(350f to 312f), colorAt(150f to 312f)))
+        shot("image-missing")
     }
 
     @Test fun aPictureIsPastedFromAnotherApp() {
