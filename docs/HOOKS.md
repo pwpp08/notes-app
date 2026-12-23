@@ -31,4 +31,5 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 - Tools: the toolbar is in `PageScreen.kt`; add a `ToolButton` in the group passed as `more`.
 - Places in the app: `Place` and `Screen` in `ui/NotesApp.kt` and `ui/Screens.kt`. All moves go through `go`, which finishes the last stroke first.
 - Look: only colors, type and shapes from `ui/theme`. Icons are Lucide, 20dp, one drawable each. Touch areas are 48dp.
-- Tests: extend `TabletTest` for screens, on the `junit4.v2` rule only. Give screenshots a name with `shot("name")`; look at them on the `screenshots` branch.
+- Build minutes are limited, so compile on your own machine when you can. On GitHub, run only the tests you need: start the Build workflow on your branch with `only` set to a test class (the command is at the top of `.github/workflows/build.yml`). The full run comes when a branch is joined to `main`.
+- Tests: extend `TabletTest` for screens, on the `junit4.v2` rule only. Give screenshots a name with `shot("name")`; look at them on the `screenshots` branch, or on `shots-<your-branch>`.
