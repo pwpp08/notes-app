@@ -63,7 +63,7 @@ object ChangeLog : RoomDatabase.Callback() {
     private fun triggers(table: Table): Map<String, String> {
         val t = table.name
         val columns = table.columns.filter { it != "id" }
-        fun differs(column: String) = (Synced.together[t]?.find { column in it } ?: listOf(column))
+        fun differs(column: String) = (Synced.together[t]?.find { column in it }?.filter { it in table.columns } ?: listOf(column))
             .joinToString(" OR ", "(", ")") { "OLD.\"$it\" IS NOT NEW.\"$it\"" }
         fun trigger(name: String, event: String, also: String, vararg steps: String) =
             name to "CREATE TRIGGER $name AFTER $event ON \"$t\" WHEN (SELECT applying FROM sync_clock) = 0$also BEGIN $TICK; ${steps.joinToString("; ")}; END"

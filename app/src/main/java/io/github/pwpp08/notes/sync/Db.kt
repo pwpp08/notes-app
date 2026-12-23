@@ -100,6 +100,7 @@ object Synced {
         FileColumn("spaces", "picture", "pictures"),
         FileColumn("docs", "pdf", "pdfs"),
         FileColumn("items", "image", "images"),
+        FileColumn("widgets", "file", "widgets"),
         FileColumn("cards", "frontPicture", "card-pictures"),
         FileColumn("cards", "backPicture", "card-pictures"),
         FileColumn("context_files", "id", "context"),
@@ -110,6 +111,8 @@ object Synced {
         Link("pages", "docId", "docs"),
         Link("strokes", "pageId", "pages"),
         Link("items", "pageId", "pages"),
+        Link("widgets", "docId", "docs"),
+        Link("todos", "widgetId", "widgets"),
         Link("chats", "docId", "docs"),
         Link("chat_messages", "chatId", "chats"),
         Link("tutor_blocks", "tutorId", "tutors"),
@@ -121,6 +124,7 @@ object Synced {
     val together = mapOf(
         "strokes" to listOf(listOf("place_a", "place_b", "place_c", "place_d", "place_e", "place_f")),
         "items" to listOf(listOf("x", "y", "width", "height", "turn")),
+        "widgets" to listOf(listOf("x", "y", "width", "height"), listOf("file", "title"), listOf("turn", "startedAt", "spent")),
     )
 
     /** These arrive after everything else, in this order, so a document shows only once its pages are here. */
