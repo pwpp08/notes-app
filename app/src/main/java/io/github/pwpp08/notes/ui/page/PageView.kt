@@ -69,7 +69,7 @@ class PageView(
         private set
 
     /** All pages together, or null for a canvas, which has no edges. */
-    private val stack get() = if (type == DocType.Notebook) Bounds(0f, 0f, SHEET_WIDTH, editor.leaves.last().bounds.bottom) else null
+    private val stack get() = if (type == DocType.Notebook) editor.leaves.map { it.bounds }.reduce(Bounds::plus) else null
 
     /** The page in the middle of the screen. */
     val current get() = editor.leafNear(viewport.toPageY(height / 2f)).index
@@ -240,11 +240,11 @@ class PageView(
                 val kind = if (tool == Tool.Pen) StrokeKind.Pen else StrokeKind.Highlighter
                 val preset = tools.current(kind)
                 trim(leaf)
-                // Strokes are measured from the top of their own page.
+                // Strokes are measured from the corner of their own page.
                 val toPage = Matrix().apply {
                     setTranslate(-viewport.x, -viewport.y)
                     postScale(1 / viewport.scale, 1 / viewport.scale)
-                    postTranslate(0f, -leaf.top)
+                    postTranslate(-leaf.left, -leaf.top)
                 }
                 strokeId = wet.startStroke(event, pointer, brush(kind, preset.color, preset.size, inkColor), toPage)
                     .also { pending[it] = Pending(kind, preset, leaf.page.id) }

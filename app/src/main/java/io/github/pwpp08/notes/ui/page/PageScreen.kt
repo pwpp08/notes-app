@@ -75,7 +75,7 @@ fun PageScreen(doc: Doc, store: InkStore, tools: Tools, onDesk: (Desk) -> Unit) 
     val ink = colors.ink.toArgb()
     val editor by produceState<PageEditor?>(null, doc.id) {
         val open = store.open(doc.id)
-        value = withContext(Dispatchers.Default) { PageEditor(open.pages, open.strokes, ink) { store.save(doc.id, it) } }
+        value = withContext(Dispatchers.Default) { PageEditor(open.pages, open.strokes, open.items, ink) { store.save(doc.id, it) } }
     }
     val desk = if (doc.type == DocType.Notebook) doc.desk ?: Desk.Plain else Desk.Plain
     // The trays take on the desk's color.

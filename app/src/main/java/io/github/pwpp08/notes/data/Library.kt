@@ -64,6 +64,8 @@ data class Doc(
     override val trashedAt: Long? = null,
     /** Null means plain. */
     val desk: Desk? = null,
+    /** An imported PDF's file name in filesDir/pdfs. */
+    val pdf: String? = null,
 ) : Item
 
 /** A set of rows to save or delete together. */

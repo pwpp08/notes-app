@@ -18,6 +18,13 @@ data class Page(
     val changedAt: Long = createdAt,
     /** Null until chosen: squared for a notebook, dots for a canvas. */
     val paper: Paper? = null,
+    /** Size in page units. Null means an ordinary sheet, SHEET_WIDTH by SHEET_HEIGHT. */
+    val width: Float? = null,
+    val height: Float? = null,
+    /** Extra paper on the left and right. Ink is measured from inside it, so it can change freely. */
+    val margin: Float? = null,
+    /** Which page of the document's PDF this is, from 0. Null for a page of plain paper. */
+    val pdfPage: Int? = null,
 )
 
 enum class Paper(val label: String) { Grid("Squared"), Lines("Lined"), Dots("Dotted"), Blank("Blank") }
@@ -77,19 +84,56 @@ class StrokeRow(
     }
 }
 
-/** One step that can be undone. A stroke or page that was altered is in both of its lists. */
+enum class ItemKind { Image, Document, Widget }
+
+/**
+ * Something placed on a page, under the ink: a picture, another document, or a widget. Its
+ * place is measured like ink, from the top left corner of its page.
+ */
+@Entity(tableName = "items", indices = [Index("pageId")])
+data class PlacedItem(
+    @PrimaryKey val id: String,
+    val pageId: String,
+    /** Later items lie on top of earlier ones. */
+    val z: Long,
+    val kind: ItemKind,
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val height: Float,
+    /** Radians, around its middle. */
+    val turn: Float = 0f,
+    /** A picture's file name in filesDir/images. Files are never rewritten. */
+    val image: String? = null,
+    /** The document shown here, whatever its type. It lives on elsewhere when this is deleted. */
+    val shownDoc: String? = null,
+    /** Which widget this is. What a widget remembers goes in a table of its own, by this item's id. */
+    val widget: String? = null,
+    /** Where a snapshot came from, to go back to: a document, a page of it, and "left,top,right,bottom" there. */
+    val sourceDoc: String? = null,
+    val sourcePage: String? = null,
+    val sourceArea: String? = null,
+    /** The same for a snapshot of a web page. */
+    val sourceUrl: String? = null,
+    val createdAt: Long,
+    val changedAt: Long = createdAt,
+)
+
+/** One step that can be undone. Whatever was altered is in both of its lists, before and after. */
 class InkChange(
     val removed: List<StrokeRow> = emptyList(),
     val added: List<StrokeRow> = emptyList(),
     val pagesRemoved: List<Page> = emptyList(),
     val pagesAdded: List<Page> = emptyList(),
+    val itemsRemoved: List<PlacedItem> = emptyList(),
+    val itemsAdded: List<PlacedItem> = emptyList(),
 ) {
-    fun undone() = InkChange(added, removed, pagesAdded, pagesRemoved)
+    fun undone() = InkChange(added, removed, pagesAdded, pagesRemoved, itemsAdded, itemsRemoved)
 }
 
 @Dao
 interface InkDao {
-    @Query("SELECT * FROM pages WHERE docId = :docId ORDER BY position")
+    @Query("SELECT * FROM pages WHERE docId = :docId ORDER BY position, id")
     suspend fun pages(docId: String): List<Page>
 
     @Upsert suspend fun putPages(pages: List<Page>)
@@ -97,8 +141,16 @@ interface InkDao {
     @Query("DELETE FROM pages WHERE id IN (:ids)")
     suspend fun dropPages(ids: List<String>)
 
-    @Query("SELECT * FROM strokes WHERE pageId IN (SELECT id FROM pages WHERE docId = :docId) ORDER BY z")
+    @Query("SELECT * FROM strokes WHERE pageId IN (SELECT id FROM pages WHERE docId = :docId) ORDER BY z, id")
     suspend fun strokes(docId: String): List<StrokeRow>
+
+    @Query("SELECT * FROM items WHERE pageId IN (SELECT id FROM pages WHERE docId = :docId) ORDER BY z, id")
+    suspend fun items(docId: String): List<PlacedItem>
+
+    @Upsert suspend fun putItems(items: List<PlacedItem>)
+
+    @Query("DELETE FROM items WHERE id IN (:ids)")
+    suspend fun dropItems(ids: List<String>)
 
     @Upsert suspend fun putStrokes(rows: List<StrokeRow>)
 
@@ -114,6 +166,9 @@ interface InkDao {
         // SQLite takes a limited number of ids at a time.
         change.removed.map { it.id }.filter { it !in kept }.chunked(500).forEach { dropStrokes(it) }
         putStrokes(change.added)
+        val itemsKept = change.itemsAdded.map { it.id }.toSet()
+        change.itemsRemoved.map { it.id }.filter { it !in itemsKept }.chunked(500).forEach { dropItems(it) }
+        putItems(change.itemsAdded)
         val pagesKept = change.pagesAdded.map { it.id }.toSet()
         change.pagesRemoved.map { it.id }.filter { it !in pagesKept }.chunked(500).forEach { dropPages(it) }
         putPages(change.pagesAdded)

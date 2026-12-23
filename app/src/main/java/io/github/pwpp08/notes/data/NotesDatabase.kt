@@ -14,7 +14,7 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import kotlinx.coroutines.flow.Flow
 
 @Database(
-    entities = [Space::class, Folder::class, Doc::class, Page::class, StrokeRow::class],
+    entities = [Space::class, Folder::class, Doc::class, Page::class, StrokeRow::class, PlacedItem::class],
     version = 3,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
@@ -51,15 +51,20 @@ interface LibraryDao {
         putDocs(rows.docs)
     }
 
-    @Query("DELETE FROM pages WHERE docId NOT IN (SELECT id FROM docs)") suspend fun dropLoosePages()
-    @Query("DELETE FROM strokes WHERE pageId NOT IN (SELECT id FROM pages)") suspend fun dropLooseStrokes()
+    // By the deleted document, and never "whatever has no parent": when syncing, ink may arrive before its page.
+    @Query("DELETE FROM strokes WHERE pageId IN (SELECT id FROM pages WHERE docId = :docId)") suspend fun dropStrokesOf(docId: String)
+    @Query("DELETE FROM items WHERE pageId IN (SELECT id FROM pages WHERE docId = :docId)") suspend fun dropItemsOf(docId: String)
+    @Query("DELETE FROM pages WHERE docId = :docId") suspend fun dropPagesOf(docId: String)
 
     @Transaction
     suspend fun delete(rows: Rows) {
         dropSpaces(rows.spaces)
         dropFolders(rows.folders)
         dropDocs(rows.docs)
-        dropLoosePages()
-        dropLooseStrokes()
+        for (doc in rows.docs) {
+            dropStrokesOf(doc.id)
+            dropItemsOf(doc.id)
+            dropPagesOf(doc.id)
+        }
     }
 }

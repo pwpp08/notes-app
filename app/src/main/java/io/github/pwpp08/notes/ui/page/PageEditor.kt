@@ -29,6 +29,7 @@ import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.InkChange
 import io.github.pwpp08.notes.data.Page
 import io.github.pwpp08.notes.data.Paper
+import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.newId
@@ -77,10 +78,10 @@ fun brush(kind: StrokeKind, color: Int, size: Float, ink: Int): Brush = Brush.cr
 
 /**
  * A saved stroke, ready to draw. Rows are saved in the measure of their own page; everything
- * here is in the measure of the whole document, where that page starts at [top].
+ * here is in the measure of the whole document, where that page starts at [left] and [top].
  */
-class Mark(val row: StrokeRow, val stroke: Stroke, val top: Float) {
-    val at: Affine = if (top == 0f) row.place else row.place.then(Affine.move(0f, top))
+class Mark(val row: StrokeRow, val stroke: Stroke, val left: Float, val top: Float) {
+    val at: Affine = if (left == 0f && top == 0f) row.place else row.place.then(Affine.move(left, top))
     val place = at.run { ImmutableAffineTransform(a, b, c, d, e, f) }
 
     /** Null for a stroke with nothing to show. */
@@ -100,9 +101,10 @@ class Mark(val row: StrokeRow, val stroke: Stroke, val top: Float) {
     }
 
     companion object {
-        fun of(row: StrokeRow, ink: Int, top: Float = 0f) = Mark(
+        fun of(row: StrokeRow, ink: Int, left: Float = 0f, top: Float = 0f) = Mark(
             row,
             Stroke(brush(row.kind, row.color, row.size, ink), StrokeInputBatch.decode(ByteArrayInputStream(row.inputs))),
+            left,
             top,
         )
     }
@@ -117,25 +119,47 @@ const val SHEET_HEIGHT = 1188f
 /** Room between two pages, with the page number in it. */
 const val SHEET_GAP = 44f
 
-/** A page of a document, laid out below the ones before it. */
-class Leaf(val page: Page, val index: Int) {
-    val top = index * (SHEET_HEIGHT + SHEET_GAP)
-    val bounds = Bounds(0f, top, SHEET_WIDTH, top + SHEET_HEIGHT)
+/** A page of a document, laid out below the ones before it. Its ink is measured from [left] and [top]. */
+class Leaf(val page: Page, val index: Int, val top: Float) {
+    private val width = page.width ?: SHEET_WIDTH
+    private val height = page.height ?: SHEET_HEIGHT
+    private val margin = page.margin ?: 0f
+
+    /** Pages of different widths share one middle line. */
+    val left = (SHEET_WIDTH - width) / 2
+
+    /** The whole paper, margins included. */
+    val bounds = Bounds(left - margin, top, left + width + margin, top + height)
+
+    companion object {
+        fun laidOut(pages: List<Page>): List<Leaf> {
+            var top = 0f
+            return pages.sortedWith(compareBy({ it.position }, { it.id })).mapIndexed { i, page ->
+                Leaf(page, i, top).also { top = it.bounds.bottom + SHEET_GAP }
+            }
+        }
+    }
 }
 
 /** One open document. Every change goes to [save] at once. */
 class PageEditor(
     pages: List<Page>,
     strokes: List<StrokeRow>,
+    items: List<PlacedItem>,
     private var ink: Int,
     private val now: () -> Long = System::currentTimeMillis,
     private val save: (InkChange) -> Unit,
 ) {
-    var leaves by mutableStateOf(laidOut(pages))
+    var leaves by mutableStateOf(Leaf.laidOut(pages))
+        private set
+    private var leafOf = leaves.associateBy { it.page.id }
+
+    /** Everything placed on the pages, lowest first. */
+    var items by mutableStateOf(items)
         private set
 
     /** In drawing order: highlighter lies under ink, however late it was drawn. */
-    var marks = strokes.map { Mark.of(it, ink, topOf(it)) }.sortedWith(drawingOrder)
+    var marks = strokes.map { row -> leafOf[row.pageId].let { Mark.of(row, ink, it?.left ?: 0f, it?.top ?: 0f) } }.sortedWith(drawingOrder)
         private set
     val history = History()
     var selection by mutableStateOf<Selection?>(null)
@@ -148,26 +172,26 @@ class PageEditor(
     var version by mutableIntStateOf(0)
         private set
 
-    private var topZ = strokes.maxOfOrNull { it.z } ?: 0
+    private var topZ = maxOf(strokes.maxOfOrNull { it.z } ?: 0, items.maxOfOrNull { it.z } ?: 0)
 
-    private fun laidOut(pages: List<Page>) = pages.sortedBy { it.position }.mapIndexed { i, page -> Leaf(page, i) }
+    private fun mark(row: StrokeRow, stroke: Stroke) = leafOf[row.pageId].let { Mark(row, stroke, it?.left ?: 0f, it?.top ?: 0f) }
 
-    private fun topOf(row: StrokeRow) = leaves.find { it.page.id == row.pageId }?.top ?: 0f
+    /** The page at this height in the document, counting the gap below it. A canvas has only one. */
+    fun leafNear(y: Float) = leaves.lastOrNull { it.top <= y } ?: leaves.first()
 
-    /** The page nearest to this height in the document. A canvas has only one. */
-    fun leafNear(y: Float) = leaves[(y / (SHEET_HEIGHT + SHEET_GAP)).toInt().coerceIn(leaves.indices)]
-
-    /** Rubbed out in the gesture under way; saved together when it ends. */
-    private val rubbed = linkedMapOf<String, Mark>()
-
-    val visible get() = if (rubbed.isEmpty()) marks else marks.filter { it.row.id !in rubbed }
+    /** Where an item is in the measure of the document, before it is turned. */
+    fun boundsOf(item: PlacedItem): Bounds {
+        val left = (leafOf[item.pageId]?.left ?: 0f) + item.x
+        val top = (leafOf[item.pageId]?.top ?: 0f) + item.y
+        return Bounds(left, top, left + item.width, top + item.height)
+    }
 
     fun setInk(color: Int) {
         if (color == ink) return
         ink = color
         marks = marks.map { m ->
             if (m.row.color != StrokeRow.AUTO) m
-            else Mark(m.row, m.stroke.copy(brush(m.row.kind, m.row.color, m.row.size, ink)), m.top)
+            else mark(m.row, m.stroke.copy(brush(m.row.kind, m.row.color, m.row.size, ink)))
         }
         version++
         onChange()
@@ -179,7 +203,7 @@ class PageEditor(
         val bytes = ByteArrayOutputStream().also { stroke.inputs.encode(it) }.toByteArray()
         val row = StrokeRow(newId(), pageId, ++topZ, kind, preset.color, preset.size, Affine(), bytes, now())
         // The stroke just drawn is reused, so the first redraw costs nothing.
-        commit(InkChange(added = listOf(row)), mapOf(row.id to Mark(row, stroke, topOf(row))))
+        commit(InkChange(added = listOf(row)), mapOf(row.id to mark(row, stroke)))
     }
 
     // Pages
@@ -200,6 +224,7 @@ class PageEditor(
         commit(
             InkChange(
                 removed = marks.map { it.row }.filter { it.pageId == gone.id },
+                itemsRemoved = items.filter { it.pageId == gone.id },
                 pagesRemoved = listOf(gone) + later,
                 pagesAdded = later.map { it.copy(position = it.position - 1, changedAt = now()) },
             ),
@@ -211,6 +236,21 @@ class PageEditor(
         commit(InkChange(pagesRemoved = pages, pagesAdded = pages.map { it.copy(paper = paper, changedAt = now()) }))
     }
 
+    // Things on the page
+
+    /** Puts something on a page, on top of what is there. [make] gets the page's id and the item's z. */
+    fun addItem(leaf: Leaf, make: (pageId: String, z: Long) -> PlacedItem): PlacedItem =
+        make(leaf.page.id, ++topZ).also { commit(InkChange(itemsAdded = listOf(it))) }
+
+    fun changeItem(item: PlacedItem) {
+        val old = items.find { it.id == item.id } ?: return
+        commit(InkChange(itemsRemoved = listOf(old), itemsAdded = listOf(item.copy(changedAt = now()))))
+    }
+
+    fun removeItem(id: String) {
+        items.find { it.id == id }?.let { commit(InkChange(itemsRemoved = listOf(it))) }
+    }
+
     private fun commit(change: InkChange, ready: Map<String, Mark> = emptyMap()) {
         history.record(change)
         show(change, ready)
@@ -220,12 +260,17 @@ class PageEditor(
         val old = marks.associateBy { it.row.id }
         if (change.pagesRemoved.isNotEmpty() || change.pagesAdded.isNotEmpty()) {
             val moved = (change.pagesRemoved + change.pagesAdded).map { it.id }.toSet()
-            leaves = laidOut(leaves.map { it.page }.filter { it.id !in moved } + change.pagesAdded)
+            leaves = Leaf.laidOut(leaves.map { it.page }.filter { it.id !in moved } + change.pagesAdded)
+            leafOf = leaves.associateBy { it.page.id }
+        }
+        if (change.itemsRemoved.isNotEmpty() || change.itemsAdded.isNotEmpty()) {
+            val altered = (change.itemsRemoved + change.itemsAdded).map { it.id }.toSet()
+            items = (items.filter { it.id !in altered } + change.itemsAdded).sortedWith(compareBy({ it.z }, { it.id }))
         }
         val gone = (change.removed + change.added).map { it.id }.toSet()
         val new = change.added.map { row -> ready[row.id] ?: remake(row, old[row.id]) }
         val kept = marks.filter { it.row.id !in gone }
-            .map { m -> topOf(m.row).let { top -> if (top == m.top) m else Mark(m.row, m.stroke, top) } }
+            .map { m -> leafOf[m.row.pageId].let { if (it == null || it.top == m.top && it.left == m.left) m else mark(m.row, m.stroke) } }
         marks = (kept + new).sortedWith(drawingOrder)
         version++
         save(change)
@@ -234,9 +279,9 @@ class PageEditor(
 
     /** Reuses the shape when only the place or color is different. */
     private fun remake(row: StrokeRow, old: Mark?): Mark = when {
-        old == null -> Mark.of(row, ink, topOf(row))
-        old.row.color == row.color -> Mark(row, old.stroke, topOf(row))
-        else -> Mark(row, old.stroke.copy(brush(row.kind, row.color, row.size, ink)), topOf(row))
+        old == null -> leafOf[row.pageId].let { Mark.of(row, ink, it?.left ?: 0f, it?.top ?: 0f) }
+        old.row.color == row.color -> mark(row, old.stroke)
+        else -> mark(row, old.stroke.copy(brush(row.kind, row.color, row.size, ink)))
     }
 
     fun undo() {
@@ -301,7 +346,7 @@ class PageEditor(
     /** The row for a stroke at [at] in the document, on the page where its middle now lies. */
     private fun StrokeRow.settled(at: Affine, middle: Float?): StrokeRow {
         val leaf = leafNear(middle ?: 0f)
-        return copy(pageId = leaf.page.id, place = at.then(Affine.move(0f, -leaf.top)), changedAt = now())
+        return copy(pageId = leaf.page.id, place = at.then(Affine.move(-leaf.left, -leaf.top)), changedAt = now())
     }
 
     fun place(change: Affine) = alter { it.row.settled(it.at.then(change), it.bounds?.after(change)?.centerY) }

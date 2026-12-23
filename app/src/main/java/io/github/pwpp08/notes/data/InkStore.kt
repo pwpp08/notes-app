@@ -21,7 +21,7 @@ class InkStore(
         scope.launch { for (write in queue) write() }
     }
 
-    class Contents(val pages: List<Page>, val strokes: List<StrokeRow>)
+    class Contents(val pages: List<Page>, val strokes: List<StrokeRow>, val items: List<PlacedItem>)
 
     /** Reads a document once everything drawn so far is on disk. */
     suspend fun open(docId: String): Contents {
@@ -29,7 +29,7 @@ class InkStore(
         val pages = dao.pages(docId).ifEmpty {
             listOf(Page(newId(), docId, position = 0, createdAt = now())).also { dao.putPages(it) }
         }
-        return Contents(pages, dao.strokes(docId))
+        return Contents(pages, dao.strokes(docId), dao.items(docId))
     }
 
     fun save(docId: String, change: InkChange) {

@@ -98,7 +98,7 @@ private fun Thumbnail(editor: PageEditor, leaf: Leaf, on: Boolean, paper: PaperC
     val painter = remember { Painter(density) }
     val name = "Page ${leaf.index + 1}"
     Canvas(
-        Modifier.fillMaxWidth().aspectRatio(SHEET_WIDTH / SHEET_HEIGHT).clip(NotesShapes.button)
+        Modifier.fillMaxWidth().aspectRatio(leaf.bounds.run { (right - left) / (bottom - top) }).clip(NotesShapes.button)
             .border(if (on) 2.dp else 1.dp, if (on) colors.blue else colors.line, NotesShapes.button)
             .clickable(role = Role.Button, onClick = onOpen)
             .semantics {
@@ -107,8 +107,8 @@ private fun Thumbnail(editor: PageEditor, leaf: Leaf, on: Boolean, paper: PaperC
             },
     ) {
         editor.version // Drawn again after every change.
-        val scale = size.width / SHEET_WIDTH
-        drawIntoCanvas { painter.page(it.nativeCanvas, leaf, editor.marks, Viewport(scale, 0f, -leaf.top * scale), paper) }
+        val scale = size.width / leaf.bounds.run { right - left }
+        drawIntoCanvas { painter.page(it.nativeCanvas, leaf, editor.marks, Viewport(scale, -leaf.bounds.left * scale, -leaf.top * scale), paper) }
     }
     Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).padding(start = 48.dp), contentAlignment = Alignment.Center) {
