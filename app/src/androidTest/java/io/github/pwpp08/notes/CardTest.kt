@@ -270,7 +270,7 @@ class CardTest : TabletTest() {
         turnUpright()
         tools.dock(Edge.Bottom)
         openDoc("Power series")
-        press("Side panel")
+        compose.onNodeWithContentDescription("Side panel").performScrollTo().performClick()
         awaitButton("Close side panel")
         for (tool in listOf("Paper", "Pen", "Redo")) compose.onNodeWithContentDescription(tool).performScrollTo().assertIsDisplayed()
         val at = tools.toolbarAt

@@ -147,6 +147,7 @@ class PageEditor(
     strokes: List<StrokeRow>,
     items: List<PlacedItem>,
     private var ink: Int,
+    val history: History = History(),
     private val now: () -> Long = System::currentTimeMillis,
     private val save: (InkChange) -> Unit,
 ) {
@@ -161,7 +162,6 @@ class PageEditor(
     /** In drawing order: highlighter lies under ink, however late it was drawn. */
     var marks = strokes.map { row -> leafOf[row.pageId].let { Mark.of(row, ink, it?.left ?: 0f, it?.top ?: 0f) } }.sortedWith(drawingOrder)
         private set
-    val history = History()
 
     /** What the documents placed here look like, by their id. [refresh] sets it. */
     var faces by mutableStateOf<Map<String, Face>>(emptyMap())

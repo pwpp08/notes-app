@@ -85,7 +85,10 @@ fun PageScreen(
     val ink = colors.ink.toArgb()
     val editor by produceState<PageEditor?>(null) {
         val open = store.open(doc.id)
-        value = withContext(Dispatchers.Default) { PageEditor(open.pages, open.strokes, open.items, ink) { store.save(doc.id, it) } }
+        val history = tools.histories.remove(doc.id) ?: History()
+        value = withContext(Dispatchers.Default) {
+            PageEditor(open.pages, open.strokes, open.items, ink, history) { store.save(doc.id, it) }
+        }
         tools.arriving = null
     }
     val desk = if (doc.type == DocType.Notebook) doc.desk ?: Desk.Plain else Desk.Plain
@@ -202,6 +205,7 @@ private fun Page(
             growing?.let { card ->
                 Grow(card, tools) {
                     tools.arriving = card
+                    tools.histories[doc.id] = editor.history
                     onOpen(card.doc)
                 }
             }

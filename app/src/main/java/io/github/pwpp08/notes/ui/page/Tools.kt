@@ -80,6 +80,9 @@ class Tools(private val settings: SharedPreferences) {
         if (page != lastPage(doc)) settings.edit { putString("page:$doc", page) }
     }
 
+    /** What can be undone in documents left through a card on them, for coming back. By their id. */
+    val histories = mutableMapOf<String, History>()
+
     /** The card that has just grown into the document being opened. */
     var arriving: Growing? = null
 
