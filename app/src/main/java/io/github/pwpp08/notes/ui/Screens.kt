@@ -343,7 +343,7 @@ private fun Trash(library: Library, actions: Actions) =
         }
         if (library.trash.isEmpty()) Quiet("The trash is empty.")
         for (item in library.trash) {
-            val since = "In the trash since ${ago(System.currentTimeMillis() - (item.trashedAt ?: 0))}"
+            val since = "Moved to the trash ${ago(System.currentTimeMillis() - (item.trashedAt ?: 0))}"
             ItemRow(item, since, null) {
                 Button("Restore", { actions.restore(item) }, icon = R.drawable.ic_archive_restore)
                 IconButton(
