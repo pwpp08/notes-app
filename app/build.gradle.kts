@@ -83,6 +83,7 @@ dependencies {
     implementation(libs.ink.storage)
     implementation(libs.ink.strokes)
     implementation(libs.motion.prediction)
+    implementation(libs.pdfbox.android)
     ksp(libs.room.compiler)
 
     debugImplementation(platform(libs.compose.bom))

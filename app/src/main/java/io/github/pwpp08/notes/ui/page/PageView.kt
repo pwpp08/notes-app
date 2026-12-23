@@ -7,6 +7,7 @@ import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
@@ -18,6 +19,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withMatrix
 import androidx.ink.authoring.ExperimentalInkHandoffApi
 import androidx.ink.authoring.InProgressStrokeId
@@ -30,6 +32,7 @@ import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.StrokeKind
+import io.github.pwpp08.notes.pdf.PdfPages
 import java.util.concurrent.TimeUnit
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -53,6 +56,33 @@ class PageView(
         }
     var inkColor = 0
 
+    /** The PDF under the ink. It may arrive after the page is on screen. */
+    var pdf: PdfPages? = null
+        set(value) {
+            if (value === field) return
+            field = value
+            value?.onReady = dry::invalidate
+            dry.invalidate()
+        }
+
+    /** What a search found, one list of boxes per find in the measure of the document, and which one is current. */
+    var finds: List<List<Bounds>> = emptyList()
+        set(value) {
+            field = value
+            over.invalidate()
+        }
+    var currentFind = -1
+        set(value) {
+            field = value
+            over.invalidate()
+        }
+
+    /** Called with the page and the area, in the measure of the document, that was marked with the snapshot tool. */
+    var onSnapshot: (Leaf, Bounds) -> Unit = { _, _ -> }
+
+    /** Where to start, set before the view is first laid out. */
+    var opening: Goal? = null
+
     private val dp = resources.displayMetrics.density
     private val zoomLimits = 0.25f * dp..8f * dp
 
@@ -69,7 +99,7 @@ class PageView(
         private set
 
     /** All pages together, or null for a canvas, which has no edges. */
-    private val stack get() = if (type == DocType.Notebook) editor.leaves.map { it.bounds }.reduce(Bounds::plus) else null
+    private val stack get() = if (type.paged) editor.leaves.map { it.bounds }.reduce(Bounds::plus) else null
 
     /** The page in the middle of the screen. */
     val current get() = editor.leafNear(viewport.toPageY(height / 2f)).index
@@ -84,7 +114,10 @@ class PageView(
         addView(over)
         wet.addFinishedStrokesListener(this)
         wet.eagerInit()
-        editor.onChange = ::redraw
+        editor.onChange = {
+            refit()
+            redraw()
+        }
         contentDescription = "Page"
     }
 
@@ -95,11 +128,33 @@ class PageView(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (type == DocType.Notebook && oldw == 0) {
+        if (type.paged && oldw == 0) {
             // Start with the whole width of the sheet, but no larger than life.
-            viewport = Viewport(minOf(1.25f * dp, (w - 160 * dp) / SHEET_WIDTH), 0f, 0f)
+            paperWidth = stack?.run { right - left } ?: SHEET_WIDTH
+            viewport = Viewport(fit(), 0f, 0f)
         }
         look(viewport)
+        if (oldw == 0) opening?.let {
+            opening = null
+            show(it, glide = false)
+        }
+    }
+
+    /** Pages with margins added or taken away are shown whole again, if they were before. */
+    private var paperWidth = SHEET_WIDTH
+
+    private fun fit() = minOf(1.25f * dp, (width - 160 * dp) / paperWidth).coerceIn(zoomLimits)
+
+    private fun refit() {
+        val now = stack?.run { right - left } ?: return
+        if (now == paperWidth || width == 0) return
+        val wasWhole = viewport.scale <= fit() * 1.01f
+        paperWidth = now
+        if (wasWhole || viewport.scale > fit()) {
+            val x = width / 2f
+            val y = height / 3f
+            look(viewport.moved(0f, 0f, fit() / viewport.scale, x, y, zoomLimits))
+        }
     }
 
     private fun look(next: Viewport) {
@@ -114,7 +169,7 @@ class PageView(
 
     private fun trim(leaf: Leaf?) {
         lastLeaf = leaf
-        if (leaf == null || type == DocType.Canvas) return
+        if (leaf == null || !type.paged) return
         val s = viewport.toScreen(leaf.bounds)
         wet.maskPath = Path().apply {
             fillType = Path.FillType.EVEN_ODD
@@ -142,9 +197,42 @@ class PageView(
 
     fun goTo(index: Int) {
         val leaf = editor.leaves.getOrNull(index) ?: return
+        glideTo(viewport.copy(y = 24 * dp - leaf.top * viewport.scale))
+    }
+
+    /** Goes to a page, or to an area on it, which then lights up for a moment. */
+    fun show(goal: Goal, glide: Boolean = true) {
+        val leaf = editor.leaves.find { it.page.id == goal.pageId } ?: return
+        val area = goal.area?.run { Bounds(left + leaf.left, top + leaf.top, right + leaf.left, bottom + leaf.top) }
+        if (area == null) {
+            if (glide) goTo(leaf.index) else look(viewport.copy(y = 24 * dp - leaf.top * viewport.scale))
+            return
+        }
+        lit = area
+        litAt = SystemClock.uptimeMillis()
+        reveal(area, glide)
+    }
+
+    /** Brings an area into view, a little above the middle. Stays put when it is in view already. */
+    fun reveal(area: Bounds, glide: Boolean = true) {
+        val s = viewport.toScreen(area)
+        val margin = 48 * dp
+        over.invalidate()
+        if (s.left >= margin && s.top >= margin && s.right <= width - margin && s.bottom <= height - margin) return
+        val inWidth = s.left >= margin && s.right <= width - margin
+        val to = viewport.copy(
+            x = if (inWidth) viewport.x else viewport.x + width / 2f - s.centerX,
+            y = viewport.y + height * 0.4f - s.centerY,
+        )
+        if (glide) glideTo(to) else look(to)
+    }
+
+    private var lit: Bounds? = null
+    private var litAt = 0L
+
+    private fun glideTo(goal: Viewport) {
         val from = viewport
-        val to = from.copy(y = 24 * dp - leaf.top * from.scale)
-            .keeping(stack ?: return, width.toFloat(), height.toFloat(), 24 * dp)
+        val to = stack?.let { goal.keeping(it, width.toFloat(), height.toFloat(), 24 * dp) } ?: goal
         scroller.forceFinished(true)
         scroller.startScroll(from.x.toInt(), from.y.toInt(), (to.x - from.x).toInt(), (to.y - from.y).toInt(), 350)
         postOnAnimation(glide)
@@ -152,7 +240,7 @@ class PageView(
 
     // Pen and finger
 
-    private enum class Job { Ink, Erase, Lasso, Move, Scale, Rotate }
+    private enum class Job { Ink, Erase, Lasso, Snap, Move, Scale, Rotate }
 
     private var job: Job? = null
     private var pointer = -1
@@ -207,7 +295,7 @@ class PageView(
     private fun works(event: MotionEvent, index: Int): Boolean {
         if (event.getToolType(index).isPen()) return true
         if (event.pointerCount > 1 || SPen.isNear) return false
-        return tools.fingerWrites || grip(event.getX(index), event.getY(index)) != null
+        return tools.fingerWrites || tools.tool == Tool.Snapshot || grip(event.getX(index), event.getY(index)) != null
     }
 
     private fun startJob(event: MotionEvent, index: Int) {
@@ -223,15 +311,16 @@ class PageView(
         val py = viewport.toPageY(y)
         val leaf = editor.leafNear(py)
         val tool = if (SPen.erases(event, index)) Tool.Eraser else tools.tool
-        val held = if (tool == Tool.Eraser) null else grip(x, y)
+        val held = if (tool == Tool.Eraser || tool == Tool.Snapshot) null else grip(x, y)
         if (held == null) editor.deselect()
         job = held ?: when (tool) {
             Tool.Pen, Tool.Highlighter -> {
-                if (type == DocType.Notebook && !leaf.bounds.contains(px, py)) return
+                if (type.paged && !leaf.bounds.contains(px, py)) return
                 Job.Ink
             }
             Tool.Eraser -> Job.Erase
             Tool.Lasso -> Job.Lasso
+            Tool.Snapshot -> Job.Snap
         }
         when (job) {
             Job.Ink -> {
@@ -255,6 +344,7 @@ class PageView(
                 loop += px
                 loop += py
             }
+            Job.Snap -> Unit
             else -> busy = true
         }
         over.invalidate()
@@ -326,12 +416,26 @@ class PageView(
                 if (keep) editor.select(Loop(loop.toFloatArray()))
                 loop.clear()
             }
+            Job.Snap -> if (keep) snapped()?.let { (leaf, area) -> onSnapshot(leaf, area) }
             Job.Move, Job.Scale, Job.Rotate -> if (keep && change != Affine()) editor.place(change)
             null -> Unit
         }
         job = null
         pointer = -1
         redraw()
+    }
+
+    /** The area marked so far, cut off at the edge of the page it was started on. Null while it is too small. */
+    private fun snapped(): Pair<Leaf, Bounds>? {
+        val leaf = editor.leafNear(viewport.toPageY(startY))
+        val drawn = viewport.run {
+            Bounds(toPageX(minOf(startX, lastX)), toPageY(minOf(startY, lastY)), toPageX(maxOf(startX, lastX)), toPageY(maxOf(startY, lastY)))
+        }
+        val area = if (!type.paged) drawn else leaf.bounds.run {
+            Bounds(maxOf(left, drawn.left), maxOf(top, drawn.top), minOf(right, drawn.right), minOf(bottom, drawn.bottom))
+        }
+        val least = 12 * dp / viewport.scale
+        return (leaf to area).takeIf { area.right - area.left > least && area.bottom - area.top > least }
     }
 
     /** Finished ink moves from the wet layer to the page within one frame, so it never blinks. */
@@ -424,7 +528,7 @@ class PageView(
             val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)
             look(asked)
             // What the page would not follow counts as pulling.
-            if (type == DocType.Notebook) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
+            if (type.paged) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
         }
 
         fun up(event: MotionEvent, canceled: Boolean) {
@@ -454,7 +558,10 @@ class PageView(
 
     private val fingers = Fingers()
 
-    fun paste() = editor.paste(tools.clipboard, viewport.toPageX(width / 2f), viewport.toPageY(height / 2f))
+    /** The middle of what is on screen, in the measure of the document. */
+    val middle get() = viewport.toPageX(width / 2f) to viewport.toPageY(height / 2f)
+
+    fun paste() = middle.let { (x, y) -> editor.paste(tools.clipboard, x, y) }
 
     // Drawing
 
@@ -468,10 +575,11 @@ class PageView(
 
         override fun onDraw(canvas: Canvas) {
             val v = viewport
+            painter.pdf = pdf
             val seen = Bounds(v.toPageX(0f), v.toPageY(0f), v.toPageX(width.toFloat()), v.toPageY(height.toFloat()))
             val selected = if (busy) editor.selection?.ids.orEmpty() else emptySet()
             val marks = editor.visible.filter { it.bounds?.touches(seen) == true }
-            if (type == DocType.Canvas) {
+            if (!type.paged) {
                 canvas.drawColor(colors.paper)
                 painter.pattern(canvas, editor.leaves[0].page.paper ?: Paper.Dots, v, endless(v), colors)
                 for (m in marks) if (m.row.id !in selected) painter.stroke(canvas, m, m.at, v)
@@ -518,10 +626,38 @@ class PageView(
             line.strokeWidth = 1.5f * dp
         }
 
+        private fun drawFinds(canvas: Canvas) {
+            for ((i, boxes) in finds.withIndex()) {
+                fill.color = if (i == currentFind) FOUND_NOW else FOUND
+                for (box in boxes) {
+                    val s = viewport.toScreen(box).grown(1 * dp)
+                    if (s.bottom < 0 || s.top > height) continue
+                    canvas.drawRoundRect(s.left, s.top, s.right, s.bottom, 3 * dp, 3 * dp, fill)
+                }
+            }
+            val area = lit ?: return
+            val left = 1 - (SystemClock.uptimeMillis() - litAt) / 1800f
+            if (left <= 0) {
+                lit = null
+                return
+            }
+            val s = viewport.toScreen(area)
+            fill.color = ColorUtils.setAlphaComponent(colors.accent, (0x40 * minOf(1f, 2 * left)).toInt())
+            canvas.drawRoundRect(s.left, s.top, s.right, s.bottom, 6 * dp, 6 * dp, fill)
+            postInvalidateOnAnimation()
+        }
+
         private val dashes = DashPathEffect(floatArrayOf(6 * dp, 5 * dp), 0f)
 
         override fun onDraw(canvas: Canvas) {
             line.color = colors.accent
+            drawFinds(canvas)
+            if (job == Job.Snap) snapped()?.let { (_, area) ->
+                val s = viewport.toScreen(area)
+                fill.color = ColorUtils.setAlphaComponent(colors.accent, 0x22)
+                canvas.drawRect(s.left, s.top, s.right, s.bottom, fill)
+                canvas.drawRect(s.left, s.top, s.right, s.bottom, line)
+            }
             if (pull > 0) drawPull(canvas)
             if (job == Job.Erase) canvas.drawCircle(lastX, lastY, eraserRadius, line)
             if (job == Job.Lasso && loop.size >= 4) {
@@ -560,3 +696,6 @@ class PageView(
         }
     }
 }
+
+private const val FOUND = 0x59FFCC00
+private val FOUND_NOW = 0x99FF8D28.toInt()

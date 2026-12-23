@@ -121,8 +121,8 @@ const val SHEET_GAP = 44f
 
 /** A page of a document, laid out below the ones before it. Its ink is measured from [left] and [top]. */
 class Leaf(val page: Page, val index: Int, val top: Float) {
-    private val width = page.width ?: SHEET_WIDTH
-    private val height = page.height ?: SHEET_HEIGHT
+    val width = page.width ?: SHEET_WIDTH
+    val height = page.height ?: SHEET_HEIGHT
     private val margin = page.margin ?: 0f
 
     /** Pages of different widths share one middle line. */
@@ -130,6 +130,9 @@ class Leaf(val page: Page, val index: Int, val top: Float) {
 
     /** The whole paper, margins included. */
     val bounds = Bounds(left - margin, top, left + width + margin, top + height)
+
+    /** The page without its margins, where a PDF's page is printed. */
+    val printed = Bounds(left, top, left + width, top + height)
 
     companion object {
         fun laidOut(pages: List<Page>): List<Leaf> {
@@ -215,7 +218,7 @@ class PageEditor(
 
     /** Puts an empty page after the given one, on the same paper. */
     fun addPage(after: Int = leaves.lastIndex) {
-        val new = Page(newId(), leaves[after].page.docId, after + 1, now(), paper = leaves[after].page.paper)
+        val new = leaves[after].page.run { Page(newId(), docId, after + 1, now(), paper = paper, width = width, height = height, margin = margin) }
         val later = leaves.drop(after + 1).map { it.page }
         commit(InkChange(pagesRemoved = later, pagesAdded = listOf(new) + later.map { it.copy(position = it.position + 1, changedAt = now()) }))
     }
@@ -236,8 +239,26 @@ class PageEditor(
         )
     }
 
+    /** Moves a page to another place, with everything on it. */
+    fun movePage(from: Int, to: Int) {
+        if (from == to || from !in leaves.indices || to !in leaves.indices) return
+        selection = null
+        val order = leaves.map { it.page }.toMutableList().apply { add(to, removeAt(from)) }
+        val changed = order.withIndex().filter { (i, page) -> page.position != i }
+        commit(InkChange(pagesRemoved = changed.map { it.value }, pagesAdded = changed.map { (i, page) -> page.copy(position = i, changedAt = now()) }))
+    }
+
+    /** Extra paper on both sides of every page. What was written there comes back with it. */
+    fun setMargin(margin: Float) {
+        val pages = leaves.map { it.page }.filter { (it.margin ?: 0f) != margin }
+        if (pages.isEmpty()) return
+        selection = null
+        commit(InkChange(pagesRemoved = pages, pagesAdded = pages.map { it.copy(margin = margin, changedAt = now()) }))
+    }
+
+    /** The paper of every page but the PDF's own. */
     fun setPaper(paper: Paper) {
-        val pages = leaves.map { it.page }
+        val pages = leaves.map { it.page }.filter { it.pdfPage == null }
         commit(InkChange(pagesRemoved = pages, pagesAdded = pages.map { it.copy(paper = paper, changedAt = now()) }))
     }
 

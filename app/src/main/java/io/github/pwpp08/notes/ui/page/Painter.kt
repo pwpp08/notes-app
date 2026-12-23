@@ -1,28 +1,41 @@
 package io.github.pwpp08.notes.ui.page
 
+import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withMatrix
 import androidx.core.graphics.withSave
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.Paper
+import io.github.pwpp08.notes.data.StrokeKind
 
 class PaperColors(
     val desk: Int, val paper: Int, val line: Int, val dot: Int, val accent: Int, val handle: Int,
     val label: Int, val onLabel: Int,
 )
 
+/** Draws the pages of the document's PDF, whole, [on] this part of the screen. */
+interface Backdrop {
+    fun draw(canvas: Canvas, page: Int, on: Bounds, night: Boolean)
+}
+
 /** Draws paper and finished ink, for the open page and for its thumbnail alike. */
 class Painter(private val dp: Float, private val font: Typeface? = null) {
+    /** The pages of the PDF that is written on, if there is one. */
+    var pdf: Backdrop? = null
+
     private val renderer = CanvasStrokeRenderer.create()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = font
     }
+
+    private val through = Paint()
 
     // Not "matrix": inside withSave that would mean the canvas's own.
     private val toScreen = Matrix()
@@ -33,9 +46,25 @@ class Painter(private val dp: Float, private val font: Typeface? = null) {
         canvas.withSave {
             clipRect(s.left, s.top, s.right, s.bottom)
             drawColor(colors.paper)
-            pattern(this, leaf.page.paper ?: Paper.Grid, v, s, colors)
-            for (m in marks) {
-                if (m.row.pageId == leaf.page.id && m.row.id !in skip) stroke(this, m, m.at, v)
+            val pdfPage = leaf.page.pdfPage
+            if (pdfPage == null) {
+                pattern(this, leaf.page.paper ?: Paper.Grid, v, s, colors)
+                for (m in marks) {
+                    if (m.row.pageId == leaf.page.id && m.row.id !in skip) stroke(this, m, m.at, v)
+                }
+            } else {
+                val night = ColorUtils.calculateLuminance(colors.paper) < 0.5
+                pdf?.draw(this, pdfPage, v.toScreen(leaf.printed), night)
+                val own = marks.filter { it.row.pageId == leaf.page.id && it.row.id !in skip }
+                val (over, under) = own.partition { it.row.kind == StrokeKind.Pen }
+                if (under.isNotEmpty()) {
+                    // As if the highlighter lay under the print, so that words stay fully black.
+                    through.blendMode = if (night) BlendMode.SCREEN else BlendMode.MULTIPLY
+                    val layer = saveLayer(maxOf(s.left, 0f), maxOf(s.top, 0f), minOf(s.right, width.toFloat()), minOf(s.bottom, height.toFloat()), through)
+                    for (m in under) stroke(this, m, m.at, v)
+                    restoreToCount(layer)
+                }
+                for (m in over) stroke(this, m, m.at, v)
             }
         }
     }

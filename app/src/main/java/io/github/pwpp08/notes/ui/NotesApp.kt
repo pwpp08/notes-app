@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -41,8 +42,13 @@ import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.LibraryStore
+import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.pdf.ExportDialog
+import io.github.pwpp08.notes.pdf.LocalPdfs
+import io.github.pwpp08.notes.pdf.PdfRefused
+import io.github.pwpp08.notes.ui.page.Goal
 import io.github.pwpp08.notes.ui.page.PageScreen
 import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.theme.NotesShapes
@@ -77,6 +83,7 @@ sealed interface Ask {
     data object NewSpace : Ask
     data class Rename(val item: Item) : Ask
     data class Move(val item: Item) : Ask
+    data class Export(val doc: Doc) : Ask
     data class DeleteForever(val items: List<Item>) : Ask
     data object You : Ask
     data class NotYet(val title: String, val text: String) : Ask
@@ -86,6 +93,7 @@ sealed interface Ask {
 interface Actions {
     fun open(place: String)
     fun newDocument(type: DocType)
+    fun importPdf()
     fun ask(ask: Ask)
     fun togglePin(folder: Folder)
     fun choosePicture(space: Space)
@@ -93,8 +101,11 @@ interface Actions {
     fun restore(item: Item)
 }
 
+/** Opens the document a snapshot was taken from, at the very place. */
+val LocalGoToSource = staticCompositionLocalOf<(PlacedItem) -> Unit> { {} }
+
 /** A line at the bottom of the screen, with a way back when there is one. */
-private class Notice(val text: String, val undo: (() -> Unit)? = null)
+private class Notice(val text: String, val stays: Boolean = false, val undo: (() -> Unit)? = null)
 
 @Composable
 fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
@@ -109,8 +120,8 @@ fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
     NotesTheme(dark) {
         SystemBars(dark)
         Box(Modifier.fillMaxSize().background(colors.page)) {
-            CompositionLocalProvider(LocalPictures provides store.pictures) {
-                if (library != null) LoadedApp(store, library, tools::finishWriting) { doc ->
+            CompositionLocalProvider(LocalPictures provides store.pictures, LocalPdfs provides store.pdfs) {
+                if (library != null) LoadedApp(store, library, ink, tools) { doc ->
                     PageScreen(doc, ink, tools) { desk -> scope.launch { store.setDesk(doc, desk) } }
                 }
             }
@@ -119,7 +130,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
 }
 
 @Composable
-private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit, page: @Composable (Doc) -> Unit) {
+private fun LoadedApp(store: LibraryStore, library: Library, ink: InkStore, tools: Tools, page: @Composable (Doc) -> Unit) {
     val scope = rememberCoroutineScope()
     var trail by rememberSaveable { mutableStateOf(arrayListOf(Place.HOME)) }
     var ask by remember { mutableStateOf<Ask?>(null) }
@@ -128,7 +139,7 @@ private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit
 
     /** Every way of moving through the app comes past here, so fresh ink is safe before its page goes. */
     fun go(to: List<String>) {
-        onLeave()
+        tools.finishWriting()
         trail = ArrayList(to)
     }
 
@@ -155,6 +166,47 @@ private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit
         }
     }
 
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { chosen ->
+        if (chosen != null) scope.launch {
+            notice = Notice("Opening the PDF\u2026", stays = true)
+            notice = try {
+                val pdf = store.pdfs.import(chosen)
+                val doc = store.addPdf(pdf, hereSpace, hereFolder?.id)
+                go(trail + Place.doc(doc.id))
+                null
+            } catch (e: PdfRefused) {
+                Notice(e.message.orEmpty())
+            }
+        }
+    }
+
+    // The document being exported and whether its margins go along, while the person picks a place for the file.
+    var exporting by rememberSaveable { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { chosen ->
+        val (id, margins) = exporting ?: return@rememberLauncherForActivityResult
+        val doc = library.doc(id)
+        if (chosen != null && doc != null) scope.launch {
+            notice = Notice("Exporting\u2026", stays = true)
+            notice = try {
+                store.pdfs.export(doc, ink.open(doc.id), margins, chosen)
+                Notice("\u201C${doc.name}\u201D was exported.")
+            } catch (e: PdfRefused) {
+                Notice(e.message.orEmpty())
+            }
+        }
+    }
+
+    val goToSource = { item: PlacedItem ->
+        Goal.of(item)?.let { goal ->
+            if (library.doc(goal.docId) == null) notice = Notice("The document this came from is no longer in your library.")
+            else {
+                tools.goal = goal
+                Place.doc(goal.docId).let { to -> trail.indexOf(to).let { seen -> go(if (seen >= 0) trail.take(seen + 1) else trail + to) } }
+            }
+        }
+        Unit
+    }
+
     val show = { next: Ask -> ask = next }
     val actions = object : Actions {
         override fun open(place: String) {
@@ -165,6 +217,8 @@ private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit
         override fun newDocument(type: DocType) {
             ask = Ask.NewDocument(type, hereSpace, hereFolder?.id)
         }
+
+        override fun importPdf() = importer.launch(arrayOf("application/pdf"))
 
         override fun ask(ask: Ask) = show(ask)
 
@@ -214,7 +268,7 @@ private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit
             )
             Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
             Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding()) {
-                Screen(library, place, actions, page)
+                CompositionLocalProvider(LocalGoToSource provides goToSource) { Screen(library, place, actions, page) }
                 notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter)) { notice = null } }
             }
         }
@@ -243,6 +297,12 @@ private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit
             close()
             scope.launch { store.move(a.item, spaceId, folderId) }
         }
+        is Ask.Export -> ExportDialog(a.doc, close) { margins ->
+            close()
+            tools.finishWriting()
+            exporting = a.doc.id to margins
+            exporter.launch("${a.doc.name}.pdf")
+        }
         is Ask.DeleteForever -> DeleteForeverDialog(a.items, close) {
             close()
             scope.launch { store.deleteForever(a.items) }
@@ -255,6 +315,7 @@ private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit
 @Composable
 private fun NoticeBar(notice: Notice, modifier: Modifier, onDone: () -> Unit) {
     LaunchedEffect(notice) {
+        if (notice.stays) return@LaunchedEffect
         delay(6_000)
         onDone()
     }

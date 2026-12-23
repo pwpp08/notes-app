@@ -8,7 +8,7 @@ import androidx.core.content.edit
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 
-enum class Tool { Pen, Highlighter, Eraser, Lasso }
+enum class Tool { Pen, Highlighter, Eraser, Lasso, Snapshot }
 
 data class Preset(val color: Int, val size: Float)
 
@@ -46,6 +46,29 @@ class Tools(private val settings: SharedPreferences) {
 
     /** Copied strokes, kept while the app is open so they can go to another page. */
     var clipboard by mutableStateOf<List<StrokeRow>>(emptyList())
+        private set
+
+    /** A copied piece of a page. Only the last thing copied is pasted, strokes or this. */
+    var snapshot by mutableStateOf<Snapshot?>(null)
+        private set
+
+    fun copy(strokes: List<StrokeRow>) {
+        clipboard = strokes
+        snapshot = null
+    }
+
+    fun copy(taken: Snapshot) {
+        snapshot = taken
+        clipboard = emptyList()
+    }
+
+    /** Where to go in the document that opens next, or in the open one. */
+    var goal by mutableStateOf<Goal?>(null)
+
+    /** The page a document was left on, so that a textbook opens where reading stopped. */
+    fun leftAt(docId: String): String? = settings.getString("at:$docId", null)
+
+    fun leaveAt(docId: String, pageId: String) = settings.edit { putString("at:$docId", pageId) }
 
     fun presets(kind: StrokeKind) = if (kind == StrokeKind.Pen) pens else highlighters
     fun chosen(kind: StrokeKind) = if (kind == StrokeKind.Pen) pen else highlighter

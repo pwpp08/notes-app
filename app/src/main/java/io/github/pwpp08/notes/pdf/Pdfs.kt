@@ -1,0 +1,161 @@
+package io.github.pwpp08.notes.pdf
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
+import android.util.Log
+import io.github.pwpp08.notes.data.Doc
+import io.github.pwpp08.notes.data.InkStore
+import io.github.pwpp08.notes.data.Paper
+import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+
+/** Size of a page as it is shown, in points. */
+data class PageSize(val width: Int, val height: Int)
+
+/** A PDF that was copied into the app and can be read. */
+class ImportedPdf(val file: String, val name: String, val pages: List<PageSize>) {
+    /**
+     * Page units per point. The most common page gets the long side of an ordinary sheet, so pens
+     * feel the same on an A4 page, a slide and a scan that claims to be a meter wide.
+     */
+    val scale: Float = SHEET_HEIGHT / pages.groupingBy { maxOf(it.width, it.height) }.eachCount().maxBy { it.value }.key.coerceAtLeast(1)
+}
+
+/** Why a PDF was not taken in, in words for the person. */
+class PdfRefused(message: String) : Exception(message)
+
+/** The PDF files in the app. Each is kept as it came, under a name of its own; what is written on it is ink like any other. */
+class Pdfs(private val context: Context, private val folder: File, private val scope: CoroutineScope) {
+    private val pictures = File(context.cacheDir, "pdf-first-pages")
+    private var lastText: Pair<String, PdfText>? = null
+
+    fun file(name: String) = File(folder, name)
+
+    /** Copies the file in and reads its page sizes. Throws [PdfRefused] when it cannot be used. */
+    suspend fun import(source: Uri): ImportedPdf = withContext(Dispatchers.IO) {
+        folder.mkdirs()
+        val file = file("${newId()}.pdf")
+        try {
+            val input = context.contentResolver.openInputStream(source) ?: throw IOException("No content")
+            input.use { from -> file.outputStream().use { from.copyTo(it) } }
+            val sizes = openRenderer(file).use { pdf ->
+                List(pdf.pageCount) { i -> pdf.openPage(i).use { PageSize(it.width, it.height) } }
+            }
+            if (sizes.isEmpty()) throw PdfRefused("That PDF has no pages.")
+            ImportedPdf(file.name, nameOf(source), sizes)
+        } catch (e: Exception) {
+            file.delete()
+            when (e) {
+                is PdfRefused -> throw e
+                is SecurityException -> throw PdfRefused("That PDF is locked with a password. Save a copy without one first.")
+                is IOException, is IllegalStateException, is IllegalArgumentException -> {
+                    Log.w("Pdfs", "Not imported", e)
+                    throw PdfRefused("That file could not be opened as a PDF.")
+                }
+                else -> throw e
+            }
+        }
+    }
+
+    private fun nameOf(source: Uri): String {
+        val shown = if (source.scheme != "content") null else {
+            context.contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null }
+        }
+        return (shown ?: source.lastPathSegment ?: "").substringAfterLast('/').replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "").trim().ifEmpty { "PDF" }
+    }
+
+    /** Null while the file is not on this tablet, for example because it is still being synced. */
+    suspend fun open(name: String): PdfPages? = withContext(Dispatchers.IO) {
+        file(name).takeIf { it.exists() }?.let {
+            try {
+                PdfPages(openRenderer(it))
+            } catch (e: IOException) {
+                Log.w("Pdfs", "Not readable (yet)", e)
+                null
+            }
+        }
+    }
+
+    /** The words of a PDF. Reading them goes on when the document is closed, so it is done once. */
+    fun text(name: String): PdfText = lastText?.takeIf { it.first == name }?.second
+        ?: PdfText(context, file(name), File(context.cacheDir, "pdf-text/$name"), scope).also { lastText = name to it }
+
+    /** The first page, small, for the cards on Home. */
+    suspend fun picture(name: String): Bitmap? = withContext(Dispatchers.IO) {
+        val kept = File(pictures, "$name.png")
+        BitmapFactory.decodeFile(kept.path)?.let { return@withContext it }
+        val file = file(name).takeIf { it.exists() } ?: return@withContext null
+        try {
+            val picture = openRenderer(file).use { pdf ->
+                pdf.openPage(0).use { page ->
+                    val width = 560
+                    Bitmap.createBitmap(width, (width * page.height / page.width.coerceAtLeast(1)).coerceIn(1, 3 * width), Bitmap.Config.ARGB_8888)
+                        .also {
+                            it.eraseColor(Color.WHITE)
+                            page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        }
+                }
+            }
+            pictures.mkdirs()
+            // Written aside first, so a half-written picture is never read.
+            val aside = File(pictures, "${newId()}.part")
+            aside.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            aside.renameTo(kept)
+            picture
+        } catch (e: IOException) {
+            Log.w("Pdfs", "No picture", e)
+            null
+        }
+    }
+
+    /** Writes a document as a PDF to [to]. Throws [PdfRefused] when that fails. */
+    suspend fun export(doc: Doc, contents: InkStore.Contents, margins: Boolean, to: Uri) = withContext(Dispatchers.IO) {
+        val source = doc.pdf?.let(::file)
+        if (source?.exists() == false) throw PdfRefused("This PDF is still on its way to this tablet.")
+        // Finished here first, so that a failure never leaves half a file where it was to go.
+        val done = File(context.cacheDir, "${newId()}.pdf")
+        try {
+            done.outputStream().buffered().use { PdfExport(context, File(folder.parentFile, "images")).write(contents, source, margins, Paper.Grid, it) }
+            val out = context.contentResolver.openOutputStream(to, "wt") ?: throw IOException("Cannot write there")
+            out.use { done.inputStream().use { from -> from.copyTo(it) } }
+            Unit
+        } catch (e: Exception) {
+            Log.w("Pdfs", "Not exported", e)
+            throw PdfRefused("\u201C${doc.name}\u201D could not be exported.")
+        } catch (e: OutOfMemoryError) {
+            Log.w("Pdfs", "Not exported", e)
+            throw PdfRefused("\u201C${doc.name}\u201D is too large to export on this tablet.")
+        } finally {
+            done.delete()
+        }
+    }
+
+    suspend fun delete(name: String) = withContext(Dispatchers.IO) {
+        file(name).delete()
+        File(pictures, "$name.png").delete()
+        File(context.cacheDir, "pdf-text/$name").delete()
+        Unit
+    }
+
+    private fun openRenderer(file: File): PdfRenderer {
+        val open = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        try {
+            return PdfRenderer(open)
+        } catch (e: Exception) {
+            open.close()
+            throw e
+        }
+    }
+}
