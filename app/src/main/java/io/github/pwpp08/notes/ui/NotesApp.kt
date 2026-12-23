@@ -1,31 +1,52 @@
 package io.github.pwpp08.notes.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
+import io.github.pwpp08.notes.data.Item
+import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
-import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesTheme
+import io.github.pwpp08.notes.ui.theme.NotesType
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Where the person is. Kept as text so Android can restore it after the app is closed. */
 object Place {
@@ -33,9 +54,17 @@ object Place {
     const val TUTORS = "tutors"
     const val FLASHCARDS = "flashcards"
     const val RECENTS = "recents"
+    const val SEARCH = "search"
+    const val TRASH = "trash"
     fun space(id: String) = "space:$id"
     fun folder(id: String) = "folder:$id"
     fun doc(id: String) = "doc:$id"
+}
+
+fun Item.place() = when (this) {
+    is Space -> Place.space(id)
+    is Folder -> Place.folder(id)
+    is Doc -> Place.doc(id)
 }
 
 /** The dialog on screen, if any. */
@@ -43,20 +72,52 @@ sealed interface Ask {
     data class NewDocument(val type: DocType, val spaceId: String, val folderId: String?) : Ask
     data class NewFolder(val spaceId: String, val folderId: String?) : Ask
     data object NewSpace : Ask
+    data class Rename(val item: Item) : Ask
+    data class Move(val item: Item) : Ask
+    data class DeleteForever(val items: List<Item>) : Ask
     data object You : Ask
     data class NotYet(val title: String, val text: String) : Ask
 }
 
+/** What the screens can set in motion. */
+interface Actions {
+    fun open(place: String)
+    fun newDocument(type: DocType)
+    fun ask(ask: Ask)
+    fun togglePin(folder: Folder)
+    fun choosePicture(space: Space)
+    fun trash(item: Item)
+    fun restore(item: Item)
+}
+
+/** A line at the bottom of the screen, with a way back when there is one. */
+private class Notice(val text: String, val undo: (() -> Unit)? = null)
+
 @Composable
 fun NotesApp(store: LibraryStore) {
-    val library = store.library
-    val dark = when (library.theme) {
-        ThemeChoice.System -> isSystemInDarkTheme()
+    val loaded by store.library.collectAsState()
+    val library = loaded
+    val dark = when (library?.theme) {
+        null, ThemeChoice.System -> isSystemInDarkTheme()
         ThemeChoice.Light -> false
         ThemeChoice.Dark -> true
     }
+    NotesTheme(dark) {
+        SystemBars(dark)
+        Box(Modifier.fillMaxSize().background(colors.page)) {
+            CompositionLocalProvider(LocalPictures provides store.pictures) {
+                if (library != null) LoadedApp(store, library)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadedApp(store: LibraryStore, library: Library) {
+    val scope = rememberCoroutineScope()
     var trail by rememberSaveable { mutableStateOf(arrayListOf(Place.HOME)) }
     var ask by remember { mutableStateOf<Ask?>(null) }
+    var notice by remember { mutableStateOf<Notice?>(null) }
     val place = trail.last()
 
     /** Sidebar destinations start a fresh trail, so Back always leads Home and then out. */
@@ -64,88 +125,142 @@ fun NotesApp(store: LibraryStore) {
         trail = if (to == Place.HOME) arrayListOf(Place.HOME) else arrayListOf(Place.HOME, to)
     }
 
-    fun open(to: String) {
-        val seen = trail.indexOf(to)
-        trail = ArrayList(if (seen >= 0) trail.take(seen + 1) else trail + to)
-    }
-
     BackHandler(trail.size > 1) { trail = ArrayList(trail.dropLast(1)) }
 
     // New things land where the person is looking, or in the first space from anywhere else.
-    val hereFolder = place.removePrefix("folder:").let(library::folder)
-        ?: place.removePrefix("doc:").let(library::doc)?.folderId?.let(library::folder)
+    val hereDoc = library.doc(place.removePrefix("doc:"))
+    val hereFolder = library.folder(place.removePrefix("folder:")) ?: hereDoc?.folderId?.let(library::folder)
     val hereSpace = hereFolder?.spaceId
-        ?: place.removePrefix("doc:").let(library::doc)?.spaceId
-        ?: place.removePrefix("space:").let(library::space)?.id
+        ?: hereDoc?.spaceId
+        ?: library.space(place.removePrefix("space:"))?.id
         ?: library.spaces.first().id
-    fun newDocument(type: DocType) {
-        ask = Ask.NewDocument(type, hereSpace, hereFolder?.id)
+
+    var pictureFor by rememberSaveable { mutableStateOf<String?>(null) }
+    val pictures = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { chosen ->
+        val space = pictureFor?.let(library::space)
+        if (chosen != null && space != null) scope.launch {
+            if (!store.setPicture(space, chosen)) notice = Notice("That picture could not be opened.")
+        }
     }
 
-    NotesTheme(dark) {
-        SystemBars(dark)
-        Box(Modifier.fillMaxSize().background(colors.page)) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val wide = maxWidth >= 1000.dp
-                var expanded by rememberSaveable(wide) { mutableStateOf(wide) }
-                // The sidebar's color runs under the status bar; its content does not.
-                Row(Modifier.fillMaxSize()) {
-                    Sidebar(
-                        library = library,
-                        place = place,
-                        currentSpaceId = hereSpace.takeIf { place.startsWith("space:") || place.startsWith("folder:") },
-                        expanded = expanded,
-                        onToggle = { expanded = !expanded },
-                        onJump = ::jump,
-                        onNewDocument = { newDocument(DocType.Canvas) },
-                        onNewSpace = { ask = Ask.NewSpace },
-                        onYou = { ask = Ask.You },
-                    )
-                    Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
-                    Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding()) {
-                        Screen(
-                            library = library,
-                            place = place,
-                            onOpen = ::open,
-                            onNewDocument = ::newDocument,
-                            onNewFolder = { ask = Ask.NewFolder(hereSpace, hereFolder?.id) },
-                            onPin = { folder ->
-                                store.update { l ->
-                                    l.copy(folders = l.folders.map {
-                                        if (it.id == folder.id) it.copy(pinned = !it.pinned) else it
-                                    })
-                                }
-                            },
-                            onNotYet = { title, text -> ask = Ask.NotYet(title, text) },
-                        )
-                    }
-                }
+    val show = { next: Ask -> ask = next }
+    val actions = object : Actions {
+        override fun open(place: String) {
+            val seen = trail.indexOf(place)
+            trail = ArrayList(if (seen >= 0) trail.take(seen + 1) else trail + place)
+        }
+
+        override fun newDocument(type: DocType) {
+            ask = Ask.NewDocument(type, hereSpace, hereFolder?.id)
+        }
+
+        override fun ask(ask: Ask) = show(ask)
+
+        override fun togglePin(folder: Folder) {
+            scope.launch { store.togglePin(folder) }
+        }
+
+        override fun choosePicture(space: Space) {
+            pictureFor = space.id
+            pictures.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+
+        override fun trash(item: Item) {
+            // Step out of whatever is about to disappear.
+            val gone = trail.indexOf(item.place())
+            if (gone > 0) trail = ArrayList(trail.take(gone))
+            scope.launch {
+                store.trash(item)
+                notice = Notice("\u201C${item.name}\u201D is in the trash.") { restore(item) }
             }
         }
 
-        val close = { ask = null }
-        when (val a = ask) {
-            null -> Unit
-            is Ask.NewDocument -> CreateDocumentDialog(library, a, close) { type, name, spaceId, folderId ->
-                val doc = Doc(newId(), spaceId, folderId, name, type, System.currentTimeMillis())
-                store.update { it.copy(docs = it.docs + doc) }
-                close()
-                open(Place.doc(doc.id))
+        override fun restore(item: Item) {
+            scope.launch {
+                store.restore(item.id)
+                notice = Notice("\u201C${item.name}\u201D is back.")
             }
-            is Ask.NewFolder -> CreateFolderDialog(close) { name, color ->
-                store.update { it.copy(folders = it.folders + Folder(newId(), a.spaceId, a.folderId, name, color)) }
-                close()
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 1000.dp
+        var expanded by rememberSaveable(wide) { mutableStateOf(wide) }
+        // The sidebar's color runs under the status bar; its content does not.
+        Row(Modifier.fillMaxSize()) {
+            Sidebar(
+                library = library,
+                place = place,
+                currentSpaceId = hereSpace.takeIf { place.startsWith("space:") || place.startsWith("folder:") },
+                expanded = expanded,
+                onToggle = { expanded = !expanded },
+                onJump = ::jump,
+                onNewDocument = { actions.newDocument(DocType.Canvas) },
+                onNewSpace = { ask = Ask.NewSpace },
+                onYou = { ask = Ask.You },
+            )
+            Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
+            Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding()) {
+                Screen(library, place, actions)
+                notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter)) { notice = null } }
             }
-            Ask.NewSpace -> CreateSpaceDialog(close) { name ->
-                val space = Space(newId(), name)
-                store.update { it.copy(spaces = it.spaces + space) }
-                close()
-                jump(Place.space(space.id))
-            }
-            Ask.You -> YouDialog(library, close) { name, theme ->
-                store.update { it.copy(userName = name, theme = theme) }
-            }
-            is Ask.NotYet -> NotYetDialog(a, close)
+        }
+    }
+
+    val close = { ask = null }
+    when (val a = ask) {
+        null -> Unit
+        is Ask.NewDocument -> CreateDocumentDialog(library, a, close) { type, name, spaceId, folderId ->
+            close()
+            scope.launch { actions.open(Place.doc(store.addDoc(name, type, spaceId, folderId).id)) }
+        }
+        is Ask.NewFolder -> CreateFolderDialog(close) { name, color ->
+            close()
+            scope.launch { store.addFolder(name, color, a.spaceId, a.folderId) }
+        }
+        Ask.NewSpace -> NameDialog("Create Space", "", "Create", close) { name ->
+            close()
+            scope.launch { jump(Place.space(store.addSpace(name).id)) }
+        }
+        is Ask.Rename -> NameDialog("Rename", a.item.name, "Save", close) { name ->
+            close()
+            scope.launch { store.rename(a.item, name) }
+        }
+        is Ask.Move -> MoveDialog(library, a.item, close) { spaceId, folderId ->
+            close()
+            scope.launch { store.move(a.item, spaceId, folderId) }
+        }
+        is Ask.DeleteForever -> DeleteForeverDialog(a.items, close) {
+            close()
+            scope.launch { store.deleteForever(a.items) }
+        }
+        Ask.You -> YouDialog(library, close, store::setYou)
+        is Ask.NotYet -> NotYetDialog(a, close)
+    }
+}
+
+@Composable
+private fun NoticeBar(notice: Notice, modifier: Modifier, onDone: () -> Unit) {
+    LaunchedEffect(notice) {
+        delay(6_000)
+        onDone()
+    }
+    Row(
+        modifier.padding(24.dp).heightIn(min = 48.dp).background(colors.action, NotesShapes.control)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Txt(notice.text, Modifier.weight(1f, fill = false), color = colors.onAction)
+        notice.undo?.let { undo ->
+            Box(
+                Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) {
+                    onDone()
+                    undo()
+                },
+                contentAlignment = Alignment.Center,
+            ) { Txt("Undo", style = NotesType.bodyStrong, color = colors.onAction) }
         }
     }
 }

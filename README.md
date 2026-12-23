@@ -7,7 +7,9 @@ A note-taking app for Android tablets, built for the Samsung Galaxy Tab S9 FE an
 
 ## Where it stands
 
-Step 1: Home, spaces, nested folders, pins, the create dialogs, light and dark. The library is one small JSON file until the database arrives in step 2.
+Steps 1 and 2: Home, spaces with pictures, nested folders, pins, search, rename, move, trash and restore, light and dark.
+
+The library is a Room database. `data/Library.kt` holds the rules for what is where, `data/LibraryStore.kt` is the only way in and out. Tables for pages and strokes come with the pen in step 3. Any change to the tables needs a new version number and a migration; the layouts so far are in `app/schemas`.
 
 ## Build
 

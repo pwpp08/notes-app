@@ -37,6 +37,7 @@ jobs:
             app/build/screenshots
             app/build/reports/tests
             app/build/outputs/apk/debug
+            app/schemas
       - name: Offer the install file as a release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
@@ -47,3 +48,7 @@ jobs:
             --title "Test build ${{ github.run_number }}" \
             --notes "Open this page on the tablet, download the .apk file below and tap it to install." \
             notes-test-${{ github.run_number }}.apk app/build/screenshots/*.png
+          # Until the database layout is checked in, offer it for download too.
+          if ! git ls-files --error-unmatch app/schemas > /dev/null 2>&1; then
+            gh release upload "test-${{ github.run_number }}" $(find app/schemas -name '*.json')
+          fi

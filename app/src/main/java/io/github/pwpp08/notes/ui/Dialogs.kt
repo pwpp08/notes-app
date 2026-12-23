@@ -1,18 +1,39 @@
 package io.github.pwpp08.notes.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
+import io.github.pwpp08.notes.data.Folder
 import io.github.pwpp08.notes.data.FolderColor
+import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
+import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 
 @Composable
@@ -32,9 +53,97 @@ fun CreateDocumentDialog(
         }
         val suggested = library.untitled(type)
         Field("Name", name, suggested) { name = it }
-        val where = listOfNotNull(library.space(ask.spaceId)?.name) + library.path(ask.folderId).map { it.name }
-        Txt("Saves in ${where.joinToString(" / ")}", style = NotesType.caption, color = colors.ink3, maxLines = 2)
-        WideButton("Create", { onCreate(type, name.trim().ifEmpty { suggested }, ask.spaceId, ask.folderId) })
+        var spaceId by rememberSaveable { mutableStateOf(ask.spaceId) }
+        var folderId by rememberSaveable { mutableStateOf(ask.folderId) }
+        var choosing by rememberSaveable { mutableStateOf(false) }
+        Txt("Save in", style = NotesType.caption, color = colors.ink3)
+        Row(
+            Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button)
+                .border(1.dp, colors.line, NotesShapes.button)
+                .clickable(onClickLabel = "Choose where to save", role = Role.Button) { choosing = !choosing }
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Txt(library.where(spaceId, folderId), Modifier.weight(1f))
+            Icon(R.drawable.ic_chevron_down, tint = colors.ink3)
+        }
+        if (choosing) PlaceList(library, spaceId, folderId) { space, folder ->
+            spaceId = space
+            folderId = folder
+            choosing = false
+        }
+        WideButton("Create", { onCreate(type, name.trim().ifEmpty { suggested }, spaceId, folderId) })
+    }
+}
+
+/** Every space and folder, indented to show what is inside what. */
+@Composable
+private fun PlaceList(
+    library: Library,
+    spaceId: String,
+    folderId: String?,
+    blocked: Set<String> = emptySet(),
+    onChoose: (String, String?) -> Unit,
+) = Column(Modifier.fillMaxWidth().heightIn(max = 288.dp).verticalScroll(rememberScrollState())) {
+    @Composable
+    fun Line(depth: Int, name: String, on: Boolean, onClick: () -> Unit, picture: @Composable () -> Unit) = Row(
+        Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button)
+            .background(if (on) colors.panel else colors.surface)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics { selected = on }
+            .padding(start = 12.dp + 20.dp * minOf(depth, 6), end = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        picture()
+        Txt(name, Modifier.weight(1f))
+        if (on) Icon(R.drawable.ic_check, size = 16.dp)
+    }
+
+    @Composable
+    fun Folders(space: Space, parent: String?, depth: Int) {
+        for (f in library.foldersIn(space.id, parent)) {
+            if (f.id in blocked) continue
+            Line(depth, f.name, f.id == folderId, { onChoose(space.id, f.id) }) {
+                Icon(R.drawable.ic_folder_filled, tint = f.color.color())
+            }
+            Folders(space, f.id, depth + 1)
+        }
+    }
+
+    for (space in library.spaces) {
+        Line(0, space.name, space.id == spaceId && folderId == null, { onChoose(space.id, null) }) { SpacePicture(space) }
+        Folders(space, null, 1)
+    }
+}
+
+@Composable
+fun MoveDialog(library: Library, item: Item, onClose: () -> Unit, onMove: (String, String?) -> Unit) {
+    val from = when (item) {
+        is Folder -> item.spaceId to item.parentId
+        is Doc -> item.spaceId to item.folderId
+        is Space -> return
+    }
+    var spaceId by rememberSaveable { mutableStateOf(from.first) }
+    var folderId by rememberSaveable { mutableStateOf(from.second) }
+    NotesDialog("Move \u201C${item.name}\u201D", onClose) {
+        PlaceList(library, spaceId, folderId, library.blockedFor(item)) { space, folder ->
+            spaceId = space
+            folderId = folder
+        }
+        WideButton("Move here", { onMove(spaceId, folderId) }, spaceId to folderId != from)
+    }
+}
+
+@Composable
+fun DeleteForeverDialog(items: List<Item>, onClose: () -> Unit, onDelete: () -> Unit) {
+    val what = if (items.size == 1) "\u201C${items.single().name}\u201D" else "${items.size} items"
+    NotesDialog("Delete for good?", onClose) {
+        Txt(
+            "This deletes $what and everything inside. It cannot be undone.",
+            color = colors.ink2, maxLines = 4,
+        )
+        WideButton("Delete", onDelete)
     }
 }
 
@@ -55,11 +164,11 @@ fun CreateFolderDialog(onClose: () -> Unit, onCreate: (String, FolderColor) -> U
 }
 
 @Composable
-fun CreateSpaceDialog(onClose: () -> Unit, onCreate: (String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    NotesDialog("Create Space", onClose) {
+fun NameDialog(title: String, start: String, button: String, onClose: () -> Unit, onDone: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(start) }
+    NotesDialog(title, onClose) {
         Field("Name", name, "Enter name") { name = it }
-        WideButton("Create", { onCreate(name.trim()) }, name.isNotBlank())
+        WideButton(button, { onDone(name.trim()) }, name.isNotBlank())
     }
 }
 

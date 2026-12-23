@@ -1,93 +1,148 @@
 package io.github.pwpp08.notes.data
 
-import android.util.AtomicFile
+import android.content.Context
+import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.net.Uri
 import android.util.Log
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import org.json.JSONArray
-import org.json.JSONObject
+import androidx.core.content.edit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-/**
- * Holds the library and saves it after every change. This one small file stands in for the
- * database that arrives with documents in step 2; [load] is then used once to move it over.
- */
-class LibraryStore(file: File) {
-    private val file = AtomicFile(file)
+/** The one way in and out of the saved library. Every function returns once its change is on disk. */
+class LibraryStore(
+    private val context: Context,
+    private val dao: LibraryDao,
+    private val settings: SharedPreferences,
+    private val oldFile: OldLibraryFile,
+    val pictures: File,
+    scope: CoroutineScope,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val you = MutableStateFlow(
+        (settings.getString("userName", null) ?: "") to
+            ThemeChoice.entries.first { it.name == settings.getString("theme", ThemeChoice.System.name) },
+    )
 
-    var library by mutableStateOf(load())
-        private set
+    /** Null for the moment it takes to open the database. */
+    val library: StateFlow<Library?> = flow {
+        prepare()
+        emitAll(combine(dao.spaces(), dao.folders(), dao.docs(), you) { spaces, folders, docs, (name, theme) ->
+            Library(Rows(spaces, folders, docs), name, theme)
+        })
+    }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    fun update(change: (Library) -> Library) {
-        library = change(library)
-        save(library)
-    }
-
-    private fun load(): Library {
-        if (!file.baseFile.exists()) return Library()
-        return try {
-            decode(JSONObject(file.readFully().decodeToString()))
-        } catch (e: Exception) {
-            Log.e("LibraryStore", "Library could not be read; keeping a copy", e)
-            file.baseFile.copyTo(File(file.baseFile.path + ".unreadable"), overwrite = true)
-            Library()
+    private suspend fun prepare() {
+        if (dao.spaceCount() > 0) return
+        if (oldFile.exists()) {
+            try {
+                val old = withContext(Dispatchers.IO) { oldFile.read(now()) }
+                dao.save(old.rows)
+                setYou(old.userName, old.theme)
+                oldFile.retire(".imported")
+            } catch (e: Exception) {
+                Log.e("LibraryStore", "The old library could not be read; keeping it aside", e)
+                oldFile.retire(".unreadable")
+            }
+        }
+        if (dao.spaceCount() == 0) {
+            dao.save(Rows(spaces = listOf(Space(newId(), "My Space", createdAt = now()))))
         }
     }
 
-    private fun save(library: Library) {
-        val out = file.startWrite()
+    fun setYou(name: String, theme: ThemeChoice) {
+        settings.edit { putString("userName", name).putString("theme", theme.name) }
+        you.value = name to theme
+    }
+
+    private suspend fun current() = library.filterNotNull().first()
+
+    /** Waits until the new row shows in [library], so the caller can open it straight away. */
+    suspend fun addSpace(name: String): Space {
+        val space = Space(newId(), name, createdAt = now())
+        dao.save(Rows(spaces = listOf(space)))
+        library.first { it?.space(space.id) != null }
+        return space
+    }
+
+    suspend fun addFolder(name: String, color: FolderColor, spaceId: String, parentId: String?) {
+        dao.save(Rows(folders = listOf(Folder(newId(), spaceId, parentId, name, color, createdAt = now()))))
+    }
+
+    suspend fun addDoc(name: String, type: DocType, spaceId: String, folderId: String?): Doc {
+        val doc = Doc(newId(), spaceId, folderId, name, type, createdAt = now())
+        dao.save(Rows(docs = listOf(doc)))
+        library.first { it?.doc(doc.id) != null }
+        return doc
+    }
+
+    suspend fun togglePin(folder: Folder) =
+        dao.save(Rows(folders = listOf(folder.copy(pinned = !folder.pinned, changedAt = now()))))
+
+    suspend fun rename(item: Item, name: String) = dao.save(current().renamed(item, name, now()))
+
+    suspend fun move(item: Item, spaceId: String, folderId: String?) =
+        dao.save(current().moved(item, spaceId, folderId, now()))
+
+    suspend fun trash(item: Item) = dao.save(current().trashed(item, now()))
+
+    suspend fun restore(id: String) {
+        val library = current()
+        library.trash.find { it.id == id }?.let { dao.save(library.restored(it, now())) }
+    }
+
+    suspend fun deleteForever(items: List<Item>) {
+        val library = current()
+        val rows = items.fold(Rows()) { all, item -> all + library.deleted(item) }
+        dao.delete(rows)
+        withContext(Dispatchers.IO) {
+            for (space in rows.spaces) space.picture?.let { File(pictures, it).delete() }
+        }
+    }
+
+    /** False when the picture cannot be read. */
+    suspend fun setPicture(space: Space, source: Uri): Boolean {
+        val file = "${newId()}.jpg"
         try {
-            out.write(encode(library).toString().encodeToByteArray())
-            file.finishWrite(out)
+            withContext(Dispatchers.IO) { copySquare(source, File(pictures, file)) }
         } catch (e: IOException) {
-            file.failWrite(out)
-            throw e
+            Log.w("LibraryStore", "Picture could not be read", e)
+            return false
+        } catch (e: SecurityException) {
+            Log.w("LibraryStore", "Picture may not be read", e)
+            return false
         }
+        dao.save(Rows(spaces = listOf(space.copy(picture = file, changedAt = now()))))
+        withContext(Dispatchers.IO) { space.picture?.let { File(pictures, it).delete() } }
+        return true
+    }
+
+    /** Shown at 20dp, so a small square is plenty. */
+    private fun copySquare(source: Uri, target: File) {
+        val side = 192
+        val small = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, source)) { d, info, _ ->
+            val scale = side.toFloat() / minOf(info.size.width, info.size.height)
+            d.setTargetSize(
+                maxOf(side, (info.size.width * scale).toInt()),
+                maxOf(side, (info.size.height * scale).toInt()),
+            )
+            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        val square = Bitmap.createBitmap(small, (small.width - side) / 2, (small.height - side) / 2, side, side)
+        pictures.mkdirs()
+        target.outputStream().use { square.compress(Bitmap.CompressFormat.JPEG, 90, it) }
     }
 }
-
-private fun encode(l: Library) = JSONObject().apply {
-    put("userName", l.userName)
-    put("theme", l.theme.name)
-    put("spaces", JSONArray(l.spaces.map { JSONObject().put("id", it.id).put("name", it.name) }))
-    put("folders", JSONArray(l.folders.map {
-        JSONObject().put("id", it.id).put("spaceId", it.spaceId).putOpt("parentId", it.parentId)
-            .put("name", it.name).put("color", it.color.name).put("pinned", it.pinned)
-    }))
-    put("docs", JSONArray(l.docs.map {
-        JSONObject().put("id", it.id).put("spaceId", it.spaceId).putOpt("folderId", it.folderId)
-            .put("name", it.name).put("type", it.type.name).put("editedAt", it.editedAt)
-    }))
-}
-
-private fun decode(o: JSONObject) = Library(
-    userName = o.getString("userName"),
-    theme = ThemeChoice.valueOf(o.getString("theme")),
-    spaces = o.getJSONArray("spaces").objects { Space(it.getString("id"), it.getString("name")) },
-    folders = o.getJSONArray("folders").objects {
-        Folder(
-            id = it.getString("id"),
-            spaceId = it.getString("spaceId"),
-            parentId = it.optionalString("parentId"),
-            name = it.getString("name"),
-            color = FolderColor.valueOf(it.getString("color")),
-            pinned = it.getBoolean("pinned"),
-        )
-    },
-    docs = o.getJSONArray("docs").objects {
-        Doc(
-            id = it.getString("id"),
-            spaceId = it.getString("spaceId"),
-            folderId = it.optionalString("folderId"),
-            name = it.getString("name"),
-            type = DocType.valueOf(it.getString("type")),
-            editedAt = it.getLong("editedAt"),
-        )
-    },
-)
-
-private fun JSONObject.optionalString(key: String) = if (has(key)) getString(key) else null
-
-private fun <T> JSONArray.objects(read: (JSONObject) -> T) = List(length()) { read(getJSONObject(it)) }

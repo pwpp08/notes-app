@@ -3,6 +3,7 @@ package io.github.pwpp08.notes.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,13 +25,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -39,18 +42,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
+import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.ui.theme.NotesShapes
@@ -58,25 +55,17 @@ import io.github.pwpp08.notes.ui.theme.NotesType
 import java.time.LocalTime
 
 @Composable
-fun Screen(
-    library: Library,
-    place: String,
-    onOpen: (String) -> Unit,
-    onNewDocument: (DocType) -> Unit,
-    onNewFolder: () -> Unit,
-    onPin: (Folder) -> Unit,
-    onNotYet: (String, String) -> Unit,
-) {
+fun Screen(library: Library, place: String, actions: Actions) {
     val folder = library.folder(place.removePrefix("folder:"))
     val space = library.space(folder?.spaceId ?: place.removePrefix("space:"))
     val doc = library.doc(place.removePrefix("doc:"))
     Column(Modifier.fillMaxSize()) {
-        TopBar(library, place, space, folder, doc, onOpen) {
-            onNotYet("Search", "Searching your documents by name arrives in step 2.")
-        }
+        TopBar(library, place, space, folder, doc, actions)
         when {
-            place == Place.HOME -> Home(library, onOpen, onNewDocument, onNotYet)
-            place == Place.RECENTS -> Recents(library, onOpen)
+            place == Place.HOME -> Home(library, actions)
+            place == Place.RECENTS -> Recents(library, actions)
+            place == Place.SEARCH -> Search(library, actions)
+            place == Place.TRASH -> Trash(library, actions)
             place == Place.TUTORS ->
                 Empty(R.drawable.ic_git_branch, "AI Tutors", "Your own tutors arrive in step 8, after writing and PDFs.")
             place == Place.FLASHCARDS ->
@@ -84,7 +73,7 @@ fun Screen(
             doc != null ->
                 Empty(doc.type.icon(), doc.name, "This page is saved. You can write on it from step 3.")
             space != null ->
-                Contents(library, space, folder, onOpen, onNewDocument, onNewFolder, onPin)
+                Contents(library, space, folder, actions)
             else -> Empty(R.drawable.ic_folder, "Not found", "This item is no longer in your library.")
         }
     }
@@ -97,8 +86,7 @@ private fun TopBar(
     space: Space?,
     folder: Folder?,
     doc: Doc?,
-    onOpen: (String) -> Unit,
-    onSearch: () -> Unit,
+    actions: Actions,
 ) = Row(
     Modifier.fillMaxWidth().padding(start = 32.dp, end = 26.dp, top = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -108,11 +96,13 @@ private fun TopBar(
         when (place) {
             Place.HOME -> add(Crumb("Home", place) { Icon(R.drawable.ic_house) })
             Place.RECENTS -> add(Crumb("Recents", place) { Icon(R.drawable.ic_clock) })
+            Place.SEARCH -> add(Crumb("Search", place) { Icon(R.drawable.ic_search) })
+            Place.TRASH -> add(Crumb("Trash", place) { Icon(R.drawable.ic_trash_2) })
             Place.TUTORS -> add(Crumb("AI Tutors", place) { Icon(R.drawable.ic_git_branch) })
             Place.FLASHCARDS -> add(Crumb("Flashcards", place) { Icon(R.drawable.ic_gallery_vertical_end) })
         }
         if (home != null) {
-            add(Crumb(home.name, Place.space(home.id)) { SpacePicture(home.id) })
+            add(Crumb(home.name, Place.space(home.id)) { SpacePicture(home) })
             for (f in library.path(doc?.folderId ?: folder?.id)) {
                 add(Crumb(f.name, Place.folder(f.id)) { Icon(R.drawable.ic_folder_filled, tint = f.color.color()) })
             }
@@ -129,7 +119,7 @@ private fun TopBar(
             if (i > 0) Txt("/", color = colors.ink3)
             Row(
                 Modifier.heightIn(min = 48.dp).clip(NotesShapes.button)
-                    .clickable(!last, role = Role.Button) { onOpen(crumb.to) }
+                    .clickable(!last, role = Role.Button) { actions.open(crumb.to) }
                     .padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -139,18 +129,16 @@ private fun TopBar(
             }
         }
     }
-    IconButton(R.drawable.ic_search, "Search", onSearch)
+    if (doc != null) {
+        MenuButton({ open -> IconButton(R.drawable.ic_ellipsis, "More", open) }, menuFor(doc, library, actions))
+    }
+    if (place != Place.SEARCH) IconButton(R.drawable.ic_search, "Search", { actions.open(Place.SEARCH) })
 }
 
 private class Crumb(val name: String, val to: String, val picture: @Composable () -> Unit)
 
 @Composable
-private fun Home(
-    library: Library,
-    onOpen: (String) -> Unit,
-    onNewDocument: (DocType) -> Unit,
-    onNotYet: (String, String) -> Unit,
-) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 40.dp)) {
+private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 40.dp)) {
     Column(
         Modifier.fillMaxWidth().padding(top = 48.dp, bottom = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -164,10 +152,10 @@ private fun Home(
     }
     Row(Modifier.padding(horizontal = 40.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val card = Modifier.weight(1f)
-        NewCard("New Canvas", R.drawable.ic_square_pen, colors.blue, card) { onNewDocument(DocType.Canvas) }
-        NewCard("New Notebook", R.drawable.ic_notebook_pen, colors.green, card) { onNewDocument(DocType.Notebook) }
+        NewCard("New Canvas", R.drawable.ic_square_pen, colors.blue, card) { actions.newDocument(DocType.Canvas) }
+        NewCard("New Notebook", R.drawable.ic_notebook_pen, colors.green, card) { actions.newDocument(DocType.Notebook) }
         NewCard("Import PDF", R.drawable.ic_book_open, colors.orange, card) {
-            onNotYet("Import PDF", "Opening and writing on PDFs arrives in step 5.")
+            actions.ask(Ask.NotYet("Import PDF", "Opening and writing on PDFs arrives in step 5."))
         }
     }
     Row(
@@ -178,7 +166,7 @@ private fun Home(
         Icon(R.drawable.ic_clock, tint = colors.ink2)
         Txt("Recents", Modifier.weight(1f).semantics { heading() }, color = colors.ink2)
         if (library.docs.isNotEmpty()) Box(
-            Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { onOpen(Place.RECENTS) },
+            Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { actions.open(Place.RECENTS) },
             contentAlignment = Alignment.Center,
         ) { Txt("View all", style = NotesType.caption, color = colors.ink3) }
     }
@@ -194,7 +182,7 @@ private fun Home(
             Modifier.padding(top = 20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 40.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            for (doc in library.recents.take(12)) DocCard(doc) { onOpen(Place.doc(doc.id)) }
+            for (doc in library.recents.take(12)) DocCard(doc, library, actions)
         }
     }
 }
@@ -221,31 +209,48 @@ private fun NewCard(name: String, icon: Int, tint: Color, modifier: Modifier, on
 }
 
 @Composable
-private fun DocCard(doc: Doc, onClick: () -> Unit) = Column(
-    Modifier.width(280.dp).clip(NotesShapes.doc).background(colors.card)
-        .border(1.dp, colors.line, NotesShapes.doc)
-        .clickable(role = Role.Button, onClick = onClick),
+private fun DocCard(doc: Doc, library: Library, actions: Actions) = MenuButton(
+    { openMenu ->
+        Column(
+            Modifier.width(280.dp).clip(NotesShapes.doc).background(colors.card)
+                .border(1.dp, colors.line, NotesShapes.doc)
+                .combinedClickable(
+                    role = Role.Button,
+                    onLongClickLabel = "More",
+                    onLongClick = openMenu,
+                    onClick = { actions.open(Place.doc(doc.id)) },
+                ),
+        ) {
+            Thumbnail(doc.type)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+            Row(
+                Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(doc.type.icon(), tint = doc.type.tint())
+                Column(Modifier.weight(1f)) {
+                    Txt(doc.name)
+                    Txt(
+                        "Edited ${ago(System.currentTimeMillis() - doc.editedAt)}",
+                        style = NotesType.caption, color = colors.ink3,
+                    )
+                }
+                IconButton(R.drawable.ic_ellipsis, "More about ${doc.name}", openMenu, tint = colors.ink3, iconSize = 16.dp)
+            }
+        }
+    },
+    menuFor(doc, library, actions),
+)
+
+@Composable
+private fun Thumbnail(type: DocType) = Box(
+    Modifier.fillMaxWidth().height(140.dp).background(if (type == DocType.Canvas) colors.page else colors.thumb),
+    contentAlignment = Alignment.Center,
 ) {
-    Box(
-        Modifier.fillMaxWidth().height(140.dp).background(if (doc.type == DocType.Canvas) colors.page else colors.thumb),
-        contentAlignment = Alignment.Center,
-    ) {
-        when (doc.type) {
-            DocType.Canvas -> Box(Modifier.fillMaxSize().dots(colors.dot))
-            DocType.Notebook -> Box(Modifier.width(168.dp).fillMaxHeight().background(colors.paper).squares(colors.grid))
-        }
-    }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
-    Row(
-        Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(doc.type.icon(), tint = doc.type.tint())
-        Column {
-            Txt(doc.name)
-            Txt("Edited ${ago(System.currentTimeMillis() - doc.editedAt)}", style = NotesType.caption, color = colors.ink3)
-        }
+    when (type) {
+        DocType.Canvas -> Box(Modifier.fillMaxSize().dots(colors.dot))
+        DocType.Notebook -> Box(Modifier.width(168.dp).fillMaxHeight().background(colors.paper).squares(colors.grid))
     }
 }
 
@@ -301,7 +306,7 @@ internal fun DocType.tint() = when (this) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Recents(library: Library, onOpen: (String) -> Unit) =
+private fun Recents(library: Library, actions: Actions) =
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp)) {
         PageTitle("Recents")
         FlowRow(
@@ -309,9 +314,74 @@ private fun Recents(library: Library, onOpen: (String) -> Unit) =
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            for (doc in library.recents) DocCard(doc) { onOpen(Place.doc(doc.id)) }
+            for (doc in library.recents) DocCard(doc, library, actions)
         }
     }
+
+@Composable
+private fun Search(library: Library, actions: Actions) =
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp)) {
+        var text by rememberSaveable { mutableStateOf("") }
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { focus.requestFocus() }
+        Gap(height = 24.dp)
+        Field("Name", text, "Search spaces, folders and documents", Modifier.focusRequester(focus)) { text = it }
+        Gap(height = 12.dp)
+        val found = remember(library, text) { library.search(text) }
+        for (item in found) ItemRow(item, library.where(item), { actions.open(item.place()) })
+        if (found.isEmpty() && text.isNotBlank()) Quiet("Nothing is called \u201C${text.trim()}\u201D.")
+    }
+
+@Composable
+private fun Trash(library: Library, actions: Actions) =
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { PageTitle("Trash") }
+            if (library.trash.isNotEmpty()) {
+                Button("Empty trash", { actions.ask(Ask.DeleteForever(library.trash)) }, icon = R.drawable.ic_trash_2)
+            }
+        }
+        if (library.trash.isEmpty()) Quiet("The trash is empty.")
+        for (item in library.trash) {
+            val since = "In the trash since ${ago(System.currentTimeMillis() - (item.trashedAt ?: 0))}"
+            ItemRow(item, since, null) {
+                Button("Restore", { actions.restore(item) }, icon = R.drawable.ic_archive_restore)
+                IconButton(
+                    R.drawable.ic_trash_2, "Delete ${item.name} for good",
+                    { actions.ask(Ask.DeleteForever(listOf(item))) }, tint = colors.red,
+                )
+            }
+        }
+    }
+
+@Composable
+private fun ItemRow(item: Item, detail: String, onClick: (() -> Unit)?, end: @Composable () -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(NotesShapes.control)
+            .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        when (item) {
+            is Space -> SpacePicture(item)
+            is Folder -> Icon(R.drawable.ic_folder_filled, tint = item.color.color())
+            is Doc -> Icon(item.type.icon(), tint = item.type.tint())
+        }
+        Column(Modifier.weight(1f)) {
+            Txt(item.name)
+            Txt(detail, style = NotesType.caption, color = colors.ink3)
+        }
+        end()
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+}
+
+@Composable
+private fun Quiet(text: String) = Txt(
+    text, Modifier.fillMaxWidth().padding(vertical = 80.dp),
+    NotesType.body.copy(textAlign = TextAlign.Center), colors.ink3, maxLines = 2,
+)
 
 @Composable
 private fun PageTitle(name: String) =
@@ -332,10 +402,7 @@ private fun Contents(
     library: Library,
     space: Space,
     folder: Folder?,
-    onOpen: (String) -> Unit,
-    onNewDocument: (DocType) -> Unit,
-    onNewFolder: () -> Unit,
-    onPin: (Folder) -> Unit,
+    actions: Actions,
 ) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp)) {
     val folders = library.foldersIn(space.id, folder?.id)
     val docs = library.docsIn(space.id, folder?.id).sortedByDescending { it.editedAt }
@@ -352,21 +419,16 @@ private fun Contents(
         MenuButton(
             { open -> Button("New", open, icon = R.drawable.ic_plus, primary = true) },
             listOf(
-                MenuItem("Folder", R.drawable.ic_folder, colors.ink, onNewFolder),
-                MenuItem("Canvas", R.drawable.ic_square_pen, colors.blue) { onNewDocument(DocType.Canvas) },
-                MenuItem("Notebook", R.drawable.ic_notebook_pen, colors.green) { onNewDocument(DocType.Notebook) },
+                MenuItem("Folder", R.drawable.ic_folder, colors.ink) { actions.ask(Ask.NewFolder(space.id, folder?.id)) },
+                MenuItem("Canvas", R.drawable.ic_square_pen, colors.blue) { actions.newDocument(DocType.Canvas) },
+                MenuItem("Notebook", R.drawable.ic_notebook_pen, colors.green) { actions.newDocument(DocType.Notebook) },
             ),
         )
-        if (folder != null) {
-            Gap(width = 8.dp)
-            MenuButton(
-                { open -> Button(null, open, icon = R.drawable.ic_ellipsis, label = "More") },
-                listOf(
-                    if (folder.pinned) MenuItem("Unpin", R.drawable.ic_pin_off, colors.ink) { onPin(folder) }
-                    else MenuItem("Pin", R.drawable.ic_pin, colors.ink) { onPin(folder) },
-                ),
-            )
-        }
+        Gap(width = 8.dp)
+        MenuButton(
+            { open -> Button(null, open, icon = R.drawable.ic_ellipsis, label = "More") },
+            menuFor(folder ?: space, library, actions),
+        )
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
 
@@ -388,7 +450,7 @@ private fun Contents(
             horizontalArrangement = Arrangement.spacedBy(40.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            for (f in shownFolders) FolderTile(f, library.itemCount(f)) { onOpen(Place.folder(f.id)) }
+            for (f in shownFolders) FolderTile(f, library, actions)
         }
     }
     if (shownDocs.isNotEmpty()) {
@@ -397,21 +459,33 @@ private fun Contents(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            for (doc in shownDocs) DocCard(doc) { onOpen(Place.doc(doc.id)) }
+            for (doc in shownDocs) DocCard(doc, library, actions)
         }
     }
 }
 
 @Composable
-private fun FolderTile(folder: Folder, count: Int, onClick: () -> Unit) = Column(
-    Modifier.width(200.dp).clip(NotesShapes.card)
-        .clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-) {
-    FolderPicture(folder.color.color())
-    Txt(folder.name, Modifier.padding(top = 14.dp))
-    Txt(if (count == 1) "1 item" else "$count items", style = NotesType.caption, color = colors.ink3)
-}
+private fun FolderTile(folder: Folder, library: Library, actions: Actions) = MenuButton(
+    { openMenu ->
+        Column(
+            Modifier.width(200.dp).clip(NotesShapes.card)
+                .combinedClickable(
+                    role = Role.Button,
+                    onLongClickLabel = "More",
+                    onLongClick = openMenu,
+                    onClick = { actions.open(Place.folder(folder.id)) },
+                )
+                .padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val count = library.itemCount(folder)
+            FolderPicture(folder.color.color())
+            Txt(folder.name, Modifier.padding(top = 14.dp))
+            Txt(if (count == 1) "1 item" else "$count items", style = NotesType.caption, color = colors.ink3)
+        }
+    },
+    menuFor(folder, library, actions),
+)
 
 @Composable
 private fun TabLabel(tab: Tab, on: Boolean, onClick: () -> Unit) {
@@ -429,59 +503,6 @@ private fun TabLabel(tab: Tab, on: Boolean, onClick: () -> Unit) {
     ) {
         Icon(tab.icon, tint = if (on) colors.ink else colors.ink3)
         Txt(tab.name, style = if (on) NotesType.bodyStrong else NotesType.body, color = if (on) colors.ink else colors.ink3)
-    }
-}
-
-private class MenuItem(val name: String, val icon: Int, val tint: Color, val onClick: () -> Unit)
-
-@Composable
-private fun MenuButton(button: @Composable (() -> Unit) -> Unit, items: List<MenuItem>) = Box {
-    var open by remember { mutableStateOf(false) }
-    button { open = true }
-    if (open) {
-        Popup(
-            popupPositionProvider = BelowEnd,
-            onDismissRequest = { open = false },
-            properties = PopupProperties(focusable = true),
-        ) {
-            Column(
-                Modifier.padding(8.dp).shadow(8.dp, NotesShapes.toolbar).background(colors.glass)
-                    .border(1.dp, colors.line, NotesShapes.toolbar).padding(6.dp).width(180.dp)
-                    .clip(NotesShapes.control).background(colors.surface),
-            ) {
-                for (item in items) Row(
-                    Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button)
-                        .clickable(role = Role.Button) {
-                            open = false
-                            item.onClick()
-                        }
-                        .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(item.icon, tint = item.tint)
-                    Txt(item.name)
-                }
-            }
-        }
-    }
-}
-
-/** Opens a menu under its button, lined up on the right, and above it when there is no room below. */
-private object BelowEnd : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val x = if (layoutDirection == LayoutDirection.Ltr) anchorBounds.right - popupContentSize.width else anchorBounds.left
-        val below = anchorBounds.bottom
-        val y = if (below + popupContentSize.height <= windowSize.height) below else anchorBounds.top - popupContentSize.height
-        return IntOffset(
-            x.coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width)),
-            maxOf(0, y),
-        )
     }
 }
 

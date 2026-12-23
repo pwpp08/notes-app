@@ -94,8 +94,11 @@ fun Sidebar(
                 NavRow(
                     space.name, expanded, space.id == currentSpaceId && !onPinned,
                     { onJump(Place.space(space.id)) },
-                ) { SpacePicture(space.id) }
+                ) { SpacePicture(space) }
             }
+        }
+        NavRow("Trash", expanded, place == Place.TRASH, { onJump(Place.TRASH) }) {
+            Icon(R.drawable.ic_trash_2, tint = it)
         }
         You(library.userName, expanded, onYou)
     }

@@ -1,44 +1,115 @@
 package io.github.pwpp08.notes.data
 
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
+import java.text.Normalizer
 import java.util.UUID
 
 enum class FolderColor { Blue, Green, Orange }
 
 enum class DocType(val label: String) { Canvas("Canvas"), Notebook("Notebook") }
 
-data class Space(val id: String, val name: String)
-
-/** A folder sits directly in its space when [parentId] is null, otherwise inside another folder. */
-data class Folder(
-    val id: String,
-    val spaceId: String,
-    val parentId: String?,
-    val name: String,
-    val color: FolderColor,
-    val pinned: Boolean = false,
-)
-
-data class Doc(
-    val id: String,
-    val spaceId: String,
-    val folderId: String?,
-    val name: String,
-    val type: DocType,
-    val editedAt: Long,
-)
-
 enum class ThemeChoice(val label: String) { System("System"), Light("Light"), Dark("Dark") }
 
-data class Library(
-    val userName: String = "",
-    val theme: ThemeChoice = ThemeChoice.System,
-    val spaces: List<Space> = listOf(Space(id = "my-space", name = "My Space")),
+/**
+ * Anything that can be named, moved to the trash and, later, synced. Ids are made on the
+ * tablet and [changedAt] moves with every change, so two devices can be merged in step 9.
+ */
+sealed interface Item {
+    val id: String
+    val name: String
+    val changedAt: Long
+    val trashedAt: Long?
+}
+
+@Entity(tableName = "spaces")
+data class Space(
+    @PrimaryKey override val id: String,
+    override val name: String,
+    /** File name in the pictures folder, or null for the drawn picture. */
+    val picture: String? = null,
+    val createdAt: Long,
+    override val changedAt: Long = createdAt,
+    override val trashedAt: Long? = null,
+) : Item
+
+/** A folder sits directly in its space when [parentId] is null, otherwise inside another folder. */
+@Entity(tableName = "folders")
+data class Folder(
+    @PrimaryKey override val id: String,
+    val spaceId: String,
+    val parentId: String?,
+    override val name: String,
+    val color: FolderColor,
+    val pinned: Boolean = false,
+    val createdAt: Long,
+    override val changedAt: Long = createdAt,
+    override val trashedAt: Long? = null,
+) : Item
+
+@Entity(tableName = "docs")
+data class Doc(
+    @PrimaryKey override val id: String,
+    val spaceId: String,
+    val folderId: String?,
+    override val name: String,
+    val type: DocType,
+    val createdAt: Long,
+    /** When its content last changed. Renaming and moving do not count. */
+    val editedAt: Long = createdAt,
+    override val changedAt: Long = createdAt,
+    override val trashedAt: Long? = null,
+) : Item
+
+/** A set of rows to save or delete together. */
+data class Rows(
+    val spaces: List<Space> = emptyList(),
     val folders: List<Folder> = emptyList(),
     val docs: List<Doc> = emptyList(),
 ) {
+    operator fun plus(other: Rows) =
+        Rows(spaces + other.spaces, folders + other.folders, docs + other.docs)
+}
+
+/** Everything stored, and the rules for what is where. [rows] includes what is in the trash. */
+class Library(val rows: Rows, val userName: String = "", val theme: ThemeChoice = ThemeChoice.System) {
+    private val allFolders = rows.folders.associateBy { it.id }
+
+    val spaces = rows.spaces.filter { it.trashedAt == null }.sortedBy { it.createdAt }
+    private val spaceIds = spaces.map { it.id }.toSet()
+
+    // Trashing a folder or space marks only that one; what is inside goes out of sight with it.
+    val folders = rows.folders.filter { f -> f.spaceId in spaceIds && chain(f.id).let { c -> c.isNotEmpty() && c.all { it.trashedAt == null } } }
+        .sortedBy { it.createdAt }
+    private val folderIds = folders.map { it.id }.toSet()
+    val docs = rows.docs.filter { it.trashedAt == null && isLive(it.spaceId, it.folderId) }
+
+    val trash: List<Item> =
+        (rows.spaces + rows.folders + rows.docs).filter { it.trashedAt != null }.sortedByDescending { it.trashedAt }
+
+    val recents = docs.sortedByDescending { it.editedAt }
+    val pinned = folders.filter { it.pinned }
+
+    /** The folder and all above it, outermost first. Empty when one of them no longer exists. */
+    private fun chain(folderId: String): List<Folder> {
+        val chain = mutableListOf<Folder>()
+        var next: String? = folderId
+        while (next != null) {
+            val folder = allFolders[next]
+            if (folder == null || folder in chain) return emptyList()
+            chain.add(0, folder)
+            next = folder.parentId
+        }
+        return chain
+    }
+
+    private fun isLive(spaceId: String, folderId: String?) =
+        spaceId in spaceIds && (folderId == null || folderId in folderIds)
+
     fun space(id: String) = spaces.find { it.id == id }
     fun folder(id: String) = folders.find { it.id == id }
     fun doc(id: String) = docs.find { it.id == id }
+    fun path(folderId: String?) = folderId?.let(::chain).orEmpty()
 
     fun foldersIn(spaceId: String, folderId: String?) =
         folders.filter { it.spaceId == spaceId && it.parentId == folderId }
@@ -49,19 +120,22 @@ data class Library(
     fun itemCount(folder: Folder) =
         foldersIn(folder.spaceId, folder.id).size + docsIn(folder.spaceId, folder.id).size
 
-    /** The folder and everything above it, outermost first. */
-    fun path(folderId: String?): List<Folder> {
-        val path = mutableListOf<Folder>()
-        var next = folderId?.let(::folder)
-        while (next != null && next !in path) {
-            path.add(0, next)
-            next = next.parentId?.let(::folder)
-        }
-        return path
+    /** "University / Year 1". */
+    fun where(spaceId: String, folderId: String?) =
+        (listOfNotNull(space(spaceId)?.name) + path(folderId).map { it.name }).joinToString(" / ")
+
+    fun where(item: Item) = when (item) {
+        is Space -> "Space"
+        is Folder -> where(item.spaceId, item.parentId)
+        is Doc -> where(item.spaceId, item.folderId)
     }
 
-    val recents get() = docs.sortedByDescending { it.editedAt }
-    val pinned get() = folders.filter { it.pinned }
+    /** Matches every word typed, in any order, ignoring capitals and accents. */
+    fun search(text: String): List<Item> {
+        val words = plain(text).split(' ').filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        return (spaces + folders + recents).filter { item -> plain(item.name).let { n -> words.all { it in n } } }
+    }
 
     /** "Untitled Canvas", then "Untitled Canvas (2)" and so on. */
     fun untitled(type: DocType): String {
@@ -70,6 +144,79 @@ data class Library(
         return if (base !in taken) base
         else generateSequence(2) { it + 1 }.map { "$base ($it)" }.first { it !in taken }
     }
+
+    // Each change below returns the rows it touches, for the store to save in one go.
+
+    fun renamed(item: Item, name: String, now: Long) = when (item) {
+        is Space -> Rows(spaces = listOf(item.copy(name = name, changedAt = now)))
+        is Folder -> Rows(folders = listOf(item.copy(name = name, changedAt = now)))
+        is Doc -> Rows(docs = listOf(item.copy(name = name, changedAt = now)))
+    }
+
+    fun trashed(item: Item, now: Long) = marked(item, now, now)
+
+    private fun marked(item: Item, trashedAt: Long?, now: Long) = when (item) {
+        is Space -> Rows(spaces = listOf(item.copy(trashedAt = trashedAt, changedAt = now)))
+        is Folder -> Rows(folders = listOf(item.copy(trashedAt = trashedAt, changedAt = now)))
+        is Doc -> Rows(docs = listOf(item.copy(trashedAt = trashedAt, changedAt = now)))
+    }
+
+    /** Folders that [item] cannot move into: itself and everything inside it. */
+    fun blockedFor(item: Item): Set<String> =
+        if (item is Folder) folders.filter { item in chain(it.id) }.map { it.id }.toSet() else emptySet()
+
+    fun moved(item: Item, spaceId: String, folderId: String?, now: Long): Rows = when (item) {
+        is Space -> Rows()
+        is Doc -> Rows(docs = listOf(item.copy(spaceId = spaceId, folderId = folderId, changedAt = now)))
+        is Folder -> {
+            require(folderId == null || chain(folderId).none { it.id == item.id }) { "A folder cannot go inside itself" }
+            val top = Rows(folders = listOf(item.copy(spaceId = spaceId, parentId = folderId, changedAt = now)))
+            // What is inside keeps its place, but has to follow into another space.
+            if (item.spaceId == spaceId) top else top + inside(item.id, stopAtTrash = false).let { r ->
+                Rows(
+                    folders = r.folders.map { it.copy(spaceId = spaceId, changedAt = now) },
+                    docs = r.docs.map { it.copy(spaceId = spaceId, changedAt = now) },
+                )
+            }
+        }
+    }
+
+    /** Puts [item] back where it was, or as near as still exists. */
+    fun restored(item: Item, now: Long): Rows = when (item) {
+        is Space -> marked(item, null, now)
+        is Folder -> nearest(item.spaceId, item.parentId).let { (space, folder) ->
+            moved(item.copy(trashedAt = null), space, folder, now)
+        }
+        is Doc -> nearest(item.spaceId, item.folderId).let { (space, folder) ->
+            moved(item.copy(trashedAt = null), space, folder, now)
+        }
+    }
+
+    private fun nearest(spaceId: String, folderId: String?): Pair<String, String?> =
+        if (spaceId in spaceIds) spaceId to folderId.takeIf { isLive(spaceId, it) } else spaces.first().id to null
+
+    /**
+     * The rows that go when [item] is deleted for good. Things inside it that were trashed
+     * on their own stay in the trash, where they can still be restored.
+     */
+    fun deleted(item: Item): Rows = when (item) {
+        is Doc -> Rows(docs = listOf(item))
+        is Folder -> Rows(folders = listOf(item)) + inside(item.id, stopAtTrash = true)
+        is Space -> rows.folders.filter { it.spaceId == item.id && it.parentId == null && it.trashedAt == null }
+            .fold(Rows(listOf(item), docs = rows.docs.filter { it.spaceId == item.id && it.folderId == null && it.trashedAt == null })) { all, f ->
+                all + Rows(folders = listOf(f)) + inside(f.id, stopAtTrash = true)
+            }
+    }
+
+    private fun inside(folderId: String, stopAtTrash: Boolean): Rows {
+        fun keep(item: Item) = !stopAtTrash || item.trashedAt == null
+        val folders = rows.folders.filter { it.parentId == folderId && keep(it) }
+        val docs = rows.docs.filter { it.folderId == folderId && keep(it) }
+        return folders.fold(Rows(folders = folders, docs = docs)) { all, f -> all + inside(f.id, stopAtTrash) }
+    }
 }
+
+private val marks = Regex("\\p{M}+")
+private fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(marks, "").lowercase()
 
 fun newId(): String = UUID.randomUUID().toString()

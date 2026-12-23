@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.ui
 
+import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -24,6 +25,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,9 +36,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,9 +53,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.FolderColor
+import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.ui.theme.LocalNotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 val colors @Composable get() = LocalNotesColors.current
 
@@ -150,10 +161,23 @@ private val hills = listOf("M0 14 7 5l5 6 3-3 5 6v6H0z", "M0 9l7-3 5 2 8-4v16H0z
     .map { PathParser().parsePathString(it).toPath() }
 private val shore = PathParser().parsePathString("M0 15c6-2 12 2 20-1v6H0z").toPath()
 
-/** Stands in for a space's own picture until pictures can be chosen in step 2. */
+/** Where the spaces' own pictures are kept. */
+val LocalPictures = staticCompositionLocalOf<File> { error("No pictures folder") }
+
+/** The space's own picture, or a drawn one until it has one. */
 @Composable
-fun SpacePicture(spaceId: String, modifier: Modifier = Modifier, size: Dp = 20.dp) {
-    val kind = spaceId.hashCode().mod(2)
+fun SpacePicture(space: Space, modifier: Modifier = Modifier, size: Dp = 20.dp) {
+    val folder = LocalPictures.current
+    val own by produceState<ImageBitmap?>(null, space.picture) {
+        value = space.picture?.let { name ->
+            withContext(Dispatchers.IO) { BitmapFactory.decodeFile(File(folder, name).path)?.asImageBitmap() }
+        }
+    }
+    own?.let {
+        Image(it, null, modifier.size(size).clip(RoundedCornerShape(4.dp)), contentScale = ContentScale.Crop)
+        return
+    }
+    val kind = space.id.hashCode().mod(2)
     val sky = colors.skyPanel
     val hill = if (kind == 0) colors.violet else colors.blue
     val sand = colors.amberDesk
@@ -185,12 +209,18 @@ fun NotesDialog(title: String, onClose: () -> Unit, content: @Composable () -> U
     }
 
 @Composable
-fun Field(label: String, value: String, placeholder: String, onChange: (String) -> Unit) {
+fun Field(
+    label: String,
+    value: String,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    onChange: (String) -> Unit,
+) {
     Txt(label, style = NotesType.caption, color = colors.ink3)
     BasicTextField(
         value = value,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
         singleLine = true,
         textStyle = NotesType.body.copy(color = colors.ink),
         cursorBrush = SolidColor(colors.blue),

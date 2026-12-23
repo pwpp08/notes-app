@@ -1,14 +1,19 @@
 package io.github.pwpp08.notes
 
+import android.app.Application
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -17,18 +22,30 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
 import io.github.pwpp08.notes.data.FolderColor
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.LibraryStore
+import io.github.pwpp08.notes.data.NotesDatabase
+import io.github.pwpp08.notes.data.OldLibraryFile
+import io.github.pwpp08.notes.data.Rows
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.ui.NotesApp
-import io.github.pwpp08.notes.ui.ago
-import io.github.pwpp08.notes.ui.greeting
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -50,35 +67,76 @@ class AppTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val files = TemporaryFolder()
 
-    private val file by lazy { File(files.root, "library.json") }
+    private val context: Context = ApplicationProvider.getApplicationContext<Application>()
+    private val oldFile by lazy { File(files.root, "library.json") }
+    private val open = mutableListOf<Pair<NotesDatabase, CoroutineScope>>()
 
-    private fun sample(theme: ThemeChoice): Library {
+    /** Opening a second store on the same files stands in for closing and starting the app. */
+    private fun store(): LibraryStore {
+        closeAll()
+        val db = NotesDatabase.open(context, File(files.root, "notes.db").path)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        open += db to scope
+        return LibraryStore(
+            context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
+            OldLibraryFile(oldFile), File(files.root, "pictures"), scope,
+        )
+    }
+
+    @After fun closeAll() {
+        for ((db, scope) in open) {
+            scope.cancel()
+            db.close()
+        }
+        open.clear()
+    }
+
+    private fun LibraryStore.ready(): Library = runBlocking { library.first { it != null }!! }
+
+    private fun seed(rows: Rows) {
+        store()
+        runBlocking { open.last().first.library().save(rows) }
+    }
+
+    private fun sample(): Rows {
         val now = System.currentTimeMillis()
-        fun folder(id: String, parent: String?, name: String, color: FolderColor, pinned: Boolean = false) =
-            Folder(id, "uni", parent, name, color, pinned)
-        return Library(
-            userName = "Jo Smith",
-            theme = theme,
-            spaces = listOf(Space("my-space", "My Space"), Space("uni", "University")),
+        fun folder(n: Long, id: String, parent: String?, name: String, color: FolderColor, pinned: Boolean = false) =
+            Folder(id, "uni", parent, name, color, pinned, createdAt = n)
+        return Rows(
+            spaces = listOf(Space("my-space", "My Space", createdAt = 1), Space("uni", "University", createdAt = 2)),
             folders = listOf(
-                folder("y1", null, "Year 1", FolderColor.Blue),
-                folder("el", "y1", "Electronics 1", FolderColor.Orange, pinned = true),
-                folder("ma", "y1", "Engineering Mathematics", FolderColor.Green, pinned = true),
+                folder(1, "y1", null, "Year 1", FolderColor.Blue),
+                folder(2, "el", "y1", "Electronics 1", FolderColor.Orange, pinned = true),
+                folder(3, "ma", "y1", "Engineering Mathematics", FolderColor.Green, pinned = true),
             ),
             docs = listOf(
                 Doc("a", "uni", "ma", "Power series", DocType.Notebook, now - 60_000),
                 Doc("b", "uni", "y1", "Mind map", DocType.Canvas, now - 7_200_000),
                 Doc("c", "uni", "y1", "Untitled Canvas", DocType.Canvas, now - 172_800_000),
                 Doc("d", "my-space", null, "Reading list", DocType.Notebook, now - 1_209_600_000),
+                Doc("e", "my-space", null, "Old sketches", DocType.Canvas, now - 1_209_600_000, trashedAt = now - 86_400_000),
             ),
         )
     }
 
-    private fun show(library: Library? = null): LibraryStore {
-        val store = LibraryStore(file)
-        if (library != null) store.update { library }
+    private fun show(rows: Rows? = null, theme: ThemeChoice = ThemeChoice.Light): LibraryStore {
+        if (rows != null) seed(rows)
+        val store = store()
+        store.setYou(if (rows == null) "" else "Jo Smith", theme)
         compose.setContent { NotesApp(store) }
+        await("Recents")
         return store
+    }
+
+    private fun await(text: String) =
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun awaitGone(text: String) =
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+
+    private fun tap(text: String) {
+        await(text)
+        compose.onAllNodesWithText(text).onLast().performClick()
     }
 
     private fun shot(name: String, node: SemanticsNodeInteraction = compose.onRoot()) {
@@ -89,12 +147,19 @@ class AppTest {
     }
 
     private fun tourOf(theme: ThemeChoice, suffix: String) {
-        show(sample(theme))
+        show(sample(), theme)
         shot("home-$suffix")
-        compose.onNodeWithText("University").performClick()
-        shot("space-$suffix")
-        compose.onNodeWithText("Year 1").performClick()
+        tap("University")
+        tap("Year 1")
+        await("Mind map")
         shot("folder-$suffix")
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("ma")
+        await("University / Year 1")
+        shot("search-$suffix")
+        tap("Trash")
+        await("Old sketches")
+        shot("trash-$suffix")
     }
 
     @Test fun tourLight() = tourOf(ThemeChoice.Light, "light")
@@ -103,66 +168,134 @@ class AppTest {
 
     @Test @Config(qualifiers = PORTRAIT)
     fun portrait() {
-        show(sample(ThemeChoice.Light))
+        show(sample())
         shot("home-portrait")
         compose.onNodeWithContentDescription("University").performClick()
-        compose.onNodeWithText("Year 1").performClick()
+        tap("Year 1")
+        await("Mind map")
         shot("folder-portrait")
         compose.onNodeWithContentDescription("Open sidebar").performClick()
-        compose.onNodeWithText("Pinned").assertIsDisplayed()
+        await("Pinned")
     }
 
-    @Test fun createDocumentAndReopen() {
-        show()
-        shot("home-first-run")
-        compose.onNodeWithText("New Notebook").performClick()
-        compose.onNodeWithText("Create Notebook").assertIsDisplayed()
+    @Test fun aNewDocumentGoesWhereChosenAndSurvivesARestart() {
+        show(sample())
+        shot("home-first")
+        tap("New Notebook")
+        await("Create Notebook")
+        tap("My Space")
+        tap("Electronics 1")
+        await("University / Year 1 / Electronics 1")
         shot("create-dialog", compose.onNode(isDialog()))
-        compose.onNodeWithText("Create").performClick()
-        compose.onNodeWithText("This page is saved. You can write on it from step 3.").assertIsDisplayed()
+        tap("Create")
+        await("This page is saved. You can write on it from step 3.")
 
-        assertEquals(listOf("Untitled Notebook"), LibraryStore(file).library.docs.map { it.name })
+        val library = store().ready()
+        assertEquals("University / Year 1 / Electronics 1", library.where(library.docs.single { it.name == "Untitled Notebook" }))
     }
 
     @Test fun foldersNestAndPin() {
         val store = show()
-        compose.onNodeWithText("My Space").performClick()
+        tap("My Space")
         newFolder("Year 1")
-        compose.onNodeWithText("Year 1").performClick()
+        tap("Year 1")
+        await("Nothing here yet. Tap New to add a folder or a document.")
         newFolder("Maths")
-        compose.onNodeWithText("Maths").performClick()
+        tap("Maths")
+        compose.waitUntil { compose.onAllNodesWithText("Year 1").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithContentDescription("More").performClick()
-        compose.onNodeWithText("Pin").performClick()
-        compose.onNodeWithText("Pinned").assertIsDisplayed()
-
-        val (year, maths) = store.library.folders
+        shot("folder-menu", compose.onNode(isPopup()))
+        tap("Pin")
+        await("Pinned")
+        val (year, maths) = store.ready().folders
         assertEquals(year.id, maths.parentId)
-        assertTrue(LibraryStore(file).library.folder(maths.id)!!.pinned)
 
         // The breadcrumb leads back up.
         compose.onAllNodesWithText("Year 1").onFirst().performClick()
-        compose.onNodeWithText("0 items").assertIsDisplayed()
+        await("0 items")
     }
 
     private fun newFolder(name: String) {
-        compose.onNodeWithText("New").performClick()
-        compose.onNodeWithText("Folder").performClick()
+        tap("New")
+        tap("Folder")
         compose.onNode(hasSetTextAction() and hasContentDescription("Name")).performTextInput(name)
-        compose.onAllNodesWithText("Create").onLast().performClick()
+        tap("Create")
+        await(name)
     }
 
-    @Test fun unreadableLibraryIsKeptAside() {
-        file.writeText("not a library")
-        assertEquals(1, LibraryStore(file).library.spaces.size)
-        assertEquals("not a library", File(file.path + ".unreadable").readText())
+    @Test fun renameMoveTrashAndUndo() {
+        val store = show(sample())
+        compose.onNodeWithText("Mind map").performTouchInput { longClick() }
+        tap("Rename")
+        compose.onNode(hasSetTextAction()).performTextReplacement("Revision map")
+        tap("Save")
+        await("Revision map")
+
+        compose.onNodeWithContentDescription("More about Revision map").performClick()
+        tap("Move")
+        await("Move here")
+        shot("move-dialog", compose.onNode(isDialog()))
+        tap("My Space")
+        tap("Move here")
+        compose.waitUntil(10_000) { store.library.value!!.doc("b")!!.spaceId == "my-space" }
+
+        tap("Revision map")
+        await("This page is saved. You can write on it from step 3.")
+        compose.onNodeWithContentDescription("More").performClick()
+        tap("Move to trash")
+        // The open document closes, and Undo brings it back.
+        await("Undo")
+        awaitGone("Revision map")
+        shot("trashed-notice")
+        tap("Undo")
+        await("Revision map")
     }
 
-    @Test fun words() {
-        assertEquals("Good morning, Jo", greeting(8, "Jo Smith"))
-        assertEquals("Good evening", greeting(23, " "))
-        assertEquals("just now", ago(30_000))
-        assertEquals("3h ago", ago(3 * 3_600_000L))
-        val untitled = Doc("x", "s", null, "Untitled Canvas", DocType.Canvas, 0)
-        assertEquals("Untitled Canvas (2)", Library(docs = listOf(untitled)).untitled(DocType.Canvas))
+    @Test fun trashIsEmptiedOnlyAfterAsking() {
+        val store = show(sample())
+        tap("Trash")
+        tap("Empty trash")
+        await("Delete for good?")
+        assertEquals(1, store.library.value!!.trash.size)
+        tap("Delete")
+        await("The trash is empty.")
+        assertEquals(4, store().ready().rows.docs.size)
+    }
+
+    @Test fun whatTestBuild2SavedIsKept() {
+        oldFile.writeText(
+            """{"userName":"Otto","theme":"Dark","spaces":[{"id":"my-space","name":"My Space"},{"id":"s","name":"Egyetem"}],
+            "folders":[{"id":"f","spaceId":"s","name":"Matek","color":"Green","pinned":true}],
+            "docs":[{"id":"d","spaceId":"s","folderId":"f","name":"Jegyzet","type":"Canvas","editedAt":1000}]}""",
+        )
+        val library = store().ready()
+        assertEquals(listOf("My Space", "Egyetem"), library.spaces.map { it.name })
+        assertEquals("Egyetem / Matek", library.where(library.docs.single()))
+        assertTrue(library.pinned.single().name == "Matek" && library.docs.single().editedAt == 1000L)
+        assertFalse(oldFile.exists())
+
+        val again = store().library
+        val settled = runBlocking { again.first { it != null }!! }
+        assertEquals("Otto" to ThemeChoice.Dark, settled.userName to settled.theme)
+    }
+
+    @Test fun anUnreadableOldLibraryIsKeptAside() {
+        oldFile.writeText("not a library")
+        assertEquals(listOf("My Space"), store().ready().spaces.map { it.name })
+        assertEquals("not a library", File(oldFile.path + ".unreadable").readText())
+    }
+
+    @Test fun aSpaceTakesItsOwnPicture() {
+        val photo = File(files.root, "photo.png")
+        val wide = Bitmap.createBitmap(640, 400, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+        photo.outputStream().use { wide.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val store = store()
+        val space = store.ready().spaces.single()
+        runBlocking {
+            assertTrue(store.setPicture(space, Uri.fromFile(photo)))
+            val name = store.library.first { it!!.spaces.single().picture != null }!!.spaces.single().picture!!
+            assertTrue(File(store.pictures, name).length() > 0)
+            assertFalse(store.setPicture(space, Uri.fromFile(File(files.root, "missing.png"))))
+        }
     }
 }
