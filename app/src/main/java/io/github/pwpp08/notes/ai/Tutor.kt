@@ -283,8 +283,8 @@ class Tutor(
             }
         }
 
-        private fun question(before: List<ChatMessage>, message: ChatMessage, teacher: Teacher, files: JSONArray): JSONObject {
-            val picture = message.picture ?: if (message.action == null) see?.invoke() else null
+        private suspend fun question(before: List<ChatMessage>, message: ChatMessage, teacher: Teacher, files: JSONArray): JSONObject {
+            val picture = message.picture ?: if (message.action == null) withContext(Dispatchers.Main) { see?.invoke() } else null
             // The last few are enough to follow the thread, and the last two pictures.
             val recent = before.takeLast(12).dropWhile { !it.mine }
             val pictured = recent.filter { it.picture != null }.takeLast(2)
