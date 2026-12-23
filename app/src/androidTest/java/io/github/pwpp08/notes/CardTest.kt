@@ -8,7 +8,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -272,10 +271,15 @@ class CardTest : TabletTest() {
         openDoc("Power series")
         compose.onNodeWithContentDescription("Side panel").performScrollTo().performClick()
         awaitButton("Close side panel")
-        for (tool in listOf("Paper", "Pen", "Redo")) compose.onNodeWithContentDescription(tool).performScrollTo().assertIsDisplayed()
+        shot("toolbar-narrow")
         val at = tools.toolbarAt
         assertTrue("$at", at.left >= 0 && at.right <= page().width)
-        shot("toolbar-narrow")
+        for (tool in listOf("Paper", "Pen", "Redo")) {
+            val button = compose.onNodeWithContentDescription(tool).performScrollTo()
+            shot("toolbar-narrow-${tool.lowercase()}")
+            val seen = button.fetchSemanticsNode().boundsInRoot
+            assertEquals("$tool lies at $seen, the toolbar at $at", 48f, seen.width / page().resources.displayMetrics.density, 1f)
+        }
         assertEquals(1, count(hasText("Add page")))
     }
 }

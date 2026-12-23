@@ -166,6 +166,7 @@ class PageEditor(
     /** What the documents placed here look like, by their id. [refresh] sets it. */
     var faces by mutableStateOf<Map<String, Face>>(emptyMap())
         private set
+
     var selection by mutableStateOf<Selection?>(null)
         private set
 
