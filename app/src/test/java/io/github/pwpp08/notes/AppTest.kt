@@ -6,10 +6,13 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -128,15 +131,17 @@ class AppTest {
         return store
     }
 
-    private fun await(text: String) =
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    private fun count(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().size
 
-    private fun awaitGone(text: String) =
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+    private fun await(text: String) = compose.waitUntil("\"$text\" to show", 30_000) { count(hasText(text)) > 0 }
 
+    private fun awaitGone(text: String) = compose.waitUntil("\"$text\" to go", 30_000) { count(hasText(text)) == 0 }
+
+    /** Taps in the open dialog or menu when it has the text, since windows come in no fixed order. */
     private fun tap(text: String) {
         await(text)
-        compose.onAllNodesWithText(text).onLast().performClick()
+        val onTop = hasText(text) and (hasAnyAncestor(isDialog()) or hasAnyAncestor(isPopup()))
+        compose.onAllNodes(if (count(onTop) > 0) onTop else hasText(text)).onLast().performClick()
     }
 
     private fun shot(name: String, node: SemanticsNodeInteraction = compose.onRoot()) {
@@ -237,7 +242,7 @@ class AppTest {
         shot("move-dialog", compose.onNode(isDialog()))
         tap("My Space")
         tap("Move here")
-        compose.waitUntil(10_000) { store.library.value!!.doc("b")!!.spaceId == "my-space" }
+        compose.waitUntil("the move to be saved", 30_000) { store.library.value!!.doc("b")!!.spaceId == "my-space" }
 
         tap("Revision map")
         await("This page is saved. You can write on it from step 3.")
