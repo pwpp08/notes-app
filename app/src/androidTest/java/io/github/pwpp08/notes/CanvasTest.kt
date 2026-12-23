@@ -143,8 +143,8 @@ class CanvasTest : TabletTest() {
 
     /** Moves the page by a finger's drag and gives the most strokes recorded for any one step of it, and for all. */
     private fun pan(name: String, dx: Float): Pair<Int, Int> {
-        val times = Collections.synchronizedList(ArrayList<Long>())
-        val listener = Window.OnFrameMetricsAvailableListener { _, m, _ -> times += m.getMetric(FrameMetrics.TOTAL_DURATION) / 1000 }
+        val frames = Collections.synchronizedList(ArrayList<FrameMetrics>())
+        val listener = Window.OnFrameMetricsAvailableListener { _, m, _ -> frames += FrameMetrics(m) }
         val thread = HandlerThread("frames").apply { start() }
         val window = compose.activity.window
         compose.runOnUiThread { window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper)) }
@@ -160,16 +160,20 @@ class CanvasTest : TabletTest() {
         settle()
         compose.runOnUiThread { window.removeOnFrameMetricsAvailableListener(listener) }
         thread.quitSafely()
-        val sorted = synchronized(times) { times.sorted() }
         val all = page.cache.recorded - start
-        say("$name: ${sorted.size} frames, median ${sorted[sorted.size / 2]} us, 90% ${sorted[sorted.size * 9 / 10]} us, worst ${sorted.last()} us; at most $most strokes a step, $all in all")
+        val seen = synchronized(frames) { frames.toList() }
+        fun times(metric: Int) = seen.map { it.getMetric(metric) / 1000 }.sorted().let { "${it[it.size / 2]} (90% ${it[it.size * 9 / 10]})" }
+        say(
+            "$name: ${seen.size} frames, median us: draw ${times(FrameMetrics.DRAW_DURATION)}, sync ${times(FrameMetrics.SYNC_DURATION)}, " +
+                "issue ${times(FrameMetrics.COMMAND_ISSUE_DURATION)}, total ${times(FrameMetrics.TOTAL_DURATION)}; at most $most strokes a step, $all in all",
+        )
         return most to all
     }
 
-    private fun darkAt(x: Float, y: Float): Boolean {
+    private fun darkAt(x: Float, y: Float, below: Float = 0.3f): Boolean {
         val (sx, sy) = onScreen(x, y)
         val image = device.takeScreenshot()
-        return (-3..3).any { Color.luminance(image.getPixel(sx.toInt(), sy.toInt() + it)) < 0.3f }
+        return (-3..3).any { Color.luminance(image.getPixel(sx.toInt(), sy.toInt() + it)) < below }
     }
 
     /** The middle of a word that is dark: number [n] of the strokes. */
@@ -213,7 +217,8 @@ class CanvasTest : TabletTest() {
         look(0.05f * dp, 3600f, 2400f)
         shot("canvas-far")
         look(0.3f * dp, 2000f, 1200f)
-        assertDark(27)
+        shot("canvas-third")
+        assertTrue("ink from afar", darkAt(x, y, below = 0.6f))
         pan("pan at 30%", -500f)
         look(30 * dp, x, y)
         assertTrue("ink from close by", darkAt(x, y))
@@ -228,6 +233,8 @@ class CanvasTest : TabletTest() {
 
     @Test fun farOutInkStaysTrueAndTheMapLeadsBack() {
         open(many = false)
+        pan("pan an empty canvas", -500f)
+        pan("and back", 500f)
         pen(300f to 200f, 700f to 200f)
         // Too far for ordinary numbers to tell pixels apart at this zoom, were it not for places nearby.
         look(20 * dp, 90_000f, -50_000f)

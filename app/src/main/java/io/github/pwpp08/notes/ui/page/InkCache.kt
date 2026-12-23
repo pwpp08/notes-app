@@ -212,7 +212,7 @@ class InkCache(private val view: View, private val dp: Float, private val editor
                 canvas.withSave {
                     if (paper != null) clipRect(paper.left, paper.top, paper.right, paper.bottom)
                     runs(onPage, { thin(it) || !it.ready(fine) && !it.ready(false) }) { simple, run ->
-                        if (simple) sketch.draw(canvas, run, v, 0f) else for (m in run) painter.stroke(canvas, m, m.at, v, fine && m.ready(true))
+                        if (simple) sketch.draw(canvas, run, v, 0.4f * dp) else for (m in run) painter.stroke(canvas, m, m.at, v, fine && m.ready(true))
                     }
                 }
             }
