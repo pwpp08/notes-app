@@ -336,12 +336,14 @@ class PageView(
 
     private fun endJob(event: MotionEvent, keep: Boolean) {
         val change = live
-        val tapped = keep && travelled < slop && event.eventTime - since < 350
+        val still = keep && travelled < slop
+        // A slow, small drag is a careful nudge.
+        val tapped = still && event.eventTime - since < 350
         live = Affine()
         busy = false
         when (job) {
             Job.Ink -> strokeId?.let {
-                if (keep && !(tapped && letGo)) wet.finishStroke(event, pointer, it) else {
+                if (keep && !(still && letGo)) wet.finishStroke(event, pointer, it) else {
                     wet.cancelStroke(it, event)
                     pending.remove(it)
                 }
@@ -349,7 +351,7 @@ class PageView(
             }
             Job.Erase -> editor.finishRubbing(keep)
             Job.Lasso -> {
-                if (tapped) tap(startX, startY) else if (keep) editor.select(Loop(loop.toFloatArray()))
+                if (still) tap(startX, startY) else if (keep) editor.select(Loop(loop.toFloatArray()))
                 loop.clear()
             }
             // A tap on a picture may be meant for something small lying on top of it.
