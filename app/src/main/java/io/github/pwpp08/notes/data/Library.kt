@@ -9,6 +9,9 @@ enum class FolderColor { Blue, Green, Orange }
 
 enum class DocType(val label: String) { Canvas("Canvas"), Notebook("Notebook") }
 
+/** The color around a notebook's pages. */
+enum class Desk(val label: String) { Plain("Plain"), Sky("Sky"), Amber("Amber") }
+
 enum class ThemeChoice(val label: String) { System("System"), Light("Light"), Dark("Dark") }
 
 /**
@@ -59,6 +62,8 @@ data class Doc(
     val editedAt: Long = createdAt,
     override val changedAt: Long = createdAt,
     override val trashedAt: Long? = null,
+    /** Null means plain. */
+    val desk: Desk? = null,
 ) : Item
 
 /** A set of rows to save or delete together. */

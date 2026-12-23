@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +27,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +53,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.data.Desk
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.InkStore
@@ -58,6 +62,8 @@ import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
+import io.github.pwpp08.notes.ui.theme.LocalNotesColors
+import io.github.pwpp08.notes.ui.theme.NotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import kotlinx.coroutines.Dispatchers
@@ -65,23 +71,34 @@ import kotlinx.coroutines.withContext
 
 /** An open document: the page, with the tools floating on its right. */
 @Composable
-fun PageScreen(doc: Doc, store: InkStore, tools: Tools) {
+fun PageScreen(doc: Doc, store: InkStore, tools: Tools, onDesk: (Desk) -> Unit) {
     val ink = colors.ink.toArgb()
     val editor by produceState<PageEditor?>(null, doc.id) {
         val open = store.open(doc.id)
-        val marks = withContext(Dispatchers.Default) { open.strokes.map { Mark.of(it, ink) } }
-        value = PageEditor(open.page.id, marks, ink) { store.save(doc.id, it) }
+        value = withContext(Dispatchers.Default) { PageEditor(open.pages, open.strokes, ink) { store.save(doc.id, it) } }
     }
-    editor?.let { Page(doc, it, tools, ink) }
+    val desk = if (doc.type == DocType.Notebook) doc.desk ?: Desk.Plain else Desk.Plain
+    // The trays take on the desk's color.
+    CompositionLocalProvider(LocalNotesColors provides colors.on(desk)) {
+        editor?.let { Page(doc, it, tools, ink, desk, onDesk) }
+    }
+}
+
+private fun NotesColors.on(desk: Desk) = when (desk) {
+    Desk.Plain -> this
+    Desk.Sky -> copy(desk = skyDesk, glass = skyPanel)
+    Desk.Amber -> copy(desk = amberDesk, glass = amberPanel)
 }
 
 @Composable
-private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int) {
+private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Desk, onDesk: (Desk) -> Unit) {
     var view by remember(editor) { mutableStateOf<PageView?>(null) }
+    var panel by rememberSaveable { mutableStateOf(false) }
     val paper = PaperColors(
         desk = colors.desk.toArgb(),
         paper = (if (doc.type == DocType.Canvas) colors.page else colors.paper).toArgb(),
         line = colors.grid.toArgb(), dot = colors.dot.toArgb(), accent = colors.blue.toArgb(), handle = colors.surface.toArgb(),
+        label = colors.surface.toArgb(), onLabel = colors.ink3.toArgb(),
     )
     LaunchedEffect(editor, ink) { editor.setInk(ink) }
     DisposableEffect(view) {
@@ -90,27 +107,35 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int) {
         onDispose { if (tools.writing === finish) tools.writing = null }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { tools.finishWriting() }
-    Box(Modifier.fillMaxSize().padding(top = 12.dp).clipToBounds()) {
-        key(editor) {
-            AndroidView(
-                factory = { PageView(it, editor, tools, doc.type).also { made -> view = made } },
-                modifier = Modifier.fillMaxSize(),
-                update = {
-                    it.inkColor = ink
-                    it.colors = paper
-                },
-            )
+    Row(Modifier.fillMaxSize().padding(top = 12.dp).background(if (doc.type == DocType.Canvas) colors.page else colors.desk)) {
+        if (panel && doc.type == DocType.Notebook) view?.let { PagesPanel(editor, it, paper) }
+        Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+            key(editor) {
+                AndroidView(
+                    factory = { PageView(it, editor, tools, doc.type).also { made -> view = made } },
+                    modifier = Modifier.fillMaxSize(),
+                    update = {
+                        it.inkColor = ink
+                        it.colors = paper
+                    },
+                )
+            }
+            Toolbar(editor, tools, Modifier.align(Alignment.CenterEnd).padding(16.dp), onPaste = { view?.paste() }) {
+                if (doc.type == DocType.Notebook) {
+                    ToolButton("Pages", R.drawable.ic_panel_left, panel) { panel = !panel }
+                }
+                PaperTool(editor, doc.type, desk, onDesk)
+            }
+            view?.let { SelectionMenu(editor, tools, it) }
         }
-        Toolbar(editor, tools, Modifier.align(Alignment.CenterEnd).padding(16.dp)) { view?.paste() }
-        view?.let { SelectionMenu(editor, tools, it) }
     }
 }
 
 @Composable
-private fun Modifier.tray() = shadow(8.dp, NotesShapes.toolbar).background(colors.glass).padding(5.dp)
+internal fun Modifier.tray() = shadow(8.dp, NotesShapes.toolbar).background(colors.glass).padding(5.dp)
 
 @Composable
-private fun Toolbar(editor: PageEditor, tools: Tools, modifier: Modifier, onPaste: () -> Unit) = Column(
+private fun Toolbar(editor: PageEditor, tools: Tools, modifier: Modifier, onPaste: () -> Unit, more: @Composable () -> Unit) = Column(
     // Taps between the buttons stop here instead of reaching the page.
     modifier.tray().clickable(interactionSource = null, indication = null) {},
     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -136,10 +161,11 @@ private fun Toolbar(editor: PageEditor, tools: Tools, modifier: Modifier, onPast
         ToolButton("Undo", R.drawable.ic_undo_2, false, enabled = editor.history.canUndo) { editor.undo() }
         ToolButton("Redo", R.drawable.ic_redo_2, false, enabled = editor.history.canRedo) { editor.redo() }
     }
+    Group(more)
 }
 
 @Composable
-private fun ToolButton(
+internal fun ToolButton(
     label: String,
     icon: Int,
     on: Boolean,
@@ -278,7 +304,7 @@ private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageV
     }
 }
 
-private object LeftOf : PopupPositionProvider {
+internal object LeftOf : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,

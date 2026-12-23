@@ -16,7 +16,11 @@ data class Page(
     val position: Int,
     val createdAt: Long,
     val changedAt: Long = createdAt,
+    /** Null until chosen: squared for a notebook, dots for a canvas. */
+    val paper: Paper? = null,
 )
+
+enum class Paper(val label: String) { Grid("Squared"), Lines("Lined"), Dots("Dotted"), Blank("Blank") }
 
 enum class StrokeKind { Pen, Highlighter }
 
@@ -73,20 +77,28 @@ class StrokeRow(
     }
 }
 
-/** One step that can be undone. A stroke that was altered is in both lists. */
-class InkChange(val removed: List<StrokeRow>, val added: List<StrokeRow>) {
-    fun undone() = InkChange(removed = added, added = removed)
+/** One step that can be undone. A stroke or page that was altered is in both of its lists. */
+class InkChange(
+    val removed: List<StrokeRow> = emptyList(),
+    val added: List<StrokeRow> = emptyList(),
+    val pagesRemoved: List<Page> = emptyList(),
+    val pagesAdded: List<Page> = emptyList(),
+) {
+    fun undone() = InkChange(added, removed, pagesAdded, pagesRemoved)
 }
 
 @Dao
 interface InkDao {
-    @Query("SELECT * FROM pages WHERE docId = :docId ORDER BY position LIMIT 1")
-    suspend fun firstPage(docId: String): Page?
+    @Query("SELECT * FROM pages WHERE docId = :docId ORDER BY position")
+    suspend fun pages(docId: String): List<Page>
 
-    @Upsert suspend fun putPage(page: Page)
+    @Upsert suspend fun putPages(pages: List<Page>)
 
-    @Query("SELECT * FROM strokes WHERE pageId = :pageId ORDER BY z")
-    suspend fun strokes(pageId: String): List<StrokeRow>
+    @Query("DELETE FROM pages WHERE id IN (:ids)")
+    suspend fun dropPages(ids: List<String>)
+
+    @Query("SELECT * FROM strokes WHERE pageId IN (SELECT id FROM pages WHERE docId = :docId) ORDER BY z")
+    suspend fun strokes(docId: String): List<StrokeRow>
 
     @Upsert suspend fun putStrokes(rows: List<StrokeRow>)
 
@@ -102,5 +114,8 @@ interface InkDao {
         // SQLite takes a limited number of ids at a time.
         change.removed.map { it.id }.filter { it !in kept }.chunked(500).forEach { dropStrokes(it) }
         putStrokes(change.added)
+        val pagesKept = change.pagesAdded.map { it.id }.toSet()
+        change.pagesRemoved.map { it.id }.filter { it !in pagesKept }.chunked(500).forEach { dropPages(it) }
+        putPages(change.pagesAdded)
     }
 }

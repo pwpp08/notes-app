@@ -8,14 +8,18 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.ui.page.Mark
 import io.github.pwpp08.notes.ui.page.PageView
+import io.github.pwpp08.notes.ui.page.SHEET_GAP
+import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
 import io.github.pwpp08.notes.ui.page.Tools
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -225,6 +229,7 @@ class InkTest : TabletTest() {
         for (p in path.drop(1)) send(MotionEvent.ACTION_MOVE, listOf(p), finger, down)
         send(MotionEvent.ACTION_UP, path.takeLast(1), finger, down)
         compose.waitForIdle()
+        SystemClock.sleep(2500) // The page glides on after a flick.
         assertTrue(page().viewport.x > before.x && page().viewport.y > before.y)
         assertEquals(0, strokes("b").size)
 
@@ -274,6 +279,61 @@ class InkTest : TabletTest() {
         assertEquals(StrokeKind.Highlighter to 0x6634C759, drawn.kind to drawn.color)
         val later = Tools(context.getSharedPreferences("test-tools", 0))
         assertEquals(0x6634C759, later.current(StrokeKind.Highlighter).color)
+    }
+
+    /** Drags one finger up the middle of the page, over and over, until the page is at its end and lets go of a pull. */
+    private fun pullUp() {
+        val x = page().width / 2f
+        repeat(3) {
+            val down = SystemClock.uptimeMillis()
+            val at = IntArray(2).also(page()::getLocationOnScreen)
+            val path = List(21) { at[0] + x to at[1] + page().height * (0.9f - 0.04f * it) }
+            val finger = MotionEvent.TOOL_TYPE_FINGER
+            send(MotionEvent.ACTION_DOWN, path.take(1), finger, down)
+            for (p in path.drop(1)) {
+                SystemClock.sleep(10)
+                send(MotionEvent.ACTION_MOVE, listOf(p), finger, down)
+            }
+            if (page().pull == 1f) shot("notebook-pull")
+            send(MotionEvent.ACTION_UP, path.takeLast(1), finger, down)
+            SystemClock.sleep(1500)
+            if (runBlocking { ink.open("a").pages.size } > 1) return
+        }
+    }
+
+    @Test fun aNotebookGrowsAndShrinks() {
+        openDoc("Power series")
+        fun pages() = runBlocking { ink.open("a").pages }
+        for (row in 0..3) pen(List(80) { 120f + it * 7f to 200f + row * 60 + 14 * sin(it * 0.45f) })
+        pullUp()
+        compose.waitUntil("a second page", 30_000) { pages().size == 2 }
+        SystemClock.sleep(500)
+
+        // Ink lands on the page it was written on, measured from that page's own top.
+        pen(line(200f, SHEET_HEIGHT + SHEET_GAP + 100f, 500f, SHEET_HEIGHT + SHEET_GAP + 100f))
+        awaitStrokes("a", 5)
+        val second = strokes("a").last()
+        assertEquals(pages()[1].id, second.pageId)
+        assertEquals(100f, Mark.of(second, Color.BLACK).bounds!!.centerY, 4f)
+
+        press("Pages")
+        compose.waitUntil("the panel", 30_000) { count(hasContentDescription("Page 2")) > 0 }
+        press("Paper")
+        tap("Sky")
+        shot("notebook-paper-menu")
+        tap("Lined")
+        device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        compose.waitUntil("the menu to close", 30_000) { count(hasText("Lined")) == 0 }
+        compose.waitUntil("lined paper", 30_000) { pages().all { it.paper == Paper.Lines } }
+        shot("notebook-sky")
+
+        press("Page 1 options")
+        tap("Delete page")
+        compose.waitUntil("one page left", 30_000) { pages().size == 1 }
+        assertEquals("what was on the page goes with it", 1, strokes("a").size)
+        press("Undo")
+        compose.waitUntil("the page back", 30_000) { pages().size == 2 && strokes("a").size == 5 }
+        assertEquals(second.pageId, pages()[1].id)
     }
 
     private fun handwriting(theme: ThemeChoice, name: String) {

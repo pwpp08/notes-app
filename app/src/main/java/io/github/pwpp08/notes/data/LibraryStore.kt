@@ -92,6 +92,9 @@ class LibraryStore(
     suspend fun togglePin(folder: Folder) =
         dao.save(Rows(folders = listOf(folder.copy(pinned = !folder.pinned, changedAt = now()))))
 
+    suspend fun setDesk(doc: Doc, desk: Desk) =
+        dao.save(Rows(docs = listOf(doc.copy(desk = desk, changedAt = now()))))
+
     suspend fun rename(item: Item, name: String) = dao.save(current().renamed(item, name, now()))
 
     suspend fun move(item: Item, spaceId: String, folderId: String?) =

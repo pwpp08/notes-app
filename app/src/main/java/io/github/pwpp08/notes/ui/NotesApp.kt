@@ -105,11 +105,14 @@ fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
         ThemeChoice.Light -> false
         ThemeChoice.Dark -> true
     }
+    val scope = rememberCoroutineScope()
     NotesTheme(dark) {
         SystemBars(dark)
         Box(Modifier.fillMaxSize().background(colors.page)) {
             CompositionLocalProvider(LocalPictures provides store.pictures) {
-                if (library != null) LoadedApp(store, library, tools::finishWriting) { doc -> PageScreen(doc, ink, tools) }
+                if (library != null) LoadedApp(store, library, tools::finishWriting) { doc ->
+                    PageScreen(doc, ink, tools) { desk -> scope.launch { store.setDesk(doc, desk) } }
+                }
             }
         }
     }

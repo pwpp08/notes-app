@@ -8,36 +8,34 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.widget.FrameLayout
+import android.widget.OverScroller
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.withMatrix
-import androidx.core.graphics.withSave
 import androidx.ink.authoring.ExperimentalInkHandoffApi
 import androidx.ink.authoring.InProgressStrokeId
 import androidx.ink.authoring.InProgressStrokesFinishedListener
 import androidx.ink.authoring.InProgressStrokesView
-import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
-import androidx.ink.rendering.android.view.ViewStrokeRenderer
 import androidx.ink.strokes.Stroke
 import androidx.input.motionprediction.MotionEventPredictor
+import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.DocType
+import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.StrokeKind
 import java.util.concurrent.TimeUnit
 import kotlin.math.atan2
 import kotlin.math.hypot
 
-/** Paper size in page units, in the proportions of A4. A canvas has no edges. */
-private val sheet = Bounds(0f, 0f, 840f, 1188f)
-
-class PaperColors(val desk: Int, val paper: Int, val line: Int, val dot: Int, val accent: Int, val handle: Int)
-
 /**
- * Shows a page and turns pen and finger into ink, erasing, selecting and moving about.
+ * Shows a document and turns pen and finger into ink, erasing, selecting and moving about.
  * A plain view rather than Compose, because the pen must reach the screen in the same frame.
  */
 @SuppressLint("ViewConstructor")
@@ -48,7 +46,7 @@ class PageView(
     private val type: DocType,
 ) : FrameLayout(context), InProgressStrokesFinishedListener {
 
-    var colors: PaperColors = PaperColors(0, 0, 0, 0, 0, 0)
+    var colors: PaperColors = PaperColors(0, 0, 0, 0, 0, 0, 0, 0)
         set(value) {
             field = value
             redraw()
@@ -65,6 +63,16 @@ class PageView(
     /** True while a selection is being dragged, when its menu would be in the way. */
     var busy by mutableStateOf(false)
         private set
+
+    /** How far a notebook is pulled up past its end, from 0 to 1. Letting go at 1 adds a page. */
+    var pull by mutableFloatStateOf(0f)
+        private set
+
+    /** All pages together, or null for a canvas, which has no edges. */
+    private val stack get() = if (type == DocType.Notebook) Bounds(0f, 0f, SHEET_WIDTH, editor.leaves.last().bounds.bottom) else null
+
+    /** The page in the middle of the screen. */
+    val current get() = editor.leafNear(viewport.toPageY(height / 2f)).index
 
     private val dry = Dry()
     private val wet = InProgressStrokesView(context)
@@ -89,23 +97,57 @@ class PageView(
         super.onSizeChanged(w, h, oldw, oldh)
         if (type == DocType.Notebook && oldw == 0) {
             // Start with the whole width of the sheet, but no larger than life.
-            viewport = Viewport(minOf(1.25f * dp, (w - 160 * dp) / sheet.right), 0f, 0f)
+            viewport = Viewport(minOf(1.25f * dp, (w - 160 * dp) / SHEET_WIDTH), 0f, 0f)
         }
         look(viewport)
     }
 
     private fun look(next: Viewport) {
-        viewport = if (type == DocType.Notebook) next.keeping(sheet, width.toFloat(), height.toFloat(), 24 * dp) else next
-        if (type == DocType.Notebook) {
-            // Wet ink is cut off at the paper's edge, as dry ink is.
-            val s = viewport.toScreen(sheet)
-            wet.maskPath = Path().apply {
-                fillType = Path.FillType.EVEN_ODD
-                addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
-                addRect(s.left, s.top, s.right, s.bottom, Path.Direction.CW)
-            }
-        }
+        val pages = stack
+        viewport = if (pages != null) next.keeping(pages, width.toFloat(), height.toFloat(), 24 * dp) else next
+        trim(lastLeaf)
         redraw()
+    }
+
+    /** Wet ink is cut off at the paper's edge, as dry ink is. */
+    private var lastLeaf: Leaf? = null
+
+    private fun trim(leaf: Leaf?) {
+        lastLeaf = leaf
+        if (leaf == null || type == DocType.Canvas) return
+        val s = viewport.toScreen(leaf.bounds)
+        wet.maskPath = Path().apply {
+            fillType = Path.FillType.EVEN_ODD
+            addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
+            addRect(s.left, s.top, s.right, s.bottom, Path.Direction.CW)
+        }
+    }
+
+    // Moving on its own: gliding on after a flick, or to a page that was asked for
+
+    private val scroller = OverScroller(context)
+    private val glide = object : Runnable {
+        override fun run() {
+            if (!scroller.computeScrollOffset()) return
+            look(viewport.copy(x = scroller.currX.toFloat(), y = scroller.currY.toFloat()))
+            postOnAnimation(this)
+        }
+    }
+
+    private fun fling(vx: Float, vy: Float) {
+        val far = Int.MAX_VALUE / 4
+        scroller.fling(viewport.x.toInt(), viewport.y.toInt(), vx.toInt(), vy.toInt(), -far, far, -far, far)
+        postOnAnimation(glide)
+    }
+
+    fun goTo(index: Int) {
+        val leaf = editor.leaves.getOrNull(index) ?: return
+        val from = viewport
+        val to = from.copy(y = 24 * dp - leaf.top * from.scale)
+            .keeping(stack ?: return, width.toFloat(), height.toFloat(), 24 * dp)
+        scroller.forceFinished(true)
+        scroller.startScroll(from.x.toInt(), from.y.toInt(), (to.x - from.x).toInt(), (to.y - from.y).toInt(), 350)
+        postOnAnimation(glide)
     }
 
     // Pen and finger
@@ -122,13 +164,15 @@ class PageView(
     private val loop = ArrayList<Float>()
 
     private var strokeId: InProgressStrokeId? = null
-    private val pending = mutableMapOf<InProgressStrokeId, Pair<StrokeKind, Preset>>()
+    private class Pending(val kind: StrokeKind, val preset: Preset, val pageId: String)
+    private val pending = mutableMapOf<InProgressStrokeId, Pending>()
     private val predictor = MotionEventPredictor.newInstance(this)
 
     override fun onInterceptTouchEvent(event: MotionEvent) = true
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) scroller.forceFinished(true)
         val index = event.actionIndex
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> when {
@@ -177,12 +221,13 @@ class PageView(
         live = Affine()
         val px = viewport.toPageX(x)
         val py = viewport.toPageY(y)
+        val leaf = editor.leafNear(py)
         val tool = if (SPen.erases(event, index)) Tool.Eraser else tools.tool
         val held = if (tool == Tool.Eraser) null else grip(x, y)
         if (held == null) editor.deselect()
         job = held ?: when (tool) {
             Tool.Pen, Tool.Highlighter -> {
-                if (type == DocType.Notebook && !sheet.contains(px, py)) return
+                if (type == DocType.Notebook && !leaf.bounds.contains(px, py)) return
                 Job.Ink
             }
             Tool.Eraser -> Job.Erase
@@ -194,12 +239,15 @@ class PageView(
                 predictor.record(event)
                 val kind = if (tool == Tool.Pen) StrokeKind.Pen else StrokeKind.Highlighter
                 val preset = tools.current(kind)
+                trim(leaf)
+                // Strokes are measured from the top of their own page.
                 val toPage = Matrix().apply {
                     setTranslate(-viewport.x, -viewport.y)
                     postScale(1 / viewport.scale, 1 / viewport.scale)
+                    postTranslate(0f, -leaf.top)
                 }
                 strokeId = wet.startStroke(event, pointer, brush(kind, preset.color, preset.size, inkColor), toPage)
-                    .also { pending[it] = kind to preset }
+                    .also { pending[it] = Pending(kind, preset, leaf.page.id) }
             }
             Job.Erase -> rubTo(x, y)
             Job.Lasso -> {
@@ -289,8 +337,8 @@ class PageView(
     /** Finished ink moves from the wet layer to the page within one frame, so it never blinks. */
     override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {
         for ((id, stroke) in strokes) {
-            val (kind, preset) = pending.remove(id) ?: continue
-            editor.add(listOf(stroke), kind, preset)
+            val from = pending.remove(id) ?: continue
+            editor.add(stroke, from.kind, from.preset, from.pageId)
         }
         wet.removeFinishedStrokes(strokes.keys)
     }
@@ -329,9 +377,13 @@ class PageView(
         private var y = 0f
         private var spread = 0f
         private var travelled = 0f
+        private var speed: VelocityTracker? = null
 
         fun drop() {
             on = false
+            pull = 0f
+            speed?.recycle()
+            speed = null
         }
 
         fun down(event: MotionEvent) {
@@ -342,6 +394,8 @@ class PageView(
                 moved = false
                 travelled = 0f
                 since = event.eventTime
+                speed?.recycle()
+                speed = VelocityTracker.obtain()
             }
             most = maxOf(most, event.pointerCount)
             measure(event, except = -1)
@@ -360,13 +414,17 @@ class PageView(
         fun move(event: MotionEvent) {
             if (!on || event.pointerCount != count) return
             if (SPen.isNear) return drop()
+            speed?.addMovement(event)
             val (x0, y0, spread0) = Triple(x, y, spread)
             measure(event, except = -1)
             travelled += hypot(x - x0, y - y0) + kotlin.math.abs(spread - spread0)
             if (!moved && travelled < slop) return
             moved = true
             val zoom = if (count > 1 && spread0 > 1) spread / spread0 else 1f
-            look(viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits))
+            val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)
+            look(asked)
+            // What the page would not follow counts as pulling.
+            if (type == DocType.Notebook) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
         }
 
         fun up(event: MotionEvent, canceled: Boolean) {
@@ -374,7 +432,17 @@ class PageView(
             if (canceled) return drop()
             measure(event, except = event.actionIndex)
             if (count > 0) return
-            on = false
+            speed?.computeCurrentVelocity(1000, ViewConfiguration.get(context).scaledMaximumFlingVelocity.toFloat())
+            val (vx, vy) = (speed?.xVelocity ?: 0f) to (speed?.yVelocity ?: 0f)
+            val pulled = pull == 1f
+            drop()
+            if (pulled) {
+                editor.addPage()
+                goTo(editor.leaves.lastIndex)
+                return
+            }
+            // After a pinch the last finger's speed means nothing.
+            if (moved && most == 1 && hypot(vx, vy) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) fling(vx, vy)
             if (moved || event.eventTime - since > 350) return
             when (most) {
                 1 -> editor.deselect()
@@ -396,77 +464,34 @@ class PageView(
 
     /** The paper and all finished ink. */
     private inner class Dry : View(context) {
-        private val renderer = ViewStrokeRenderer(CanvasStrokeRenderer.create(), this)
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        // Not "matrix": inside withSave that would mean the canvas's own.
-        private val toScreen = Matrix()
+        private val painter = Painter(dp, ResourcesCompat.getFont(context, R.font.space_grotesk))
 
         override fun onDraw(canvas: Canvas) {
             val v = viewport
             val seen = Bounds(v.toPageX(0f), v.toPageY(0f), v.toPageX(width.toFloat()), v.toPageY(height.toFloat()))
-            canvas.drawColor(if (type == DocType.Canvas) colors.paper else colors.desk)
-            canvas.withSave {
-                if (type == DocType.Notebook) {
-                    val s = v.toScreen(sheet)
-                    paint.color = colors.paper
-                    drawRect(s.left, s.top, s.right, s.bottom, paint)
-                    clipRect(s.left, s.top, s.right, s.bottom)
-                    squares(this, v, s)
-                } else {
-                    dots(this, v)
-                }
-                val selected = editor.selection?.ids.orEmpty()
-                renderer.drawWithStrokes(this) { scope ->
-                    for (m in editor.visible) {
-                        val moving = busy && m.row.id in selected
-                        if (!moving && m.bounds?.touches(seen) != true) continue
-                        val at = if (moving) m.row.place.then(live) else m.row.place
-                        toScreen.setValues(floatArrayOf(at.a, at.b, at.c, at.d, at.e, at.f, 0f, 0f, 1f))
-                        toScreen.postScale(v.scale, v.scale)
-                        toScreen.postTranslate(v.x, v.y)
-                        withMatrix(toScreen) { scope.drawStroke(m.stroke) }
-                    }
+            val selected = if (busy) editor.selection?.ids.orEmpty() else emptySet()
+            val marks = editor.visible.filter { it.bounds?.touches(seen) == true }
+            if (type == DocType.Canvas) {
+                canvas.drawColor(colors.paper)
+                painter.pattern(canvas, editor.leaves[0].page.paper ?: Paper.Dots, v, endless(v), colors)
+                for (m in marks) if (m.row.id !in selected) painter.stroke(canvas, m, m.at, v)
+            } else {
+                canvas.drawColor(colors.desk)
+                for (leaf in editor.leaves) {
+                    if (!leaf.bounds.grown(SHEET_GAP).touches(seen)) continue
+                    painter.page(canvas, leaf, marks, v, colors, selected)
+                    painter.number(canvas, leaf, v, colors)
                 }
             }
-        }
-
-        /** Lines or dots this far apart on the page; doubled when zoomed out, so they never crowd. */
-        private fun step(v: Viewport): Float {
-            var step = 24f
-            while (step * v.scale < 12 * dp) step *= 2
-            return step
-        }
-
-        private fun squares(canvas: Canvas, v: Viewport, s: Bounds) {
-            paint.color = colors.line
-            paint.strokeWidth = dp
-            val step = step(v) * v.scale
-            var x = s.left + step
-            while (x < s.right) {
-                if (x in 0f..width.toFloat()) canvas.drawLine(x, maxOf(s.top, 0f), x, minOf(s.bottom, height.toFloat()), paint)
-                x += step
-            }
-            var y = s.top + step
-            while (y < s.bottom) {
-                if (y in 0f..height.toFloat()) canvas.drawLine(maxOf(s.left, 0f), y, minOf(s.right, width.toFloat()), y, paint)
-                y += step
+            if (selected.isNotEmpty()) for (m in editor.visible) {
+                if (m.row.id in selected) painter.stroke(canvas, m, m.at.then(live), v)
             }
         }
 
-        private fun dots(canvas: Canvas, v: Viewport) {
-            val step = step(v) * v.scale
-            val across = (width / step).toInt() + 2
-            val down = (height / step).toInt() + 2
-            val points = FloatArray(across * down * 2)
-            var i = 0
-            for (row in 0 until down) for (column in 0 until across) {
-                points[i++] = v.x.mod(step) + (column - 1) * step
-                points[i++] = v.y.mod(step) + (row - 1) * step
-            }
-            paint.color = colors.dot
-            paint.strokeWidth = 2 * dp
-            paint.strokeCap = Paint.Cap.ROUND
-            canvas.drawPoints(points, paint)
+        /** A canvas's print has no start, so one is made a whole number of steps off the screen. */
+        private fun endless(v: Viewport): Bounds {
+            val step = 24f * 4096 * v.scale
+            return Bounds(v.x.mod(step) - 2 * step, v.y.mod(step) - 2 * step, Float.MAX_VALUE, Float.MAX_VALUE)
         }
     }
 
@@ -477,10 +502,27 @@ class PageView(
             strokeWidth = 1.5f * dp
         }
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        /** A ring that closes as the notebook is pulled further, with a plus inside. */
+        private fun drawPull(canvas: Canvas) {
+            val x = width / 2f
+            val y = height - 24 * dp - 40 * dp * pull
+            val r = 22 * dp
+            fill.color = colors.handle
+            canvas.drawCircle(x, y, r + 4 * dp, fill)
+            line.strokeWidth = 3 * dp
+            canvas.drawArc(x - r, y - r, x + r, y + r, -90f, 360 * pull, false, line)
+            line.strokeWidth = (if (pull == 1f) 3 else 2) * dp
+            canvas.drawLine(x - 7 * dp, y, x + 7 * dp, y, line)
+            canvas.drawLine(x, y - 7 * dp, x, y + 7 * dp, line)
+            line.strokeWidth = 1.5f * dp
+        }
+
         private val dashes = DashPathEffect(floatArrayOf(6 * dp, 5 * dp), 0f)
 
         override fun onDraw(canvas: Canvas) {
             line.color = colors.accent
+            if (pull > 0) drawPull(canvas)
             if (job == Job.Erase) canvas.drawCircle(lastX, lastY, eraserRadius, line)
             if (job == Job.Lasso && loop.size >= 4) {
                 line.pathEffect = dashes

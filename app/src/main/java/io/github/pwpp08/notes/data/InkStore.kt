@@ -21,13 +21,15 @@ class InkStore(
         scope.launch { for (write in queue) write() }
     }
 
-    class OpenPage(val page: Page, val strokes: List<StrokeRow>)
+    class Contents(val pages: List<Page>, val strokes: List<StrokeRow>)
 
-    /** Reads the page once everything drawn so far is on disk. */
-    suspend fun open(docId: String): OpenPage {
+    /** Reads a document once everything drawn so far is on disk. */
+    suspend fun open(docId: String): Contents {
         finishWriting()
-        val page = dao.firstPage(docId) ?: Page(newId(), docId, position = 0, createdAt = now()).also { dao.putPage(it) }
-        return OpenPage(page, dao.strokes(page.id))
+        val pages = dao.pages(docId).ifEmpty {
+            listOf(Page(newId(), docId, position = 0, createdAt = now())).also { dao.putPages(it) }
+        }
+        return Contents(pages, dao.strokes(docId))
     }
 
     fun save(docId: String, change: InkChange) {
