@@ -1,0 +1,480 @@
+package io.github.pwpp08.notes.cards
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.ui.Button
+import io.github.pwpp08.notes.ui.Field
+import io.github.pwpp08.notes.ui.Gap
+import io.github.pwpp08.notes.ui.Icon
+import io.github.pwpp08.notes.ui.MenuButton
+import io.github.pwpp08.notes.ui.MenuItem
+import io.github.pwpp08.notes.ui.NameDialog
+import io.github.pwpp08.notes.ui.Txt
+import io.github.pwpp08.notes.ui.colors
+import io.github.pwpp08.notes.ui.theme.NotesShapes
+import io.github.pwpp08.notes.ui.theme.NotesType
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** Where the flashcards live in the app, as text for the trail. */
+object CardPlace {
+    const val HOME = "flashcards"
+    const val REVIEW_ALL = "review:"
+    fun deck(id: String) = "deck:$id"
+    fun review(deckId: String) = "review:$deckId"
+
+    fun holds(place: String) = place == HOME || place.startsWith("deck:") || place.startsWith("review:")
+    fun deckId(place: String) = place.substringAfter(':', "").ifEmpty { null }
+}
+
+@Composable
+fun CardsScreen(place: String, onOpen: (String) -> Unit) {
+    val store = LocalCards.current
+    val loaded by store.study.collectAsState()
+    val study = loaded ?: return
+    val deck = CardPlace.deckId(place)?.let(study::deck)
+    when {
+        place == CardPlace.REVIEW_ALL -> ReviewPane(store, null) { onOpen(CardPlace.HOME) }
+        place.startsWith("review:") && deck != null -> ReviewPane(store, deck.id) { onOpen(CardPlace.deck(deck.id)) }
+        deck != null -> DeckScreen(store, study, deck, onOpen)
+        else -> Overview(store, study, onOpen)
+    }
+}
+
+/** The time, kept fresh, so cards that fall due while the screen is open are counted. */
+@Composable
+private fun minutes(): Long {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    return now
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val now = maxOf(minutes(), remember(study) { System.currentTimeMillis() })
+    var naming by rememberSaveable { mutableStateOf(false) }
+    val anki = rememberAnki(store)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 720.dp
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp)) {
+            Row(Modifier.padding(top = 30.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Txt("Flashcards", Modifier.weight(1f).semantics { heading() }, NotesType.pageTitle)
+                Button(if (wide) "Import Anki deck" else "Import", anki.import, icon = R.drawable.ic_download)
+                Gap(width = 8.dp)
+                Button("New deck", { naming = true }, icon = R.drawable.ic_plus, primary = study.decks.isEmpty())
+            }
+            Line()
+            Gap(height = 32.dp)
+            if (wide) {
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    DailyReview(study, now, onOpen, Modifier.weight(2f).fillMaxHeight())
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Streak(study, now, Modifier.fillMaxWidth())
+                        Today(study, now, Modifier.fillMaxWidth())
+                    }
+                }
+            } else {
+                DailyReview(study, now, onOpen, Modifier.fillMaxWidth())
+                Gap(height = 16.dp)
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Streak(study, now, Modifier.weight(1f).fillMaxHeight())
+                    Today(study, now, Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+            Gap(height = 16.dp)
+            Activity(study, now)
+            if (study.decks.isNotEmpty()) {
+                Txt("Decks", Modifier.padding(top = 32.dp, bottom = 12.dp).semantics { heading() }, NotesType.cardTitle)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) { for (deck in study.decks) DeckCard(study, deck, now) { onOpen(CardPlace.deck(deck.id)) } }
+            }
+            Gap(height = 40.dp)
+        }
+    }
+    if (naming) NameDialog("Create Deck", "", "Create", { naming = false }) { name ->
+        naming = false
+        scope.launch { onOpen(CardPlace.deck(store.addDeck(name).id)) }
+    }
+    anki.Messages()
+}
+
+@Composable
+internal fun Line() = Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+
+@Composable
+private fun Panel(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier.background(colors.surface, NotesShapes.card).border(1.dp, colors.line, NotesShapes.card).padding(24.dp),
+    content = content,
+)
+
+@Composable
+private fun DailyReview(study: Study, now: Long, onOpen: (String) -> Unit, modifier: Modifier) = Panel(modifier) {
+    val todo = remember(study, now) { study.decks.map { it to study.todo(it.id, now) }.filter { it.second.total > 0 } }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Txt("Daily review", Modifier.semantics { heading() }, NotesType.cardTitle)
+            Txt(
+                when {
+                    todo.isNotEmpty() -> "Get your revision in today"
+                    study.decks.isEmpty() -> "Make a deck or import one from Anki to begin"
+                    else -> "All done for today"
+                },
+                style = NotesType.caption, color = colors.ink3, maxLines = 2,
+            )
+        }
+        if (todo.isNotEmpty()) {
+            Button("Start", { onOpen(CardPlace.REVIEW_ALL) }, icon = R.drawable.ic_play, primary = true)
+        }
+    }
+    for ((deck, left) in todo) Row(
+        Modifier.padding(top = 8.dp).fillMaxWidth().border(1.dp, colors.line, NotesShapes.control)
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Txt(deck.name, style = NotesType.bodyStrong)
+            Txt("${left.total} to study \u2022 ${left.new} new", style = NotesType.caption, color = colors.ink3)
+        }
+        Txt("${left.due} due", style = NotesType.bodyStrong)
+        Button("Review", { onOpen(CardPlace.review(deck.id)) })
+    }
+}
+
+@Composable
+private fun Streak(study: Study, now: Long, modifier: Modifier) = Panel(modifier) {
+    val streak = study.streak(now)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(R.drawable.ic_flame, tint = colors.orange)
+        Txt("Streak", color = colors.ink3)
+    }
+    Txt("${streak}d", Modifier.semantics { contentDescription = counted(streak, "day") }, NotesType.pageTitle)
+    Txt(
+        when {
+            study.reviewsOn(study.today(now)) > 0 -> "Safe for today"
+            streak > 0 -> "Keep today alive"
+            else -> "Review a card to start"
+        },
+        style = NotesType.caption, color = colors.ink3,
+    )
+}
+
+@Composable
+private fun Today(study: Study, now: Long, modifier: Modifier) = Panel(modifier) {
+    val left = remember(study, now) { study.todo(null, now) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(R.drawable.ic_calendar_check, tint = colors.green)
+        Txt("Today", color = colors.ink3)
+    }
+    Txt("${study.reviewsOn(study.today(now))}", style = NotesType.pageTitle)
+    Txt(if (left.total == 0) "Reviews done" else "Reviews done, ${counted(left.total, "card")} left", style = NotesType.caption, color = colors.ink3)
+}
+
+/** A square for every day, a column for every week, this week on the right. */
+@Composable
+private fun Activity(study: Study, now: Long) = Panel(Modifier.fillMaxWidth()) {
+    Txt("Activity", Modifier.semantics { heading() }, NotesType.cardTitle)
+    Gap(height = 16.dp)
+    val today = study.today(now)
+    // Monday is the first row.
+    val weekday = LocalDate.ofEpochDay(today).dayOfWeek.value - 1
+    var picked by remember { mutableStateOf<Long?>(null) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cell = 18.dp
+        val gap = 4.dp
+        val weeks = ((maxWidth + gap) / (cell + gap)).toInt().coerceIn(1, 53)
+        fun day(column: Int, row: Int) = (today - weekday + row - 7L * (weeks - 1 - column)).takeIf { it <= today }
+        val reviews = remember(study, today, weeks) { (0 until weeks * 7L).sumOf { study.reviewsOn(today - it) } }
+        val tones = listOf(colors.heatEmpty) + listOf(.35f, .55f, .8f, 1f).map { colors.green.copy(alpha = it).compositeOver(colors.surface) }
+        val edge = colors.ink2
+        val chosen = picked
+        Column {
+            Canvas(
+                Modifier.width((cell + gap) * weeks - gap).height((cell + gap) * 7 - gap)
+                    .semantics { contentDescription = "${counted(reviews, "card review")} in the last ${counted(weeks, "week")}" }
+                    .pointerInput(weeks, today) {
+                        detectTapGestures { at ->
+                            val step = (cell + gap).toPx()
+                            val day = day((at.x / step).toInt().coerceIn(0, weeks - 1), (at.y / step).toInt().coerceIn(0, 6))
+                            picked = if (day == picked) null else day
+                        }
+                    },
+            ) {
+                val side = cell.toPx()
+                val step = (cell + gap).toPx()
+                for (column in 0 until weeks) for (row in 0..6) {
+                    val day = day(column, row) ?: continue
+                    val tone = when (study.reviewsOn(day)) {
+                        0 -> 0
+                        in 1..9 -> 1
+                        in 10..29 -> 2
+                        in 30..59 -> 3
+                        else -> 4
+                    }
+                    val at = Offset(column * step, row * step)
+                    drawRoundRect(tones[tone], at, Size(side, side), CornerRadius(4.dp.toPx()))
+                    if (day == chosen) {
+                        drawRoundRect(
+                            edge, at, Size(side, side), CornerRadius(4.dp.toPx()),
+                            androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()),
+                        )
+                    }
+                }
+            }
+            Txt(
+                if (chosen == null) "Card reviews in the last ${counted(weeks, "week")}: $reviews"
+                else "${counted(study.reviewsOn(chosen), "review")} on ${LocalDate.ofEpochDay(chosen).format(dayName)}",
+                Modifier.padding(top = 12.dp), NotesType.caption, colors.ink3,
+            )
+        }
+    }
+}
+
+private val dayName = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
+
+@Composable
+private fun DeckCard(study: Study, deck: Deck, now: Long, onClick: () -> Unit) = Row(
+    Modifier.width(280.dp).clip(NotesShapes.card).background(colors.card).border(1.dp, colors.line, NotesShapes.card)
+        .clickable(role = Role.Button, onClick = onClick).padding(16.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    val left = remember(study, now) { study.todo(deck.id, now) }
+    Icon(R.drawable.ic_square_stack, tint = colors.green)
+    Column(Modifier.weight(1f)) {
+        Txt(deck.name)
+        Txt(
+            counted(study.cardsIn(deck.id).size, "card") + if (left.total > 0) " \u2022 ${left.total} to study" else "",
+            style = NotesType.caption, color = colors.ink3,
+        )
+    }
+}
+
+@Composable
+private fun DeckScreen(store: CardStore, study: Study, deck: Deck, onOpen: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val now = maxOf(minutes(), remember(study) { System.currentTimeMillis() })
+    val cards = study.cardsIn(deck.id)
+    val left = remember(study, now) { study.todo(deck.id, now) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
+    var search by rememberSaveable { mutableStateOf("") }
+    val anki = rememberAnki(store)
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 40.dp)) {
+        item {
+            Row(Modifier.padding(top = 30.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Txt(deck.name, Modifier.semantics { heading() }, NotesType.pageTitle)
+                    Txt(
+                        "${counted(cards.size, "card")} \u2022 ${left.due} due \u2022 ${left.new} new today",
+                        style = NotesType.caption, color = colors.ink3,
+                    )
+                }
+                Button("Add card", { adding = true }, icon = R.drawable.ic_plus, primary = left.total == 0)
+                Gap(width = 8.dp)
+                if (left.total > 0) {
+                    Button("Review", { onOpen(CardPlace.review(deck.id)) }, icon = R.drawable.ic_play, primary = true)
+                    Gap(width = 8.dp)
+                }
+                MenuButton(
+                    { open -> Button(null, open, icon = R.drawable.ic_ellipsis, label = "More") },
+                    buildList {
+                        add(MenuItem("Rename", R.drawable.ic_pencil, colors.ink) { asking = "name" })
+                        add(MenuItem("New per day", R.drawable.ic_sliders_horizontal, colors.ink) { asking = "new" })
+                        if (cards.isNotEmpty()) {
+                            add(MenuItem("Export to Anki", R.drawable.ic_upload, colors.ink) { anki.export(deck) })
+                        }
+                        add(MenuItem("Delete deck", R.drawable.ic_trash_2, colors.red) { asking = "delete" })
+                    },
+                )
+            }
+            Line()
+            if (cards.size > 8) {
+                Gap(height = 20.dp)
+                Field("Search", search, "Search ${cards.size} cards") { search = it }
+                Gap(height = 8.dp)
+            }
+        }
+        val shown = if (search.isBlank()) cards else cards.filter {
+            it.front.contains(search.trim(), ignoreCase = true) || it.back.contains(search.trim(), ignoreCase = true)
+        }
+        items(shown, key = { it.id }) { card -> CardRow(card, study.schedule(card.id), now) { editing = card.id } }
+        if (shown.isEmpty()) item {
+            Txt(
+                if (cards.isEmpty()) "No cards yet. Tap Add card, or circle something in your notes with the lasso and pick Flashcard."
+                else "No card has \u201C${search.trim()}\u201D on it.",
+                Modifier.fillMaxWidth().padding(vertical = 80.dp),
+                NotesType.body.copy(textAlign = TextAlign.Center), colors.ink3, maxLines = 3,
+            )
+        }
+        item { Gap(height = 40.dp) }
+    }
+
+    if (adding) CardDialog(store, deck.id, null) { adding = false }
+    editing?.let(study::card)?.let { card -> CardDialog(store, deck.id, card) { editing = null } }
+    val close = { asking = null }
+    when (asking) {
+        "name" -> NameDialog("Rename", deck.name, "Save", close) { name ->
+            close()
+            scope.launch { store.changeDeck(deck.copy(name = name)) }
+        }
+        "new" -> NewPerDayDialog(deck, close) { n ->
+            close()
+            scope.launch { store.changeDeck(deck.copy(newPerDay = n)) }
+        }
+        "delete" -> SureDialog(
+            "Delete this deck?",
+            "This deletes \u201C${deck.name}\u201D and its ${counted(cards.size, "card")}. It cannot be undone. Your streak stays.",
+            "Delete", close,
+        ) {
+            close()
+            onOpen(CardPlace.HOME)
+            scope.launch { store.deleteDeck(deck) }
+        }
+    }
+    anki.Messages()
+}
+
+@Composable
+private fun CardRow(card: Card, schedule: Schedule?, now: Long, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(NotesShapes.control)
+            .clickable(onClickLabel = "Edit", role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        (card.frontPicture ?: card.backPicture)?.let { CardPicture(it, Modifier.width(56.dp).heightIn(max = 48.dp)) }
+        Column(Modifier.weight(1f)) {
+            Txt(oneLine(card.front).ifEmpty { "Picture" }, style = NotesType.body.copy(fontWeight = FontWeight(500)))
+            Txt(oneLine(card.back).ifEmpty { "Picture" }, style = NotesType.caption, color = colors.ink3)
+        }
+        Txt(
+            when {
+                card.paused -> "Paused"
+                schedule == null -> "New"
+                schedule.due <= now -> "Due"
+                schedule.days == 0 -> "Today"
+                else -> "In ${counted(((schedule.due - now + DAY - 1) / DAY).toInt(), "day")}"
+            },
+            style = NotesType.caption, color = colors.ink3,
+        )
+    }
+    Line()
+}
+
+private const val DAY = 86_400_000L
+
+private fun oneLine(text: String) = text.replace(Regex("\\s+"), " ").trim()
+
+/** Import and export with the system's own file picker, and what came of it. */
+class Anki internal constructor(val import: () -> Unit, val export: (Deck) -> Unit, val Messages: @Composable () -> Unit)
+
+@Composable
+private fun rememberAnki(store: CardStore): Anki {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var message by rememberSaveable { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var leaving by rememberSaveable { mutableStateOf<String?>(null) }
+    fun work(what: suspend () -> String) {
+        busy = true
+        scope.launch {
+            message = try {
+                what()
+            } catch (e: AnkiProblem) {
+                e.message
+            } finally {
+                busy = false
+            }
+        }
+    }
+    // Android does not know Anki's file type, so every file can be picked and the wrong ones are turned down.
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { from: Uri? ->
+        if (from != null) work { store.importAnki(context, from).summary() }
+    }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { to: Uri? ->
+        val deck = leaving?.let { id -> store.study.value?.deck(id) }
+        if (to != null && deck != null) work {
+            store.exportAnki(context, deck, to)
+            "\u201C${deck.name}\u201D is saved. Open the file in Anki to import it."
+        }
+    }
+    return Anki(
+        import = { open.launch(arrayOf("*/*")) },
+        export = { deck ->
+            leaving = deck.id
+            save.launch(deck.name.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { "Deck" } + ".apkg")
+        },
+        Messages = {
+            if (busy) MessageDialog("Anki", "Working on the cards. A large deck can take a minute.", null) {}
+            else message?.let { MessageDialog("Anki", it, "OK") { message = null } }
+        },
+    )
+}

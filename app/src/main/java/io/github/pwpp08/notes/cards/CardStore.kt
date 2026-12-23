@@ -69,7 +69,7 @@ class CardStore(
     suspend fun deleteDeck(deck: Deck) {
         val files = current().cardsIn(deck.id).flatMap { listOfNotNull(it.frontPicture, it.backPicture) }
         dao.deleteDeck(deck.id)
-        deletePictures(files)
+        deleteUnused(files)
     }
 
     /** Adds [cards] to the end of the deck, in this order. */
@@ -85,12 +85,12 @@ class CardStore(
     suspend fun changeCard(card: Card) {
         val old = current().card(card.id)
         dao.putCards(listOf(card.copy(changedAt = now())))
-        if (old != null) deletePictures(listOfNotNull(old.frontPicture, old.backPicture) - setOfNotNull(card.frontPicture, card.backPicture))
+        if (old != null) deleteUnused(listOfNotNull(old.frontPicture, old.backPicture))
     }
 
     suspend fun deleteCard(card: Card) {
         dao.dropCard(card.id)
-        deletePictures(listOfNotNull(card.frontPicture, card.backPicture))
+        deleteUnused(listOfNotNull(card.frontPicture, card.backPicture))
     }
 
     /** Shows in [study] at once and is saved right after, even when the screen is left. */
@@ -114,7 +114,14 @@ class CardStore(
         name
     }
 
-    private suspend fun deletePictures(names: List<String>) = withContext(Dispatchers.IO) {
-        for (name in names) File(pictures, name).delete()
+    /** Imported cards can share a picture, so it goes only with the last card that shows it. */
+    private suspend fun deleteUnused(names: List<String>) {
+        for (name in names.distinct()) {
+            if (dao.cardsShowing(name) == 0) withContext(Dispatchers.IO) { File(pictures, name).delete() }
+        }
     }
+
+    internal suspend fun put(decks: List<Deck>, cards: List<Card>, reviews: List<Review>) = dao.put(decks, cards, reviews)
+    internal suspend fun read() = current()
+    internal fun time() = now()
 }

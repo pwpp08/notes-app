@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "1c582a0a7f7afd526f2eef02b09254f9",
+    "identityHash": "ba5ccb95745ac46d6eef7b3c1c884ae8",
     "entities": [
       {
         "tableName": "spaces",
@@ -536,7 +536,7 @@
       },
       {
         "tableName": "cards",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `deckId` TEXT NOT NULL, `front` TEXT NOT NULL, `back` TEXT NOT NULL, `frontPicture` TEXT, `backPicture` TEXT, `paused` INTEGER NOT NULL, `source` TEXT, `createdAt` INTEGER NOT NULL, `changedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `deckId` TEXT NOT NULL, `front` TEXT NOT NULL, `back` TEXT NOT NULL, `frontPicture` TEXT, `backPicture` TEXT, `paused` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `changedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -577,11 +577,6 @@
             "columnName": "paused",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "source",
-            "columnName": "source",
-            "affinity": "TEXT"
           },
           {
             "fieldPath": "createdAt",
@@ -664,7 +659,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1c582a0a7f7afd526f2eef02b09254f9')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ba5ccb95745ac46d6eef7b3c1c884ae8')"
     ]
   }
 }

@@ -34,6 +34,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.pwpp08.notes.cards.CardPlace
+import io.github.pwpp08.notes.cards.CardStore
+import io.github.pwpp08.notes.cards.LocalCards
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
@@ -55,7 +58,7 @@ import kotlinx.coroutines.launch
 object Place {
     const val HOME = "home"
     const val TUTORS = "tutors"
-    const val FLASHCARDS = "flashcards"
+    const val FLASHCARDS = CardPlace.HOME
     const val RECENTS = "recents"
     const val SEARCH = "search"
     const val TRASH = "trash"
@@ -97,7 +100,7 @@ interface Actions {
 private class Notice(val text: String, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
+fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools, cards: CardStore) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -109,7 +112,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
     NotesTheme(dark) {
         SystemBars(dark)
         Box(Modifier.fillMaxSize().background(colors.page)) {
-            CompositionLocalProvider(LocalPictures provides store.pictures) {
+            CompositionLocalProvider(LocalPictures provides store.pictures, LocalCards provides cards) {
                 if (library != null) LoadedApp(store, library, tools::finishWriting) { doc ->
                     PageScreen(doc, ink, tools) { desk -> scope.launch { store.setDesk(doc, desk) } }
                 }

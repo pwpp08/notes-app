@@ -28,13 +28,11 @@ data class Card(
     val deckId: String,
     val front: String,
     val back: String,
-    /** A file in the card pictures folder. */
+    /** A file in the card pictures folder. Two cards can share one. */
     val frontPicture: String? = null,
     val backPicture: String? = null,
     /** Left out of reviews until it is resumed. */
     val paused: Boolean = false,
-    /** Which Anki card this came from, so importing a deck again updates it. */
-    val source: String? = null,
     /** New cards are shown in this order. */
     val createdAt: Long,
     val changedAt: Long = createdAt,
@@ -62,6 +60,9 @@ interface CardDao {
     @Query("DELETE FROM cards WHERE deckId = :deckId") suspend fun dropCardsIn(deckId: String)
     @Query("DELETE FROM cards WHERE id = :id") suspend fun dropCard(id: String)
     @Query("DELETE FROM reviews WHERE id = :id") suspend fun dropReview(id: String)
+
+    @Query("SELECT COUNT(*) FROM cards WHERE frontPicture = :picture OR backPicture = :picture")
+    suspend fun cardsShowing(picture: String): Int
 
     @Transaction
     suspend fun put(decks: List<Deck>, cards: List<Card>, reviews: List<Review>) {

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.cards.CardPlace
+import io.github.pwpp08.notes.cards.CardsScreen
+import io.github.pwpp08.notes.cards.LocalCards
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
@@ -68,8 +72,7 @@ fun Screen(library: Library, place: String, actions: Actions, page: @Composable 
             place == Place.TRASH -> Trash(library, actions)
             place == Place.TUTORS ->
                 Empty(R.drawable.ic_git_branch, "AI Tutors", "Your own tutors arrive in step 8, after writing and PDFs.")
-            place == Place.FLASHCARDS ->
-                Empty(R.drawable.ic_gallery_vertical_end, "Flashcards", "Decks and daily review arrive in step 7.")
+            CardPlace.holds(place) -> CardsScreen(place, actions::open)
             doc != null -> page(doc)
             space != null ->
                 Contents(library, space, folder, actions)
@@ -98,7 +101,13 @@ private fun TopBar(
             Place.SEARCH -> add(Crumb("Search", place) { Icon(R.drawable.ic_search) })
             Place.TRASH -> add(Crumb("Trash", place) { Icon(R.drawable.ic_trash_2) })
             Place.TUTORS -> add(Crumb("AI Tutors", place) { Icon(R.drawable.ic_git_branch) })
-            Place.FLASHCARDS -> add(Crumb("Flashcards", place) { Icon(R.drawable.ic_gallery_vertical_end) })
+        }
+        if (CardPlace.holds(place)) {
+            add(Crumb("Flashcards", Place.FLASHCARDS) { Icon(R.drawable.ic_gallery_vertical_end) })
+            val study by LocalCards.current.study.collectAsState()
+            val deck = CardPlace.deckId(place)?.let { study?.deck(it) }
+            if (deck != null) add(Crumb(deck.name, CardPlace.deck(deck.id)) { Icon(R.drawable.ic_square_stack, tint = colors.green) })
+            if (place.startsWith("review:")) add(Crumb("Review", place) { Icon(R.drawable.ic_play, size = 16.dp) })
         }
         if (home != null) {
             add(Crumb(home.name, Place.space(home.id)) { SpacePicture(home) })
