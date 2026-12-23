@@ -58,32 +58,37 @@ class CloseTest {
         val store = LibraryStore(context, db.library(), context.getSharedPreferences("test", 0), OldLibraryFile(File(files.root, "o")), File(files.root, "p"), scope)
         store.setYou("Jo", ThemeChoice.Light)
         val tools = Tools(context.getSharedPreferences("test-tools", 0))
-        for (i in 1..15) {
-            val scenario = ActivityScenario.launch(ComponentActivity::class.java)
-            scenario.onActivity { it.setContent { NotesApp(store, ink, tools) } }
+        fun all(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> =
+            if (node == null) emptyList() else listOf(node) + (0 until node.childCount).flatMap { all(node.getChild(it)) }
+        val scenario = ActivityScenario.launch(ComponentActivity::class.java)
+        scenario.onActivity { it.setContent { NotesApp(store, ink, tools) } }
+        for (i in 1..60) {
             eventually("card") {
-                var node: AccessibilityNodeInfo? = device.rootInActiveWindow?.findAccessibilityNodeInfosByText("Mind map")?.lastOrNull()
+                var node: AccessibilityNodeInfo? = all(device.rootInActiveWindow).lastOrNull { it.text?.toString() == "Mind map" }
                 while (node != null && !node.isClickable) node = node.parent
                 node?.performAction(AccessibilityNodeInfo.ACTION_CLICK)?.takeIf { it }
             }
-            var at = IntArray(2)
+            val at = IntArray(2)
             eventually("page") {
                 var there = false
                 scenario.onActivity { a -> find(a.window.decorView)?.let { if (it.width > 0) { it.getLocationOnScreen(at); there = true } } }
                 there.takeIf { it }
             }
-            SystemClock.sleep(500)
-            if (write) {
-                val down = SystemClock.uptimeMillis()
-                for (s in 0..20) {
-                    val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), if (s == 0) 0 else if (s == 20) 1 else 2, at[0] + 200f + 10 * s, at[1] + 300f + 10 * i, 0)
-                    e.source = InputDevice.SOURCE_STYLUS
-                    device.injectInputEvent(e, true)
-                }
+            SystemClock.sleep(150)
+            val down = SystemClock.uptimeMillis()
+            if (write) for (s in 0..20) {
+                val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), if (s == 0) 0 else if (s == 20) 1 else 2, 1, arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }), arrayOf(MotionEvent.PointerCoords().apply { x = at[0] + 200f + 10 * s; y = at[1] + 300f + 10 * i; pressure = 0.5f }), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
+                device.injectInputEvent(e, true)
             }
-            scenario.close()
-            Log.i("NotesProbe", "closed $i")
+            device.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            eventually("home") {
+                var gone = false
+                scenario.onActivity { a -> gone = find(a.window.decorView) == null }
+                gone.takeIf { it }
+            }
+            if (i % 10 == 0) Log.i("NotesProbe", "left $i, ${runBlocking { ink.open("b").strokes.size }} strokes")
         }
+        scenario.close()
         scope.cancel()
         db.close()
     }

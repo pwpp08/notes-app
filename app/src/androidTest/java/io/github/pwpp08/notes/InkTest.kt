@@ -152,18 +152,26 @@ open class InkTest : TabletTest() {
     /** The page may be left while the last ink is still on its way to the screen. */
     @Test fun leavingAPageRightAfterWritingIsSafe() {
         for (id in InputDevice.getDeviceIds()) android.util.Log.i("NotesProbe", "$id ${InputDevice.getDevice(id)?.motionRanges?.map { "${it.axis}/${it.source}" }}")
+        try {
         show(sample())
-        for (i in 1..20) {
+        for (i in 1..40) {
             tap("Mind map")
             awaitPage()
             pen(line(100f, 200f, 400f, 200f), cancel = true)
-            pen(line(100f, 200f + 15 * i, 400f, 200f + 15 * i))
+            pen(line(100f, 200f + 7 * i, 400f, 200f + 7 * i))
             device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             compose.waitUntil("the page to close", 30_000) { count(hasContentDescription("Eraser")) == 0 }
             val now = strokes("b").size
             android.util.Log.i("NotesProbe", "round $i: $now strokes")
         }
-        awaitStrokes("b", 20)
+        awaitStrokes("b", 40)
+        } catch (e: Throwable) {
+            android.util.Log.e("NotesProbe", "FIRST", e)
+            generateSequence(e.cause) { it.cause }.forEach { android.util.Log.e("NotesProbe", "CAUSE", it) }
+            e.suppressed.forEach { android.util.Log.e("NotesProbe", "SUPPRESSED", it) }
+            SystemClock.sleep(1000)
+            throw e
+        }
     }
 
     @Test fun theButtonErasesAndTwoFingersUndo() {
