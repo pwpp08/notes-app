@@ -316,7 +316,7 @@ class InkTest : TabletTest() {
         assertEquals(pages()[1].id, second.pageId)
         assertEquals(100f, Mark.of(second, Color.BLACK).bounds!!.centerY, 4f)
 
-        press("Pages")
+        press("Side panel")
         compose.waitUntil("the panel", 30_000) { count(hasContentDescription("Page 2")) > 0 }
         press("Paper")
         tap("Sky")

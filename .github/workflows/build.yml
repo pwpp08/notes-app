@@ -4,7 +4,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  # On a branch: gh api -X POST repos/<repo>/actions/workflows/build.yml/dispatches -f ref=<branch> -f 'inputs[only]=InkTest'
   workflow_dispatch:
+    inputs:
+      only:
+        description: Tablet tests to run, such as InkTest or InkTest#aNotebookGrowsAndShrinks. Empty runs all.
+        default: ""
 
 permissions:
   contents: write
@@ -35,7 +40,9 @@ jobs:
         run: ./gradlew testDebugUnitTest assembleDebug -PbuildNumber=${{ github.run_number }}
       - name: Test on a virtual tablet
         timeout-minutes: 25
-        run: ./gradlew tabletDebugAndroidTest -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+        env:
+          ONLY: ${{ inputs.only }}
+        run: ./gradlew tabletDebugAndroidTest ${ONLY:+"-Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.$ONLY"} -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
       - name: Gather the screenshots and say what failed
         if: always()
         run: |
@@ -45,17 +52,20 @@ jobs:
           find app/build/outputs/androidTest-results -name '*.xml' -exec grep -hE -A12 '<(testsuite |testcase|failure)' {} \; || true
           find app/build/outputs -name 'logcat*' -exec grep -hE -A40 'FATAL EXCEPTION|Fatal signal|DEBUG +: (signal|Abort|#)|F DEBUG' {} \; | head -200 || true
       - name: Show the screenshots on their own branch
-        if: always() && github.ref == 'refs/heads/main'
+        if: always()
         timeout-minutes: 3
         env:
+          FROM: ${{ github.head_ref || github.ref_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          # main's are on "screenshots", those of a branch a/b on "shots-a-b".
+          to=screenshots; [ "$FROM" = main ] || to="shots-${FROM//\//-}"
           mkdir -p app/build/screenshots
           cd app/build/screenshots
-          git init -q -b screenshots
+          git init -q -b "$to"
           git add .
           git -c user.name=build -c user.email=build@localhost commit -qm "Screenshots of build ${{ github.run_number }}" --allow-empty
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" screenshots
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" "$to"
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v4
