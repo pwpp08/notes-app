@@ -34,6 +34,7 @@ jobs:
       - name: Build
         run: ./gradlew testDebugUnitTest assembleDebug -PbuildNumber=${{ github.run_number }}
       - name: Test on a virtual tablet
+        timeout-minutes: 20
         run: ./gradlew tabletDebugAndroidTest -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
       - name: Gather the screenshots and say what failed
         if: always()
@@ -45,9 +46,11 @@ jobs:
           find app/build/outputs -name 'logcat*' -exec grep -hE -B25 -A40 'FATAL EXCEPTION|Fatal signal|DEBUG +: (signal|Abort|#)|F DEBUG' {} \; | head -200 || true
       - name: Show the screenshots on their own branch
         if: always() && github.ref == 'refs/heads/main'
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          mkdir -p app/build/screenshots
           cd app/build/screenshots
           git init -q -b screenshots
           git add .
