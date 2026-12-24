@@ -41,6 +41,7 @@ import io.github.pwpp08.notes.ai.Learning
 import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.backup.Backups
 import io.github.pwpp08.notes.cards.CardStore
+import io.github.pwpp08.notes.crash.CrashReports
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
@@ -227,10 +228,12 @@ abstract class TabletTest {
         )
     }
 
-    protected fun show(rows: Rows? = null, theme: ThemeChoice = ThemeChoice.Light): LibraryStore {
+    /** [first] opens the app as somebody who never did before. */
+    protected fun show(rows: Rows? = null, theme: ThemeChoice = ThemeChoice.Light, first: Boolean = false): LibraryStore {
         if (rows != null) seed(rows)
+        if (first) context.getSharedPreferences("test", Context.MODE_PRIVATE).edit().clear().commit()
         val store = store()
-        store.setYou(if (rows == null) "" else "Jo Smith", theme)
+        if (!first) store.setYou(if (rows == null) "" else "Jo Smith", theme)
         val backups = backups(store)
         val updates = updates(store)
         // As MainActivity does, so that the app sees to the system's bars and the keyboard.
@@ -240,10 +243,10 @@ abstract class TabletTest {
             compose.activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         compose.setContent {
-            val app = @Composable { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards, voice, backups, readings, updates) }
+            val app = @Composable { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards, voice, backups, readings, updates, crashes) }
             if (upright) DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 1200.dp)), app) else app()
         }
-        await("Recents")
+        await(if (first) "Start" else "Recents")
         return store
     }
 
@@ -256,6 +259,9 @@ abstract class TabletTest {
 
     /** For tests of backup and sync. */
     protected open fun backups(store: LibraryStore): Backups? = null
+
+    /** For tests of crash reports. */
+    protected open val crashes: CrashReports? = null
 
     /** For tests of updating. */
     protected open fun updates(store: LibraryStore): Updates? = null

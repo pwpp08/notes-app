@@ -17,11 +17,11 @@ The ten steps the app was planned in. Each is described in the [README](../READM
 | 7 | Flashcards | Done |
 | 8 | Circle to ask, tutors | Done |
 | 9 | Backup and sync | Done |
-| 10 | Polish and sharing with friends | Under way |
+| 10 | Polish and sharing with friends | Done as far as it can be without a real tablet; see what waits for the owner |
 
 Added since, at the owner's wish: recordings tied to handwriting, reading and searching handwriting, scribble to delete, import from Samsung Notes and Gizmo, updates inside the app, settings, the phone version, cropping, and widgets like floating windows.
 
-The newest version that people were given is build 294, database version 13.
+The first release is 1.0, database version 13. The [public page](https://github.com/pwpp08/notes-updates/releases) shows the newest build.
 
 ## Database versions
 
@@ -38,6 +38,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Two real devices** in sync. Sync against the real server was tried with a throwaway account, and worked.
 - **The tutor from the app** against the live server. The function itself was tried with every action.
 - **Android's own windows:** file and photo pickers, dragging in from other apps, split screen, videos handed to YouTube or Morphe.
+- **A crash report from a real crash in C++ or from the app not answering.** Those from Kotlin are tested.
 - **Updating** on a real tablet. One build replacing the other works on a virtual one.
 - **Samsung notes** with a PDF inside, typed text or shapes. One real note with ink and photos was read in full.
 - **The viewing-only layout on a real phone.**
@@ -51,12 +52,12 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - Upright, with the panel open beside the page, the toolbar covers a narrow strip of it.
 - PDFs with a password cannot be opened.
 - Of a printed Gizmo deck, cards that Gizmo prints without an answer are listed but not saved.
-- Planned for step 10 and not checked off: a short welcome, crash reports, and a plain note on what is stored online and what goes to the AI.
+- A crash report about C++ code names only the signal, not the place. Android has the place in a format of its own (`traceInputStream` from Android 12).
 
 ## Waiting for the owner
 
 - A name for the app. "Notes" is a placeholder.
-- Billing for the Gemini key before friends join, see [SERVER.md](SERVER.md).
+- Billing for the Gemini key before friends join, and turning off its logs then, see [SERVER.md](SERVER.md).
 - Google's limited distribution account, see [RELEASE.md](RELEASE.md).
 - Trying the app on the tablet.
 

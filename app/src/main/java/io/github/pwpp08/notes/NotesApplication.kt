@@ -10,6 +10,7 @@ import io.github.pwpp08.notes.ai.SupabaseTutorServer
 import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.backup.Backups
 import io.github.pwpp08.notes.cards.CardStore
+import io.github.pwpp08.notes.crash.CrashReports
 import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.Leftovers
 import io.github.pwpp08.notes.data.LibraryStore
@@ -30,6 +31,7 @@ import io.github.pwpp08.notes.ui.page.pagePictures
 import io.github.pwpp08.notes.voice.GeminiTranscriber
 import io.github.pwpp08.notes.voice.Voice
 import io.github.pwpp08.notes.voice.VoiceService
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import java.io.File
@@ -74,8 +76,13 @@ class NotesApplication : Application() {
 
     val updates: Updates by lazy { PackageUpdater.updates(this, settings, scope) }
 
+    val crashes by lazy { CrashReports.of(this) }
+
     override fun onCreate() {
         super.onCreate()
+        // First, so that it sees whatever goes wrong below.
+        crashes.watch()
+        scope.launch(Dispatchers.IO) { crashes.lookBack(this@NotesApplication) }
         readings.start()
         sync.start(scope, onScreen(), database.edits())
         autoCards.start()

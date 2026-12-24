@@ -96,9 +96,19 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Gizmo by its printed PDF, a list or pasted text, never by share link | Agent | Its terms forbid automatic access |
 | No code or files from GPL projects that read `.sdocx` | Agent | Only MIT-licensed work was drawn on |
 
+## Welcome, privacy and crash reports
+
+| Decision | By | Why |
+| --- | --- | --- |
+| A crash report leaves the device only when the person shares it, with an app of their own | Agent | No server for it, nothing to consent to, and no service that follows people. It is shown in full first |
+| No tour. One screen with three lines, a name that can stay empty, and the way to the privacy page | Agent | Tools explain themselves where they are |
+| Who already has a name, a look or a document is not welcomed | Agent | People who update are not new |
+
 ## Updates
 
 | Decision | By | Why |
 | --- | --- | --- |
+| The first release is 1.0, and the download is the APK itself, not a zip | Owner | |
+| Only the first build of a number is called just that, later ones 1.0.312 and so on | Agent | Every green build goes out, and two of them need different names |
 | A separate public page with only the install files, no sign-in | Owner | |
 | Fetched on Wi-Fi by itself, offered on Home only | Agent | |

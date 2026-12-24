@@ -1,3 +1,7 @@
+The first release: Notes 1.0.
+A short welcome for whoever opens Notes for the first time.
+See in Settings what is stored online and what goes to the AI.
+If Notes ever closes by itself, you can read a report of what happened and share it. Nothing is sent unless you do.
 Hold the tablet standing up: the side panel sits below your notes, and you can drag it to any size.
 Attach PDFs to a notebook and switch between your notes and the book with one tap. Hold a tab for a quick look.
 Every notebook can have its own choice for the button on the pen: tap Paper on the toolbar. New ones are your three pens, Snapshot, Ask tutor, Move page and Undo.

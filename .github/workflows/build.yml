@@ -118,9 +118,13 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && hashFiles('app/friends.keystore') != ''
         env:
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
-        run: ./gradlew assembleRelease -PbuildNumber=${{ github.run_number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name=$(.github/version-name.sh ${{ github.run_number }})
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          ./gradlew assembleRelease -PbuildNumber=${{ github.run_number }} "-PversionName=$name"
       - name: Offer it as an update
         if: steps.friends.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.UPDATES_TOKEN }}
-        run: .github/publish-update.sh app/build/outputs/apk/release/app-release.apk ${{ github.run_number }}
+        run: .github/publish-update.sh app/build/outputs/apk/release/app-release.apk ${{ github.run_number }} "${{ steps.friends.outputs.name }}"

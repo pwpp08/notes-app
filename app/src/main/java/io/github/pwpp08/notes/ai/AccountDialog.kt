@@ -38,9 +38,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.backup.QuietButton
 import io.github.pwpp08.notes.ui.Choices
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.NotesDialog
+import io.github.pwpp08.notes.ui.PrivacyDialog
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.WideButton
 import io.github.pwpp08.notes.ui.colors
@@ -97,6 +99,8 @@ private fun SignInDialog(account: Account, onClose: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    var reading by remember { mutableStateOf(false) }
+    if (reading) PrivacyDialog { reading = false }
 
     NotesDialog(if (joining) "Join with an invite" else "Sign in", onClose) {
         Choices(listOf(false, true), joining, {
@@ -122,9 +126,10 @@ private fun SignInDialog(account: Account, onClose: () -> Unit) {
                 Txt("I am 18 or older")
             }
             Txt(
-                "What you circle, type and add as files goes to Google's Gemini to be answered. Leave out anything private.",
+                "Your notes are then copied to the app's server. What you ask the tutor goes to Google's Gemini, so leave out anything private.",
                 style = NotesType.caption, color = colors.ink3, maxLines = 4,
             )
+            QuietButton("What is stored and shared") { reading = true }
         }
         problem?.let { Txt(it, color = colors.red, maxLines = 4) }
         val ready = email.isNotBlank() && password.isNotEmpty() && (!joining || (adult && invite.isNotBlank()))

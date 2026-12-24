@@ -68,6 +68,13 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - Links to YouTube go through `LocalUriHandler`, which opens them in the app chosen there.
 - Paper and the ink on it can be light in a dark app: use `colors.canvas`, `colors.paper` and `colors.pageInk` for what is on a page, never `colors.page` or `colors.ink`.
 
+## Privacy and crash reports
+
+- **Whoever sends something new off the device, or sends it elsewhere, changes `ui/Privacy.kt` in the same pull request.** People are told that this page is complete. [SERVER.md](SERVER.md) says where its lines come from.
+- `CrashReports.watch()` is the first thing the app does. What ends the app without an exception, such as a crash in C++ or not answering, is asked from Android at the next start (`lookBack`, from Android 11).
+- The message of an exception ends up in a report. Do not put what people wrote into one. Errors from reading JSON quote it, so their messages are left out.
+- What comes up on Home by itself takes turns in one `LaunchedEffect` in `ui/NotesApp.kt`: a crash report first, then an update.
+
 ## The rest
 
 - Tools: the toolbar is in `Toolbar.kt`; add a `ToolButton` in the group passed as `more` in `PageScreen.kt`. Trays open with `Popup(towardsPage(), ...)`.

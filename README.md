@@ -45,6 +45,10 @@ Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language
 - `Scribble.kt` decides whether a stroke crosses out what lies under it. The switch is `Settings.scribbleDeletes`.
 - The recogniser cannot be trained. The handwriting test (`WritingTest.kt`) measures it, and teaches search which letters get mixed up.
 
+The first start, in `ui/Welcome.kt`: three lines about the app and a question for a name, shown while `LibraryStore.isNew`. `ui/Privacy.kt` says what is stored online and what goes to the AI; it opens from the welcome, from Settings and when joining.
+
+Crash reports, in `crash/`: `CrashReports` writes down what ended the app and offers it on Home at the next start. The report is shown in full and leaves the device only when the person shares it with an app of their own.
+
 ## On a phone
 
 A phone is for viewing, organizing and studying; notes are written on a tablet. `Tools.phone` and `Room.viewer` go by the device and leave out the toolbar, new notebooks and canvases, recordings, the tutor and the larger widgets. A document fills the screen and one finger moves it, with the buttons of `PhoneTray` in the corner: widgets, and the side panel (`PhonePanel`), which slides over the page.

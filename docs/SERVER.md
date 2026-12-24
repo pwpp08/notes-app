@@ -29,6 +29,16 @@ All have `verify_jwt = false` in `config.toml` because each checks by itself who
 
 `GEMINI_API_KEY`, for `ask` and `transcribe`, is typed in by the owner in the dashboard, under Edge Functions, Secrets. It is never in this repository, in the app or in a chat. The functions also use what Supabase provides by itself.
 
+## What people are told
+
+`ui/Privacy.kt` in the app tells people where their notes go. Keep it true to this page. Its lines rest on:
+
+- Sync starts on signing in and copies every table and file but those that begin with `local_`, chats with the tutor included. They are encrypted on the way, but the owner of the project can read them.
+- `ask` and `transcribe` keep no questions, answers or sound, only counts. `transcribe` deletes the sound at Google when the text is fetched. Files for the tutor stay at Google for 48 hours.
+- Google keeps questions and answers for [55 days](https://ai.google.dev/gemini-api/docs/usage-policies) against misuse, and in the EU does not improve its products with them, on the free tier either ([terms](https://ai.google.dev/gemini-api/terms)).
+- ML Kit reads handwriting on the device and [sends Google figures about its own work](https://developers.google.com/ml-kit/terms), which its terms ask us to say.
+- Android's own backup takes the app's files while they are [below 25 MB](https://developer.android.com/identity/data/autobackup).
+
 ## Common jobs
 
 - **Invite somebody:** in the SQL editor, `insert into invites (code, uses_left) values ('<CODE>', 1)`, with a long random code in capitals without dashes. Never write a real code down here.
@@ -42,5 +52,6 @@ All have `verify_jwt = false` in `config.toml` because each checks by itself who
 - Harder questions go to `gemini-3.8-flash`, chat and cards to `gemini-3.5-flash-lite`. When one is busy or over its limit the other answers. On the free tier Flash was often busy.
 - The free tier has no web search, so Find writes search links. With billing it searches, which has not been tried.
 - **Billing has to be on before friends in the EU use the tutor.** Google's [terms](https://ai.google.dev/gemini-api/terms) allow the free tier there only for the developer's own use.
+- **When billing goes on, turn logging off** in Google AI Studio, under Logs and Datasets. It is [on by default](https://ai.google.dev/gemini-api/docs/logs-policy) for new projects with billing, and would show the owner what friends ask.
 - Writing out recordings costs about $0.19 for an hour of sound with billing, as worked out in December 2026.
 - Sound goes up as m4a in pieces of ten minutes. Raw AAC does not say how long it is, and Google then dropped the end.

@@ -205,6 +205,9 @@ class AppTest : TabletTest() {
 
     @Test fun theAppItselfStarts() {
         ActivityScenario.launch(MainActivity::class.java).use {
+            // Its own files are new, unless it ran here before.
+            compose.waitUntil("the welcome or Home", 30_000) { count(hasText("Start")) + count(hasText("New Canvas")) > 0 }
+            if (count(hasText("Start")) > 0) tap("Start")
             await("New Canvas")
         }
     }

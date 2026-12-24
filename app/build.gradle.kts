@@ -22,7 +22,8 @@ android {
         targetSdk = 36
         // The build server passes its run number, so every test build installs over the last one.
         versionCode = providers.gradleProperty("buildNumber").orNull?.toInt() ?: 1
-        versionName = "0.1.$versionCode"
+        // Only the version for people is given a plain name, see .github/version-name.sh.
+        versionName = providers.gradleProperty("versionName").orNull ?: "${rootProject.file("version.txt").readText().trim()}.$versionCode"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
