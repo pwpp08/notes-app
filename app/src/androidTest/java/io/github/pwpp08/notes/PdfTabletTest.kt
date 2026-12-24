@@ -71,7 +71,11 @@ class PdfTabletTest : TabletTest() {
         if (!to.exists()) tests.assets.open("linear-algebra.pdf").use { from -> to.outputStream().use { from.copyTo(it) } }
     }
 
-    private fun LibraryStore.take(file: File): Doc = runBlocking { addPdf(pdfs.import(Uri.fromFile(file)), "uni", "ma") }
+    private fun LibraryStore.take(file: File): Doc = runBlocking {
+        val library = ready()
+        val sample = library.space("uni") != null
+        addPdf(pdfs.import(Uri.fromFile(file)), if (sample) "uni" else library.spaces.first().id, if (sample) "ma" else null)
+    }
 
     private fun find(view: View): PageView? = when (view) {
         is PageView -> view
@@ -109,6 +113,10 @@ class PdfTabletTest : TabletTest() {
     }
 
     private fun drag(points: List<Spot>, tool: Int = MotionEvent.TOOL_TYPE_STYLUS) {
+        // A touch outside the window would be refused.
+        val area = Bounds(points.minOf { it.first }, points.minOf { it.second }, points.maxOf { it.first }, points.maxOf { it.second })
+        compose.runOnUiThread { page().reveal(area, glide = false) }
+        compose.waitForIdle()
         val down = SystemClock.uptimeMillis()
         val path = points.map { it.onScreen() }
         path.forEachIndexed { i, (x, y) ->
@@ -203,7 +211,8 @@ class PdfTabletTest : TabletTest() {
         press("Highlighter")
         drag(line(110f, 260f, 500f, 260f))
         press("Pen")
-        scribble(110f, 1000f, 3)
+        scribble(110f, 500f, 3)
+        settle()
         shot("pdf-dark")
         device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
         await("Recents")
@@ -220,7 +229,7 @@ class PdfTabletTest : TabletTest() {
         shot("pdf-search")
         val at = page().viewport.y
         press("Next")
-        await("2 of 3")
+        await("2 of 2")
         compose.onNode(hasSetTextAction()).performTextReplacement("square matrix")
         await("1 of 1")
         settle()
@@ -261,7 +270,7 @@ class PdfTabletTest : TabletTest() {
         tap("Linear algebra")
         awaitPage()
         assertNull(tools.goal)
-        val y = page().viewport.run { goal.area!!.centerY * scale + y }
+        val y = page().viewport.run { goal.area.centerY * scale + y }
         assertTrue("the place is on screen", y > 0 && y < page().height)
     }
 

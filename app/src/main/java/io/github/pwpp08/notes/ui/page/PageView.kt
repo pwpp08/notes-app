@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withMatrix
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.ink.authoring.ExperimentalInkHandoffApi
 import androidx.ink.authoring.InProgressStrokeId
 import androidx.ink.authoring.InProgressStrokesFinishedListener
@@ -213,16 +215,26 @@ class PageView(
         reveal(area, glide)
     }
 
+    /** How much of the page can be seen above the keyboard, if that is open. */
+    private val seenHeight: Int
+        get() {
+            val keyboard = ViewCompat.getRootWindowInsets(this)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+            if (keyboard == 0) return height
+            val at = IntArray(2).also(::getLocationInWindow)
+            return (rootView.height - keyboard - at[1]).coerceIn(height / 4, height)
+        }
+
     /** Brings an area into view, a little above the middle. Stays put when it is in view already. */
     fun reveal(area: Bounds, glide: Boolean = true) {
         val s = viewport.toScreen(area)
         val margin = 48 * dp
+        val tall = seenHeight
         over.invalidate()
-        if (s.left >= margin && s.top >= margin && s.right <= width - margin && s.bottom <= height - margin) return
+        if (s.left >= margin && s.top >= margin && s.right <= width - margin && s.bottom <= tall - margin) return
         val inWidth = s.left >= margin && s.right <= width - margin
         val to = viewport.copy(
             x = if (inWidth) viewport.x else viewport.x + width / 2f - s.centerX,
-            y = viewport.y + height * 0.4f - s.centerY,
+            y = viewport.y + tall * 0.4f - s.centerY,
         )
         if (glide) glideTo(to) else look(to)
     }
