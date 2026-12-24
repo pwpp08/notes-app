@@ -61,7 +61,7 @@ fun opening(type: DocType, left: Viewport?, leaf: Leaf?, width: Float, dp: Float
 }
 
 /** What is left free beside a sheet that is shown whole. A phone has little to spare. */
-private fun besidePaper(width: Float, dp: Float) = if (width < 600 * dp) 16 * dp else 160 * dp
+private fun besidePaper(width: Float, dp: Float) = if (width < 600 * dp) 32 * dp else 160 * dp
 
 /**
  * Shows a document and turns pen and finger into ink, erasing, selecting and moving about.
@@ -291,6 +291,8 @@ class PageView(
         if (oldw == 0) {
             paperWidth = stack?.run { right - left } ?: SHEET_WIDTH
             viewport = opening(type, start, editor.leaves.find { it.page.id == startPage }, w.toFloat(), dp, clearTop, paperWidth)
+            // A small screen shows but a corner of what was drawn on a tablet, so it begins with an overview.
+            if (start == null && type == DocType.Canvas && tools.phone) overview()?.let { viewport = it }
             if (start != null && startWhole) viewport = viewport.moved(0f, 0f, fit() / viewport.scale, 0f, 0f, zoomLimits)
         }
         look(viewport)
@@ -298,6 +300,13 @@ class PageView(
             startAt = null
             show(it, glide = false)
         }
+    }
+
+    /** All that is on a canvas, as long as it can still be read. */
+    private fun overview(): Viewport? {
+        val all = (editor.marks.mapNotNull { it.reach } + editor.items.map(editor::reachOf)).reduceOrNull(Bounds::plus)?.grown(40f) ?: return null
+        val scale = minOf(width / (all.right - all.left), height / (all.bottom - all.top)).coerceIn(0.4f * dp, dp)
+        return Viewport(scale, width / 2f - all.centerX * scale, height / 2f - all.centerY * scale)
     }
 
     /** Pages with margins added or taken away are shown whole again, if they were before. */
@@ -318,7 +327,7 @@ class PageView(
     }
 
     private fun Viewport.kept(pages: Bounds) =
-        keeping(pages, width.toFloat(), height.toFloat(), 24 * dp, sides = minOf(24 * dp, besidePaper(width.toFloat(), dp) / 2))
+        keeping(pages, width.toFloat(), height.toFloat(), 24 * dp, sides = minOf(24 * dp, besidePaper(width.toFloat(), dp) / 2), middle = tools.phone)
 
     private fun look(next: Viewport) {
         val pages = stack
@@ -505,7 +514,7 @@ class PageView(
         val x = event.getX(index)
         val y = event.getY(index)
         if (holdAt(x, y) != null) return true
-        if (tools.moving || !tools.fingerWrites && tools.tool != Tool.Snapshot) return false
+        if (!tools.out || !tools.fingerWrites && tools.tool != Tool.Snapshot) return false
         // Beside the paper there is nothing to write on, so a finger moves the page there.
         val writes = tools.tool == Tool.Pen || tools.tool == Tool.Highlighter
         return !type.paged || !writes || viewport.toPageY(y).let { editor.leafNear(it).bounds.contains(viewport.toPageX(x), it) }
@@ -834,7 +843,7 @@ class PageView(
             val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)
             look(asked)
             // What the page would not follow counts as pulling.
-            if (type.paged && grows) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
+            if (type.paged && grows && tools.out) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
         }
 
         fun up(event: MotionEvent, canceled: Boolean) {
@@ -857,9 +866,9 @@ class PageView(
             if (moved && slides && hypot(vx, vy) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) fling(vx, vy)
             if (moved || event.eventTime - since > 350) return
             when (most) {
-                1 -> if (tools.holds(Tool.Lasso)) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
-                2 -> if (tools.choices.twoFingersUndo) editor.undo()
-                3 -> if (tools.choices.threeFingersRedo) editor.redo()
+                1 -> if (tools.out && tools.tool == Tool.Lasso) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
+                2 -> if (tools.out && tools.choices.twoFingersUndo) editor.undo()
+                3 -> if (tools.out && tools.choices.threeFingersRedo) editor.redo()
             }
         }
     }

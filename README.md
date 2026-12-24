@@ -13,7 +13,7 @@ Step 3: pages with pen, highlighter, eraser, lasso, undo and redo, and three pre
 
 Step 4: notebooks with many pages, upright or on their side, paper styles and desk colors; a canvas without edges, with deep zoom and a small map; pictures, kept in `filesDir/images`; documents placed on a canvas that open full screen; a toolbar that docks to any edge.
 
-Step 6: widgets that float over a page or dock in the side panel: timer, to-do, calculator, browser, YouTube, document, graph and flashcards. They live in `ui/widgets`; `data/Widgets.kt` saves them. Wolfram Alpha is left out because its terms forbid showing it inside another app, and the graph is our own because Desmos charges for apps with other users.
+Step 6: widgets that float over a page or dock in the side panel: timer, to-do, calculator, browser, YouTube, document, graph and flashcards. They live in `ui/widgets`; `data/Widgets.kt` saves them. Wolfram Alpha is left out because its terms forbid showing it inside another app, and the graph is our own because Desmos charges for apps with other users. On a tablet they behave like floating windows: dragged over a side they become a tab there, pulled below their least size they become a mini picture that a tap enlarges, and a thin handle at the side pulls out a strip with all of them (`WidgetEdges.kt`). A side with the toolbar has no tabs, since the toolbar has a button for every widget.
 
 Step 7: flashcards in `cards/`. Daily review, streak, activity grid, decks, Anki import and export, and cards from circled ink. Only decks, cards and one row per grade are saved; `Study` works out due dates, the streak and today's queue from those rows with `Fsrs`, so reviews from two tablets add up. `CardStore` is the only way in and out, and `ReviewPane` is the review itself, at any size. `cards/fsrs.csv` in the test resources was made with py-fsrs, and the two `.apkg` files with Anki 26.11.
 
@@ -42,7 +42,9 @@ Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language
 
 ## On a phone
 
-`ui/Room.kt` says what the window has room for. Below 600dp on its short side the sidebar is a drawer, the side panel lies below the page (beside it when the phone is on its side), and cards share the width. `Tools.phone` goes by the device instead: the finger writes, two fingers move the page, and a hand on the toolbar lets one finger move it. `PhoneTest` runs on a virtual phone and is skipped on a tablet.
+A phone is for viewing, organizing and studying; notes are written on a tablet. `Tools.phone` and `Room.viewer` go by the device and leave out the toolbar, new notebooks and canvases, recordings, the tutor and the larger widgets. A document fills the screen and one finger moves it, with the buttons of `PhoneTray` in the corner: widgets, and the side panel (`PhonePanel`), which slides over the page.
+
+`Room.phone` says that the window is small, below 600dp on its short side: the sidebar is a drawer and folders are one column. A narrow window on a tablet gets that layout too, and keeps every tool. `PhoneTest` runs on a virtual phone and is skipped on a tablet.
 
 ## Build
 

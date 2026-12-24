@@ -339,7 +339,7 @@ fun Grown(growing: Growing, tools: Tools, progress: () -> Float = { 1f }) {
         val p = progress()
         fun between(a: Float, b: Float) = a + (b - a) * p
         val a = face.within(growing.from)
-        val b = opening(face.type, tools.places[growing.doc.id], leaf, size.width, density, tools.edge.clearTop * density, leaf.bounds.run { right - left })
+        val b = opening(face.type, tools.places[growing.doc.id], leaf, size.width, density, tools.clearTop * density, leaf.bounds.run { right - left })
         val from = growing.from
         val to = if (face.type == DocType.Canvas) Bounds(0f, 0f, size.width, size.height) else b.toScreen(leaf.bounds)
         drawRect(Color(if (face.type == DocType.Canvas) face.paper.paper else face.paper.desk), alpha = p)

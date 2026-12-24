@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.TextStyle
@@ -118,6 +119,20 @@ fun IconButton(
     modifier.size(48.dp).clip(NotesShapes.control).clickable(role = Role.Button, onClick = onClick),
     contentAlignment = Alignment.Center,
 ) { Icon(id, label, tint, iconSize) }
+
+/** A button in a frame of its own, for the top of a phone's screens. */
+@Composable
+fun Tile(@DrawableRes icon: Int, label: String, onClick: () -> Unit, enabled: Boolean = true, on: Boolean = false) = Box(
+    Modifier.size(48.dp).clip(NotesShapes.control).clickable(enabled, role = Role.Button, onClick = onClick)
+        .semantics { selected = on },
+    contentAlignment = Alignment.Center,
+) {
+    Box(
+        Modifier.size(42.dp).background(if (on) colors.key else colors.surface, NotesShapes.control)
+            .border(1.dp, if (on) colors.ink2 else colors.line, NotesShapes.control),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, if (enabled) colors.ink else colors.disabled) }
+}
 
 /** Drawn 32dp high inside a 48dp touch area. Use one primary button per screen. */
 @Composable

@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,7 +74,9 @@ fun WebWidget(widgets: DocWidgets, row: WidgetRow) {
     web.onVideo = { Videos.open(context, settings, it) }
     BackHandler(web.full) { web.leaveFull() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { web.view?.onPause() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { web.view?.onResume() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (row.shown) web.view?.onResume() }
+    // Put away, a video stops and a page waits where it was.
+    LaunchedEffect(row.shown) { if (row.shown) web.view?.onResume() else web.view?.onPause() }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(R.drawable.ic_arrow_left, "Back", { web.goBack() }, tint = if (web.back) colors.ink else colors.disabled, iconSize = 18.dp)

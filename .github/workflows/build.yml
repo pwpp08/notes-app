@@ -39,7 +39,7 @@ jobs:
       - name: Build
         run: ./gradlew testDebugUnitTest assembleDebug compileDebugAndroidTestKotlin -PbuildNumber=${{ github.run_number }}
       - name: Test on a virtual tablet
-        if: ${{ !startsWith(inputs.only, 'PhoneTest') }}
+        if: ${{ !startsWith(inputs.only, 'Phone') }}
         timeout-minutes: 80
         env:
           ONLY: ${{ inputs.only }}
@@ -48,14 +48,19 @@ jobs:
           (while true; do "$ANDROID_HOME/platform-tools/adb" logcat -v time TestRunner:V AndroidRuntime:E ActivityManager:E PdfTabletTest:V PdfText:V Pdfs:V PdfPages:V '*:S' 2>/dev/null; sleep 5; done) &
           ./gradlew tabletDebugAndroidTest ${ONLY:+"-Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.$ONLY"} -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000 -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
       - name: Test on a virtual phone
-        if: ${{ !inputs.only || startsWith(inputs.only, 'PhoneTest') }}
+        if: ${{ !inputs.only || startsWith(inputs.only, 'Phone') }}
         timeout-minutes: 20
-        run: ./gradlew phoneDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.PhoneTest -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000 -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+        env:
+          ONLY: ${{ inputs.only || 'PhoneTest,io.github.pwpp08.notes.PhoneWidgetsTest' }}
+        run: ./gradlew phoneDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.$ONLY" -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000 -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
       - name: Gather the screenshots and say what failed
         if: always()
         run: |
           mkdir -p app/build/screenshots
-          find app/build/outputs app/build/intermediates/managed_device_android_test_additional_output -name '*.png' -exec cp {} app/build/screenshots/ \; || true
+          # With more than one virtual device, Gradle leaves some of them among the intermediates.
+          for from in app/build/outputs app/build/intermediates/managed_device_android_test_additional_output; do
+            [ ! -d "$from" ] || find "$from" -name '*.png' -exec cp {} app/build/screenshots/ \;
+          done
           # A new database layout goes with them, to be checked in from there.
           git ls-files --others --exclude-standard app/schemas | xargs -r -I{} cp {} app/build/screenshots/
           ls app/build/screenshots

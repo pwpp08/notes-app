@@ -33,7 +33,7 @@ val highlighterSizes = listOf(12f, 18f, 26f)
 
 /**
  * The pens on the toolbar. Changing a pen changes its preset, and presets last between days.
- * On a [phone] the finger is the pen, so it writes until the hand on the toolbar is chosen.
+ * On a [phone] they stay away: a finger moves the page, and nothing is written.
  */
 class Tools(private val settings: SharedPreferences, val phone: Boolean = false) {
     // What suits a phone does not suit a tablet, so in a backup they keep out of each other's way.
@@ -68,17 +68,8 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
     var fingerWrites by mutableStateOf(settings.getBoolean(fingerKey, phone))
         private set
 
-    /** Whether the hand is chosen, so that one finger moves the page whatever tool was in use. Only on a phone. */
-    val moving get() = phone && !fingerWrites
-
-    /** Whether this tool is the one a finger or pen works with now. */
-    fun holds(which: Tool) = tool == which && !moving
-
-    /** Takes up a tool, and on a phone puts the hand away. */
-    fun take(next: Tool) {
-        tool = next
-        if (moving) letFingerWrite(true)
-    }
+    /** Whether the toolbar is there. A phone only shows what was written on a tablet. */
+    val out get() = !phone
 
     /** Whether the tutor also gets the pages around what was circled. */
     var tellAround by mutableStateOf(settings.getBoolean("tellAround", true))
@@ -113,6 +104,10 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
     /** The same in every document, and remembered. */
     val edge get() = docked ?: if (phone && !sideways) Edge.Bottom else Edge.Right
     private var docked by mutableStateOf(Edge.entries.find { it.name == settings.getString(edgeKey, null) })
+
+    /** What the toolbar covers of a page's height, in dp. */
+    val clearTop get() = if (out) edge.clearTop else 0f
+    val clearBottom get() = if (out) edge.clearBottom else 0f
 
     /** Whether the window is wider than high. Until an edge is chosen, a phone has its toolbar along the short side. */
     var sideways by mutableStateOf(false)

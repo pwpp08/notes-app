@@ -51,7 +51,8 @@ fun menuFor(item: Item, library: Library, actions: Actions): List<MenuItem> = bu
         is Space -> add(MenuItem("Change picture", R.drawable.ic_image, ink) { actions.choosePicture(item) })
         is Folder, is Doc -> add(MenuItem("Move", R.drawable.ic_folder_input, ink) { actions.ask(Ask.Move(item)) })
     }
-    if (item is Doc && item.type.paged) add(MenuItem("Export as PDF", R.drawable.ic_file_down, ink) { actions.ask(Ask.Export(item)) })
+    if (item is Doc && LocalRoom.current.phone) add(MenuItem("Export", R.drawable.ic_upload, ink) { actions.ask(Ask.Export(item)) })
+    else if (item is Doc && item.type.paged) add(MenuItem("Export as PDF", R.drawable.ic_file_down, ink) { actions.ask(Ask.Export(item)) })
     // There is always one space, so that new documents have somewhere to go.
     if (item !is Space || library.spaces.size > 1) {
         add(MenuItem("Move to trash", R.drawable.ic_trash_2, colors.red) { actions.trash(item) })

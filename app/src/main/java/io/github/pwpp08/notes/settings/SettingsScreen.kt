@@ -94,26 +94,29 @@ fun SettingsScreen(
             Preview(settings)
             Toggle("White paper in the dark theme", settings.whitePaper, "Pages stay white with dark ink") { settings.whitePaper = it }
         }
-        Group("Pen and gestures") {
-            Toggle("Scribble to delete", settings.scribbleDeletes, "Scribble over a word with the pen to remove it") { settings.scribbleDeletes = it }
-            Toggle("Write with a finger", tools.fingerWrites, "Off, a finger moves the page", tools::letFingerWrite)
-            Toggle("Tap with two fingers to undo", settings.twoFingersUndo) { settings.twoFingersUndo = it }
-            Toggle("Tap with three fingers to redo", settings.threeFingersRedo) { settings.threeFingersRedo = it }
-            Pick("While the button on the pen is held", PenButton.entries, settings.penButton, { it.label }) { settings.penButton = it }
-            Pick("Pressing harder makes new lines thicker", Pressure.entries, settings.pressure, { it.label }) { settings.pressure = it }
-        }
-        if (onWritingTest != null) Group("Handwriting") {
-            Txt("Copy a few sentences to see how well your handwriting is read. Search learns from it too.", color = colors.ink2, maxLines = 3)
-            Row { Button("Handwriting test", onWritingTest) }
-        }
-        Group("Pages") {
-            Pick("Paper of new notebooks", Paper.entries, settings.paper, { it.label }) { settings.paper = it }
-            Pick("Toolbar", Edge.entries, tools.edge, { it.name }, tools::dock)
-        }
-        Group("Videos") {
-            Pick("Open YouTube videos in", VideoApp.entries, settings.videoApp, { it.label }) { settings.videoApp = it }
-            Txt(videoText(settings), style = NotesType.caption, color = colors.ink3, maxLines = 3)
-            Toggle("Open beside my notes", settings.videoBeside, "Asks Android for a split screen") { settings.videoBeside = it }
+        // Nothing is written on a phone.
+        if (!LocalRoom.current.viewer) {
+            Group("Pen and gestures") {
+                Toggle("Scribble to delete", settings.scribbleDeletes, "Scribble over a word with the pen to remove it") { settings.scribbleDeletes = it }
+                Toggle("Write with a finger", tools.fingerWrites, "Off, a finger moves the page", tools::letFingerWrite)
+                Toggle("Tap with two fingers to undo", settings.twoFingersUndo) { settings.twoFingersUndo = it }
+                Toggle("Tap with three fingers to redo", settings.threeFingersRedo) { settings.threeFingersRedo = it }
+                Pick("While the button on the pen is held", PenButton.entries, settings.penButton, { it.label }) { settings.penButton = it }
+                Pick("Pressing harder makes new lines thicker", Pressure.entries, settings.pressure, { it.label }) { settings.pressure = it }
+            }
+            if (onWritingTest != null) Group("Handwriting") {
+                Txt("Copy a few sentences to see how well your handwriting is read. Search learns from it too.", color = colors.ink2, maxLines = 3)
+                Row { Button("Handwriting test", onWritingTest) }
+            }
+            Group("Pages") {
+                Pick("Paper of new notebooks", Paper.entries, settings.paper, { it.label }) { settings.paper = it }
+                Pick("Toolbar", Edge.entries, tools.edge, { it.name }, tools::dock)
+            }
+            Group("Videos") {
+                Pick("Open YouTube videos in", VideoApp.entries, settings.videoApp, { it.label }) { settings.videoApp = it }
+                Txt(videoText(settings), style = NotesType.caption, color = colors.ink3, maxLines = 3)
+                Toggle("Open beside my notes", settings.videoBeside, "Asks Android for a split screen") { settings.videoBeside = it }
+            }
         }
         if (version != null) Group("Updates") {
             Txt("You have version $version. New ones are fetched over Wi-Fi and offered on Home.", color = colors.ink2, maxLines = 3)

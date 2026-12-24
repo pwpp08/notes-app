@@ -65,6 +65,7 @@ import io.github.pwpp08.notes.reading.LocalReadings
 import io.github.pwpp08.notes.ui.Choices
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.MenuButton
 import io.github.pwpp08.notes.ui.MenuItem
 import io.github.pwpp08.notes.ui.Sheet
@@ -83,10 +84,11 @@ fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column 
     }
     val move = remember(editor, list) { PageMove(editor, list) }
     LaunchedEffect(move.held) { if (move.held != null) move.scrollAtEdges() }
+    val viewer = LocalRoom.current.viewer
     Txt("Pages", Modifier.padding(8.dp), style = NotesType.bodyStrong)
     LazyColumn(
-        Modifier.weight(1f).fillMaxWidth().pointerInput(move) {
-            detectDragGesturesAfterLongPress(move::start, { move.end() }, { move.end() }) { change, by ->
+        Modifier.weight(1f).fillMaxWidth().pointerInput(move, viewer) {
+            if (!viewer) detectDragGesturesAfterLongPress(move::start, { move.end() }, { move.end() }) { change, by ->
                 change.consume()
                 move.by(by.y)
             }
@@ -103,7 +105,7 @@ fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column 
             }
         }
     }
-    Row(
+    if (!viewer) Row(
         Modifier.padding(top = 8.dp).fillMaxWidth().height(48.dp).clip(NotesShapes.control).background(colors.surface)
             .clickable(role = Role.Button) {
                 editor.addPage()
@@ -141,12 +143,13 @@ private fun Thumbnail(editor: PageEditor, pdf: PdfPages?, leaf: Leaf, on: Boolea
             painter.page(it.nativeCanvas, leaf, editor.items, editor.marks, v, paper, editor.faces)
         }
     }
-    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).padding(start = 48.dp), contentAlignment = Alignment.Center) {
+    val viewer = LocalRoom.current.viewer
+    Row(Modifier.fillMaxWidth().height(if (viewer) 32.dp else 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).padding(start = if (viewer) 0.dp else 48.dp), contentAlignment = Alignment.Center) {
             Txt(name, style = NotesType.caption, color = if (on) colors.ink else colors.ink3)
         }
         val ink = colors.ink
-        MenuButton({ open -> IconButton(R.drawable.ic_ellipsis, "$name options", open) }, buildList {
+        if (!viewer) MenuButton({ open -> IconButton(R.drawable.ic_ellipsis, "$name options", open) }, buildList {
             add(MenuItem("Add page after", R.drawable.ic_file_plus, ink) { editor.addPage(leaf.index) })
             if (leaf.index > 0) add(MenuItem("Move up", R.drawable.ic_arrow_up, ink) { editor.movePage(leaf.index, leaf.index - 1) })
             if (leaf.index < editor.leaves.lastIndex) {

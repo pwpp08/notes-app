@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -45,8 +46,10 @@ import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.MenuButton
 import io.github.pwpp08.notes.ui.MenuItem
+import io.github.pwpp08.notes.ui.Tile
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
@@ -66,6 +69,13 @@ private class Sitting(val store: CardStore, val deckId: String?) {
         val now = card?.let { study.card(it.id) }
         card = if (now == null || now.paused || (deckId != null && now.deckId != deckId)) study.next(deckId, time()) else now
         if (card?.id != now?.id) flipped = false
+    }
+
+    /** Looks at another card that waits, without grading this one. */
+    fun show(card: Card?) {
+        if (card == null) return
+        this.card = card
+        flipped = false
     }
 
     fun grade(grade: Grade) {
@@ -102,7 +112,58 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
     val finished = sitting.given.map { it.cardId }.distinct().count { it !in waiting }
     val total = finished + waiting.size
 
-    Column(modifier.fillMaxSize().background(colors.app), horizontalAlignment = Alignment.CenterHorizontally) {
+    @Composable
+    fun Front(card: Card, modifier: Modifier) = key(card.id, study.reviewsOf(card.id).size) {
+        Face(
+            card, sitting.flipped, modifier,
+            onFlip = { sitting.flipped = !sitting.flipped },
+            onEdit = { editing = card },
+            onPause = { scope.launch { store.changeCard(card.copy(paused = true)) } },
+            onDelete = { deleting = card },
+        )
+    }
+
+    if (LocalRoom.current.phone && !small) Column(
+        modifier.fillMaxSize().background(colors.app).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(Modifier.padding(top = 6.dp).fillMaxWidth(), horizontalArrangement = Arrangement.End) { Tile(R.drawable.ic_x, "Close review", onCards) }
+        val deck = deckId?.let(study::deck)
+        Txt(deck?.name ?: "Active decks", Modifier.padding(top = 20.dp).semantics { heading() }, NotesType.greeting)
+        Txt(if (deck == null) "Daily Review" else "Review", color = colors.ink3)
+        val card = sitting.card
+        val queue = waiting.toList()
+        val at = queue.indexOf(card?.id)
+        Row(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Tile(R.drawable.ic_rotate_ccw, "Undo last grade", { sitting.undo() }, enabled = sitting.given.isNotEmpty())
+            if (card != null && total > 0) Row(
+                Modifier.background(colors.surface, NotesShapes.control).border(1.dp, colors.line, NotesShapes.control),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                fun beside(by: Int) = queue.getOrNull(at + by)?.takeIf { at >= 0 }?.let(study::card)
+                IconButton(R.drawable.ic_chevron_left, "Card before", { sitting.show(beside(-1)) }, tint = if (beside(-1) == null) colors.disabled else colors.ink)
+                Txt("${minOf(finished + maxOf(at, 0) + 1, total)} of $total")
+                IconButton(R.drawable.ic_chevron_right, "Card after", { sitting.show(beside(1)) }, tint = if (beside(1) == null) colors.disabled else colors.ink)
+            }
+            Tile(R.drawable.ic_layout_grid, "All cards", onCards)
+        }
+        Box(Modifier.padding(vertical = 18.dp).fillMaxWidth().height(3.dp).clip(CircleShape).background(colors.line)) {
+            Box(Modifier.fillMaxWidth(if (card == null || total == 0) 1f else minOf(finished + maxOf(at, 0) + 1, total) / total.toFloat()).fillMaxHeight().background(colors.ink))
+        }
+        if (card == null) Box(Modifier.height(360.dp)) { Done(study, sitting.given.size, small = true, onCards) } else {
+            val long = card.frontPicture != null || card.backPicture != null || maxOf(card.front.length, card.back.length) > 120
+            Front(card, Modifier.height(if (long) 380.dp else 212.dp))
+            val next = remember(card.id, study) { study.preview(card.id, sitting.time()) }
+            Row(Modifier.padding(vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (grade in Grade.entries) Box(
+                    Modifier.weight(1f).height(48.dp).clip(NotesShapes.button).background(colors.surface).border(1.dp, grade.tint(), NotesShapes.button)
+                        .clickable(role = Role.Button) { sitting.grade(grade) }
+                        .semantics(mergeDescendants = true) { contentDescription = "${grade.name}, back in ${wait(next.getValue(grade))}" },
+                    contentAlignment = Alignment.Center,
+                ) { Txt(grade.name, color = grade.tint()) }
+            }
+        }
+    } else Column(modifier.fillMaxSize().background(colors.app), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(
                 R.drawable.ic_undo_2, "Undo last grade", { sitting.undo() },
@@ -125,15 +186,7 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
                 Modifier.weight(1f).widthIn(max = 696.dp).fillMaxWidth().padding(if (small) 12.dp else 24.dp),
                 verticalArrangement = Arrangement.spacedBy(if (small) 12.dp else 24.dp, Alignment.CenterVertically),
             ) {
-                key(card.id, study.reviewsOf(card.id).size) {
-                    Face(
-                        card, sitting.flipped, Modifier.weight(1f, fill = false).heightIn(max = 460.dp).fillMaxHeight(),
-                        onFlip = { sitting.flipped = !sitting.flipped },
-                        onEdit = { editing = card },
-                        onPause = { scope.launch { store.changeCard(card.copy(paused = true)) } },
-                        onDelete = { deleting = card },
-                    )
-                }
+                Front(card, Modifier.weight(1f, fill = false).heightIn(max = 460.dp).fillMaxHeight())
                 if (sitting.flipped) {
                     val next = remember(card.id, study) { study.preview(card.id, sitting.time()) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -218,13 +271,16 @@ private fun Face(
 }
 
 @Composable
+private fun Grade.tint() = when (this) {
+    Grade.Again -> colors.pink
+    Grade.Hard -> colors.orange
+    Grade.Good -> colors.yellow
+    Grade.Easy -> colors.green
+}
+
+@Composable
 private fun GradeButton(grade: Grade, wait: String, modifier: Modifier, onClick: () -> Unit) {
-    val tint = when (grade) {
-        Grade.Again -> colors.pink
-        Grade.Hard -> colors.orange
-        Grade.Good -> colors.yellow
-        Grade.Easy -> colors.green
-    }
+    val tint = grade.tint()
     Column(
         modifier.clip(NotesShapes.button).background(colors.surface)
             .border(1.dp, tint, NotesShapes.button)

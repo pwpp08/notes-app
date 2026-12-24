@@ -41,6 +41,15 @@ class StudyTest {
         assertTrue(shown.zipWithNext().all { (a, b) -> a != b })
     }
 
+    @Test fun retentionCountsOnlyCardsThatCameBackAnotherDay() {
+        val first = List(4) { review("c$it", Grade.Again, start) } + review("c0", Grade.Good, start + 60_000)
+        assertNull(study(4, reviews = first).retention(start + day))
+        val back = first + review("c0", Grade.Good, start + 2 * day) + review("c1", Grade.Hard, start + 2 * day) +
+            review("c2", Grade.Again, start + 2 * day) + review("c2", Grade.Good, start + 2 * day + 60_000)
+        assertEquals(66, study(4, reviews = back).retention(start + 2 * day))
+        assertNull(study(4, reviews = back).retention(start + 40 * day))
+    }
+
     @Test fun aForgottenCardWaitsItsMinuteWhileThereIsOtherWork() {
         val s = study(3).plus(review("c0", Grade.Again, start))
         assertNotEquals("c0", s.next("d", start + 1_000)!!.id)

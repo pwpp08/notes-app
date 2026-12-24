@@ -7,10 +7,13 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.floor
 
 /**
- * What the window has room for, whatever the keyboard covers of it. A [phone] gets the whole app too,
- * with the sidebar in a drawer, narrower edges and everything beside a page below it instead.
+ * What the window has room for, whatever the keyboard covers of it. As small as a [phone]'s, it has
+ * the sidebar in a drawer, its lists in one column, and documents that fill the screen.
+ *
+ * A real phone is a [viewer] as well: for reading, organizing and studying what was made on a tablet.
+ * A small window on a tablet is not, and keeps every tool.
  */
-data class Room(val phone: Boolean, val upright: Boolean, val width: Dp) {
+data class Room(val phone: Boolean, val upright: Boolean, val width: Dp, val viewer: Boolean = false) {
     companion object {
         /** [width] and [height] are the window's; [sides] is what cutouts and the like take of its width. */
         fun of(width: Dp, height: Dp, sides: Dp) = Room(minOf(width, height) < 600.dp, height > width, width - sides)
@@ -20,11 +23,11 @@ data class Room(val phone: Boolean, val upright: Boolean, val width: Dp) {
 val LocalRoom = compositionLocalOf { Room(phone = false, upright = false, width = 1280.dp) }
 
 /** The space left and right of a screen's content. */
-val gutter: Dp @Composable get() = if (LocalRoom.current.phone) 16.dp else 40.dp
+val gutter: Dp @Composable get() = if (LocalRoom.current.phone) 24.dp else 40.dp
 
 /** As wide as [usual] on a tablet. On a phone, as many side by side as fit when none is narrower than [least]. */
 @Composable
-fun cardWidth(usual: Dp = 280.dp, least: Dp = 150.dp): Dp = LocalRoom.current.let { if (it.phone) sharing(it.width - gutter * 2, least) else usual }
+fun cardWidth(usual: Dp = 280.dp, least: Dp = 280.dp): Dp = LocalRoom.current.let { if (it.phone) sharing(it.width - gutter * 2, least) else usual }
 
 /** The width of each of as many cards as fit into [all] with 12dp between them. */
 internal fun sharing(all: Dp, least: Dp): Dp {

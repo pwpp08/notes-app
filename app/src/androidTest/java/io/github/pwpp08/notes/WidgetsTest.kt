@@ -165,6 +165,59 @@ class WidgetsTest : TabletTest() {
         compose.waitUntil("it to be gone", 30_000) { saved().isEmpty() }
     }
 
+    @Test fun aWidgetIsPutAwayAtTheSideAndComesBack() {
+        openDoc {
+            add(WidgetKind.Todo, WidgetColor.Orange, 60f, 40f, 300f, 260f)
+            add(WidgetKind.Calculator, WidgetColor.Orange, 500f, 20f, 300f, 520f)
+        }
+        awaitNode("To-do options")
+        val density = compose.activity.resources.displayMetrics.density
+        val header = compose.onNodeWithContentDescription("To-do options")
+        header.performTouchInput { down(center); repeat(20) { moveBy(Offset(-11 * density, 2 * density), 16) } }
+        shot("widget-going-away")
+        header.performTouchInput { up() }
+        compose.waitUntil("it to be put away", 30_000) { saved().none { it.kind == WidgetKind.Todo && it.shown } }
+        awaitNode("Bring back To-do")
+        shot("widget-tab")
+        compose.waitUntil("the tab to slide away", 30_000) { count(hasContentDescription("Widgets put away")) > 0 }
+        shot("widget-tab-resting")
+        press("Widgets put away")
+        press("Bring back To-do")
+        awaitNode("To-do widget")
+        assertTrue(saved().single { it.kind == WidgetKind.Todo }.let { it.shown && it.x < 60f })
+    }
+
+    @Test fun aWidgetShrinksToAMiniAndGrowsAgain() {
+        openDoc { add(WidgetKind.Calculator, WidgetColor.Orange, 300f, 20f, 300f, 520f) }
+        awaitNode("Calculator widget")
+        press("7")
+        val before = saved().single()
+        val density = compose.activity.resources.displayMetrics.density
+        compose.onNodeWithContentDescription("Resize Calculator").performTouchInput { swipe(center, center + Offset(-200 * density, -330 * density), 400) }
+        awaitNode("Enlarge Calculator")
+        shot("widget-mini")
+        assertEquals("its own size is kept", before.width to before.height, saved().single().let { it.width to it.height })
+        val seen = compose.onNodeWithContentDescription("Calculator widget").fetchSemanticsNode().size
+        assertTrue("small", seen.height <= 170 * density && seen.width < seen.height)
+        press("Enlarge Calculator")
+        awaitNode("Resize Calculator")
+        awaitNode("Result 7")
+    }
+
+    @Test fun theStripAtTheSideOpensWidgets() {
+        openDoc()
+        press("All widgets")
+        awaitNode("Open Timer")
+        shot("widget-strip")
+        press("Open Timer")
+        awaitNode("Timer widget")
+        press("Hide Timer")
+        press("All widgets")
+        press("Open Timer")
+        awaitNode("Timer widget")
+        assertEquals("the one that was there", 1, saved().size)
+    }
+
     private fun threePages() = ByteArrayOutputStream().also { out ->
         PdfDocument().apply {
             for (n in 1..3) startPage(PdfDocument.PageInfo.Builder(595, 842, n).create()).let { page ->
@@ -203,6 +256,9 @@ class WidgetsTest : TabletTest() {
         }
         awaitNode("YouTube widget")
         SystemClock.sleep(15_000)
+        press("Hide YouTube")
+        press("Show YouTube")
+        awaitNode("YouTube widget")
         val screen = compose.activity.window.decorView
         val free = Offset(screen.width * .3f, screen.height * .85f)
         pen(free, free + Offset(300f, -30f))

@@ -136,7 +136,7 @@ internal fun Toolbar(editor: PageEditor, tools: Tools, canPaste: Boolean, onPast
             )
         }
         CompositionLocalProvider(LocalEdge provides edge) {
-            // A phone has no room for the handle; its toolbar is moved on the settings screen.
+            // A small window has no room for the handle; its toolbar is moved on the settings screen.
             val handle = !LocalRoom.current.phone
             val bar = Modifier.align(edge.place).padding(if (handle) 16.dp else 8.dp)
                 .onGloballyPositioned { tools.toolbarAt = it.boundsInParent().roundToIntRect() }
@@ -200,21 +200,21 @@ private class Spots {
 private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste: () -> Unit, first: @Composable () -> Unit, more: @Composable () -> Unit) {
     fun pick(tool: Tool) {
         if (tool != Tool.Lasso) editor.deselect()
-        tools.take(tool)
+        tools.tool = tool
     }
-    // On a phone only the start of the toolbar is in view, so what writing needs comes first.
+    // In a small window only the start of the toolbar is in view, so what writing needs comes first.
     val phone = LocalRoom.current.phone
+
+    @Composable
+    fun Snapshot() = ToolButton("Snapshot", R.drawable.ic_scan, tools.tool == Tool.Snapshot) { pick(Tool.Snapshot) }
+
     if (!phone) Group(first)
     Group {
-        if (tools.phone) ToolButton("Move the page", R.drawable.ic_hand, tools.moving) {
-            editor.deselect()
-            tools.letFingerWrite(tools.moving)
-        }
         PenTool("Pen", R.drawable.ic_pen_tool, Tool.Pen, StrokeKind.Pen, tools, ::pick)
         PenTool("Highlighter", R.drawable.ic_highlighter, Tool.Highlighter, StrokeKind.Highlighter, tools, ::pick)
-        ToolButton("Eraser", R.drawable.ic_eraser, tools.holds(Tool.Eraser)) { pick(Tool.Eraser) }
-        ToolButton("Lasso", R.drawable.ic_lasso, tools.holds(Tool.Lasso)) { pick(Tool.Lasso) }
-        ToolButton("Snapshot", R.drawable.ic_scan, tools.holds(Tool.Snapshot)) { pick(Tool.Snapshot) }
+        ToolButton("Eraser", R.drawable.ic_eraser, tools.tool == Tool.Eraser) { pick(Tool.Eraser) }
+        ToolButton("Lasso", R.drawable.ic_lasso, tools.tool == Tool.Lasso) { pick(Tool.Lasso) }
+        if (!phone) Snapshot()
     }
     if (canPaste) Group {
         ToolButton("Paste", R.drawable.ic_clipboard_paste, false, onClick = onPaste)
@@ -223,7 +223,10 @@ private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste:
         ToolButton("Undo", R.drawable.ic_undo_2, false, enabled = editor.history.canUndo) { editor.undo() }
         ToolButton("Redo", R.drawable.ic_redo_2, false, enabled = editor.history.canRedo) { editor.redo() }
     }
-    if (phone) Group(first)
+    if (phone) Group {
+        Snapshot()
+        first()
+    }
     Group(more)
 }
 
