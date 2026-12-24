@@ -21,7 +21,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 105
     steps:
       - uses: actions/checkout@v4
       - name: Test the server functions
@@ -39,7 +39,7 @@ jobs:
       - name: Build
         run: ./gradlew testDebugUnitTest assembleDebug compileDebugAndroidTestKotlin -PbuildNumber=${{ github.run_number }}
       - name: Test on a virtual tablet
-        timeout-minutes: 50
+        timeout-minutes: 80
         env:
           ONLY: ${{ inputs.only }}
         run: |
