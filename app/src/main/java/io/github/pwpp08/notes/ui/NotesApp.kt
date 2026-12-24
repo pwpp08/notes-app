@@ -95,6 +95,7 @@ import io.github.pwpp08.notes.settings.LocalSettings
 import io.github.pwpp08.notes.settings.Settings
 import io.github.pwpp08.notes.settings.SettingsScreen
 import io.github.pwpp08.notes.settings.VideoLinks
+import io.github.pwpp08.notes.ui.page.AttachDialog
 import io.github.pwpp08.notes.ui.page.Goal
 import io.github.pwpp08.notes.ui.page.LocalPreviews
 import io.github.pwpp08.notes.ui.page.PageScreen
@@ -140,6 +141,7 @@ sealed interface Ask {
     data class Move(val item: Item) : Ask
     /** [page] is the one on the screen, when there are others too. */
     data class Export(val doc: Doc, val page: String? = null) : Ask
+    data class Attach(val home: Doc) : Ask
     data class DeleteForever(val items: List<Item>) : Ask
     data object Account : Ask
     data object Backup : Ask
@@ -157,6 +159,12 @@ interface Actions {
     fun newDocument(type: DocType)
     /** PDFs and Samsung notes. */
     fun importFiles()
+    /** Goes to another tab over [home]: the notebook itself or one of its PDFs. */
+    fun flip(home: Doc, to: Doc)
+    /** Picks new files and puts them at hand in [home]. */
+    fun attachFiles(home: Doc)
+    fun attach(home: Doc, pdf: Doc)
+    fun detach(home: Doc, pdf: Doc)
     fun ask(ask: Ask)
     fun togglePin(folder: Folder)
     fun choosePicture(space: Space)
@@ -213,9 +221,9 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
                 LocalAutoCards provides autoCards,
                 LocalSettings provides choices, LocalUriHandler provides links,
             ) {
-                if (library != null) LoadedApp(store, library, ink, backups, updates, tools) { doc, actions, onNotice ->
+                if (library != null) LoadedApp(store, library, ink, backups, updates, tools) { doc, home, actions, onNotice ->
                     PageScreen(
-                        doc, library, ink, widgets, tools, actions, onNotice,
+                        doc, home, library, ink, widgets, tools, actions, onNotice,
                         onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
                         onLanguage = { language ->
                             scope.launch {
@@ -223,7 +231,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
                                 readings?.look(doc.id)
                             }
                         },
-                        onPenButton = { button -> scope.launch { store.setPenButton(doc, button?.name) } },
+                        onPenButton = { button -> scope.launch { store.setPenButton(home ?: doc, button?.name) } },
                         onOpen = { actions.open(Place.doc(it.id)) },
                         onNew = { type -> store.addDoc(library.untitled(type), type, doc.spaceId, doc.folderId, paper = choices.paperFor(type)) },
                     )
@@ -241,7 +249,7 @@ private fun LoadedApp(
     backups: Backups?,
     updates: Updates?,
     tools: Tools,
-    page: @Composable (Doc, Actions, onNotice: (String) -> Unit) -> Unit,
+    page: @Composable (Doc, home: Doc?, Actions, onNotice: (String) -> Unit) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val readings = LocalReadings.current
@@ -304,6 +312,17 @@ private fun LoadedApp(
         }
     }
 
+    var attachTo by rememberSaveable { mutableStateOf<String?>(null) }
+    val attacher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { chosen ->
+        val home = attachTo?.let(library::doc)
+        if (chosen.isNotEmpty() && home != null) scope.launch {
+            notice = Notice(if (chosen.size == 1) "Opening the file\u2026" else "Opening ${chosen.size} files\u2026", stays = true)
+            val done = store.importFiles(context, chosen, home.spaceId, home.folderId)
+            store.attach(home, done.docs.filter { it.type == DocType.Pdf })
+            notice = if (done.docs.size < chosen.size) done.summary()?.let { Notice(it) } else null
+        }
+    }
+
     // What is being exported, while the person picks a place for it.
     var exporting by rememberSaveable { mutableStateOf<ExportWish?>(null) }
     fun export(to: Uri?, write: suspend (Doc, ExportWish, Uri) -> Unit) {
@@ -359,6 +378,27 @@ private fun LoadedApp(
 
         // Android does not know the type of a Samsung note, so every file can be picked and the wrong ones are turned down.
         override fun importFiles() = importer.launch(arrayOf("*/*"))
+
+        override fun flip(home: Doc, to: Doc) {
+            val at = trail.lastIndexOf(home.place())
+            val back = if (at >= 0) trail.take(at + 1) else listOf(Place.HOME, home.place())
+            go(if (to.id == home.id) back else back + to.place())
+        }
+
+        override fun attachFiles(home: Doc) {
+            attachTo = home.id
+            attacher.launch(arrayOf("application/pdf"))
+        }
+
+        override fun attach(home: Doc, pdf: Doc) {
+            scope.launch { store.attach(home, listOf(pdf)) }
+        }
+
+        override fun detach(home: Doc, pdf: Doc) {
+            // Its page would otherwise stay open without a tab.
+            if (trail.last() == pdf.place()) flip(home, home)
+            scope.launch { store.detach(home, pdf) }
+        }
 
         override fun ask(ask: Ask) = show(ask)
 
@@ -438,7 +478,7 @@ private fun LoadedApp(
             Box(Modifier.weight(1f).fillMaxHeight().background(back).then(if (whole) Modifier else Modifier.safeDrawingPadding())) {
                 val from = trail.dropLast(1).lastOrNull()?.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }
                 CompositionLocalProvider(LocalGoTo provides actions::open, LocalGoToSource provides goToSource) {
-                    Screen(library, place, from, actions, { drawer = true }.takeIf { phone }, settings, { readings?.let { WritingTest(it, tools.fingerWrites) { go(trail.dropLast(1)) } } }) { doc -> page(doc, actions) { notice = Notice(it) } }
+                    Screen(library, place, from, actions, { drawer = true }.takeIf { phone }, settings, { readings?.let { WritingTest(it, tools.fingerWrites) { go(trail.dropLast(1)) } } }) { doc, home -> page(doc, home, actions) { notice = Notice(it) } }
                 }
                 notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter).then(if (whole) Modifier.safeDrawingPadding() else Modifier)) { notice = null } }
             }
@@ -480,6 +520,7 @@ private fun LoadedApp(
                 if (several) folderExporter.launch(null) else exporter.launch(wish.format.mime to "${a.doc.name}.${wish.format.ending}")
             }
         }
+        is Ask.Attach -> AttachDialog(library, a.home, library.attached(a.home), actions, close)
         is Ask.DeleteForever -> DeleteForeverDialog(a.items, close) {
             close()
             scope.launch { store.deleteForever(a.items) }

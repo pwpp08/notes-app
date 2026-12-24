@@ -44,6 +44,7 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 - Look things up by place with `editor.marksIn` and `itemsIn`, not by going through all `marks`: a canvas may hold tens of thousands. `Mark.bounds` and `Mark.stroke` work out the shape when first asked, `Mark.reach` and `Mark.path` do not.
 - Widgets float over the screen and are not part of the document. They are composables in the `Box` of `Page` in `ui/page/PageScreen.kt`, between `PageView` and `Toolbar`. Pen input outside them must still reach `PageView`.
 - `tools.toolbarAt` is where the toolbar lies, in pixels in that same `Box`; keep out of it. It can be on any edge (`tools.edge`).
+- Over the page of a notebook with attached PDFs lie its tabs (`Switcher.kt`), `TABS` dp high below `tools.clearTop`. `tools.flip` goes from the notes to the PDF that was open last, or back; it is null when there is none. `Actions.flip` goes to a certain one.
 - A document on a page is drawn from its `Face`, in `ui/page/Cards.kt`. `rememberFaces` reads faces and reads them again after `InkStore.saved` or a change in the library; `editor.faces` holds them. A face inside a face has a name only, so nothing shows itself without end.
 
 ## Recordings
@@ -56,7 +57,7 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 ## Settings
 
 - A choice of the person's is one line in `settings/Settings.kt` and a row in `settings/SettingsScreen.kt`. It is kept in the preferences, redraws whoever reads it and goes along in backups. Read it with `LocalSettings.current`, or `tools.choices` outside Compose.
-- What the pen's button does is a `PenButton`. A document's own choice (`Doc.penButton`) comes before the one in the settings. A new one needs a label there, an icon in `ui/page/PenButtons.kt` and its work in `PageView.startJob`. `tools.flip` is what "Switch PDF" calls; it is offered only while that is set. Two quick presses above the page (`penButtonTwice`) are told by `SPen` from the hovering pen and done by `PageView.pressedTwice`.
+- What the pen's button does is a `PenButton`. A document's own choice (`Doc.penButton`) comes before the one in the settings; the PDFs attached to a notebook follow the notebook. A new one needs a label there, an icon in `ui/page/PenButtons.kt` and its work in `PageView.startJob`. `tools.flip` is what "Switch PDF" calls; it is offered only while that is set. Two quick presses above the page (`penButtonTwice`) are told by `SPen` from the hovering pen and done by `PageView.pressedTwice`.
 - Links to YouTube go through `LocalUriHandler`, which opens them in the app chosen there.
 - Paper and the ink on it can be light in a dark app: use `colors.canvas`, `colors.paper` and `colors.pageInk` for what is on a page, never `colors.page` or `colors.ink`.
 

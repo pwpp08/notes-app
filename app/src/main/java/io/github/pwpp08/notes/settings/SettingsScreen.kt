@@ -103,7 +103,7 @@ fun SettingsScreen(
                 Toggle("Tap with two fingers to undo", settings.twoFingersUndo) { settings.twoFingersUndo = it }
                 Toggle("Tap with three fingers to redo", settings.threeFingersRedo) { settings.threeFingersRedo = it }
                 PenButtonList(
-                    "While the button on the pen is held", PenButton.entries - PenButton.Flip, settings.penButton, tools,
+                    "While the button on the pen is held", PenButton.entries, settings.penButton, tools,
                     "Any document can have its own: open it and tap Paper on the toolbar.",
                 ) { settings.penButton = it }
                 PenButtonList(

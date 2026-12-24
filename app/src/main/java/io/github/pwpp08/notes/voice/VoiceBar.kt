@@ -12,8 +12,12 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -77,11 +81,24 @@ fun VoiceBar(listening: Listening, modifier: Modifier) {
     val live = listening.voice.live
     val recording = listening.player.recording
     if (live == null && recording == null) return
-    Row(
-        modifier.tray().stopTaps().clip(NotesShapes.control).background(colors.surface),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (live != null) Recording(live, listening.voice) else if (recording != null) Playing(listening.player, recording)
+    BoxWithConstraints(modifier) {
+        val look = Modifier.tray().stopTaps().clip(NotesShapes.control).background(colors.surface)
+        // Beside the open panel of an upright tablet the slider needs a line of its own.
+        if (live == null && recording != null && maxWidth < 420.dp && !LocalRoom.current.phone) Column(look.width(IntrinsicSize.Min)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) { Place(listening.player, recording) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Start(listening.player)
+                Box(Modifier.weight(1f))
+                End(listening.player)
+            }
+        } else Row(look, verticalAlignment = Alignment.CenterVertically) {
+            if (live != null) Recording(live, listening.voice)
+            else if (recording != null) {
+                Start(listening.player)
+                Place(listening.player, recording)
+                End(listening.player)
+            }
+        }
     }
 }
 
@@ -112,13 +129,21 @@ private fun Recording(live: Voice.Live, voice: Voice) {
 }
 
 @Composable
-private fun RowScope.Playing(player: Player, recording: Recording) {
-    val length = maxOf(1, recording.length ?: 1)
+private fun Start(player: Player) {
     IconButton(if (player.playing) R.drawable.ic_pause else R.drawable.ic_play, if (player.playing) "Pause" else "Play", { if (player.playing) player.pause() else player.play() })
     IconButton(R.drawable.ic_rotate_ccw, "Back 10 seconds", { player.seek(player.position - 10_000) })
+}
+
+@Composable
+private fun RowScope.Place(player: Player, recording: Recording) {
+    val length = maxOf(1, recording.length ?: 1)
     Txt(clock(player.position), Modifier.padding(start = 4.dp).widthIn(min = 44.dp), NotesType.caption)
     Slider(player, length, Modifier.weight(1f, fill = false).width(190.dp).height(48.dp))
     if (!LocalRoom.current.phone) Txt(clock(length), Modifier.widthIn(min = 44.dp), NotesType.caption, colors.ink3)
+}
+
+@Composable
+private fun End(player: Player) {
     Box(
         Modifier.size(56.dp, 48.dp).clickable(role = Role.Button, onClickLabel = "Change speed", onClick = player::faster),
         contentAlignment = Alignment.Center,

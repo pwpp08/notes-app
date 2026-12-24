@@ -8,11 +8,13 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,7 +22,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -35,6 +40,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +62,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -93,43 +100,65 @@ fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column 
     LaunchedEffect(current) {
         if (list.layoutInfo.visibleItemsInfo.none { it.index == current && it.offset >= 0 }) list.animateScrollToItem(current)
     }
+    // Left alone, the list follows its first page to wherever that is moved, out of sight of the open one.
+    val order = editor.leaves.map { it.page.id }
+    val drawn = remember(list) { arrayOf(order) }
+    SideEffect {
+        if (drawn[0] != order) Snapshot.withoutReadObservation { list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) }
+        drawn[0] = order
+    }
     val move = remember(editor, list) { PageMove(editor, list) }
     LaunchedEffect(move.held) { if (move.held != null) move.scrollAtEdges() }
     val viewer = LocalRoom.current.viewer
-    Txt("Pages", Modifier.padding(8.dp), style = NotesType.bodyStrong)
-    LazyColumn(
-        Modifier.weight(1f).fillMaxWidth().pointerInput(move, viewer) {
-            if (!viewer) detectDragGesturesAfterLongPress(move::start, { move.end() }, { move.end() }) { change, by ->
-                change.consume()
-                move.by(by.y)
-            }
-        },
-        state = list,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    val row = LocalRoom.current.panelBelow
+
+    /** How wide a page is in the list. In a row, all of it has to fit above its name. */
+    fun wide(shape: Bounds, room: Dp) = if (row) minOf(240.dp, (room - 56.dp) * shape.aspect).coerceAtLeast(48.dp) else 188.dp
+
+    fun LazyListScope.pages(room: Dp) {
         items(move.order(editor.leaves), key = { it.page.id }) { leaf ->
             val held = leaf.page.id == move.held
-            Box(Modifier.widthIn(max = 188.dp).zIndex(if (held) 1f else 0f).then(if (held) Modifier.graphicsLayer { translationY = move.offset } else Modifier.animateItem())) {
+            val moved = if (held) Modifier.graphicsLayer { if (row) translationX = move.offset else translationY = move.offset } else Modifier.animateItem()
+            Box(Modifier.widthIn(max = wide(leaf.bounds, room)).zIndex(if (held) 1f else 0f).then(moved)) {
                 Thumbnail(editor, view.pdf, leaf, leaf.index == current, paper) { view.goTo(leaf.index) }
             }
         }
         if (!viewer) item(key = NEXT) {
-            NextPage(editor.leaves.last().bounds) {
+            val shape = editor.leaves.last().bounds
+            NextPage(shape, Modifier.widthIn(max = wide(shape, room))) {
                 editor.addPage()
                 view.goTo(editor.leaves.lastIndex)
             }
         }
     }
+    Txt("Pages", Modifier.padding(8.dp), style = NotesType.bodyStrong)
+    val drag = Modifier.pointerInput(move, viewer, row) {
+        if (!viewer) detectDragGesturesAfterLongPress({ move.start(if (row) it.x else it.y) }, { move.end() }, { move.end() }) { change, by ->
+            change.consume()
+            move.by(if (row) by.x else by.y)
+        }
+    }
+    val around = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        val room = maxHeight
+        // Or the list would take a quick drag for a scroll.
+        val free = move.held == null
+        if (row) LazyRow(Modifier.fillMaxSize().then(drag), list, around, horizontalArrangement = Arrangement.spacedBy(12.dp), userScrollEnabled = free) { pages(room) }
+        else LazyColumn(
+            Modifier.fillMaxSize().then(drag), list, around,
+            verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally, userScrollEnabled = free,
+        ) { pages(room) }
+    }
 }
+
+private val Bounds.aspect get() = (right - left) / (bottom - top)
 
 /** An empty page that becomes a real one with a tap. */
 @Composable
-private fun NextPage(shape: Bounds, onAdd: () -> Unit) {
+private fun NextPage(shape: Bounds, modifier: Modifier, onAdd: () -> Unit) {
     val blue = colors.blue
     Column(
-        Modifier.widthIn(max = 188.dp).fillMaxWidth().aspectRatio(shape.run { (right - left) / (bottom - top) }).clip(NotesShapes.button)
+        modifier.fillMaxWidth().aspectRatio(shape.aspect).clip(NotesShapes.button)
             .background(colors.surface.copy(alpha = .45f))
             .drawBehind {
                 val line = 1.5.dp.toPx()
@@ -155,7 +184,7 @@ private fun Thumbnail(editor: PageEditor, pdf: PdfPages?, leaf: Leaf, on: Boolea
     val painter = remember(pdf) { Painter(density, ImagePainter(Pictures.of(context)) { pictures++ }).also { it.pdf = pdf?.small } }
     val name = "Page ${leaf.index + 1}"
     Canvas(
-        Modifier.fillMaxWidth().aspectRatio(leaf.bounds.run { (right - left) / (bottom - top) }).clip(NotesShapes.button)
+        Modifier.fillMaxWidth().aspectRatio(leaf.bounds.aspect).clip(NotesShapes.button)
             .border(if (on) 2.dp else 1.dp, if (on) colors.blue else colors.line, NotesShapes.button)
             .clickable(role = Role.Button, onClick = onOpen)
             .semantics {
@@ -177,11 +206,12 @@ private fun Thumbnail(editor: PageEditor, pdf: PdfPages?, leaf: Leaf, on: Boolea
             Txt(name, style = NotesType.caption, color = if (on) colors.ink else colors.ink3)
         }
         val ink = colors.ink
+        val row = LocalRoom.current.panelBelow
         if (!viewer) MenuButton({ open -> IconButton(R.drawable.ic_ellipsis, "$name options", open) }, buildList {
             add(MenuItem("Add page after", R.drawable.ic_file_plus, ink) { editor.addPage(leaf.index) })
-            if (leaf.index > 0) add(MenuItem("Move up", R.drawable.ic_arrow_up, ink) { editor.movePage(leaf.index, leaf.index - 1) })
+            if (leaf.index > 0) add(MenuItem(if (row) "Move left" else "Move up", if (row) R.drawable.ic_arrow_left else R.drawable.ic_arrow_up, ink) { editor.movePage(leaf.index, leaf.index - 1) })
             if (leaf.index < editor.leaves.lastIndex) {
-                add(MenuItem("Move down", R.drawable.ic_arrow_down, ink) { editor.movePage(leaf.index, leaf.index + 1) })
+                add(MenuItem(if (row) "Move right" else "Move down", if (row) R.drawable.ic_arrow_right else R.drawable.ic_arrow_down, ink) { editor.movePage(leaf.index, leaf.index + 1) })
             }
             if (editor.leaves.size > 1) add(MenuItem("Delete page", R.drawable.ic_trash_2, colors.red) { editor.deletePage(leaf.index) })
         })
@@ -204,17 +234,18 @@ private class PageMove(private val editor: PageEditor, private val list: LazyLis
 
     private fun shown() = list.layoutInfo.visibleItemsInfo.filter { it.key != NEXT }
 
-    fun start(at: Offset) {
-        val item = shown().find { at.y.toInt() - list.layoutInfo.beforeContentPadding in it.offset..it.offset + it.size } ?: return
+    /** [at] is along the list, like every place in here. */
+    fun start(at: Float) {
+        val item = shown().find { at.toInt() - list.layoutInfo.beforeContentPadding in it.offset..it.offset + it.size } ?: return
         from = item.index
         to = item.index
         offset = 0f
         held = item.key as String
     }
 
-    fun by(dy: Float) {
+    fun by(far: Float) {
         if (held == null) return
-        offset += dy
+        offset += far
         settle()
     }
 

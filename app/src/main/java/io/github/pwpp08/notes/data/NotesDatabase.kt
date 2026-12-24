@@ -38,13 +38,14 @@ import kotlinx.coroutines.flow.Flow
         WidgetRow::class, Todo::class, Deck::class, Card::class, Review::class,
         TutorRow::class, TutorBlock::class, Chat::class, ChatMessage::class, ContextFile::class, LocalUpload::class,
         Recording::class, Transcript::class,
-        Suggestion::class, HabitRow::class, AutoCardsRow::class,
+        Suggestion::class, HabitRow::class, AutoCardsRow::class, Attachment::class,
     ],
-    version = 12,
+    version = 13,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12),
+        AutoMigration(from = 12, to = 13),
     ],
 )
 abstract class NotesDatabase : RoomDatabase() {
@@ -71,6 +72,7 @@ interface LibraryDao {
     @Query("SELECT * FROM spaces") fun spaces(): Flow<List<Space>>
     @Query("SELECT * FROM folders") fun folders(): Flow<List<Folder>>
     @Query("SELECT * FROM docs") fun docs(): Flow<List<Doc>>
+    @Query("SELECT * FROM attachments") fun attachments(): Flow<List<Attachment>>
     @Query("SELECT COUNT(*) FROM spaces") suspend fun spaceCount(): Int
 
     @Upsert suspend fun putSpaces(rows: List<Space>)
@@ -79,6 +81,10 @@ interface LibraryDao {
     @Delete suspend fun dropSpaces(rows: List<Space>)
     @Delete suspend fun dropFolders(rows: List<Folder>)
     @Delete suspend fun dropDocs(rows: List<Doc>)
+
+    @Upsert suspend fun putAttachments(rows: List<Attachment>)
+    @Query("DELETE FROM attachments WHERE docId = :docId AND pdfId = :pdfId") suspend fun dropAttachment(docId: String, pdfId: String)
+    @Query("DELETE FROM attachments WHERE docId = :docId OR pdfId = :docId") suspend fun dropAttachmentsOf(docId: String)
 
     @Transaction
     suspend fun save(rows: Rows) {
@@ -130,6 +136,7 @@ interface LibraryDao {
             dropWidgetsOf(doc.id)
             dropTranscriptsOf(doc.id)
             dropRecordingsOf(doc.id)
+            dropAttachmentsOf(doc.id)
         }
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -56,6 +58,8 @@ import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -229,10 +233,13 @@ fun SpacePicture(space: Space, modifier: Modifier = Modifier, size: Dp = 20.dp) 
 }
 
 @Composable
-fun NotesDialog(title: String, onClose: () -> Unit, content: @Composable () -> Unit) =
+fun NotesDialog(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+    // No higher than what the keyboard leaves, so that it scrolls and its last button stays in reach.
+    val covered = WindowInsets.safeDrawing
+    val room = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height - covered.getTop(this) - covered.getBottom(this)).toDp() }
     Dialog(onDismissRequest = onClose) {
         Column(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth()
+            Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(max = maxOf(room, 120.dp))
                 .background(colors.surface, NotesShapes.panel)
                 .border(1.dp, colors.line, NotesShapes.panel)
                 .verticalScroll(rememberScrollState())
@@ -246,6 +253,7 @@ fun NotesDialog(title: String, onClose: () -> Unit, content: @Composable () -> U
             content()
         }
     }
+}
 
 /** The moving part of a switch. Whoever holds it takes the taps. */
 @Composable

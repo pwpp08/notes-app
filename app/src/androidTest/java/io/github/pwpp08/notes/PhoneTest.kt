@@ -26,12 +26,18 @@ import androidx.ink.brush.InputToolType
 import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.pwpp08.notes.cards.NewCard
+import io.github.pwpp08.notes.data.Attachment
+import io.github.pwpp08.notes.data.Doc
+import io.github.pwpp08.notes.data.DocType
+import io.github.pwpp08.notes.data.Page
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.data.WidgetColor
 import io.github.pwpp08.notes.data.WidgetKind
+import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.pdf.Format
 import io.github.pwpp08.notes.pdf.PictureExport
 import io.github.pwpp08.notes.ui.page.PageEditor
@@ -309,5 +315,30 @@ class PhoneTest : TabletTest() {
         shot("phone-landscape")
         press("Side panel")
         shot("phone-landscape-panel")
+    }
+
+    /** The PDFs of a notebook can be opened here, and are put there on a tablet. */
+    @Test fun showsAttachedPdfs() {
+        openDoc("Power series") {
+            val file = File(files.root, "Linear algebra.pdf")
+            InstrumentationRegistry.getInstrumentation().context.assets.open("linear-algebra.pdf").use { from -> file.outputStream().use { from.copyTo(it) } }
+            // The store that is on the screen notices by itself.
+            val pages = List(2) { Page(newId(), "book", it, 1, pdfPage = it) }
+            File(files.root, "pdfs").mkdirs()
+            file.copyTo(File(files.root, "pdfs/book.pdf"))
+            database.library().save(Doc("book", "uni", "ma", "Linear algebra", DocType.Pdf, 1, pdf = "book.pdf"), pages)
+            database.library().putAttachments(listOf(Attachment("at", "a", "book", 1)))
+        }
+        await("Notes")
+        compose.waitForIdle()
+        shot("phone-attached-notes")
+        tap("Linear algebra")
+        compose.waitUntil("the PDF", 30_000) { compose.runOnUiThread { find(compose.activity.window.decorView)?.pdf != null } }
+        SystemClock.sleep(2500)
+        shot("phone-attached-pdf")
+        assertEquals("nothing to manage", 0, count(hasContentDescription("Attached PDFs")))
+        press("Side panel")
+        await("Rename")
+        assertEquals("the panel lies over the tabs", 0, count(hasText("Notes")))
     }
 }

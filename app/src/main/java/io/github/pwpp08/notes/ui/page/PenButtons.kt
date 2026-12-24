@@ -117,7 +117,8 @@ internal fun PenButtonPage(own: PenButton?, tools: Tools, onChoose: (PenButton?)
         IconButton(R.drawable.ic_arrow_left, "Back", onBack)
         Txt("Button on the pen", style = NotesType.bodyStrong)
     }
-    Txt("Hold it while the pen touches the page. This is for this document only.", style = NotesType.caption, color = colors.ink3, maxLines = 3)
+    val where = if (tools.flip != null) "this notebook and its PDFs" else "this document only"
+    Txt("Hold it while the pen touches the page. This is for $where.", style = NotesType.caption, color = colors.ink3, maxLines = 3)
     PenButtonTiles(PenButton.entries.filter { it != PenButton.Flip || tools.flip != null || own == it }, own ?: tools.choices.penButton, tools, 3, onChoose)
     if (own != null) WideButton("Use Settings: ${tools.choices.penButton.label}", { onChoose(null) })
 }

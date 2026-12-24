@@ -76,8 +76,8 @@ private const val MAX_FILES = 10
 /** The chat beside a page. It fills the room it is given and draws no frame. */
 @Composable
 fun TutorPanel(doc: Doc, tutor: Tutor, modifier: Modifier = Modifier) = BoxWithConstraints(modifier) {
-    // Beside the page of a phone on its side, the conversation needs all the height there is.
-    Chat(doc, tutor, low = LocalRoom.current.phone && maxHeight < 320.dp)
+    // On a phone on its side, or above the keyboard of a tablet, the conversation needs all the height there is.
+    Chat(doc, tutor, low = maxHeight < 300.dp)
 }
 
 @Composable
@@ -96,6 +96,8 @@ private fun Chat(doc: Doc, tutor: Tutor, low: Boolean) = Column(Modifier.fillMax
     val live = talk.live
     val problem = talk.problem
     val count = messages.size + (if (live != null) 1 else 0) + (if (problem != null) 1 else 0)
+    // Below the page the panel is low, so what is around the conversation moves to its end.
+    val within = LocalRoom.current.panelBelow && count > 0
     LaunchedEffect(count) { if (count > 0) list.animateScrollToItem(maxOf(0, count - 1)) }
     Box(Modifier.weight(1f).fillMaxWidth()) {
         when {
@@ -110,6 +112,12 @@ private fun Chat(doc: Doc, tutor: Tutor, low: Boolean) = Column(Modifier.fillMax
                 }
                 if (live != null) item("live") { Arriving(live) }
                 if (problem != null) item("problem") { Problem(problem, onSignIn = { showing = "account" }, onRetry = talk::retry) }
+                if (within) item("around") {
+                    Column {
+                        AutoCardsLine(doc) { showing = "cards" }
+                        Warning()
+                    }
+                }
             }
             person == null -> Hello("Sign in to ask", "Your tutor reads what you circle and answers here.") {
                 Button("Sign in", { showing = "account" }, primary = true)
@@ -117,13 +125,9 @@ private fun Chat(doc: Doc, tutor: Tutor, low: Boolean) = Column(Modifier.fillMax
             else -> Hello("Circle something", "Pick the tutor tool, draw a ring around a step and choose Next, Find, Explain or Check. Or ask below.") {}
         }
     }
-    if (!low) AutoCardsLine(doc) { showing = "cards" }
+    if (!low && !within) AutoCardsLine(doc) { showing = "cards" }
     Input(busy = live != null, onSend = talk::ask, onStop = talk::stop, onAdd = { showing = "files" })
-    if (!low) Txt(
-        "AI can make mistakes. It sees the open page.",
-        Modifier.fillMaxWidth().padding(top = 8.dp),
-        NotesType.caption.copy(textAlign = TextAlign.Center), colors.ink3, maxLines = 2,
-    )
+    if (!low && !within) Warning()
 
     cardsFrom?.let { answer ->
         val question = messages.getOrNull(messages.indexOfFirst { it.id == answer.id } - 1)
@@ -194,6 +198,13 @@ private fun Header(
     }
     IconButton(R.drawable.ic_square_pen, "New conversation", talk::newChat)
 }
+
+@Composable
+private fun Warning() = Txt(
+    "AI can make mistakes. It sees the open page.",
+    Modifier.fillMaxWidth().padding(top = 8.dp),
+    NotesType.caption.copy(textAlign = TextAlign.Center), colors.ink3, maxLines = 2,
+)
 
 @Composable
 private fun Hello(title: String, text: String, more: @Composable ColumnScope.() -> Unit) = Column(

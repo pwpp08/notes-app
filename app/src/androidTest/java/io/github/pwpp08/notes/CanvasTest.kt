@@ -11,6 +11,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -153,7 +154,7 @@ class CanvasTest : TabletTest() {
         val start = page.cache.recorded
         var before = start
         var most = 0
-        val from = if (dx < 0) 1800f else 1200f
+        val from = (if (dx < 0) 0.7f else 0.45f) * context.resources.displayMetrics.widthPixels
         drag(List(61) { from + dx * it / 60 to 700f }, MotionEvent.TOOL_TYPE_FINGER) {
             most = maxOf(most, page.cache.recorded - before)
             before = page.cache.recorded
@@ -217,7 +218,7 @@ class CanvasTest : TabletTest() {
 
         look(0.05f * dp, 3600f, 2400f)
         shot("canvas-far")
-        look(0.3f * dp, 2000f, 1200f)
+        look(0.3f * dp, 1200f, 1200f)
         shot("canvas-third")
         assertTrue("ink from afar", darkAt(x, y, below = 0.6f))
         pan("pan at 30%", -500f)
@@ -262,6 +263,66 @@ class CanvasTest : TabletTest() {
         assertTrue("$seen", seen.contains(500f, 200f))
         assertTrue("the line is back", darkAt(500f, 200f))
         compose.waitUntil("the map to fade", 30_000) { count(hasContentDescription("Map")) == 0 }
+    }
+
+    @Test fun aWholePageStaysWholeBesideThePanel() {
+        show(sample())
+        tap("Power series")
+        compose.waitUntil("the page to be laid out", 30_000) { count(hasContentDescription("Eraser")) > 0 && page.width > 0 }
+        fun sheet() = page.run { viewport.toScreen(editor.leaves[0].bounds) }
+        fun whole() = page.width.toFloat().let { sheet().left >= 0 && sheet().right <= it }
+        val before = page.width
+        val high = page.height
+        val below = page.rootView.run { height > width }
+        val scale = page.viewport.scale
+        assertTrue("${sheet()}", whole())
+        press("Side panel")
+        press("Tutor")
+        // Below an upright page the panel lies over its end; beside it, the page gets narrower.
+        fun place(name: String = "Resize side panel") = compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
+        compose.waitUntil("room for the panel", 30_000) { if (below) count(hasContentDescription("Resize side panel")) == 1 else page.width < before }
+        settle()
+        shot("page-beside-panel")
+        assertTrue("${sheet()} of ${page.width}", whole())
+        if (below) assertEquals("the notes keep their size", scale, page.viewport.scale, 0.01f)
+
+        // Dragged by its edge it changes its size, and stays as large as it was left.
+        val by = 120 * page.resources.displayMetrics.density
+        fun resize(name: String, x: Float, y: Float) {
+            compose.onNodeWithContentDescription(name).performTouchInput {
+                down(center)
+                repeat(20) { moveBy(Offset(x / 20, y / 20), 16) }
+                up()
+            }
+            settle()
+        }
+        fun size() = if (below) -place().top else place().right
+        val small = size()
+        resize("Resize side panel", if (below) 0f else by, if (below) -by else 0f)
+        shot("panel-larger")
+        assertEquals(small + by, size(), by / 5)
+        if (below) {
+            val right = place("Resize side panel sideways").right
+            resize("Resize side panel sideways", -2 * by, 0f)
+            shot("panel-narrower")
+            assertEquals(right - 2 * by, place("Resize side panel sideways").right, by / 5)
+            resize("Resize side panel both ways", by, by)
+            assertEquals(right - by, place("Resize side panel sideways").right, by / 3)
+            assertEquals(small, size(), by / 3)
+        }
+        val left = size()
+        press("Close side panel")
+        compose.waitUntil("the panel to close", 30_000) { count(hasContentDescription("Resize side panel")) == 0 }
+        press("Side panel")
+        compose.waitUntil("the panel again", 30_000) { count(hasContentDescription("Resize side panel")) == 1 }
+        settle()
+        assertEquals("the same size", left, size(), 2f)
+        resize("Resize side panel", if (below) 0f else -20 * by, if (below) 20 * by else 0f)
+        shot("panel-smallest")
+        assertTrue("small, but still there", size() < left && count(hasContentDescription("Close side panel")) == 1)
+        press("Close side panel")
+        compose.waitUntil("all the room again", 30_000) { page.width == before && page.height == high }
+        assertEquals(scale, page.viewport.scale, 0.01f)
     }
 
     @Test fun aDraggedSelectionLeavesNothingBehind() {

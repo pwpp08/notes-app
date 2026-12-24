@@ -121,6 +121,8 @@ object Synced {
         Link("tutor_blocks", "tutorId", "tutors"),
         Link("cards", "deckId", "decks"),
         Link("recordings", "docId", "docs"),
+        Link("attachments", "docId", "docs"),
+        Link("attachments", "pdfId", "docs"),
         Link("transcripts", "recordingId", "recordings"),
     )
 
