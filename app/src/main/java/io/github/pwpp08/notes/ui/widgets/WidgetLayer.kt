@@ -1,16 +1,24 @@
 package io.github.pwpp08.notes.ui.widgets
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector4D
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.TwoWayConverter
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,16 +27,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,16 +48,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -58,6 +75,7 @@ import io.github.pwpp08.notes.data.WidgetKind
 import io.github.pwpp08.notes.data.WidgetRow
 import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Icon
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.MenuButton
 import io.github.pwpp08.notes.ui.MenuItem
 import io.github.pwpp08.notes.ui.NotesDialog
@@ -72,6 +90,7 @@ import io.github.pwpp08.notes.ui.page.towardsPage
 import io.github.pwpp08.notes.ui.page.tray
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import kotlinx.coroutines.launch
 
 /** For the toolbar: a button for every widget to show or put it away, and one to add another. */
 @Composable
@@ -114,10 +133,7 @@ private fun AddWidget(host: WidgetHost) = Box {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier.size(36.dp).border(1.dp, colors.line, NotesShapes.control),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(kind.look.icon, tint = kind.look.color.color()) }
+                WidgetBadge(kind)
                 Column {
                     Txt(kind.look.name)
                     Txt(kind.look.about, style = NotesType.caption, color = colors.ink3)
@@ -127,76 +143,177 @@ private fun AddWidget(host: WidgetHost) = Box {
     }
 }
 
+@Composable
+internal fun WidgetBadge(kind: WidgetKind, tint: Color = kind.look.color.color()) = Box(
+    Modifier.size(36.dp).background(colors.surface, NotesShapes.control).border(1.dp, colors.line, NotesShapes.control),
+    contentAlignment = Alignment.Center,
+) { Icon(kind.look.icon, tint = tint) }
+
 /**
- * Floating widgets, over the page and under the toolbar. The layer itself lets every touch
- * through, so the pen writes on whatever part of the page is not covered.
+ * Floating widgets, over the page and under the toolbar, which [room] leaves free. The layer itself
+ * lets every touch through, so the pen writes on whatever part of the page is not covered.
  */
 @Composable
-fun WidgetLayer(host: WidgetHost, modifier: Modifier = Modifier) = BoxWithConstraints(modifier.fillMaxSize()) {
-    host.area = maxWidth.value to maxHeight.value
+fun WidgetLayer(host: WidgetHost, room: PaddingValues, modifier: Modifier = Modifier) = Box(modifier.fillMaxSize()) {
+    host.phone = LocalRoom.current.phone
     BackHandler(host.expanded != null) { host.expanded = null }
-    for (row in host.floating) key(row.id) { FloatingWidget(host, row, maxWidth.value, maxHeight.value) }
+    BoxWithConstraints(Modifier.fillMaxSize().padding(room)) {
+        host.area = maxWidth.value to maxHeight.value
+        for (row in host.floating) key(row.id) { FloatingWidget(host, row, maxWidth.value, maxHeight.value) }
+        for (row in host.rested) key(row.id) {
+            // Out of sight and out of reach, only to stay loaded.
+            Box(Modifier.offset { IntOffset(-100_000, 0) }.requiredSize(row.width.dp, row.height.dp).clearAndSetSemantics {}) { host.content(row.id)() }
+        }
+    }
+    WidgetEdges(host, room)
 }
+
+/** A widget under a finger: what is seen of it, the size it is laid out at, and what letting go does. */
+private class Moving(val seen: Frame, val width: Float, val height: Float, val away: Boolean = false)
+
+private val frames = TwoWayConverter<Frame, AnimationVector4D>(
+    { AnimationVector4D(it.x, it.y, it.width, it.height) }, { Frame(it.v1, it.v2, it.v3, it.v4) },
+)
 
 @Composable
 private fun FloatingWidget(host: WidgetHost, row: WidgetRow, areaWidth: Float, areaHeight: Float) {
     val look = row.kind.look
     val expanded = host.expanded == row.id
-    val saved = Frame(row.x, row.y, row.width, row.height).within(areaWidth, areaHeight, look.minWidth, look.minHeight)
+    val saved = row.frame.within(areaWidth, areaHeight, look.minWidth, look.minHeight)
+    val mini = host.minis[row.id]?.within(areaWidth, areaHeight)
+    val full = if (expanded) Frame(12f, 0f, areaWidth - 12, areaHeight - 12) else saved
+    val rest = if (expanded) full else mini ?: full
     // Follows the finger here, and is saved once when it lets go.
-    var moving by remember { mutableStateOf<Frame?>(null) }
-    val frame = if (expanded) Frame(12f, 0f, areaWidth - 12, areaHeight - 12) else moving ?: saved
-    val start by rememberUpdatedState(frame)
+    var moving by remember { mutableStateOf<Moving?>(null) }
+    val gliding = remember {
+        Animatable(
+            if (host.opened != row.id) rest
+            else rest.scaled(.5f).let { it.copy(x = if (rest.left(areaWidth)) 0f else areaWidth - it.width, y = rest.y + 48) },
+            frames,
+        )
+    }
+    val held = moving
+    LaunchedEffect(rest, held == null) { if (held == null) gliding.animateTo(rest, spring(stiffness = Spring.StiffnessMediumLow)) }
+    val seen = held?.seen ?: gliding.value
+    val width = held?.width ?: full.width
+    val height = held?.height ?: full.height
+    val away = held?.away == true
+    val shrink by animateFloatAsState(if (away) .6f else 1f)
+    val start by rememberUpdatedState(rest)
+    val size by rememberUpdatedState(full)
+    val scope = rememberCoroutineScope()
 
-    fun land(at: Frame) {
-        moving = null
-        host.widgets.change(row.id) { it.copy(x = at.x, y = at.y, width = at.width, height = at.height) }
+    /** Glides on from where the finger left it. */
+    fun land() {
+        val from = moving?.seen ?: return
+        scope.launch {
+            gliding.snapTo(from)
+            moving = null
+        }
     }
 
-    fun Modifier.drags(how: (Frame, Float, Float) -> Frame, end: (Frame) -> Frame) =
-        if (expanded) this else pointerInput(areaWidth, areaHeight) {
-            // Kept apart from what is shown, so that going past the edge and back feels right.
-            var held = Frame(0f, 0f, 0f, 0f)
+    fun Modifier.drags(how: (from: Frame, dx: Float, dy: Float) -> Moving, end: (Moving) -> Unit) =
+        pointerInput(areaWidth, areaHeight) {
+            // Added up apart from what is shown, so that going past the edge and back feels right.
+            var from = Frame(0f, 0f, 1f, 1f)
+            var dx = 0f
+            var dy = 0f
             detectDragGestures(
-                onDragStart = { held = start },
-                onDragEnd = { moving?.let { land(end(it)) } },
-                onDragCancel = { moving?.let { land(it) } },
+                onDragStart = {
+                    from = start
+                    dx = 0f
+                    dy = 0f
+                },
+                onDragEnd = {
+                    moving?.let(end)
+                    land()
+                },
+                onDragCancel = { land() },
             ) { change, by ->
                 change.consume()
-                held = how(held, by.x.toDp().value, by.y.toDp().value)
-                moving = held.within(areaWidth, areaHeight, look.minWidth, look.minHeight)
+                dx += by.x.toDp().value
+                dy += by.y.toDp().value
+                moving = how(from, dx, dy)
             }
         }
 
+    /** Over the page, and over its sides to be put away there. */
+    fun Modifier.moves(end: (Frame) -> Unit) = drags({ from, dx, dy ->
+        val at = from.copy(x = from.x + dx, y = (from.y + dy).coerceIn(0f, maxOf(0f, areaHeight - from.height)))
+        Moving(at, size.width, size.height, away = at.outside(areaWidth) > Frame.AWAY)
+    }) { if (it.away) host.putAway(row.id, it.seen.left(areaWidth)) else end(it.seen) }
+
+    fun Modifier.pulls(fromLeft: Boolean): Modifier {
+        fun pulled(from: Frame, dx: Float, dy: Float) = from.pulled(dx, dy, fromLeft, areaWidth, areaHeight, look.minWidth, look.minHeight)
+        var mini = false
+        return drags({ from, dx, dy -> pulled(from, dx, dy).let { mini = it.mini; Moving(it.seen, it.width, it.height) } }) { at ->
+            // Its own size stays as it was, for when it comes back.
+            if (mini) host.minis[row.id] = size.mini().let { small ->
+                small.copy(x = if (fromLeft) at.seen.right - small.width else at.seen.x, y = at.seen.y)
+                    .aside(host.minis.filterKeys { it != row.id }.values.toList(), areaWidth, areaHeight)
+            }
+            else host.widgets.change(row.id) { it.copy(x = at.seen.x, y = at.seen.y, width = at.width, height = at.height) }
+        }
+    }
+
     Box(
         Modifier.zIndex(if (expanded) Float.MAX_VALUE else host.floating.count { it.z < row.z }.toFloat())
-            .offset { IntOffset(frame.x.dp.roundToPx(), frame.y.dp.roundToPx()) }
-            .size(frame.width.dp, frame.height.dp)
+            .offset { IntOffset(seen.x.dp.roundToPx(), seen.y.dp.roundToPx()) }
+            .graphicsLayer {
+                scaleX = shrink
+                scaleY = shrink
+                transformOrigin = TransformOrigin(.5f, 0f)
+            }
+            .size(seen.width.dp, seen.height.dp)
             .shadow(6.dp, NotesShapes.card)
             .background(colors.surface)
             .border(1.5.dp, row.color.color(), NotesShapes.card)
             .handles { host.widgets.toFront(row.id) }
-            .semantics { contentDescription = "${row.name} widget" }
-            .padding(6.dp),
+            .semantics { contentDescription = "${row.name} widget" },
     ) {
-        Column {
-            WidgetHeader(host, row, Modifier.drags({ f, dx, dy -> f.copy(x = f.x + dx, y = f.y + dy) }) { it.snapped(areaWidth, areaHeight) })
-            Box(Modifier.weight(1f).fillMaxWidth().clip(NotesShapes.control)) { host.content(row.id)() }
+        // Laid out at its full size and drawn smaller, so that a mini widget is a live picture of itself.
+        Box(
+            Modifier.drawnAt(seen.width / width, width, height).padding(6.dp)
+                .then(if (mini != null) Modifier.clearAndSetSemantics {} else Modifier),
+        ) {
+            Column {
+                WidgetHeader(host, row, if (expanded) Modifier else Modifier.moves { at ->
+                    val to = at.within(areaWidth, areaHeight).snapped(areaWidth, areaHeight)
+                    host.widgets.change(row.id) { it.copy(x = to.x, y = to.y, width = to.width, height = to.height) }
+                })
+                Box(Modifier.weight(1f).fillMaxWidth().clip(NotesShapes.control)) { host.content(row.id)() }
+            }
         }
-        if (!expanded) Corner(
-            row,
-            Modifier.align(Alignment.BottomEnd).drags({ f, dx, dy ->
-                f.copy(
-                    width = (f.width + dx).coerceIn(look.minWidth, maxOf(look.minWidth, areaWidth - f.x)),
-                    height = (f.height + dy).coerceIn(look.minHeight, maxOf(look.minHeight, areaHeight - f.y)),
-                )
-            }) { it },
+        if (mini != null) Box(
+            Modifier.matchParentSize()
+                .clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { host.grow(row.id) }
+                .moves { at -> host.minis[row.id] = at.aside(host.minis.filterKeys { it != row.id }.values.toList(), areaWidth, areaHeight) }
+                .semantics { contentDescription = "Enlarge ${row.name}" },
         )
+        else if (!expanded) {
+            Corner(row, left = true, Modifier.align(Alignment.BottomStart).pulls(fromLeft = true))
+            Corner(row, left = false, Modifier.align(Alignment.BottomEnd).pulls(fromLeft = false))
+        }
+        if (away) Box(Modifier.matchParentSize().background(colors.ink3.copy(alpha = .6f)), contentAlignment = Alignment.Center) {
+            WidgetBadge(row.kind, row.color.color())
+        }
+    }
+}
+
+/** Lays out at one size in dp and draws at another, from the top left corner. */
+private fun Modifier.drawnAt(scale: Float, width: Float, height: Float) = layout { measurable, constraints ->
+    val placeable = measurable.measure(Constraints.fixed(width.dp.roundToPx(), height.dp.roundToPx()))
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        placeable.placeWithLayer(0, 0) {
+            scaleX = scale
+            scaleY = scale
+            transformOrigin = TransformOrigin(0f, 0f)
+        }
     }
 }
 
 /** Keeps touches from reaching the page, and ignores the hand that rests on a widget while the pen writes. */
-private fun Modifier.handles(onPress: () -> Unit) = pointerInput(Unit) {
+internal fun Modifier.handles(onPress: () -> Unit) = pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -206,15 +323,16 @@ private fun Modifier.handles(onPress: () -> Unit) = pointerInput(Unit) {
     }
 }
 
-/** The arc in the corner that changes the size. */
+/** The arcs in the lower corners that change the size. */
 @Composable
-private fun Corner(row: WidgetRow, modifier: Modifier) {
+private fun Corner(row: WidgetRow, left: Boolean, modifier: Modifier) {
     val color = row.color.color()
-    Canvas(modifier.size(32.dp).semantics { contentDescription = "Resize ${row.name}" }) {
+    Canvas(modifier.size(32.dp).semantics { contentDescription = "Resize ${row.name}" + if (left) " from the left" else "" }) {
         val r = 10.dp.toPx()
-        val end = size.width - 1.dp.toPx()
+        val gap = 1.dp.toPx()
         drawArc(
-            color, 0f, 90f, false, Offset(end - 2 * r, end - 2 * r), Size(2 * r, 2 * r),
+            color, if (left) 90f else 0f, 90f, false,
+            Offset(if (left) gap else size.width - gap - 2 * r, size.height - gap - 2 * r), Size(2 * r, 2 * r),
             style = Stroke(3.dp.toPx(), cap = StrokeCap.Round),
         )
     }
