@@ -265,13 +265,38 @@ class PdfTabletTest : TabletTest() {
 
         val goal = Goal.of(item)!!
         assertEquals(560f, goal.area!!.top, 8f)
-        compose.runOnUiThread { tools.goal = goal }
-        device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-        tap("Linear algebra")
+        press("Go to source")
+        await("Linear algebra")
         awaitPage()
         assertNull(tools.goal)
         val y = page().viewport.run { goal.area.centerY * scale + y }
         assertTrue("the place is on screen", y > 0 && y < page().height)
+    }
+
+    @Test fun aPdfShowsItsPageOnACanvas() {
+        val store = show(sample())
+        val doc = store.take(textbook())
+        val first = pages(doc)[0].id
+        ink.save(
+            doc.id,
+            InkChange(
+                added = listOf(
+                    stroke(first, line(110f, 266f, 400f, 266f), 0x66FFD60A, 26f, StrokeKind.Highlighter),
+                    stroke(first, line(110f, 330f, 500f, 330f), 0xFFFF383C.toInt(), 4f),
+                ),
+            ),
+        )
+        tap("Mind map")
+        compose.waitUntil("the canvas", 30_000) { count(hasContentDescription("Add notebook")) > 0 }
+        press("Add notebook")
+        await("Add to canvas")
+        tap("Linear algebra")
+        compose.waitUntil("the card", 30_000) { count(hasContentDescription("Open Linear algebra")) > 0 }
+        settle()
+        shot("pdf-on-canvas")
+        press("Open Linear algebra")
+        awaitPage()
+        assertNotNull(page().pdf)
     }
 
     private fun stroke(pageId: String, points: List<Spot>, color: Int, size: Float, kind: StrokeKind = StrokeKind.Pen): StrokeRow {

@@ -61,12 +61,16 @@ fun menuFor(item: Item, library: Library, actions: Actions): List<MenuItem> = bu
 class MenuItem(val name: String, val icon: Int, val tint: Color, val onClick: () -> Unit)
 
 @Composable
-fun MenuButton(button: @Composable (() -> Unit) -> Unit, items: List<MenuItem>) = Box {
+fun MenuButton(
+    button: @Composable (() -> Unit) -> Unit,
+    items: List<MenuItem>,
+    place: PopupPositionProvider = BelowEnd,
+) = Box {
     var open by remember { mutableStateOf(false) }
     button { open = true }
     if (open) {
         Popup(
-            popupPositionProvider = BelowEnd,
+            popupPositionProvider = place,
             onDismissRequest = { open = false },
             properties = PopupProperties(focusable = true),
         ) {

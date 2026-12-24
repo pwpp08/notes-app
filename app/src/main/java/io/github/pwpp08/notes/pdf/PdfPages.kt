@@ -28,6 +28,21 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
+/** A picture of a page, or of the [part] of it given in shares from 0 to 1. */
+class PagePicture(private val bitmap: Bitmap, private val part: Bounds = Bounds(0f, 0f, 1f, 1f)) : Backdrop {
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val inverted by lazy { ColorMatrixColorFilter(PdfPages.NIGHT) }
+
+    override fun draw(canvas: Canvas, page: Int, on: Bounds, night: Boolean) {
+        val wide = on.right - on.left
+        val high = on.bottom - on.top
+        paint.colorFilter = if (night) inverted else null
+        canvas.drawBitmap(
+            bitmap, null, RectF(on.left + part.left * wide, on.top + part.top * high, on.left + part.right * wide, on.top + part.bottom * high), paint,
+        )
+    }
+}
+
 /**
  * An open PDF, drawn piece by piece in the background so that scrolling never waits for it.
  * Every page seen has a rough picture; the part on screen also gets sharp tiles, made for

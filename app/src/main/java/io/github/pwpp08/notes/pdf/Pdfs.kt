@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.util.Log
+import android.util.LruCache
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.Paper
@@ -98,16 +99,7 @@ class Pdfs(private val context: Context, private val folder: File, private val s
         BitmapFactory.decodeFile(kept.path)?.let { return@withContext it }
         val file = file(name).takeIf { it.exists() } ?: return@withContext null
         try {
-            val picture = openRenderer(file).use { pdf ->
-                pdf.openPage(0).use { page ->
-                    val width = 560
-                    Bitmap.createBitmap(width, (width * page.height / page.width.coerceAtLeast(1)).coerceIn(1, 3 * width), Bitmap.Config.ARGB_8888)
-                        .also {
-                            it.eraseColor(Color.WHITE)
-                            page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        }
-                }
-            }
+            val picture = render(file, 0, 560)
             pictures.mkdirs()
             // Written aside first, so a half-written picture is never read.
             val aside = File(pictures, "${newId()}.part")
@@ -117,6 +109,30 @@ class Pdfs(private val context: Context, private val folder: File, private val s
         } catch (e: IOException) {
             Log.w("Pdfs", "No picture", e)
             null
+        }
+    }
+
+    /** Kept in memory, because a card is drawn anew after every change to its document. */
+    private val pages = LruCache<String, Bitmap>(3)
+
+    /** One page, sharp enough to fill the screen. Null when it cannot be read. */
+    suspend fun page(name: String, index: Int): Bitmap? = withContext(Dispatchers.IO) {
+        pages["$name/$index"] ?: file(name).takeIf { it.exists() }?.let { file ->
+            try {
+                render(file, index, 1400).also { pages.put("$name/$index", it) }
+            } catch (e: Exception) {
+                Log.w("Pdfs", "No picture of page $index", e)
+                null
+            }
+        }
+    }
+
+    private fun render(file: File, index: Int, width: Int): Bitmap = openRenderer(file).use { pdf ->
+        pdf.openPage(index).use { page ->
+            Bitmap.createBitmap(width, (width * page.height / page.width.coerceAtLeast(1)).coerceIn(1, 3 * width), Bitmap.Config.ARGB_8888).also {
+                it.eraseColor(Color.WHITE)
+                page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            }
         }
     }
 

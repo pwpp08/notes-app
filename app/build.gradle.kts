@@ -52,7 +52,15 @@ android {
         compose = true
     }
 
+    // Used by the plain tests and the tablet tests alike.
+    sourceSets {
+        getByName("test").kotlin.directories += "src/sharedTest/java"
+        getByName("androidTest").kotlin.directories += "src/sharedTest/java"
+    }
+
     testOptions {
+        // Lets code that writes to Android's log run in the plain tests.
+        unitTests.isReturnDefaultValues = true
         // The ink library runs on Android only, so screens and ink are tested on a virtual
         // tablet with the same size in dp as the Tab S9 FE.
         managedDevices {
@@ -84,12 +92,17 @@ dependencies {
     implementation(libs.ink.strokes)
     implementation(libs.motion.prediction)
     implementation(libs.pdfbox.android)
+    // Anki packs its decks with Zstandard. Android needs the @aar, tests on this computer the plain one.
+    implementation(variantOf(libs.zstd) { artifactType("aar") })
     ksp(libs.room.compiler)
 
     debugImplementation(platform(libs.compose.bom))
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    testImplementation(libs.json)
+    testImplementation(libs.sqlite.bundled)
+    testImplementation(libs.zstd)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)

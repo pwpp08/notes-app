@@ -1,0 +1,175 @@
+package io.github.pwpp08.notes.ui.widgets
+
+import android.media.RingtoneManager
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.data.DocWidgets
+import io.github.pwpp08.notes.data.WidgetColor
+import io.github.pwpp08.notes.data.WidgetKind
+import io.github.pwpp08.notes.data.WidgetRow
+import io.github.pwpp08.notes.data.WidgetStore
+import io.github.pwpp08.notes.ui.colors
+import io.github.pwpp08.notes.ui.panel.PanelTab
+import io.github.pwpp08.notes.ui.panel.SidePanelState
+import kotlinx.coroutines.delay
+
+/** What sets the kinds of widgets apart, apart from what is in them. Sizes are in dp. */
+class WidgetLook(
+    val name: String,
+    val about: String,
+    val icon: Int,
+    val color: WidgetColor,
+    val width: Float,
+    val height: Float,
+    val minWidth: Float,
+    val minHeight: Float,
+)
+
+val WidgetKind.look get() = looks.getValue(this)
+
+private val looks = mapOf(
+    WidgetKind.Timer to WidgetLook("Timer", "Focus and rest in turns", R.drawable.ic_timer, WidgetColor.Blue, 216f, 264f, 200f, 220f),
+    WidgetKind.Todo to WidgetLook("To-do", "A short list to tick off", R.drawable.ic_list_todo, WidgetColor.Orange, 300f, 260f, 220f, 180f),
+    WidgetKind.Calculator to WidgetLook("Calculator", "Simple or scientific", R.drawable.ic_calculator, WidgetColor.Orange, 300f, 520f, 260f, 380f),
+    WidgetKind.Browser to WidgetLook("Browser", "Any website", R.drawable.ic_globe, WidgetColor.Blue, 420f, 480f, 300f, 260f),
+    WidgetKind.YouTube to WidgetLook("YouTube", "Watch while you write", R.drawable.ic_square_play, WidgetColor.Red, 440f, 440f, 300f, 280f),
+    WidgetKind.Document to WidgetLook("Document", "A PDF or picture to look at", R.drawable.ic_file_text, WidgetColor.Green, 420f, 520f, 260f, 260f),
+    WidgetKind.Graph to WidgetLook("Graph", "Draw functions of x", R.drawable.ic_chart_spline, WidgetColor.Green, 440f, 360f, 280f, 300f),
+)
+
+@Composable
+fun WidgetColor.color(): Color = when (this) {
+    WidgetColor.Blue -> colors.blue
+    WidgetColor.Green -> colors.green
+    WidgetColor.Orange -> colors.orange
+    WidgetColor.Red -> colors.red
+}
+
+@Composable
+fun WidgetColor.soft(): Color = when (this) {
+    WidgetColor.Blue -> colors.blueSoft
+    WidgetColor.Green -> colors.greenSoft
+    WidgetColor.Orange -> colors.orangeSoft
+    WidgetColor.Red -> colors.pinkSoft
+}
+
+val WidgetRow.name get() = title?.takeIf { it.isNotBlank() } ?: kind.look.name
+
+/** The widgets of the open document and where each of them is on screen. */
+class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
+    /** The one that fills the whole page for now. */
+    var expanded by mutableStateOf<String?>(null)
+
+    /** Sums under way last as long as the document stays open. */
+    private val calculators = mutableMapOf<String, Calculator>()
+    fun calculator(id: String) = calculators.getOrPut(id) { Calculator() }
+
+    /** Movable, so that a video plays on while its widget goes into the side panel. */
+    private val contents = mutableMapOf<String, @Composable () -> Unit>()
+    fun content(id: String) = contents.getOrPut(id) {
+        movableContentOf { widgets[id]?.let { WidgetContent(this, it) } }
+    }
+
+    /** The room for floating widgets in dp, set by the layer that draws them. */
+    var area = 800f to 600f
+
+    fun add(kind: WidgetKind) {
+        val look = kind.look
+        expanded = null
+        val at = Frame.free(look.width, look.height, floating.map { Frame(it.x, it.y, it.width, it.height) }, area.first, area.second)
+        widgets.add(kind, look.color, at.x, at.y, at.width, at.height)
+    }
+
+    /** Whether removing it would lose something that was typed in. */
+    fun holdsWork(row: WidgetRow) = widgets.todosOf(row.id).isNotEmpty() || !row.formulas.isNullOrBlank()
+
+    val floating get() = widgets.rows.filter { it.shown && !it.docked }
+
+    private fun tab(id: String) = "widget:$id"
+    fun visible(row: WidgetRow) = if (row.docked) side.open == tab(row.id) else row.shown
+
+    fun toggle(row: WidgetRow) {
+        if (expanded == row.id) expanded = null
+        when {
+            row.docked -> if (visible(row)) side.close() else side.show(tab(row.id))
+            row.shown -> widgets.change(row.id) { it.copy(shown = false) }
+            else -> {
+                widgets.change(row.id) { it.copy(shown = true) }
+                widgets.toFront(row.id)
+            }
+        }
+    }
+
+    fun dock(id: String) {
+        if (expanded == id) expanded = null
+        widgets.change(id) { it.copy(docked = true, shown = true) }
+        side.show(tab(id))
+    }
+
+    fun undock(id: String) {
+        if (side.open == tab(id)) side.close()
+        widgets.change(id) { it.copy(docked = false, shown = true) }
+        widgets.toFront(id)
+    }
+
+    fun remove(id: String) {
+        if (expanded == id) expanded = null
+        if (side.open == tab(id)) side.close()
+        widgets.remove(id)
+        contents -= id
+        calculators -= id
+    }
+
+    /** Docked widgets, as tabs for the side panel. */
+    @Composable
+    fun tabs(): List<PanelTab> = widgets.rows.filter { it.docked }.map { row ->
+        PanelTab(tab(row.id), row.name, row.kind.look.icon, row.color.color()) { DockedWidget(this, row) }
+    }
+}
+
+/** Null for the moment it takes to read them. */
+@Composable
+fun rememberWidgets(docId: String, store: WidgetStore, side: SidePanelState): WidgetHost? {
+    val host by produceState<WidgetHost?>(null, docId, store) { value = WidgetHost(store.open(docId), side) }
+    host?.let { Timers(it) }
+    return host
+}
+
+/** Rings when a turn is over, whether or not its timer is in sight. */
+@Composable
+private fun Timers(host: WidgetHost) {
+    val context = LocalContext.current
+    for (row in host.widgets.rows) if (row.startedAt != null) key(row.id) {
+        LaunchedEffect(row.startedAt, row.turn, row.focusMinutes) {
+            while (true) {
+                val now = host.widgets.now()
+                val timer = Pomodoro(host.widgets[row.id] ?: return@LaunchedEffect)
+                val left = timer.left(now)
+                if (left == 0L) break
+                delay(left)
+            }
+            host.widgets.change(row.id) { Pomodoro(it).next() }
+            RingtoneManager.getRingtone(context, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.play()
+        }
+    }
+}
+
+@Composable
+private fun WidgetContent(host: WidgetHost, row: WidgetRow) = when (row.kind) {
+    WidgetKind.Timer -> TimerWidget(host.widgets, row)
+    WidgetKind.Todo -> TodoWidget(host.widgets, row)
+    WidgetKind.Calculator -> CalculatorWidget(host.calculator(row.id), row)
+    WidgetKind.Browser, WidgetKind.YouTube -> WebWidget(host.widgets, row)
+    WidgetKind.Document -> DocumentWidget(host.widgets, row)
+    WidgetKind.Graph -> GraphWidget(host.widgets, row)
+}

@@ -24,8 +24,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Test the AI function
-        run: node --test supabase/functions/ask/ask.test.ts
+      - name: Test the server functions
+        run: node --test supabase/functions/*/*.test.ts
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -39,7 +39,7 @@ jobs:
       - name: Build
         run: ./gradlew testDebugUnitTest assembleDebug -PbuildNumber=${{ github.run_number }}
       - name: Test on a virtual tablet
-        timeout-minutes: 25
+        timeout-minutes: 50
         env:
           ONLY: ${{ inputs.only }}
         run: |
@@ -53,6 +53,7 @@ jobs:
           find app/build/outputs -name '*.png' -exec cp {} app/build/screenshots/ \;
           ls app/build/screenshots
           find app/build/outputs/androidTest-results -name '*.xml' -exec grep -hE -A12 '<(testsuite |testcase|failure)' {} \; || true
+          find app/build/outputs -name 'logcat*' -exec grep -h 'NotesTiming' {} \; || true
           find app/build/outputs -name 'logcat*' -exec grep -hE -A40 'FATAL EXCEPTION|Fatal signal|DEBUG +: (signal|Abort|#)|F DEBUG' {} \; | head -200 || true
       - name: Show the screenshots on their own branch
         if: always()

@@ -117,6 +117,32 @@ private fun PlaceList(
     }
 }
 
+/** Puts another document of the same space on [canvas], or a new notebook. */
+@Composable
+fun AddToCanvasDialog(library: Library, canvas: Doc, onClose: () -> Unit, onNew: () -> Unit, onChoose: (Doc) -> Unit) {
+    @Composable
+    fun Line(name: String, detail: String, onClick: () -> Unit, picture: @Composable () -> Unit) = Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(NotesShapes.button)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        picture()
+        Column(Modifier.weight(1f)) {
+            Txt(name)
+            Txt(detail, style = NotesType.caption, color = colors.ink3)
+        }
+    }
+    NotesDialog("Add to canvas", onClose) {
+        Line("New notebook", "Saved beside this canvas", onNew) { Icon(R.drawable.ic_plus) }
+        val docs = library.recents.filter { it.spaceId == canvas.spaceId && it.id != canvas.id }
+        if (docs.isNotEmpty()) Txt("Already in this space", style = NotesType.caption, color = colors.ink3)
+        Column(Modifier.fillMaxWidth().heightIn(max = 336.dp).verticalScroll(rememberScrollState())) {
+            for (doc in docs) Line(doc.name, library.where(doc), { onChoose(doc) }) { Icon(doc.type.icon(), tint = doc.type.tint()) }
+        }
+    }
+}
+
 @Composable
 fun MoveDialog(library: Library, item: Item, onClose: () -> Unit, onMove: (String, String?) -> Unit) {
     val from = when (item) {
@@ -173,7 +199,7 @@ fun NameDialog(title: String, start: String, button: String, onClose: () -> Unit
 }
 
 @Composable
-fun YouDialog(library: Library, onClose: () -> Unit, onChange: (String, ThemeChoice) -> Unit) =
+fun YouDialog(library: Library, onClose: () -> Unit, onChange: (String, ThemeChoice) -> Unit, onBackup: (() -> Unit)? = null) =
     NotesDialog("Name and theme", onClose) {
         var name by rememberSaveable { mutableStateOf(library.userName) }
         Field("Your name", name, "Shown in the greeting") {
@@ -182,6 +208,7 @@ fun YouDialog(library: Library, onClose: () -> Unit, onChange: (String, ThemeCho
         }
         Txt("Theme", style = NotesType.caption, color = colors.ink3)
         Choices(ThemeChoice.entries, library.theme, { onChange(name, it) }) { Txt(it.label) }
+        if (onBackup != null) WideButton("Backup and sync", onBackup)
     }
 
 @Composable

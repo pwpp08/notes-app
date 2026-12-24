@@ -1,10 +1,18 @@
 package io.github.pwpp08.notes
 
 import android.app.Application
+import io.github.pwpp08.notes.backup.Backups
+import io.github.pwpp08.notes.cards.CardStore
 import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.NotesDatabase
 import io.github.pwpp08.notes.data.OldLibraryFile
+import io.github.pwpp08.notes.data.WidgetStore
+import io.github.pwpp08.notes.sync.RoomTables
+import io.github.pwpp08.notes.sync.Session
+import io.github.pwpp08.notes.sync.edits
+import io.github.pwpp08.notes.sync.onScreen
+import io.github.pwpp08.notes.sync.syncWith
 import io.github.pwpp08.notes.ui.page.Tools
 import kotlinx.coroutines.MainScope
 import java.io.File
@@ -16,6 +24,8 @@ class NotesApplication : Application() {
     private val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
 
     val ink by lazy { InkStore(database.ink(), scope) }
+    val widgets by lazy { WidgetStore(database.widgets(), File(filesDir, "widgets"), scope) }
+    val cards by lazy { CardStore(database.cards(), File(filesDir, "card-pictures"), scope) }
     val tools by lazy { Tools(settings) }
     val store by lazy {
         LibraryStore(
@@ -26,5 +36,15 @@ class NotesApplication : Application() {
             pictures = File(filesDir, "pictures"),
             scope = scope,
         )
+    }
+
+    /** Filled in once there are accounts to sign in to. Everything else about syncing is ready. */
+    private val session: Session? = null
+    private val sync by lazy { session?.let { syncWith(it, database, ink, filesDir) } }
+    val backups by lazy { Backups(this, RoomTables(database), filesDir, store, ink, settings, scope, sync) }
+
+    override fun onCreate() {
+        super.onCreate()
+        sync?.start(scope, onScreen(), database.edits())
     }
 }
