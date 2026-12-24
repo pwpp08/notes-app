@@ -9,8 +9,9 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.ui.page.Edge
@@ -43,7 +44,8 @@ class PhoneTest : TabletTest() {
     private fun openDoc(name: String, theme: ThemeChoice = ThemeChoice.Light) {
         show(sample(), theme)
         // Below the edge of a phone that lies on its side.
-        compose.onNodeWithText(name).performScrollTo()
+        if (tools.sideways) compose.onRoot().performTouchInput { swipeUp() }
+        compose.waitForIdle()
         tap(name)
         compose.waitUntil("the page to open", 60_000) { count(hasContentDescription("Eraser")) > 0 }
         compose.waitUntil("the page to be laid out", 60_000) { page().width > 0 }
@@ -192,6 +194,14 @@ class PhoneTest : TabletTest() {
         compose.waitUntil("the screen to turn", 30_000) { compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
         openDoc("Power series")
         assertEquals(Edge.Right, tools.edge)
+        finger(wave(0f))
+        awaitStrokes("a", 1)
         shot("phone-landscape")
+        press("Side panel")
+        press("Tutor")
+        shot("phone-landscape-tutor")
+        press("Close side panel")
+        press("Ask the tutor")
+        shot("phone-landscape-ask")
     }
 }
