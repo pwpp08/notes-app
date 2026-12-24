@@ -44,7 +44,9 @@ Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language
 
 `./gradlew assembleDebug` needs JDK 17 or newer and the Android SDK. Every push to `main` runs the tests and publishes an install file under Releases, along with screenshots of the main screens.
 
-`app/test-builds.keystore` signs test builds only, so that each one installs over the last. The key for the version friends get must never be committed.
+`app/test-builds.keystore` signs test builds only, so that each one installs over the last. Friends get the release build, which has its unused code cut away (`app/keep.pro`); the workflow "Friends version check" uses it on a virtual tablet. Its key, `app/friends.keystore`, is made once by the workflow "Make the signing key" and is locked with the secret `SIGNING_PASSWORD`. Never commit that password or replace the key: updates would end. Once the key is there, every green build of `main` offers the friends version as the update instead of the test build.
+
+`data/Leftovers.kt` deletes files that no row has mentioned for a month.
 
 ## AI
 
@@ -54,7 +56,7 @@ In the app, everything is in the `ai` package. `Tutor` keeps the conversations, 
 
 ## Updates
 
-`update/` looks for a newer version when the app opens, fetches it over Wi-Fi, offers it on Home and hands it to Android. Every build of `main` goes to the public repository `pwpp08/notes-updates` with `.github/publish-update.sh`, which needs the secret `UPDATES_TOKEN`. What people read in the popup is `whats-new.txt`; change it with every feature. The workflow "Update check" lets one build replace itself with the next. Updates only work between builds with the same signature and the same app id.
+`update/` looks for a newer version when the app opens, fetches it over Wi-Fi, offers it on Home and hands it to Android. Every green build of `main` goes to the public repository `pwpp08/notes-updates` with `.github/publish-update.sh`, which needs the secret `UPDATES_TOKEN`. What people read in the popup is `whats-new.txt`; change it with every feature. The workflow "Update check" lets one build replace itself with the next. Updates only work between builds with the same signature and the same app id.
 
 ## Sync server
 
