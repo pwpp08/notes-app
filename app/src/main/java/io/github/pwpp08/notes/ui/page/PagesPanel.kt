@@ -271,7 +271,7 @@ fun PaperTool(
     }
     if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
         Column(
-            Modifier.padding(8.dp).tray().width(292.dp).clip(NotesShapes.control).background(colors.surface)
+            Modifier.padding(8.dp).tray().width(340.dp).clip(NotesShapes.control).background(colors.surface)
                 .verticalScroll(rememberScrollState()).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

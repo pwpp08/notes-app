@@ -86,6 +86,7 @@ class SettingsTest : TabletTest() {
 
         choose("Tap with two fingers to undo")
         choose("Highlight")
+        compose.onNodeWithText("Any document can have its own: open it and tap Paper on the toolbar.").performScrollTo()
         shot("settings-pen-button")
         choose("Lined")
         choose("Bottom")
