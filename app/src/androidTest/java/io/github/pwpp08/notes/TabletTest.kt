@@ -198,6 +198,9 @@ abstract class TabletTest {
         compose.waitForIdle()
         Thread.sleep(500) // The screen shows the last frame a moment after the app is idle.
         val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
-        File(folder, "$name.png").outputStream().use { device.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // A busy virtual tablet sometimes hands back no picture at first.
+        val picture = generateSequence(0) { it + 1 }.take(5).firstNotNullOfOrNull { if (it > 0) Thread.sleep(1000); device.takeScreenshot() }
+        checkNotNull(picture) { "No screenshot of $name" }
+        File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
