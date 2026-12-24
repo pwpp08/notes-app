@@ -25,6 +25,7 @@ import io.github.pwpp08.notes.samsung.importFiles
 import io.github.pwpp08.notes.ui.theme.NotesTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -130,7 +131,8 @@ class ImportTest : TabletTest() {
         await("New deck: Organs")
         shot("import-gizmo-print")
         tap("Add 4 cards")
-        val study = runBlocking { cards.study.first { it?.decks?.size == 1 }!! }
+        // The deck is saved a moment before its cards.
+        val study = runBlocking { withTimeout(30_000) { cards.study.first { s -> s?.decks?.any { s.cardsIn(it.id).isNotEmpty() } == true }!! } }
         assertEquals("Organs" to 4, study.decks.single().run { name to study.cardsIn(id).size })
     }
 
