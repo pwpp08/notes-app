@@ -286,10 +286,10 @@ class PlacedDocTest : TabletTest() {
             compose.waitForIdle()
         }
         compose.onNodeWithContentDescription("Paper").performScrollTo()
-        push("Paper", 500f)
+        push("Paper", 800f)
         inReach("Add widget")
         shot("toolbar-narrow-start")
-        push("Add widget", -500f)
+        push("Add widget", -800f)
         inReach("Paper")
         assertEquals(1, count(hasText("Add page")))
     }
