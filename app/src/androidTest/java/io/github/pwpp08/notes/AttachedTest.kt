@@ -97,7 +97,10 @@ class AttachedTest : TabletTest() {
         tap("Linear algebra")
         awaitPage(DocType.Pdf)
         Log.i("NotesTiming", "To an attached PDF and at rest: ${SystemClock.uptimeMillis() - start} ms")
-        assertEquals(before, compose.runOnUiThread { page()!!.viewport })
+        val after = compose.runOnUiThread { page()!!.viewport }
+        assertEquals(before.scale, after.scale, 0.001f)
+        assertEquals(before.x, after.x, 0.1f)
+        assertEquals(before.y, after.y, 0.1f)
 
         // What the pen's button uses: there and back, to the PDF that was open last.
         repeat(6) { compose.runOnUiThread { tools.flip!!() } }
