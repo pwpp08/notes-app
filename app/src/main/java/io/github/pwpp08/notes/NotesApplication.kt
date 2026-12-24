@@ -2,6 +2,7 @@ package io.github.pwpp08.notes
 
 import android.app.Application
 import io.github.pwpp08.notes.ai.Account
+import io.github.pwpp08.notes.ai.AccountSession
 import io.github.pwpp08.notes.ai.Backend
 import io.github.pwpp08.notes.ai.SupabaseTutorServer
 import io.github.pwpp08.notes.ai.Tutor
@@ -13,7 +14,6 @@ import io.github.pwpp08.notes.data.NotesDatabase
 import io.github.pwpp08.notes.data.OldLibraryFile
 import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.sync.RoomTables
-import io.github.pwpp08.notes.sync.Session
 import io.github.pwpp08.notes.sync.edits
 import io.github.pwpp08.notes.sync.onScreen
 import io.github.pwpp08.notes.sync.syncWith
@@ -45,13 +45,11 @@ class NotesApplication : Application() {
         )
     }
 
-    /** Filled in once there are accounts to sign in to. Everything else about syncing is ready. */
-    private val session: Session? = null
-    private val sync by lazy { session?.let { syncWith(it, database, ink, filesDir) } }
+    private val sync by lazy { syncWith(AccountSession(account), database, ink, filesDir) }
     val backups by lazy { Backups(this, RoomTables(database), filesDir, store, ink, settings, scope, sync) }
 
     override fun onCreate() {
         super.onCreate()
-        sync?.start(scope, onScreen(), database.edits())
+        sync.start(scope, onScreen(), database.edits())
     }
 }

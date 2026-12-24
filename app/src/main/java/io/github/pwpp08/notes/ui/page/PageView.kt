@@ -600,7 +600,11 @@ class PageView(
                 if (keep) circled = ring.takeIf { r -> r.bounds?.let { minOf(it.right - it.left, it.bottom - it.top) * viewport.scale > 24 * dp } == true }
                 loop.clear()
             }
-            Job.Snap -> if (keep) snapped()?.let { (leaf, area) -> onSnapshot(leaf, area) }
+            Job.Snap -> if (keep) {
+                lastX = event.getX(event.actionIndex)
+                lastY = event.getY(event.actionIndex)
+                snapped()?.let { (leaf, area) -> onSnapshot(leaf, area) }
+            }
             // A tap on a picture may be meant for something small lying on top of it.
             Job.Move -> if (tapped && editor.selection?.hasInk == false) tap(startX, startY) else if (keep && change != Affine()) editor.place(change)
             Job.Scale, Job.Rotate -> if (keep && !tapped && change != Affine()) editor.place(change)

@@ -80,6 +80,7 @@ fun TutorPanel(doc: Doc, tutor: Tutor, modifier: Modifier = Modifier) = Column(m
     val person by tutor.account.person.collectAsState()
     val teacher = teachers.find { it.id == talk.teacherId(chat) } ?: Teacher.Plain
     var showing by rememberSaveable { mutableStateOf<String?>(null) }
+    var cardsFrom by remember(talk) { mutableStateOf<ChatMessage?>(null) }
 
     Header(tutor, talk, doc, teacher, teachers, onFiles = { showing = "files" }, onChats = { showing = "chats" })
     val list = rememberLazyListState()
@@ -96,7 +97,7 @@ fun TutorPanel(doc: Doc, tutor: Tutor, modifier: Modifier = Modifier) = Column(m
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(messages, key = { it.id }) { message ->
-                    if (message.mine) Mine(message) else Answer(message, last = live == null && message.id == messages.last().id, onRetry = talk::retry)
+                    if (message.mine) Mine(message) else Answer(message, last = live == null && message.id == messages.last().id, onCards = { cardsFrom = message }, onRetry = talk::retry)
                 }
                 if (live != null) item("live") { Arriving(live) }
                 if (problem != null) item("problem") { Problem(problem, onSignIn = { showing = "account" }, onRetry = talk::retry) }
@@ -114,6 +115,10 @@ fun TutorPanel(doc: Doc, tutor: Tutor, modifier: Modifier = Modifier) = Column(m
         NotesType.caption.copy(textAlign = TextAlign.Center), colors.ink3, maxLines = 2,
     )
 
+    cardsFrom?.let { answer ->
+        val question = messages.getOrNull(messages.indexOfFirst { it.id == answer.id } - 1)
+        MakeCardsDialog(tutor, answer.text, question?.picture, doc.name) { cardsFrom = null }
+    }
     when (showing) {
         "account" -> AccountDialog(tutor) { showing = null }
         "files" -> FilesDialog(tutor, doc.id, "What ${teacher.name} reads", "Slides, tutorials and solutions for this document. Every answer takes them into account.") { showing = null }
@@ -223,7 +228,7 @@ private fun Mine(message: ChatMessage) = Box(Modifier.fillMaxWidth(), contentAli
 private fun thought(ms: Long) = "Thought for ${"%.1f".format(ms / 1000f)}s"
 
 @Composable
-private fun Answer(message: ChatMessage, last: Boolean, onRetry: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Answer(message: ChatMessage, last: Boolean, onCards: () -> Unit, onRetry: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     message.thoughtMs?.let { Txt(thought(it), style = NotesType.caption, color = colors.ink3) }
     SelectionContainer { RichText(message.text) }
     message.searchHtml?.let { SearchSuggestions(it) }
@@ -233,6 +238,7 @@ private fun Answer(message: ChatMessage, last: Boolean, onRetry: () -> Unit) = C
         IconButton(R.drawable.ic_copy, "Copy", {
             scope.launch { clipboard.setClipEntry(ClipEntry(android.content.ClipData.newPlainText("Answer", message.text))) }
         }, tint = colors.ink3, iconSize = 18.dp)
+        IconButton(R.drawable.ic_gallery_vertical_end, "Make flashcards", onCards, tint = colors.ink3, iconSize = 18.dp)
         if (last) IconButton(R.drawable.ic_rotate_cw, "Try again", onRetry, tint = colors.ink3, iconSize = 18.dp)
     }
 }

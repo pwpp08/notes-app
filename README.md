@@ -23,7 +23,7 @@ The library is a Room database. `data/Library.kt` holds the rules for what is wh
 
 Step 8: circle something and ask for the next step, videos, an explanation or a check; a chat beside the page; own tutors and course files; accounts with a monthly limit.
 
-Step 9: backup to one file and restore, and sync between tablets. `sync/ChangeLog.kt` notes when every row and column last changed, with triggers, for every table that has a text `id`. `sync/RowState.kt` merges two versions of a row, `sync/Changes.kt` works them into the database, `sync/Repair.kt` puts right what clashes afterwards, and `sync/Sync.kt` decides when. `backup/Backup.kt` describes the backup file. Sync stays off until `NotesApplication.session` is filled in.
+Step 9: backup to one file and restore, and sync between tablets. `sync/ChangeLog.kt` notes when every row and column last changed, with triggers, for every table that has a text `id`. `sync/RowState.kt` merges two versions of a row, `sync/Changes.kt` works them into the database, `sync/Repair.kt` puts right what clashes afterwards, and `sync/Sync.kt` decides when. `backup/Backup.kt` describes the backup file. It starts once somebody signs in.
 
 Step 5, in `pdf/`: PDFs are documents of type `Pdf` whose pages point at the pages of one file (`Page.pdfPage`). The file is kept as it came; ink, margins and page order live in the database.
 

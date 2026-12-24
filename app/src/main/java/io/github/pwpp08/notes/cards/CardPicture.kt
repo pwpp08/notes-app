@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import io.github.pwpp08.notes.ai.RichText
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import kotlinx.coroutines.Dispatchers
@@ -77,9 +78,10 @@ internal fun read(file: File, most: Int = 1600): android.graphics.Bitmap? {
     return BitmapFactory.decodeFile(file.path, less)
 }
 
-/** One side of a card: bold, slanted and lists for now. The one place to change when equations can be drawn. */
+/** One side of a card: bold, slanted, lists, and equations between $ signs. */
 @Composable
 fun CardText(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    if ('$' in text) return RichText(text, modifier, style)
     val list = text.lines().any { it.startsWith("- ") }
     BasicText(remember(text) { styled(text) }, modifier, style.copy(color = colors.ink, textAlign = if (list) TextAlign.Start else style.textAlign))
 }

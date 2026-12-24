@@ -349,7 +349,7 @@ private fun LoadedApp(
         }
         Ask.You -> YouDialog(library, close, store::setYou, { ask = Ask.Account }, backups?.let { { ask = Ask.Backup } })
         Ask.Account -> AccountDialog(LocalTutor.current, close)
-        Ask.Backup -> backups?.let { BackupDialog(it, close) }
+        Ask.Backup -> backups?.let { BackupDialog(it, close) { ask = Ask.Account } }
         is Ask.NotYet -> NotYetDialog(a, close)
     }
 }

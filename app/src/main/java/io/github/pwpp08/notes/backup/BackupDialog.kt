@@ -41,7 +41,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun BackupDialog(backups: Backups, onClose: () -> Unit) {
+fun BackupDialog(backups: Backups, onClose: () -> Unit, onSignIn: () -> Unit) {
     val state by backups.state.collectAsState()
     var deleting by remember { mutableStateOf(false) }
     val opened = state.opened
@@ -50,7 +50,7 @@ fun BackupDialog(backups: Backups, onClose: () -> Unit) {
         opened != null -> RestoreDialog(opened, state.busy, backups)
         deleting -> DeleteAccountDialog(backups.sync!!) { deleting = false }
         else -> NotesDialog("Backup and sync", onClose) {
-            backups.sync?.let { SyncPart(it) { deleting = true } }
+            backups.sync?.let { SyncPart(it, onSignIn) { deleting = true } }
             BackupPart(backups, state)
         }
     }
@@ -91,7 +91,7 @@ private fun RestoreDialog(opened: Backup.Opened, busy: String?, backups: Backups
     }
 
 @Composable
-private fun SyncPart(sync: Sync, onDelete: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun SyncPart(sync: Sync, onSignIn: () -> Unit, onDelete: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     val state by sync.state.collectAsState()
     val scope = rememberCoroutineScope()
     Txt("Sync", style = NotesType.bodyStrong)
@@ -108,7 +108,7 @@ private fun SyncPart(sync: Sync, onDelete: () -> Unit) = Column(verticalArrangem
         color = colors.ink2, maxLines = 5,
     )
     when (state) {
-        Sync.State.SignedOut -> Unit
+        Sync.State.SignedOut -> QuietButton("Sign in", onClick = onSignIn)
         Sync.State.OtherAccount -> QuietButton("Add them to this account") { scope.launch { sync.useThisAccount() } }
         else -> {
             QuietButton("Sync now", state != Sync.State.Working) { scope.launch { sync.run() } }

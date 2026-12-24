@@ -126,8 +126,7 @@ fun BoxScope.LassoCardMaker(title: String) {
     }
     val study by store.study.collectAsState()
     val decks = study?.decks ?: return
-    var deckId by remember(card) { mutableStateOf(store.lastDeck?.takeIf { id -> decks.any { it.id == id } } ?: decks.find { it.name == title }?.id) }
-    var choosing by remember { mutableStateOf(false) }
+    var deckId by remember(card) { mutableStateOf(store.usualDeck(decks, title)) }
     NotesDialog("New flashcard", ::discard) {
         Side("Front", card.front, card.frontPicture, Modifier, null) {
             card.frontPicture?.let { name -> store.work { dropPicture(name) } }
@@ -137,25 +136,7 @@ fun BoxScope.LassoCardMaker(title: String) {
             card.backPicture?.let { name -> store.work { dropPicture(name) } }
             card.backPicture = null
         }
-        Txt("Deck", style = NotesType.caption, color = colors.ink3)
-        Row(
-            Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button).border(1.dp, colors.line, NotesShapes.button)
-                .clickable(onClickLabel = "Choose a deck", role = Role.Button) { choosing = !choosing }.padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Txt(decks.find { it.id == deckId }?.name ?: "New deck: $title", Modifier.weight(1f))
-            Icon(R.drawable.ic_chevron_down, tint = colors.ink3)
-        }
-        if (choosing) Column(Modifier.fillMaxWidth().heightIn(max = 192.dp).verticalScroll(rememberScrollState())) {
-            for (deck in decks) DeckLine(deck.name, deck.id == deckId) {
-                deckId = deck.id
-                choosing = false
-            }
-            if (decks.none { it.name == title }) DeckLine("New deck: $title", deckId == null) {
-                deckId = null
-                choosing = false
-            }
-        }
+        DeckPicker(decks, title, deckId) { deckId = it }
         if (card.hasFront && !card.hasBack) {
             WideButton("Circle the answer", { card.asking = false })
             Txt("Or type the answer above.", style = NotesType.caption, color = colors.ink3)
@@ -171,6 +152,35 @@ fun BoxScope.LassoCardMaker(title: String) {
                     )
                 }
             }, card.hasFront && card.hasBack)
+        }
+    }
+}
+
+/** Where new cards go unless somebody says otherwise: the last deck used, or the one named after the document. */
+internal fun CardStore.usualDeck(decks: List<Deck>, title: String) =
+    lastDeck?.takeIf { id -> decks.any { it.id == id } } ?: decks.find { it.name == title }?.id
+
+/** Chooses a deck, or null for a new one called [title]. */
+@Composable
+internal fun DeckPicker(decks: List<Deck>, title: String, deckId: String?, onPick: (String?) -> Unit) {
+    var choosing by remember { mutableStateOf(false) }
+    Txt("Deck", style = NotesType.caption, color = colors.ink3)
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button).border(1.dp, colors.line, NotesShapes.button)
+            .clickable(onClickLabel = "Choose a deck", role = Role.Button) { choosing = !choosing }.padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Txt(decks.find { it.id == deckId }?.name ?: "New deck: $title", Modifier.weight(1f))
+        Icon(R.drawable.ic_chevron_down, tint = colors.ink3)
+    }
+    if (choosing) Column(Modifier.fillMaxWidth().heightIn(max = 192.dp).verticalScroll(rememberScrollState())) {
+        for (deck in decks) DeckLine(deck.name, deck.id == deckId) {
+            onPick(deck.id)
+            choosing = false
+        }
+        if (decks.none { it.name == title }) DeckLine("New deck: $title", deckId == null) {
+            onPick(null)
+            choosing = false
         }
     }
 }

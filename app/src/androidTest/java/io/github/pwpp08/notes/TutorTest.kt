@@ -151,6 +151,22 @@ class TutorTest : TabletTest() {
         assertEquals("the ring goes once it is sent", null, find(compose.activity.window.decorView)!!.circled)
     }
 
+    @Test fun anAnswerBecomesFlashcards() {
+        signIn()
+        openPage()
+        writeEquation()
+        askAbout("Explain")
+        press("Make flashcards")
+        await("Add 2 cards")
+        shot("tutor-cards")
+        tap("Add 2 cards")
+        compose.waitUntil("the cards to be saved", 30_000) { cards.study.value?.decks?.any { it.name == "Power series" } == true }
+        val asked = tutorServer.asked.last()
+        assertEquals("cards", asked.getString("action"))
+        assertTrue("reads what was circled", asked.has("image"))
+        assertTrue("reads the answer", asked.getString("context").startsWith("**What it says**"))
+    }
+
     @Test fun theDarkChatFindsVideos() {
         signIn()
         openPage(ThemeChoice.Dark)
