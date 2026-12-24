@@ -27,6 +27,7 @@ import androidx.ink.strokes.StrokeInput
 import androidx.ink.strokes.StrokeInputBatch
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.InkChange
+import io.github.pwpp08.notes.data.ItemKind
 import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.Page
 import io.github.pwpp08.notes.data.Paper
@@ -248,6 +249,11 @@ class PageEditor(
 
     var selection by mutableStateOf<Selection?>(null)
         private set
+
+    /** The selected picture is being cropped: its edges can be dragged. Ends when it is let go of. */
+    val cropping get() = selection.let { it != null && it.ids.singleOrNull() == beingCropped }
+
+    private var beingCropped by mutableStateOf<String?>(null)
 
     /** Called when there is something new to draw. */
     var onChange: () -> Unit = {}
@@ -513,14 +519,16 @@ class PageEditor(
         onChange()
     }
 
-    fun undo() {
-        selection = null
-        history.undo()?.let { show(it) }
-    }
+    fun undo() = step(history::undo)
 
-    fun redo() {
+    fun redo() = step(history::redo)
+
+    /** A picture that is being cropped stays in hand, as long as it is there. */
+    private fun step(take: () -> InkChange?) {
+        val cropped = selection?.ids?.takeIf { cropping }?.single()
         selection = null
-        history.redo()?.let { show(it) }
+        take()?.let { show(it) }
+        if (cropped != null && items.any { it.id == cropped }) startCropping(cropped)
     }
 
     // Eraser
@@ -556,7 +564,31 @@ class PageEditor(
 
     fun selectItem(id: String) = selectOnly(setOf(id))
 
+    /** Selects a picture so that its edges can be dragged. */
+    fun startCropping(id: String) {
+        if (items.none { it.id == id && it.kind == ItemKind.Image }) return
+        selectItem(id)
+        beingCropped = id
+        onChange()
+    }
+
+    fun stopCropping() {
+        beingCropped = null
+        onChange()
+    }
+
+    /** Leaves only [part] of the picture in hand to be seen, a box within the whole of it before it is turned. */
+    fun crop(part: Bounds) {
+        val item = selectedItems().singleOrNull()?.takeIf { it.kind == ItemKind.Image } ?: return
+        val old = boundsOf(item)
+        if (part == old) return
+        val new = item.settled(part.cutFrom(old, item.turn), item.turn).copy(crop = Crop.of(part, item.wholeOf(old)).text())
+        commit(InkChange(itemsRemoved = listOf(item), itemsAdded = listOf(new)))
+        selectOnly(setOf(item.id))
+    }
+
     private fun selectOnly(ids: Set<String>) {
+        if (ids != selection?.ids) beingCropped = null
         val ink = marks.filter { it.row.id in ids }.mapNotNull { it.bounds }
         val placed = items.filter { it.id in ids }
         val one = placed.singleOrNull().takeIf { ink.isEmpty() }

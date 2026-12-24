@@ -68,6 +68,7 @@ import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.Library
+import io.github.pwpp08.notes.data.ItemKind
 import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
@@ -525,6 +526,9 @@ private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageV
         val goToSource = LocalGoToSource.current
         editor.items.find { it.id == selection.ids.singleOrNull() }?.takeIf { Goal.of(it) != null }?.let { item ->
             ToolButton("Go to source", R.drawable.ic_square_arrow_out_up_right, false) { goToSource(item) }
+        }
+        editor.items.find { it.id == selection.ids.singleOrNull() }?.takeIf { it.kind == ItemKind.Image }?.let { item ->
+            ToolButton("Crop", R.drawable.ic_crop, editor.cropping) { if (editor.cropping) editor.stopCropping() else editor.startCropping(item.id) }
         }
         ToolButton("Copy", R.drawable.ic_copy, false) { tools.copy(editor.copied()) }
         ToolButton("Duplicate", R.drawable.ic_copy_plus, false) { editor.duplicate() }

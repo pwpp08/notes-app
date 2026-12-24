@@ -33,6 +33,7 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 `PlacedItem` in `data/Ink.kt` is one row for anything placed on a page: a picture or another document (`shownDoc`, any type). `addItem`, `changeItem` and `removeItem` on the editor can be undone.
 
 - `PageView.placeImage` in `ui/page/PlaceImage.kt` keeps a copy of a picture, places it in the middle of the view and selects it. Give a `SnapshotSource` when it was taken from a document or a web page.
+- A picture's file stays whole; `PlacedItem.crop` says which part shows, and `x`, `y`, `width` and `height` are of that part. `wholeOf` in `Cropping.kt` gives the rest. `editor.startCropping` puts one in hand, which adding a picture does by itself.
 - `Painter.item` draws items, one branch for each `ItemKind`: `ImagePainter` in `Pictures.kt` and `CardPainter` in `Cards.kt`. Whoever makes a `Painter` says what to draw again once a picture has been read from its file.
 - A `Selection` holds ink and items together, by id. `editor.selectItem`, `itemAt` and `place` work on both.
 - Drawn things (paper, PDF pages, pictures, ink) belong in `Painter`. Order: paper, PDF page, items, highlighter, pen. `Painter.page` draws all of it for a thumbnail. The open page draws `Painter.sheet` (paper, PDF page) in every frame and keeps the rest in `InkCache`.
