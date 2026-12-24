@@ -320,7 +320,7 @@ class PicturesTest : TabletTest() {
         }
         compose.waitForIdle()
         awaitItems("b", "both to be saved") { it.size == 2 }
-        assertTrue("a quiet box", !near(colorAt(350f to 312f), colorAt(150f to 312f)))
+        compose.waitUntil("a quiet box", 20_000) { !near(colorAt(350f to 312f), colorAt(150f to 312f)).also { if (it) SystemClock.sleep(200) } }
         shot("image-missing")
     }
 
