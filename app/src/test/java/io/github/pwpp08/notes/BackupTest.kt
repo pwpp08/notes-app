@@ -111,10 +111,10 @@ class BackupTest {
         newer.sql("UPDATE docs SET mood = 'bright'")
         assertThrows(BackupException::class.java) { runBlocking { older.restore(newer.saved()) } }
 
-        newer.sql("CREATE TABLE decks (id TEXT NOT NULL PRIMARY KEY)")
-        newer.sql("INSERT INTO decks VALUES ('k')")
+        newer.sql("CREATE TABLE moods (id TEXT NOT NULL PRIMARY KEY)")
+        newer.sql("INSERT INTO moods VALUES ('k')")
         newer.restore(older.saved())
-        assertEquals("a table the backup never knew is left alone", 1L, newer.one("SELECT COUNT(*) FROM decks"))
+        assertEquals("a table the backup never knew is left alone", 1L, newer.one("SELECT COUNT(*) FROM moods"))
     }
 
     @Test fun aFileThatIsNotHereYetIsCounted() = runBlocking {
