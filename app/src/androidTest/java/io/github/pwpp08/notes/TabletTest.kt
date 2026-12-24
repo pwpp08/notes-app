@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.os.Looper
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -52,6 +53,7 @@ import org.junit.Rule
 import org.junit.rules.ExternalResource
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 
 /** A point on the page or on the screen. */
@@ -67,16 +69,20 @@ abstract class TabletTest {
         private var watch: Thread? = null
 
         override fun before() {
-            val test = Thread.currentThread()
             watch = thread(isDaemon = true) {
                 try {
                     Thread.sleep(100_000)
-                    repeat(6) {
-                        for (busy in listOf(Looper.getMainLooper().thread, test)) {
-                            Log.w("TestRunner", busy.stackTrace.take(60).joinToString("\n  ", "STUCK in ${busy.name}:\n  "))
+                    // A screen that never comes to rest changes something in every frame.
+                    val changed = ConcurrentHashMap<String, Int>()
+                    val observer = Snapshot.registerApplyObserver { states, _ -> for (s in states) changed.merge("$s".take(200), 1, Int::plus) }
+                    repeat(4) {
+                        for ((busy, stack) in Thread.getAllStackTraces()) if (busy.name == "main" || stack.any { it.className.startsWith("io.github.pwpp08") }) {
+                            Log.w("TestRunner", stack.take(60).joinToString("\n  ", "STUCK in ${busy.name}:\n  "))
                         }
                         Thread.sleep(2_000)
                     }
+                    observer.dispose()
+                    Log.w("TestRunner", changed.entries.sortedByDescending { it.value }.take(20).joinToString("\n  ", "STUCK in changes:\n  ") { "${it.value} ${it.key}" })
                 } catch (_: InterruptedException) {
                     // The test ended in time.
                 }
@@ -198,6 +204,8 @@ abstract class TabletTest {
         compose.waitForIdle()
         Thread.sleep(500) // The screen shows the last frame a moment after the app is idle.
         val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
-        File(folder, "$name.png").outputStream().use { device.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // Now and then the tablet has no picture to give.
+        val picture = (1..5).firstNotNullOfOrNull { device.takeScreenshot().also { if (it == null) Thread.sleep(1_000) } } ?: error("No screenshot of $name")
+        File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
