@@ -34,6 +34,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.Doc
+import io.github.pwpp08.notes.data.ImageFiles
 import io.github.pwpp08.notes.data.InkChange
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.Page
@@ -256,7 +257,7 @@ class PdfTabletTest : TabletTest() {
         val item = runBlocking { ink.open("a").items.single() }
         assertEquals(600f, item.width, 8f)
         assertEquals(doc.id, item.sourceDoc)
-        val picture = File(files.root, "images/${item.image}")
+        val picture = File(ImageFiles.folder(context), item.image!!)
         assertTrue(picture.length() > 1000)
         keep("pdf-snapshot-picture", BitmapFactory.decodeFile(picture.path))
         shot("pdf-snapshot-pasted")

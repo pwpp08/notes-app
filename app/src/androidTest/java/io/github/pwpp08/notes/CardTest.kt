@@ -1,10 +1,13 @@
 package io.github.pwpp08.notes
 
 import android.net.Uri
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -106,7 +109,7 @@ class CardTest : TabletTest() {
         tap("Flashcards")
         await("Daily review")
         shot("cards-home-dark")
-        tap("Medicine")
+        compose.onNode(hasText("Medicine") and hasClickAction()).performScrollTo().performClick() // Below the edge of the screen.
         await("Paused")
         shot("cards-anki-deck-dark")
     }
