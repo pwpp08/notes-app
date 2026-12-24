@@ -60,7 +60,7 @@ fun opening(type: DocType, left: Viewport?, leaf: Leaf?, width: Float, dp: Float
 }
 
 /** What is left free beside a sheet that is shown whole. A phone has little to spare. */
-private fun besidePaper(width: Float, dp: Float) = if (width < 600 * dp) 16 * dp else 160 * dp
+private fun besidePaper(width: Float, dp: Float) = if (width < 600 * dp) 32 * dp else 160 * dp
 
 /**
  * Shows a document and turns pen and finger into ink, erasing, selecting and moving about.
@@ -316,7 +316,7 @@ class PageView(
     }
 
     private fun Viewport.kept(pages: Bounds) =
-        keeping(pages, width.toFloat(), height.toFloat(), 24 * dp, sides = minOf(24 * dp, besidePaper(width.toFloat(), dp) / 2))
+        keeping(pages, width.toFloat(), height.toFloat(), 24 * dp, sides = minOf(24 * dp, besidePaper(width.toFloat(), dp) / 2), middle = tools.small)
 
     private fun look(next: Viewport) {
         val pages = stack
@@ -809,7 +809,7 @@ class PageView(
             val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)
             look(asked)
             // What the page would not follow counts as pulling.
-            if (type.paged && grows) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
+            if (type.paged && grows && tools.out) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
         }
 
         fun up(event: MotionEvent, canceled: Boolean) {
@@ -833,8 +833,8 @@ class PageView(
             if (moved || event.eventTime - since > 350) return
             when (most) {
                 1 -> if (tools.holds(Tool.Lasso)) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
-                2 -> if (tools.choices.twoFingersUndo) editor.undo()
-                3 -> if (tools.choices.threeFingersRedo) editor.redo()
+                2 -> if (tools.out && tools.choices.twoFingersUndo) editor.undo()
+                3 -> if (tools.out && tools.choices.threeFingersRedo) editor.redo()
             }
         }
     }

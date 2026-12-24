@@ -1,8 +1,13 @@
 package io.github.pwpp08.notes.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -43,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -76,8 +82,11 @@ import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.pdf.ExportDialog
+import io.github.pwpp08.notes.pdf.ExportWish
+import io.github.pwpp08.notes.pdf.Format
 import io.github.pwpp08.notes.pdf.LocalPdfs
 import io.github.pwpp08.notes.pdf.PdfRefused
+import io.github.pwpp08.notes.pdf.PictureExport
 import io.github.pwpp08.notes.reading.LocalReadings
 import io.github.pwpp08.notes.reading.Readings
 import io.github.pwpp08.notes.reading.WritingTest
@@ -87,7 +96,9 @@ import io.github.pwpp08.notes.settings.Settings
 import io.github.pwpp08.notes.settings.SettingsScreen
 import io.github.pwpp08.notes.settings.VideoLinks
 import io.github.pwpp08.notes.ui.page.Goal
+import io.github.pwpp08.notes.ui.page.LocalPreviews
 import io.github.pwpp08.notes.ui.page.PageScreen
+import io.github.pwpp08.notes.ui.page.Previews
 import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesTheme
@@ -127,7 +138,8 @@ sealed interface Ask {
     data object NewSpace : Ask
     data class Rename(val item: Item) : Ask
     data class Move(val item: Item) : Ask
-    data class Export(val doc: Doc) : Ask
+    /** [page] is the one on the screen, when there are others too. */
+    data class Export(val doc: Doc, val page: String? = null) : Ask
     data class DeleteForever(val items: List<Item>) : Ask
     data object Account : Ask
     data object Backup : Ask
@@ -158,6 +170,14 @@ val LocalGoToSource = staticCompositionLocalOf<(PlacedItem) -> Unit> { {} }
 /** Null leaves the choice to the document, whose own paper is squared for a notebook and dotted for a canvas. */
 private fun Settings.paperFor(type: DocType) = paper.takeIf { type == DocType.Notebook && it != Paper.Grid }
 
+/** Asks for a new file of a type, both given at the time. */
+private object CreateFile : ActivityResultContract<Pair<String, String>, Uri?>() {
+    override fun createIntent(context: Context, input: Pair<String, String>) =
+        Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(input.first).putExtra(Intent.EXTRA_TITLE, input.second)
+
+    override fun parseResult(resultCode: Int, intent: Intent?) = intent?.takeIf { resultCode == Activity.RESULT_OK }?.data
+}
+
 /** A line at the bottom of the screen, with a way back when there is one. */
 private class Notice(val text: String, val stays: Boolean = false, val undo: (() -> Unit)? = null)
 
@@ -181,9 +201,13 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
             val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
             val turn = LocalLayoutDirection.current
             val room = Room.of(maxWidth, maxHeight, sides.calculateLeftPadding(turn) + sides.calculateRightPadding(turn))
-            SideEffect { tools.sideways = !room.upright }
+            SideEffect {
+                tools.sideways = !room.upright
+                tools.small = room.phone
+            }
             CompositionLocalProvider(
                 LocalRoom provides room,
+                LocalPreviews provides remember(ink, tools) { Previews(ink, tools) },
                 LocalPictures provides store.pictures, LocalPdfs provides store.pdfs, LocalCards provides cards, LocalTutor provides tutor,
                 LocalVoice provides voice,
                 LocalReadings provides readings,
@@ -192,7 +216,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
             ) {
                 if (library != null) LoadedApp(store, library, ink, backups, updates, tools) { doc, actions, onNotice ->
                     PageScreen(
-                        doc, library, ink, widgets, tools, onNotice,
+                        doc, library, ink, widgets, tools, actions, onNotice,
                         onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
                         onLanguage = { language ->
                             scope.launch {
@@ -229,6 +253,8 @@ private fun LoadedApp(
     /** Every way of moving through the app comes past here, so fresh ink is safe before its page goes. */
     fun go(to: List<String>) {
         tools.finishWriting()
+        // On a phone every document opens for reading.
+        if (to.last() != trail.last()) tools.drawing = false
         trail = ArrayList(to)
     }
 
@@ -280,20 +306,30 @@ private fun LoadedApp(
         }
     }
 
-    // The document being exported and whether its margins go along, while the person picks a place for the file.
-    var exporting by rememberSaveable { mutableStateOf<Pair<String, Boolean>?>(null) }
-    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { chosen ->
-        val (id, margins) = exporting ?: return@rememberLauncherForActivityResult
-        val doc = library.doc(id)
-        if (chosen != null && doc != null) scope.launch {
+    // What is being exported, while the person picks a place for it.
+    var exporting by rememberSaveable { mutableStateOf<ExportWish?>(null) }
+    fun export(to: Uri?, write: suspend (Doc, ExportWish, Uri) -> Unit) {
+        val wish = exporting ?: return
+        val doc = library.doc(wish.doc)
+        if (to != null && doc != null) scope.launch {
             notice = Notice("Exporting\u2026", stays = true)
             notice = try {
-                store.pdfs.export(doc, ink.open(doc.id), margins, chosen)
+                write(doc, wish, to)
                 Notice("\u201C${doc.name}\u201D was exported.")
             } catch (e: PdfRefused) {
                 Notice(e.message.orEmpty())
             }
         }
+    }
+    val pictureExport = remember(library, ink) { PictureExport(context, library, ink, tools, store.pdfs) }
+    val exporter = rememberLauncherForActivityResult(CreateFile) { chosen ->
+        export(chosen) { doc, wish, to ->
+            if (wish.format == Format.PDF && doc.type.paged) store.pdfs.export(doc, ink.open(doc.id), wish.margins, to)
+            else pictureExport.one(doc, wish.page, wish.format, wish.margins, to)
+        }
+    }
+    val folderExporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { chosen ->
+        export(chosen) { doc, wish, to -> pictureExport.all(doc, wish.format, wish.margins, to) }
     }
 
     val goToSource = { item: PlacedItem ->
@@ -398,12 +434,15 @@ private fun LoadedApp(
                 Side(expanded, { expanded = !expanded }) {}
                 Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
             }
-            Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding()) {
+            // An open document and a review have a phone's whole screen to themselves, and see to its edges on their own.
+            val whole = phone && hereDoc != null
+            val back = if (phone && place.startsWith("review:")) colors.app else Color.Transparent
+            Box(Modifier.weight(1f).fillMaxHeight().background(back).then(if (whole) Modifier else Modifier.safeDrawingPadding())) {
                 val from = trail.dropLast(1).lastOrNull()?.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }
                 CompositionLocalProvider(LocalGoTo provides actions::open, LocalGoToSource provides goToSource) {
                     Screen(library, place, from, actions, { drawer = true }.takeIf { phone }, settings, { readings?.let { WritingTest(it, tools.fingerWrites) { go(trail.dropLast(1)) } } }) { doc -> page(doc, actions) { notice = Notice(it) } }
                 }
-                notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter)) { notice = null } }
+                notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter).then(if (whole) Modifier.safeDrawingPadding() else Modifier)) { notice = null } }
             }
         }
         if (phone) Drawer(drawer, { drawer = false }) { Side(true, { drawer = false }) { drawer = false } }
@@ -414,7 +453,11 @@ private fun LoadedApp(
         null -> Unit
         is Ask.NewDocument -> CreateDocumentDialog(library, a, close) { type, way, name, spaceId, folderId ->
             close()
-            scope.launch { actions.open(Place.doc(store.addDoc(name, type, spaceId, folderId, way, tools.choices.paperFor(type)).id)) }
+            scope.launch {
+                actions.open(Place.doc(store.addDoc(name, type, spaceId, folderId, way, tools.choices.paperFor(type)).id))
+                // There is nothing to read in it yet.
+                tools.drawing = true
+            }
         }
         is Ask.NewFolder -> CreateFolderDialog(close) { name, color ->
             close()
@@ -432,11 +475,14 @@ private fun LoadedApp(
             close()
             scope.launch { store.move(a.item, spaceId, folderId) }
         }
-        is Ask.Export -> ExportDialog(a.doc, close) { margins ->
+        is Ask.Export -> ExportDialog(a.doc, a.page, close) { wish ->
             close()
             tools.finishWriting()
-            exporting = a.doc.id to margins
-            exporter.launch("${a.doc.name}.pdf")
+            exporting = wish
+            scope.launch {
+                val several = wish.format != Format.PDF && wish.page == null && a.doc.type.paged && ink.open(a.doc.id).pages.size > 1
+                if (several) folderExporter.launch(null) else exporter.launch(wish.format.mime to "${a.doc.name}.${wish.format.ending}")
+            }
         }
         is Ask.DeleteForever -> DeleteForeverDialog(a.items, close) {
             close()

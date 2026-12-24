@@ -24,6 +24,7 @@ import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.awaitHere
 import io.github.pwpp08.notes.ui.Choices
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.NotesDialog
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.WideButton
@@ -81,14 +82,30 @@ private val nightColors = ColorFilter.colorMatrix(ColorMatrix(PdfPages.NIGHT))
 /** Extra paper on both sides, in page units. */
 enum class Margin(val label: String, val width: Float) { None("None", 0f), Narrow("Narrow", 140f), Wide("Wide", 300f) }
 
+/** What was asked for in the [ExportDialog]. Without a [page] it is all of them. */
+data class ExportWish(val doc: String, val format: Format, val margins: Boolean, val page: String?) : java.io.Serializable
+
+/** [page] is the one on the screen, when there are others too. A phone can make pictures as well. */
 @Composable
-fun ExportDialog(doc: Doc, onClose: () -> Unit, onExport: (margins: Boolean) -> Unit) = NotesDialog("Export as PDF", onClose) {
+fun ExportDialog(doc: Doc, page: String?, onClose: () -> Unit, onExport: (ExportWish) -> Unit) = NotesDialog(if (LocalRoom.current.phone) "Export" else "Export as PDF", onClose) {
     var margins by rememberSaveable { mutableStateOf(true) }
-    Txt("Your writing becomes part of the pages, so every PDF reader shows it.", color = colors.ink2, maxLines = 3)
+    var format by rememberSaveable { mutableStateOf(Format.PDF) }
+    var one by rememberSaveable { mutableStateOf(true) }
+    if (LocalRoom.current.phone) Choices(Format.entries, format, { format = it }) { Txt(it.name) }
+    val picture = format != Format.PDF
+    Txt(
+        when {
+            !doc.type.paged -> "Everything on the canvas goes on one page."
+            picture -> "Each page becomes a picture with your writing on it."
+            else -> "Your writing becomes part of the pages, so every PDF reader shows it."
+        },
+        color = colors.ink2, maxLines = 3,
+    )
+    if (picture && page != null) Choices(listOf(true, false), one, { one = it }) { Txt(if (it) "This page" else "All pages") }
     if (doc.type == DocType.Pdf) {
         Txt("Margins", style = NotesType.caption, color = colors.ink3)
         Choices(listOf(true, false), margins, { margins = it }) { Txt(if (it) "With margins" else "Without margins") }
         if (!margins) Txt("What is written in the margins is left out.", style = NotesType.caption, color = colors.ink3, maxLines = 2)
     }
-    WideButton("Choose where to save", { onExport(margins) })
+    WideButton("Choose where to save", { onExport(ExportWish(doc.id, format, margins, page.takeIf { picture && one })) })
 }

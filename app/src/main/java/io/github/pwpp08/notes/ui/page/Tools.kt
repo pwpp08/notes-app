@@ -68,8 +68,17 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
     var fingerWrites by mutableStateOf(settings.getBoolean(fingerKey, phone))
         private set
 
-    /** Whether the hand is chosen, so that one finger moves the page whatever tool was in use. Only on a phone. */
-    val moving get() = phone && !fingerWrites
+    /** Whether the window is as small as a phone's, where a document opens for reading, without its tools. */
+    var small by mutableStateOf(phone)
+
+    /** Whether the person took out the tools on a small screen. */
+    var drawing by mutableStateOf(false)
+
+    /** Whether the toolbar is there. Always, where there is room for it. */
+    val out get() = !small || drawing
+
+    /** Whether one finger moves the page whatever tool was in use: while reading, or with the hand on a phone's toolbar. */
+    val moving get() = !out || phone && !fingerWrites
 
     /** Whether this tool is the one a finger or pen works with now. */
     fun holds(which: Tool) = tool == which && !moving
@@ -113,6 +122,10 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
     /** The same in every document, and remembered. */
     val edge get() = docked ?: if (phone && !sideways) Edge.Bottom else Edge.Right
     private var docked by mutableStateOf(Edge.entries.find { it.name == settings.getString(edgeKey, null) })
+
+    /** What the toolbar covers of a page's height, in dp. */
+    val clearTop get() = if (out) edge.clearTop else 0f
+    val clearBottom get() = if (out) edge.clearBottom else 0f
 
     /** Whether the window is wider than high. Until an edge is chosen, a phone has its toolbar along the short side. */
     var sideways by mutableStateOf(false)

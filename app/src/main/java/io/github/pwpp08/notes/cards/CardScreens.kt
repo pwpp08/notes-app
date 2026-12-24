@@ -139,6 +139,7 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
         Gap(width = 8.dp)
         Button("New deck", { naming = true }, icon = R.drawable.ic_plus, primary = study.decks.isEmpty())
     }
+    val phone = LocalRoom.current.phone
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 720.dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter)) {
@@ -146,9 +147,9 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
                 Txt("Flashcards", Modifier.weight(1f).semantics { heading() }, NotesType.pageTitle)
                 if (wide) DeckButtons()
             }
-            if (!wide) Row(Modifier.padding(bottom = 8.dp)) { DeckButtons() }
+            if (!wide && !phone) Row(Modifier.padding(bottom = 8.dp)) { DeckButtons() }
             Line()
-            Gap(height = 32.dp)
+            Gap(height = if (phone) 24.dp else 32.dp)
             if (wide) {
                 Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     DailyReview(study, now, onOpen, Modifier.weight(2f).fillMaxHeight())
@@ -157,6 +158,12 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
                         Today(study, now, Modifier.fillMaxWidth().weight(1f))
                     }
                 }
+            } else if (phone) Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                DailyReview(study, now, onOpen, Modifier.fillMaxWidth())
+                if (study.decks.isEmpty()) Row { DeckButtons() }
+                Streak(study, now, Modifier.fillMaxWidth())
+                Today(study, now, Modifier.fillMaxWidth())
+                Retention(study, now, Modifier.fillMaxWidth())
             } else {
                 DailyReview(study, now, onOpen, Modifier.fillMaxWidth())
                 Gap(height = 16.dp)
@@ -170,6 +177,7 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
             Activity(study, now)
             if (study.decks.isNotEmpty()) {
                 Txt("Decks", Modifier.padding(top = 32.dp, bottom = 12.dp).semantics { heading() }, NotesType.cardTitle)
+                if (phone && !wide) Row(Modifier.padding(bottom = 12.dp)) { DeckButtons() }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -221,6 +229,7 @@ private fun Panel(modifier: Modifier, content: @Composable ColumnScope.() -> Uni
 
 @Composable
 private fun DailyReview(study: Study, now: Long, onOpen: (String) -> Unit, modifier: Modifier) = Panel(modifier) {
+    val phone = LocalRoom.current.phone
     val todo = remember(study, now) { study.decks.map { it to study.todo(it.id, now) }.filter { it.second.total > 0 } }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -234,9 +243,33 @@ private fun DailyReview(study: Study, now: Long, onOpen: (String) -> Unit, modif
                 style = NotesType.caption, color = colors.ink3, maxLines = 2,
             )
         }
-        if (todo.isNotEmpty()) {
+        if (todo.isNotEmpty() && !phone) {
             Button("Start", { onOpen(CardPlace.REVIEW_ALL) }, icon = R.drawable.ic_play, primary = true)
         }
+    }
+    if (phone) {
+        if (todo.isNotEmpty()) Row(
+            Modifier.padding(top = 12.dp, bottom = 6.dp).fillMaxWidth().height(48.dp).clip(NotesShapes.button).background(colors.action)
+                .clickable(role = Role.Button) { onOpen(CardPlace.REVIEW_ALL) },
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(R.drawable.ic_play, tint = colors.onAction, size = 16.dp)
+            Txt("Start", color = colors.onAction)
+        }
+        for ((deck, left) in todo) Row(
+            Modifier.padding(top = 8.dp).fillMaxWidth().clip(NotesShapes.toolbar).border(1.dp, colors.line, NotesShapes.toolbar)
+                .clickable(onClickLabel = "Review", role = Role.Button) { onOpen(CardPlace.review(deck.id)) }.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Txt(deck.name, style = NotesType.bodyStrong)
+                Txt("${left.total} to study \u2022 ${left.new} new", style = NotesType.caption, color = colors.ink3)
+            }
+            Txt("${left.total}", style = NotesType.bodyStrong)
+            Txt(" due")
+        }
+        return@Panel
     }
     for ((deck, left) in todo) Row(
         Modifier.padding(top = 8.dp).fillMaxWidth().border(1.dp, colors.line, NotesShapes.control)
@@ -275,11 +308,23 @@ private fun Streak(study: Study, now: Long, modifier: Modifier) = Panel(modifier
 private fun Today(study: Study, now: Long, modifier: Modifier) = Panel(modifier) {
     val left = remember(study, now) { study.todo(null, now) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(R.drawable.ic_calendar_check, tint = colors.green)
-        Txt("Today", color = colors.ink3)
+        if (LocalRoom.current.phone) Icon(R.drawable.ic_book, tint = colors.blue) else Icon(R.drawable.ic_calendar_check, tint = colors.green)
+        Txt(if (LocalRoom.current.phone) "Studied" else "Today", color = colors.ink3)
     }
     Txt("${study.reviewsOn(study.today(now))}", style = NotesType.pageTitle)
     Txt(if (left.total == 0) "Reviews done" else "Reviews done, ${counted(left.total, "card")} left", style = NotesType.caption, color = colors.ink3, maxLines = 2)
+}
+
+/** How well cards are remembered, on a phone only so far. */
+@Composable
+private fun Retention(study: Study, now: Long, modifier: Modifier) = Panel(modifier) {
+    val share = remember(study, now) { study.retention(now) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(R.drawable.ic_shield_check, tint = colors.green)
+        Txt("Retention", color = colors.ink3)
+    }
+    Txt(share?.let { "$it%" } ?: "\u2013", style = NotesType.pageTitle)
+    Txt(if (share == null) "Shows once cards come back another day" else "Cards you still knew, last 30 days", style = NotesType.caption, color = colors.ink3, maxLines = 2)
 }
 
 /** A square for every day, a column for every week, this week on the right. */

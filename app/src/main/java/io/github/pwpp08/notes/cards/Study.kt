@@ -79,6 +79,16 @@ class Study private constructor(
         return generateSequence(last) { it - 1 }.takeWhile { it in perDay }.count()
     }
 
+    /** Of the cards that came back on a later day in the last 30, how many in a hundred were still known. Null when none did. */
+    fun retention(now: Long): Int? {
+        val from = days.of(now) - 30
+        val back = reviews.values.flatMap { all ->
+            // Only the first time on a day says whether it was remembered since the last one.
+            all.distinctBy { days.of(it.reviewedAt) }.drop(1).filter { days.of(it.reviewedAt) > from }
+        }
+        return if (back.isEmpty()) null else back.count { it.grade != Grade.Again } * 100 / back.size
+    }
+
     fun reviewsOn(day: Long) = perDay[day] ?: 0
     fun today(now: Long) = days.of(now)
 

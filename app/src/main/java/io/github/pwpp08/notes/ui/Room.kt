@@ -8,7 +8,7 @@ import kotlin.math.floor
 
 /**
  * What the window has room for, whatever the keyboard covers of it. A [phone] gets the whole app too,
- * with the sidebar in a drawer, narrower edges and everything beside a page below it instead.
+ * with the sidebar in a drawer, its lists in one column, and documents that fill the screen.
  */
 data class Room(val phone: Boolean, val upright: Boolean, val width: Dp) {
     companion object {
@@ -20,11 +20,11 @@ data class Room(val phone: Boolean, val upright: Boolean, val width: Dp) {
 val LocalRoom = compositionLocalOf { Room(phone = false, upright = false, width = 1280.dp) }
 
 /** The space left and right of a screen's content. */
-val gutter: Dp @Composable get() = if (LocalRoom.current.phone) 16.dp else 40.dp
+val gutter: Dp @Composable get() = if (LocalRoom.current.phone) 24.dp else 40.dp
 
 /** As wide as [usual] on a tablet. On a phone, as many side by side as fit when none is narrower than [least]. */
 @Composable
-fun cardWidth(usual: Dp = 280.dp, least: Dp = 150.dp): Dp = LocalRoom.current.let { if (it.phone) sharing(it.width - gutter * 2, least) else usual }
+fun cardWidth(usual: Dp = 280.dp, least: Dp = 280.dp): Dp = LocalRoom.current.let { if (it.phone) sharing(it.width - gutter * 2, least) else usual }
 
 /** The width of each of as many cards as fit into [all] with 12dp between them. */
 internal fun sharing(all: Dp, least: Dp): Dp {

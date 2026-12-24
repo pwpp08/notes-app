@@ -150,15 +150,26 @@ internal fun Toolbar(editor: PageEditor, tools: Tools, canPaste: Boolean, onPast
                     Modifier.weight(1f, fill = false).clip(NotesShapes.control).hint(scroll, colors.glass).verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) { Groups(editor, tools, canPaste, onPaste, first, more) }
+                if (!handle) Done(editor, tools)
             } else Row(bar) {
                 if (handle) Handle()
                 Row(
                     Modifier.weight(1f, fill = false).clip(NotesShapes.control).hint(scroll, colors.glass).horizontalScroll(scroll),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) { Groups(editor, tools, canPaste, onPaste, first, more) }
+                if (!handle) Done(editor, tools)
             }
         }
     }
+}
+
+/** Always in reach at the end of a phone's toolbar. Puts the tools away and goes back to reading. */
+@Composable
+private fun Done(editor: PageEditor, tools: Tools) = ToolButton("Done writing", R.drawable.ic_check, false) {
+    editor.deselect()
+    tools.finishWriting()
+    if (tools.tool == Tool.Ask) tools.tool = Tool.Pen
+    tools.drawing = false
 }
 
 /** Lets the buttons fade out at an end where there are more of them. */

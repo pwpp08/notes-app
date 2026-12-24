@@ -67,6 +67,7 @@ import io.github.pwpp08.notes.reading.LocalReadings
 import io.github.pwpp08.notes.reading.NoteFind
 import io.github.pwpp08.notes.reading.changes
 import io.github.pwpp08.notes.reading.hurdle
+import io.github.pwpp08.notes.ui.page.DocPicture
 import io.github.pwpp08.notes.ui.page.Goal
 import io.github.pwpp08.notes.ui.theme.NotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
@@ -80,8 +81,16 @@ fun Screen(library: Library, place: String, from: Doc?, actions: Actions, onMenu
     val folder = library.folder(place.removePrefix("folder:"))
     val space = library.space(folder?.spaceId ?: place.removePrefix("space:"))
     val doc = library.doc(place.removePrefix("doc:"))
+    val phone = LocalRoom.current.phone
     Column(Modifier.fillMaxSize()) {
-        TopBar(library, place, space, folder, doc, from, actions, onMenu)
+        if (!phone) TopBar(library, place, space, folder, doc, from, actions)
+        else if (doc == null && !place.startsWith("review:")) PhoneBar(place, actions, onMenu ?: {})
+        if (phone) when (place) {
+            Place.SETTINGS -> "Settings"
+            Place.SEARCH -> "Search"
+            Place.WRITING_TEST -> "Handwriting test"
+            else -> null
+        }?.let { Box(Modifier.padding(horizontal = gutter)) { PageTitle(it) } }
         when {
             place == Place.HOME -> Home(library, actions)
             place == Place.RECENTS -> Recents(library, actions)
@@ -109,9 +118,8 @@ private fun TopBar(
     doc: Doc?,
     from: Doc?,
     actions: Actions,
-    onMenu: (() -> Unit)?,
 ) = Row(
-    if (onMenu != null) Modifier.fillMaxWidth().padding(horizontal = 4.dp) else Modifier.fillMaxWidth().padding(start = 32.dp, end = 26.dp, top = 12.dp),
+    Modifier.fillMaxWidth().padding(start = 32.dp, end = 26.dp, top = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     val crumbs = buildList<Crumb> {
@@ -140,9 +148,7 @@ private fun TopBar(
         }
         if (doc != null) add(Crumb(doc.name, place) { Icon(doc.type.icon(), tint = doc.type.tint()) })
     }
-    if (onMenu != null) IconButton(R.drawable.ic_menu, "Open sidebar", onMenu)
-    if (doc != null && from != null && onMenu != null) IconButton(R.drawable.ic_arrow_left, "Back to ${from.name}", { actions.open(Place.doc(from.id)) })
-    else if (doc != null && from != null) {
+    if (doc != null && from != null) {
         Button("Back to ${from.name}", { actions.open(Place.doc(from.id)) }, Modifier.widthIn(max = 280.dp), R.drawable.ic_arrow_left)
         Gap(width = 8.dp)
     }
@@ -172,6 +178,15 @@ private fun TopBar(
         MenuButton({ open -> IconButton(R.drawable.ic_ellipsis, "More", open) }, menuFor(doc, library, actions))
     }
     if (place != Place.SEARCH) IconButton(R.drawable.ic_search, "Search", { actions.open(Place.SEARCH) })
+}
+
+/** The top of a phone's screens. Back leads up one folder. */
+@Composable
+private fun PhoneBar(place: String, actions: Actions, onMenu: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp)) {
+    Tile(R.drawable.ic_panel_left_open, "Open sidebar", onMenu)
+    Box(Modifier.weight(1f))
+    if (place != Place.HOME) Tile(R.drawable.ic_house, "Home", { actions.open(Place.HOME) })
+    if (place != Place.SEARCH) Tile(R.drawable.ic_search, "Search", { actions.open(Place.SEARCH) })
 }
 
 private class Crumb(val name: String, val to: String, val picture: @Composable () -> Unit)
@@ -217,12 +232,13 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
             Modifier.fillMaxWidth().padding(40.dp),
             NotesType.body.copy(textAlign = TextAlign.Center), colors.ink3,
         )
-    } else {
+    } else if (phone) Cards(library.recents.take(6), library, actions, Modifier.padding(horizontal = gutter, vertical = 20.dp))
+    else {
         Row(
             Modifier.padding(top = 20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = gutter),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            for (doc in library.recents.take(12)) DocCard(doc, library, actions, if (phone) 200.dp else 280.dp)
+            for (doc in library.recents.take(12)) DocCard(doc, library, actions, 280.dp)
         }
     }
 }
@@ -270,15 +286,14 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = ca
                     onClick = { actions.open(Place.doc(doc.id)) },
                 ),
         ) {
-            Thumbnail(doc)
+            Thumbnail(doc, library)
             Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
             Row(
-                Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp),
+                Modifier.padding(start = if (LocalRoom.current.phone) 20.dp else 14.dp, top = 8.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // A phone's cards are too narrow for it.
-                if (!LocalRoom.current.phone) Icon(doc.type.icon(), tint = doc.type.tint())
+                Icon(doc.type.icon(), tint = doc.type.tint())
                 Column(Modifier.weight(1f)) {
                     Txt(doc.name)
                     Txt(
@@ -294,14 +309,20 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = ca
 )
 
 @Composable
-private fun Thumbnail(doc: Doc) = Box(
+private fun Thumbnail(doc: Doc, library: Library) = if (LocalRoom.current.phone) Box(
+    Modifier.fillMaxWidth().height(168.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.thumb),
+    contentAlignment = Alignment.BottomCenter,
+) {
+    // A page lies on its desk, a canvas has no edges.
+    DocPicture(doc, library, if (doc.type == DocType.Canvas) Modifier.fillMaxSize() else Modifier.padding(top = 20.dp).fillMaxWidth(.76f).fillMaxHeight())
+} else Box(
     Modifier.fillMaxWidth().height(140.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.thumb),
     contentAlignment = Alignment.Center,
 ) {
     when (doc.type) {
         DocType.Canvas -> Box(Modifier.fillMaxSize().dots(colors.dot))
-        DocType.Notebook -> Box(Modifier.width(if (LocalRoom.current.phone) 116.dp else 168.dp).fillMaxHeight().background(colors.paper).squares(colors.grid))
-        DocType.Pdf -> FirstPage(doc.pdf, Modifier.width(if (LocalRoom.current.phone) 116.dp else 168.dp).fillMaxHeight().clipToBounds())
+        DocType.Notebook -> Box(Modifier.width(168.dp).fillMaxHeight().background(colors.paper).squares(colors.grid))
+        DocType.Pdf -> FirstPage(doc.pdf, Modifier.width(168.dp).fillMaxHeight().clipToBounds())
     }
 }
 
@@ -358,6 +379,13 @@ internal fun DocType.tint(colors: NotesColors) = when (this) {
     DocType.Notebook -> colors.green
     DocType.Pdf -> colors.orange
 }
+
+/** Documents below each other on an upright phone, and side by side where there is room. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Cards(docs: List<Doc>, library: Library, actions: Actions, modifier: Modifier) = FlowRow(
+    modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
+) { for (doc in docs) DocCard(doc, library, actions) }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -574,7 +602,7 @@ private fun FolderTile(folder: Folder, library: Library, actions: Actions) = Men
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val count = library.itemCount(folder)
-            FolderPicture(folder.color.color(), if (LocalRoom.current.phone) Modifier.size(136.dp, 99.dp) else Modifier)
+            FolderPicture(folder.color.color())
             Txt(folder.name, Modifier.padding(top = 14.dp))
             Txt(if (count == 1) "1 item" else "$count items", style = NotesType.caption, color = colors.ink3)
         }

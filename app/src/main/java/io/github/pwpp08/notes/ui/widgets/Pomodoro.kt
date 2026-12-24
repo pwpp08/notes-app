@@ -6,6 +6,8 @@ import io.github.pwpp08.notes.data.WidgetRow
 class Pomodoro(private val row: WidgetRow) {
     private val turn = (row.turn ?: 0).mod(8)
     val resting = turn % 2 == 1
+    /** Which of the four turns of focus it is, or was just before the rest. */
+    val round = turn / 2 + 1
     val running get() = row.startedAt != null
     val minutes = row.focusMinutes ?: 25
     val length = 60_000L * when {

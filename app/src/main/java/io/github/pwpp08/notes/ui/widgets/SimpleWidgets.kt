@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,6 +58,7 @@ import io.github.pwpp08.notes.data.Todo
 import io.github.pwpp08.notes.data.WidgetRow
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
@@ -82,9 +84,10 @@ fun TimerWidget(widgets: DocWidgets, row: WidgetRow) = Column(
     val left = timer.left(now)
     val color = if (timer.resting) colors.green else row.color.color()
     val soft = if (timer.resting) colors.greenSoft else row.color.soft()
+    val phone = LocalRoom.current.phone
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.size(minOf(maxWidth, maxHeight, 320.dp)).clip(CircleShape)
+            Modifier.size(minOf(maxWidth, maxHeight, 320.dp).let { if (phone) minOf(it, maxWidth * .72f) else it }).clip(CircleShape)
                 .clickable(role = Role.Button) { widgets.now().let { at -> widgets.change(row.id) { Pomodoro(it).toggled(at) } } }
                 .semantics { contentDescription = if (timer.running) "Pause timer" else "Start timer" },
             contentAlignment = Alignment.Center,
@@ -101,7 +104,19 @@ fun TimerWidget(widgets: DocWidgets, row: WidgetRow) = Column(
             }
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    if (phone) {
+        val next = lengths[(lengths.indexOf(timer.minutes) + 1) % lengths.size]
+        Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Fact("focus", R.drawable.ic_lightbulb, "${timer.minutes}m", "Focus for $next minutes instead", Modifier.weight(1f)) { widgets.change(row.id) { Pomodoro(it).lasting(next) } }
+            Fact("break", R.drawable.ic_skip_forward, "5m", "Skip to the next turn", Modifier.weight(1f)) { widgets.change(row.id) { Pomodoro(it).next() } }
+            Fact("round", R.drawable.ic_rotate_ccw, "${timer.round}/4", "Start this turn again", Modifier.weight(1f)) { widgets.change(row.id) { Pomodoro(it).reset() } }
+        }
+        Box(
+            Modifier.padding(6.dp).padding(top = 6.dp).fillMaxWidth().height(48.dp).clip(NotesShapes.control).background(color)
+                .clickable(role = Role.Button) { widgets.now().let { at -> widgets.change(row.id) { Pomodoro(it).toggled(at) } } },
+            contentAlignment = Alignment.Center,
+        ) { Txt(if (timer.running) "Pause" else "Start", style = NotesType.cardTitle, color = Color.White) }
+    } else Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(R.drawable.ic_rotate_ccw, "Start this turn again", { widgets.change(row.id) { Pomodoro(it).reset() } }, iconSize = 18.dp)
         val next = lengths[(lengths.indexOf(timer.minutes) + 1) % lengths.size]
         Box(
@@ -112,6 +127,20 @@ fun TimerWidget(widgets: DocWidgets, row: WidgetRow) = Column(
         ) { Txt("${timer.minutes} min", style = NotesType.caption) }
         IconButton(R.drawable.ic_skip_forward, "Skip to the next turn", { widgets.change(row.id) { Pomodoro(it).next() } }, iconSize = 18.dp)
     }
+}
+
+/** A number of the timer on a phone, and what a tap on it does. */
+@Composable
+private fun Fact(name: String, icon: Int, value: String, action: String, modifier: Modifier, onClick: () -> Unit) = Column(
+    modifier.clip(NotesShapes.control).border(1.dp, colors.line, NotesShapes.control)
+        .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = action }.padding(8.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, size = 14.dp)
+        Txt(name, style = NotesType.caption)
+    }
+    Box(Modifier.fillMaxWidth().background(colors.panel, CircleShape).padding(vertical = 4.dp), contentAlignment = Alignment.Center) { Txt(value, style = NotesType.bodyStrong) }
 }
 
 @Composable
