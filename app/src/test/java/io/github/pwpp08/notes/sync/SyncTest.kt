@@ -227,11 +227,11 @@ class SyncTest {
     @Test fun aNewerVersionsColumnsAndTablesAreKeptForLater() = two { a, b ->
         if (url != null) return@two
         a.sql("ALTER TABLE docs ADD COLUMN mood TEXT")
-        a.sql("CREATE TABLE decks (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL)")
+        a.sql("CREATE TABLE moods (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL)")
         a.setUp()
         a.note()
         a.sql("UPDATE docs SET mood = 'bright'")
-        a.sql("INSERT INTO decks VALUES ('k', 'Words')")
+        a.sql("INSERT INTO moods VALUES ('k', 'Words')")
         a.run(); b.run()
         b.sql("UPDATE docs SET name = 'From the old version'")
         b.run(); a.run()
@@ -239,10 +239,10 @@ class SyncTest {
 
         // Then the other tablet is updated too.
         b.sql("ALTER TABLE docs ADD COLUMN mood TEXT")
-        b.sql("CREATE TABLE decks (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL)")
+        b.sql("CREATE TABLE moods (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL)")
         b.setUp()
         same(a, b)
-        assertEquals("bright" to "Words", b.one("SELECT mood FROM docs") to b.one("SELECT name FROM decks"))
+        assertEquals("bright" to "Words", b.one("SELECT mood FROM docs") to b.one("SELECT name FROM moods"))
     }
 
     @Test fun anotherAccountIsNotMixedInWithoutAsking() = runBlocking {
