@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.os.Looper
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
@@ -47,8 +49,10 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
+import org.junit.rules.ExternalResource
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import kotlin.concurrent.thread
 
 /** A point on the page or on the screen. */
 internal typealias Spot = Pair<Float, Float>
@@ -57,6 +61,32 @@ internal typealias Spot = Pair<Float, Float>
 abstract class TabletTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val files = TemporaryFolder()
+
+    /** Says in the log what a test that takes too long is busy with. */
+    @get:Rule val stuck = object : ExternalResource() {
+        private var watch: Thread? = null
+
+        override fun before() {
+            val test = Thread.currentThread()
+            watch = thread(isDaemon = true) {
+                try {
+                    Thread.sleep(100_000)
+                    repeat(6) {
+                        for (busy in listOf(Looper.getMainLooper().thread, test)) {
+                            Log.w("TestRunner", busy.stackTrace.take(60).joinToString("\n  ", "STUCK in ${busy.name}:\n  "))
+                        }
+                        Thread.sleep(2_000)
+                    }
+                } catch (_: InterruptedException) {
+                    // The test ended in time.
+                }
+            }
+        }
+
+        override fun after() {
+            watch?.interrupt()
+        }
+    }
 
     protected val context: Context = ApplicationProvider.getApplicationContext<Application>()
     protected val device: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
