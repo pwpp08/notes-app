@@ -79,7 +79,7 @@ class Backups(
                 throw e
             }
             settings.edit { putLong(LAST, summary.createdAt) }
-            val missing = if (summary.missing == 0) "" else " ${files(summary.missing)} not on this tablet yet, so save another backup later."
+            val missing = if (summary.missing == 0) "" else " ${files(summary.missing)} not on this device yet, so save another backup later."
             it.copy(lastSaved = summary.createdAt, message = "Backup saved.$missing")
         } finally {
             made.delete()

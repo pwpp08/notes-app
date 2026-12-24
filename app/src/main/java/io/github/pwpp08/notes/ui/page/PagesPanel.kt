@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -93,10 +94,11 @@ fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column 
         state = list,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         items(move.order(editor.leaves), key = { it.page.id }) { leaf ->
             val held = leaf.page.id == move.held
-            Box(Modifier.zIndex(if (held) 1f else 0f).then(if (held) Modifier.graphicsLayer { translationY = move.offset } else Modifier.animateItem())) {
+            Box(Modifier.widthIn(max = 188.dp).zIndex(if (held) 1f else 0f).then(if (held) Modifier.graphicsLayer { translationY = move.offset } else Modifier.animateItem())) {
                 Thumbnail(editor, view.pdf, leaf, leaf.index == current, paper) { view.goTo(leaf.index) }
             }
         }

@@ -78,7 +78,7 @@ class Listening(
     }
 
     private companion object {
-        const val MISSING = "This recording is still on its way to this tablet."
+        const val MISSING = "This recording is still on its way to this device."
     }
 }
 

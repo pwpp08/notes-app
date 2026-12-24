@@ -42,7 +42,7 @@ class NotesApplication : Application() {
     val readings by lazy { Readings(ReadingDatabase.open(this).reading(), database.inkSource(), ink, MlKitRecogniser(), scope) }
     val widgets by lazy { WidgetStore(database.widgets(), File(filesDir, "widgets"), scope) }
     val cards by lazy { CardStore(database.cards(), File(filesDir, "card-pictures"), scope) }
-    val tools by lazy { Tools(settings) }
+    val tools by lazy { Tools(settings, phone = resources.configuration.smallestScreenWidthDp < 600) }
     val account by lazy { Account(Backend.Real, File(noBackupFilesDir, "session.json"), scope) }
     val voice by lazy {
         Voice(

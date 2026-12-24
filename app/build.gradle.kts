@@ -70,6 +70,12 @@ android {
                     apiLevel = 34
                     systemImageSource = "aosp"
                 }
+                // A little narrower than Otto's OnePlus 13s.
+                create("phone") {
+                    device = "Pixel 5"
+                    apiLevel = 34
+                    systemImageSource = "aosp"
+                }
             }
         }
     }

@@ -51,6 +51,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.ui.Icon
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.MenuButton
 import io.github.pwpp08.notes.ui.MenuItem
 import io.github.pwpp08.notes.ui.colors
@@ -135,20 +136,22 @@ internal fun Toolbar(editor: PageEditor, tools: Tools, canPaste: Boolean, onPast
             )
         }
         CompositionLocalProvider(LocalEdge provides edge) {
-            val bar = Modifier.align(edge.place).padding(16.dp)
+            // A phone has no room for the handle; its toolbar is moved on the settings screen.
+            val handle = !LocalRoom.current.phone
+            val bar = Modifier.align(edge.place).padding(if (handle) 16.dp else 8.dp)
                 .onGloballyPositioned { tools.toolbarAt = it.boundsInParent().roundToIntRect() }
                 .offset { finger?.minus(start)?.round() ?: IntOffset.Zero }
                 .tray()
                 .stopTaps()
             val scroll = rememberScrollState()
             if (edge.upright) Column(bar) {
-                Handle()
+                if (handle) Handle()
                 Column(
                     Modifier.weight(1f, fill = false).clip(NotesShapes.control).hint(scroll, colors.glass).verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) { Groups(editor, tools, canPaste, onPaste, first, more) }
             } else Row(bar) {
-                Handle()
+                if (handle) Handle()
                 Row(
                     Modifier.weight(1f, fill = false).clip(NotesShapes.control).hint(scroll, colors.glass).horizontalScroll(scroll),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -197,15 +200,21 @@ private class Spots {
 private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste: () -> Unit, first: @Composable () -> Unit, more: @Composable () -> Unit) {
     fun pick(tool: Tool) {
         if (tool != Tool.Lasso) editor.deselect()
-        tools.tool = tool
+        tools.take(tool)
     }
-    Group(first)
+    // On a phone only the start of the toolbar is in view, so what writing needs comes first.
+    val phone = LocalRoom.current.phone
+    if (!phone) Group(first)
     Group {
+        if (tools.phone) ToolButton("Move the page", R.drawable.ic_hand, tools.moving) {
+            editor.deselect()
+            tools.letFingerWrite(tools.moving)
+        }
         PenTool("Pen", R.drawable.ic_pen_tool, Tool.Pen, StrokeKind.Pen, tools, ::pick)
         PenTool("Highlighter", R.drawable.ic_highlighter, Tool.Highlighter, StrokeKind.Highlighter, tools, ::pick)
-        ToolButton("Eraser", R.drawable.ic_eraser, tools.tool == Tool.Eraser) { pick(Tool.Eraser) }
-        ToolButton("Lasso", R.drawable.ic_lasso, tools.tool == Tool.Lasso) { pick(Tool.Lasso) }
-        ToolButton("Snapshot", R.drawable.ic_scan, tools.tool == Tool.Snapshot) { pick(Tool.Snapshot) }
+        ToolButton("Eraser", R.drawable.ic_eraser, tools.holds(Tool.Eraser)) { pick(Tool.Eraser) }
+        ToolButton("Lasso", R.drawable.ic_lasso, tools.holds(Tool.Lasso)) { pick(Tool.Lasso) }
+        ToolButton("Snapshot", R.drawable.ic_scan, tools.holds(Tool.Snapshot)) { pick(Tool.Snapshot) }
     }
     if (canPaste) Group {
         ToolButton("Paste", R.drawable.ic_clipboard_paste, false, onClick = onPaste)
@@ -214,6 +223,7 @@ private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste:
         ToolButton("Undo", R.drawable.ic_undo_2, false, enabled = editor.history.canUndo) { editor.undo() }
         ToolButton("Redo", R.drawable.ic_redo_2, false, enabled = editor.history.canRedo) { editor.redo() }
     }
+    if (phone) Group(first)
     Group(more)
 }
 

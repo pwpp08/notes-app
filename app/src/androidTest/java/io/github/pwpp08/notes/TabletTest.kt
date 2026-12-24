@@ -110,7 +110,7 @@ abstract class TabletTest {
     protected val device: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
     protected val oldFile by lazy { File(files.root, "library.json") }
     protected val databaseFile by lazy { File(files.root, "notes.db") }
-    protected val tools = Tools(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE).apply { edit().clear().commit() })
+    protected val tools = Tools(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE).apply { edit().clear().commit() }, phone = context.resources.configuration.smallestScreenWidthDp < 600)
     protected lateinit var ink: InkStore
     protected lateinit var tutor: Tutor
     protected lateinit var autoCards: AutoCards

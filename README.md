@@ -1,6 +1,6 @@
 # Notes
 
-A note-taking app for Android tablets, built for the Samsung Galaxy Tab S9 FE and its S Pen. "Notes" is a placeholder name.
+A note-taking app for Android tablets, built for the Samsung Galaxy Tab S9 FE and its S Pen. It runs on phones too. "Notes" is a placeholder name.
 
 - [10-step plan](https://claude.ai/artifact/LhoYmTU4cSE69pYVGbVFJC)
 - [Design system](https://claude.ai/artifact/4uTPEWcQPp7Rzyxw9V1TQt). Colors live in `ui/theme/NotesTheme.kt` and come from its `tokens.json`; change them there first.
@@ -39,6 +39,10 @@ Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language
 - What was read is in `reading.db`, apart from the notes: it can be made again and is neither synced nor backed up.
 - `Scribble.kt` decides whether a stroke crosses out what lies under it. The switch is `Settings.scribbleDeletes`.
 - The recogniser cannot be trained. The handwriting test (`WritingTest.kt`) measures it, and teaches search which letters get mixed up.
+
+## On a phone
+
+`ui/Room.kt` says what the window has room for. Below 600dp on its short side the sidebar is a drawer, the side panel lies below the page (beside it when the phone is on its side), and cards share the width. `Tools.phone` goes by the device instead: the finger writes, two fingers move the page, and a hand on the toolbar lets one finger move it. `PhoneTest` runs on a virtual phone and is skipped on a tablet.
 
 ## Build
 

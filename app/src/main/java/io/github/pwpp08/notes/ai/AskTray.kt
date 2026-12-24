@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.ui.Icon
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.SwitchMark
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
@@ -50,13 +51,15 @@ fun AskTray(view: PageView, tools: Tools, onSend: (Action, ByteArray, Loop) -> U
     LaunchedEffect(view, ring) { view.ringColor = ring }
     // The ring goes with the tool.
     DisposableEffect(view) { onDispose { view.clearCircled() } }
+    val phone = LocalRoom.current.phone
     Column(
-        modifier.tray().width(164.dp).stopTaps(),
+        modifier.tray().width(if (phone) 292.dp else 164.dp).stopTaps(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Column(Modifier.clip(NotesShapes.control).background(colors.surface).padding(4.dp)) {
-            for (a in Action.entries) Row(
-                Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button).background(if (a == action) a.soft else colors.surface)
+            // Lower on a phone, or it would hide what is to be circled.
+            for (row in Action.entries.chunked(if (phone) 2 else 1)) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (a in row) Row(
+                Modifier.weight(1f).height(48.dp).clip(NotesShapes.button).background(if (a == action) a.soft else colors.surface)
                     .clickable(role = Role.RadioButton) { action = a }
                     .semantics { selected = a == action }
                     .padding(horizontal = 12.dp),
@@ -65,7 +68,7 @@ fun AskTray(view: PageView, tools: Tools, onSend: (Action, ByteArray, Loop) -> U
             ) {
                 Icon(a.icon, tint = a.tint)
                 Txt(a.label)
-            }
+            } }
         }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(NotesShapes.control)

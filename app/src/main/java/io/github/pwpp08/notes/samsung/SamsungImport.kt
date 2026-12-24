@@ -53,7 +53,7 @@ suspend fun LibraryStore.importSamsung(context: Context, from: Uri, name: String
             ZipFile(file).use { zip -> SamsungImport(context, this@importSamsung, zip, work).add(SamsungNote.read(file), name, spaceId, folderId) }
         } catch (e: IOException) {
             Log.w("Samsung", "Not imported", e)
-            throw SamsungProblem("That Samsung note could not be read. It may be damaged, or the tablet may be full.", e)
+            throw SamsungProblem("That Samsung note could not be read. It may be damaged, or the device may be full.", e)
         } catch (e: SecurityException) {
             Log.w("Samsung", "No access", e)
             throw SamsungProblem("That file may not be read.", e)

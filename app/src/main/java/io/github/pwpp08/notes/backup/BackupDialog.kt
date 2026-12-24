@@ -82,9 +82,9 @@ private fun RestoreDialog(opened: Backup.Opened, busy: String?, backups: Backups
         val summary = opened.summary
         val count = if (summary.docs == 1) "1 document" else "${summary.docs} documents"
         Txt("Saved ${moment(summary.createdAt)}, with $count.", maxLines = 3)
-        val elsewhere = if (backups.sync == null || backups.sync.state.collectAsState().value == Sync.State.SignedOut) "" else " Your other tablets will change too."
+        val elsewhere = if (backups.sync == null || backups.sync.state.collectAsState().value == Sync.State.SignedOut) "" else " Your other devices will change too."
         Txt(
-            "It replaces all notes on this tablet.$elsewhere What is here now is kept aside, so you can undo this.",
+            "It replaces all notes on this device.$elsewhere What is here now is kept aside, so you can undo this.",
             color = colors.ink2, maxLines = 5,
         )
         WideButton(busy ?: "Restore", backups::restore, busy == null)
@@ -97,12 +97,12 @@ private fun SyncPart(sync: Sync, onSignIn: () -> Unit, onDelete: () -> Unit) = C
     Txt("Sync", style = NotesType.bodyStrong)
     Txt(
         when (val s = state) {
-            Sync.State.SignedOut -> "Sign in to have the same notes on all your tablets."
+            Sync.State.SignedOut -> "Sign in to have the same notes on all your devices."
             Sync.State.Working -> "Syncing\u2026"
             is Sync.State.Done -> "Everything is synced. Last checked ${moment(s.at)}."
             Sync.State.Offline -> "No connection. You can keep writing, and it syncs once you are back online."
-            Sync.State.OtherAccount -> "The notes on this tablet belong to another account. Adding them puts them in the account you are signed in to now."
-            Sync.State.Failed -> "Syncing did not work. Your notes are safe on this tablet."
+            Sync.State.OtherAccount -> "The notes on this device belong to another account. Adding them puts them in the account you are signed in to now."
+            Sync.State.Failed -> "Syncing did not work. Your notes are safe on this device."
         },
         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         color = colors.ink2, maxLines = 5,
@@ -124,7 +124,7 @@ private fun DeleteAccountDialog(sync: Sync, onClose: () -> Unit) = NotesDialog("
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     Txt(
-        "This deletes your account and every synced note from the server. It cannot be undone. The notes on this tablet stay, and stop syncing.",
+        "This deletes your account and every synced note from the server. It cannot be undone. The notes on this device stay, and stop syncing.",
         color = colors.ink2, maxLines = 6,
     )
     if (failed) Txt("The account could not be deleted. Check your connection and try again.", color = colors.red, maxLines = 3)

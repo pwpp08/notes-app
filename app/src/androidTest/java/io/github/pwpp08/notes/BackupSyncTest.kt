@@ -204,7 +204,7 @@ class BackupSyncTest : TabletTest() {
                 server.files[at] = file
             }
             await("Past paper 2023")
-            await("This file is not on this tablet yet.")
+            await("This file is not on this device yet.")
             compose.onNodeWithContentDescription("Done: Past paper 2023").performClick()
             shot("synced-widgets")
             runBlocking {
@@ -236,7 +236,7 @@ class BackupSyncTest : TabletTest() {
         await("The account could not be deleted. Check your connection and try again.")
         server.offline = false
         tap("Delete account")
-        await("Sign in to have the same notes on all your tablets.")
+        await("Sign in to have the same notes on all your devices.")
         assertEquals(0, count(hasText("Sync now")))
         assertEquals(5, store.ready().rows.docs.size)
     }

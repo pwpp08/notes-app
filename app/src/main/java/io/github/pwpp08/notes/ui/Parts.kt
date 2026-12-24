@@ -270,6 +270,13 @@ fun Field(
 /** A row of equal choices, for example Light and Dark. */
 @Composable
 fun <T> Choices(options: List<T>, chosen: T, onChoose: (T) -> Unit, content: @Composable RowScope.(T) -> Unit) =
+    if (LocalRoom.current.phone && options.size > 3) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Their names need the room.
+        for (two in options.chunked(2)) ChoiceRow(two, chosen, onChoose, content)
+    } else ChoiceRow(options, chosen, onChoose, content)
+
+@Composable
+private fun <T> ChoiceRow(options: List<T>, chosen: T, onChoose: (T) -> Unit, content: @Composable RowScope.(T) -> Unit) =
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (option in options) Row(
             Modifier.weight(1f).height(48.dp).clip(NotesShapes.button)
@@ -344,3 +351,14 @@ fun Slider(label: String, value: Float, onChange: (Float) -> Unit) {
 
 @Composable
 fun Gap(width: Dp = 0.dp, height: Dp = 0.dp) = Spacer(Modifier.width(width).height(height))
+
+/** The name of a screen with its buttons beside it, or below it on a phone. */
+@Composable
+fun TitleRow(title: @Composable () -> Unit, buttons: @Composable RowScope.() -> Unit) =
+    if (LocalRoom.current.phone) Column(Modifier.padding(top = 16.dp, bottom = 8.dp)) {
+        title()
+        Row(verticalAlignment = Alignment.CenterVertically, content = buttons)
+    } else Row(Modifier.padding(top = 30.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { title() }
+        buttons()
+    }
