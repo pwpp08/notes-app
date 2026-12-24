@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +34,7 @@ class Updates(
     private val freeNetwork: () -> Boolean,
     private val scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
+    private val tryAgainAfter: Long = 30_000,
 ) {
     data class State(
         val step: Step = Step.Resting,
@@ -62,6 +64,9 @@ class Updates(
     private var work: Job? = null
     private var looked: Long? = null
 
+    /** How often it tried in vain since it last got through. */
+    private var failed = 0
+
     /** Deletes install files that are no newer than this app, so also the one it was just installed from. */
     fun cleanUp() {
         for (file in folder.listFiles().orEmpty()) if ((file.name.removeSuffix(APK).toIntOrNull() ?: 0) <= current) file.delete()
@@ -88,9 +93,15 @@ class Updates(
             } catch (e: IOException) {
                 Log.i(TAG, "Could not look for a new version", e)
                 _state.value = before.copy(message = if (asked) "Could not look for a new version. Check that you are online and try again." else before.message)
+                // A tablet that has just woken up needs a moment to find its Wi-Fi.
+                if (!asked && ++failed <= 5) scope.launch {
+                    delay(tryAgainAfter)
+                    lookNowAndThen()
+                }
                 return@launch
             }
             looked = now()
+            failed = 0
             when {
                 newest == null || newest.version <= current -> _state.value = State(message = if (asked) "You have the newest version." else null)
                 withContext(Dispatchers.IO) { isHere(newest) } -> ready(newest)
@@ -103,8 +114,8 @@ class Updates(
     /** Fetches what was found, on any network. */
     fun fetch() {
         val update = _state.value.update ?: return
-        if (work?.isActive == true) return
-        work = scope.launch { fetchNow(update) }
+        if (_state.value.step != Step.Found) return
+        restart { fetchNow(update) }
     }
 
     private suspend fun fetchNow(update: Update) {
@@ -143,12 +154,12 @@ class Updates(
     /** The app closes when this goes well: Android replaces it. */
     fun install() {
         val update = _state.value.update ?: return
-        if (_state.value.step != Step.Ready || work?.isActive == true) return
+        if (_state.value.step != Step.Ready) return
         _state.value = State(Step.Installing, update)
-        work = scope.launch {
+        restart {
             try {
                 // Android may have emptied the cache in the meantime.
-                if (!withContext(Dispatchers.IO) { isHere(update) }) return@launch fetchNow(update)
+                if (!withContext(Dispatchers.IO) { isHere(update) }) return@restart fetchNow(update)
                 installer.install(fileOf(update))
             } catch (e: CancellationException) {
                 throw e
@@ -157,6 +168,12 @@ class Updates(
                 installed("The update could not be installed. Try again.")
             }
         }
+    }
+
+    /** What the person asks for goes before looking for something newer still. */
+    private fun restart(what: suspend () -> Unit) {
+        work?.cancel()
+        work = scope.launch { what() }
     }
 
     /** Android is done without replacing the app. [problem] is null when the person said no. */

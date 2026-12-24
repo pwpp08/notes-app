@@ -5,6 +5,7 @@ import com.sun.net.httpserver.HttpServer
 import io.github.pwpp08.notes.update.Updates.Step
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -32,7 +33,7 @@ class UpdatesTest {
     private var now = 1_000_000_000_000L
 
     private fun app(version: Int) =
-        Updates(version, "0.1.$version", folder, settings, source, installer, { wifi }, CoroutineScope(Dispatchers.Default), { now })
+        Updates(version, "0.1.$version", folder, settings, source, installer, { wifi }, CoroutineScope(Dispatchers.Default), { now }, tryAgainAfter = 20)
 
     private fun Updates.wait(step: Step) = runBlocking { withTimeout(10_000) { state.first { it.step == step } } }
 
@@ -44,7 +45,7 @@ class UpdatesTest {
         assertTrue(updates.opened(Step.Ready).offer)
         assertEquals(listOf("101.apk"), folder.list()!!.toList())
         updates.install()
-        runBlocking { withTimeout(10_000) { while (installer.handed.isEmpty()) kotlinx.coroutines.delay(5) } }
+        runBlocking { withTimeout(10_000) { while (installer.handed.isEmpty()) delay(5) } }
         assertEquals(listOf("101.apk"), installer.handed)
 
         app(101).cleanUp()
@@ -80,9 +81,18 @@ class UpdatesTest {
         source.online = true
         source.halfway = { source.file = ByteArray(source.file.size) }
         updates.fetch()
-        runBlocking { withTimeout(10_000) { while (source.fetched < 2) kotlinx.coroutines.delay(5) } }
+        runBlocking { withTimeout(10_000) { while (source.fetched < 2) delay(5) } }
         assertNotNull(updates.wait(Step.Found).message)
         assertFalse(folder.list()!!.any { it.endsWith(".apk") })
+    }
+
+    @Test fun itTriesAgainOnceTheTabletIsOnline() {
+        source.online = false
+        val updates = app(100)
+        updates.lookNowAndThen()
+        updates.wait(Step.Resting)
+        source.online = true
+        assertTrue(updates.wait(Step.Ready).offer)
     }
 
     @Test fun nothingNewIsOnlyToldToThoseWhoAsk() {
