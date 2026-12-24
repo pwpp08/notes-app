@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.net.Uri
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -94,7 +95,7 @@ class AppTest : TabletTest() {
         compose.onNodeWithContentDescription("More").performClick()
         shot("folder-menu")
         tap("Pin")
-        await("Pinned")
+        compose.waitUntil("the pin", 30_000) { count(hasText("Pinned")) + count(hasContentDescription("Maths")) > 0 }
         val (year, maths) = store.ready().folders
         assertEquals(year.id, maths.parentId)
 

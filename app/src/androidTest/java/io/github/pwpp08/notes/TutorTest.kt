@@ -142,6 +142,7 @@ class TutorTest : TabletTest() {
         assertEquals("asking again is the same question", first.toString(), again.toString())
 
         compose.onNode(hasSetTextAction() and hasContentDescription("Ask anything")).performTextInput("Is -2 right?")
+        shot("tutor-typing")
         press("Send")
         awaitPart("Yes. With")
         shot("tutor-chat")
@@ -268,7 +269,7 @@ class TutorTest : TabletTest() {
     @Test fun theAccountShowsWhatIsLeft() {
         signIn()
         show(sample())
-        tap("Jo Smith")
+        tap("Settings")
         tap("Account")
         await("12 of 200 questions used this month")
         shot("tutor-account")

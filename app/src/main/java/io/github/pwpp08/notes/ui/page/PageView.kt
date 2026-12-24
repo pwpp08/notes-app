@@ -158,6 +158,9 @@ class PageView(
     private var clearTop = 0f
     private var clearBottom = 0f
 
+    /** How high the page is above a toolbar or a panel at its bottom. What is put on the page goes there. */
+    val freeHeight get() = height - clearBottom
+
     /** Lets a notebook be scrolled this much further, past a toolbar that lies above or below it. */
     fun keepClear(top: Float, bottom: Float) {
         if (top == clearTop && bottom == clearBottom) return
@@ -213,7 +216,7 @@ class PageView(
         .let { it.copy(top = it.top - clearTop / viewport.scale, bottom = it.bottom + clearBottom / viewport.scale) } else null
 
     /** The page in the middle of the screen. */
-    val current get() = editor.leafNear(viewport.toPageY(height / 2f)).index
+    val current get() = editor.leafNear(viewport.toPageY(freeHeight / 2f)).index
 
     private val images = ImagePainter(Pictures.of(context)) { arrived(it) }
     private val font = ResourcesCompat.getFont(context, R.font.space_grotesk)
@@ -308,6 +311,9 @@ class PageView(
             // A small screen shows but a corner of what was drawn on a tablet, so it begins with an overview.
             if (start == null && type == DocType.Canvas && tools.phone) overview()?.let { viewport = it }
             if (start != null && startWhole) viewport = viewport.moved(0f, 0f, fit() / viewport.scale, 0f, 0f, zoomLimits)
+        } else if (w != oldw && type.paged && viewport.scale <= fit(oldw) * 1.01f) {
+            // Beside an open panel, or on a tablet that was turned, a page seen whole stays whole.
+            viewport = viewport.moved(0f, 0f, fit() / viewport.scale, w / 2f, clearTop, zoomLimits)
         }
         look(viewport)
         if (oldw == 0) startAt?.let {
@@ -326,7 +332,7 @@ class PageView(
     /** Pages with margins added or taken away are shown whole again, if they were before. */
     private var paperWidth = SHEET_WIDTH
 
-    private fun fit() = minOf(1.25f * dp, (width - besidePaper(width.toFloat(), dp)) / paperWidth).coerceIn(zoomLimits)
+    private fun fit(width: Int = this.width) = minOf(1.25f * dp, (width - besidePaper(width.toFloat(), dp)) / paperWidth).coerceIn(zoomLimits)
 
     private fun refit() {
         val now = stack?.run { right - left } ?: return
@@ -403,9 +409,10 @@ class PageView(
     private val seenHeight: Int
         get() {
             val keyboard = ViewCompat.getRootWindowInsets(this)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
-            if (keyboard == 0) return height
+            val open = freeHeight.toInt()
+            if (keyboard == 0) return open
             val at = IntArray(2).also(::getLocationInWindow)
-            return (rootView.height - keyboard - at[1]).coerceIn(height / 4, height)
+            return (rootView.height - keyboard - at[1]).coerceIn(open / 4, open)
         }
 
     /** Brings an area into view, a little above the middle. Stays put when it is in view already. */
@@ -893,7 +900,7 @@ class PageView(
     private val fingers = Fingers()
 
     /** The middle of what is on screen, in the measure of the document. */
-    val middle get() = viewport.toPageX(width / 2f) to viewport.toPageY(height / 2f)
+    val middle get() = viewport.toPageX(width / 2f) to viewport.toPageY(freeHeight / 2f)
 
     fun paste() = middle.let { (x, y) -> editor.paste(tools.clipboard, x, y) }
 
@@ -978,7 +985,7 @@ class PageView(
         /** A ring that closes as the notebook is pulled further, with a plus inside. */
         private fun drawPull(canvas: Canvas) {
             val x = width / 2f
-            val y = height - 24 * dp - 40 * dp * pull
+            val y = height - clearBottom - 24 * dp - 40 * dp * pull
             val r = 22 * dp
             fill.color = colors.handle
             canvas.drawCircle(x, y, r + 4 * dp, fill)
