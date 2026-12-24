@@ -27,8 +27,9 @@ export const MODEL = "gemini-transcribe-1";
 const API = "https://generativelanguage.googleapis.com/v1beta";
 const UPLOAD = "https://generativelanguage.googleapis.com/upload/v1beta/files";
 const FILES = `${API}/files/`;
-const MAX_BYTES = 20_000_000;
-const MAX_SECONDS = 45 * 60;
+const MAX_BYTES = 10_000_000;
+// Longer ones come back with their end missing, and nothing says so. The app sends ten minutes at a time.
+const MAX_SECONDS = 15 * 60;
 
 const fail = (status: number, message: string) => Response.json({ message }, { status });
 const BUSY = "Google is busy, or today's free limit is used up. Try again later.";

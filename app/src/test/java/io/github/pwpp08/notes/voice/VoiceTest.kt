@@ -56,16 +56,16 @@ class VoiceTest {
     }
 
     @Test fun stretchesCoverAllAndLeaveNoCrumbs() {
-        val half = 30 * 60_000L
-        for (length in listOf(1L, 60_000, half, half + 1, half * 4 / 3, half * 4 / 3 + 1, half * 2, half * 9 + 77)) {
+        val ten = Voice.STRETCH
+        for (length in listOf(1L, 60_000, ten, ten + 1, ten * 4 / 3, ten * 4 / 3 + 1, ten * 2, ten * 9 + 77)) {
             val all = Voice.stretches(length)
             assertEquals(0L, all.first().first)
             assertEquals(length, all.last().last + 1)
             all.zipWithNext().forEach { (a, b) -> assertEquals(a.last + 1, b.first) }
-            assertTrue("$length", all.all { it.last - it.first < 41 * 60_000 })
+            assertTrue("$length", all.all { it.last - it.first < 14 * 60_000 })
         }
-        assertEquals(1, Voice.stretches(half + 60_000).size)
-        assertEquals(2, Voice.stretches(half * 2).size)
+        assertEquals(1, Voice.stretches(ten + 60_000).size)
+        assertEquals(2, Voice.stretches(ten * 2).size)
     }
 
     @Test fun wordsKeepTheirPlaceInAPassage() {

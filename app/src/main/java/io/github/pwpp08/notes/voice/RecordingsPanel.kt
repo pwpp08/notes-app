@@ -211,7 +211,7 @@ private fun Write(recording: Recording, voice: Voice, any: Boolean) {
     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (writing) {
             is Voice.Writing.Busy -> Txt(
-                if (writing.parts > 1) "Writing down part ${writing.part} of ${writing.parts}\u2026" else "Writing it down\u2026 This takes a minute or two.",
+                if (writing.parts > 1) "Writing down part ${writing.part} of ${writing.parts}\u2026" else "Writing it down\u2026 This takes a minute.",
                 color = colors.ink2, maxLines = 2,
             )
             else -> {

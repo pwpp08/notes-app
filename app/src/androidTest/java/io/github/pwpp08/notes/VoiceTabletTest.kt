@@ -194,10 +194,10 @@ class VoiceTabletTest : TabletTest() {
         awaitButton("Pause")
         compose.waitUntil("the first word to be marked", 10_000) { page().heard?.let { it.right < 300 } == true }
         val before = page().heard
-        SystemClock.sleep(4_500)
-        compose.mainClock.advanceTimeBy(500)
-        compose.waitForIdle()
-        assertTrue("the mark should move on with the sound", page().heard != before)
+        compose.waitUntil("the mark to move on with the sound", 30_000) {
+            compose.mainClock.advanceTimeBy(200)
+            page().heard != before
+        }
         shot("voice-playing")
         press("Close player")
         assertNull(page().heard)

@@ -15,7 +15,7 @@ import java.net.HttpURLConnection
 
 /** Turns speech into words with their times. Throws [TutorProblem] with something to tell the person. */
 fun interface Transcriber {
-    /** [sound] is plain AAC frames, half an hour or so. Times count from its start. */
+    /** [sound] is plain AAC frames, ten minutes or so. Times count from its start. */
     suspend fun words(sound: File): List<Word>
 }
 
@@ -46,12 +46,31 @@ class GeminiTranscriber(private val account: Account) : Transcriber {
         signIn = status == 401,
     )
 
+    /** Google is often busy for a moment, so that is worth another try or three before the person hears of it. */
     override suspend fun words(sound: File): List<Word> {
+        for (wait in listOf(15_000L, 45_000L, 120_000L)) {
+            try {
+                return ask(sound)
+            } catch (_: Busy) {
+                delay(wait)
+            }
+        }
+        return try {
+            ask(sound)
+        } catch (e: Busy) {
+            throw e.problem
+        }
+    }
+
+    private class Busy(val problem: TutorProblem) : Exception(problem)
+
+    private suspend fun ask(sound: File): List<Word> {
         val (status, started) = call("POST", "", sound)
+        if (status == 503) throw Busy(refused(status, started))
         if (status != 202) throw refused(status, started)
         val id = started.getString("id")
         var misses = 0
-        // Half an hour of speech takes a minute or two.
+        // Ten minutes of speech usually take less than one.
         repeat(150) { i ->
             delay(if (i < 10) 3_000 else 6_000)
             val (code, answer) = try {
@@ -64,6 +83,7 @@ class GeminiTranscriber(private val account: Account) : Transcriber {
             when (code) {
                 200 -> return wordsOf(answer.getJSONArray("words").toString())
                 202 -> Unit
+                503 -> throw Busy(refused(code, answer))
                 else -> throw refused(code, answer)
             }
         }
