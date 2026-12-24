@@ -55,11 +55,10 @@ jobs:
         if: always()
         run: |
           mkdir -p app/build/screenshots
-          find app/build/outputs -name '*.png' -exec cp {} app/build/screenshots/ \;
+          find app/build/outputs app/build/intermediates/managed_device_android_test_additional_output -name '*.png' -exec cp {} app/build/screenshots/ \; || true
           # A new database layout goes with them, to be checked in from there.
           git ls-files --others --exclude-standard app/schemas | xargs -r -I{} cp {} app/build/screenshots/
           ls app/build/screenshots
-          find app/build -ipath '*additional*' | head -40; find app/build -name '*.png' -not -path '*/res/*' -not -path '*/intermediates/*res*' | head
           find app/build/outputs/androidTest-results -name '*.xml' -exec grep -hE -A12 '<(testsuite |testcase|failure)' {} \; || true
           find app/build/outputs -name 'logcat*' -exec grep -h 'NotesTiming' {} \; || true
           find app/build/outputs -name 'logcat*' -exec grep -hE -A60 'STUCK in' {} \; | head -400 || true
