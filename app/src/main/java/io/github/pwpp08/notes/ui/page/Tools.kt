@@ -57,6 +57,15 @@ class Tools(private val settings: SharedPreferences) {
     var fingerWrites by mutableStateOf(settings.getBoolean("fingerWrites", false))
         private set
 
+    /** Whether the tutor also gets the pages around what was circled. */
+    var tellAround by mutableStateOf(settings.getBoolean("tellAround", true))
+        private set
+
+    fun tellAround(on: Boolean) {
+        tellAround = on
+        settings.edit { putBoolean("tellAround", on) }
+    }
+
     /** Copied ink and items, kept while the app is open so they can go to another page. */
     var clipboard by mutableStateOf(Copied())
         private set

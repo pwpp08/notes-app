@@ -114,6 +114,8 @@ object Synced {
         Link("widgets", "docId", "docs"),
         Link("todos", "widgetId", "widgets"),
         Link("chats", "docId", "docs"),
+        Link("suggestions", "docId", "docs"),
+        Link("auto_cards", "id", "docs"),
         Link("chat_messages", "chatId", "chats"),
         Link("tutor_blocks", "tutorId", "tutors"),
         Link("cards", "deckId", "decks"),

@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.ui.page
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,6 +54,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.ai.Around
 import io.github.pwpp08.notes.ai.AskTray
 import io.github.pwpp08.notes.ai.LocalTutor
 import io.github.pwpp08.notes.ai.TutorPanel
@@ -70,10 +72,12 @@ import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.pdf.LocalPdfs
 import io.github.pwpp08.notes.pdf.PdfSearchBar
+import io.github.pwpp08.notes.pdf.Pdfs
 import io.github.pwpp08.notes.pdf.pdfOf
 import io.github.pwpp08.notes.ui.AddToCanvasDialog
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.LocalGoToSource
+import io.github.pwpp08.notes.ui.SwitchMark
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.panel.PanelTab
@@ -86,11 +90,14 @@ import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.ui.widgets.WidgetLayer
 import io.github.pwpp08.notes.ui.widgets.WidgetTools
 import io.github.pwpp08.notes.ui.widgets.rememberWidgets
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** An open document: the page, with the tools floating along one edge. */
 @Composable
@@ -293,8 +300,10 @@ private fun Page(
                 PaperTool(editor, doc.type, desk, onDesk)
             }
             if (tools.tool == Tool.Ask) view?.let {
-                AskTray(it, onSend = { action, picture ->
-                    talk.ask(action, picture)
+                val pdfs = LocalPdfs.current
+                AskTray(it, tools, onSend = { action, picture, ring ->
+                    val whole = tools.tellAround
+                    talk.ask(action, picture) { if (whole) aroundOf(ring, it, doc, library, pdfs) else null }
                     side.show("tutor")
                     // Back to writing, and the page is free of the menu while the answer comes.
                     tools.tool = Tool.Pen
@@ -319,6 +328,23 @@ private fun Page(
         }
     }
     if (choosing) AddToCanvasDialog(library, doc, { choosing = false }, { place { onNew(DocType.Notebook) } }) { place { it } }
+}
+
+/** What the tutor gets besides the circled part. Leaves out whatever cannot be had, or takes too long. */
+private suspend fun aroundOf(ring: Loop, view: PageView, doc: Doc, library: Library, pdfs: Pdfs): Around {
+    val pages = try {
+        withContext(Dispatchers.Main) { view.picturesAround(ring).map { it.webp() } }
+    } catch (e: IllegalStateException) {
+        // The document was closed in the meantime, and its PDF with it.
+        Log.w("PageScreen", "Asked without the page", e)
+        emptyList()
+    }
+    val middle = ring.bounds?.let { view.editor.leafNear(it.centerY) }?.page?.pdfPage
+    val print = if (doc.pdf == null || middle == null) null else withTimeoutOrNull(4_000) {
+        // Reading a large PDF cannot be broken off, so it goes on by itself when it takes too long.
+        CoroutineScope(Dispatchers.IO).async { pdfs.print(doc.pdf, middle - 1..middle + 1) }.await()
+    }
+    return Around(pages, "${library.where(doc.spaceId, doc.folderId)} / ${doc.name}", print)
 }
 
 /** Says for a moment that the snapshot was taken, since nothing on the page changes. */
@@ -432,10 +458,7 @@ private fun PenMenu(label: String, kind: StrokeKind, tools: Tools) = Column(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Txt("Write with a finger", Modifier.weight(1f))
-        Box(
-            Modifier.size(52.dp, 32.dp).background(if (tools.fingerWrites) colors.toggle else colors.key, CircleShape).padding(2.dp),
-            contentAlignment = if (tools.fingerWrites) Alignment.CenterEnd else Alignment.CenterStart,
-        ) { Box(Modifier.size(28.dp).background(Color.White, CircleShape)) }
+        SwitchMark(tools.fingerWrites)
     }
 }
 

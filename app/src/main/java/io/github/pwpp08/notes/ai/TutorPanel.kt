@@ -108,6 +108,7 @@ fun TutorPanel(doc: Doc, tutor: Tutor, modifier: Modifier = Modifier) = Column(m
             else -> Hello("Circle something", "Pick the tutor tool, draw a ring around a step and choose Next, Find, Explain or Check. Or ask below.") {}
         }
     }
+    AutoCardsLine(doc) { showing = "cards" }
     Input(busy = live != null, onSend = talk::ask, onStop = talk::stop, onAdd = { showing = "files" })
     Txt(
         "AI can make mistakes. It sees the open page.",
@@ -117,9 +118,10 @@ fun TutorPanel(doc: Doc, tutor: Tutor, modifier: Modifier = Modifier) = Column(m
 
     cardsFrom?.let { answer ->
         val question = messages.getOrNull(messages.indexOfFirst { it.id == answer.id } - 1)
-        MakeCardsDialog(tutor, answer.text, question?.picture, doc.name) { cardsFrom = null }
+        MakeCardsDialog(tutor, doc, answer.text, question?.picture) { cardsFrom = null }
     }
     when (showing) {
+        "cards" -> AutoCardsDialog(doc) { showing = null }
         "account" -> AccountDialog(tutor) { showing = null }
         "files" -> FilesDialog(tutor, doc.id, "What ${teacher.name} reads", "Slides, tutorials and solutions for this document. Every answer takes them into account.") { showing = null }
         "chats" -> ChatsDialog(talk) { showing = null }

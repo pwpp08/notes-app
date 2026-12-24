@@ -788,6 +788,26 @@ class PageView(
         }
     }
 
+    /**
+     * The whole page around [ring] with the ring on it, after the page before it when there is
+     * anything on that. Of a canvas, a wide piece around the ring.
+     */
+    suspend fun picturesAround(ring: Loop): List<Bitmap> {
+        val box = ring.bounds ?: return emptyList()
+        val areas = if (type.paged) {
+            val leaf = editor.leafNear(box.centerY)
+            val before = editor.leaves.getOrNull(leaf.index - 1)?.takeIf { b -> b.page.pdfPage != null || editor.marks.any { it.row.pageId == b.page.id } }
+            listOfNotNull(before, leaf).map { it.bounds }
+        } else listOf(box.grown(maxOf(500f, box.right - box.left, box.bottom - box.top)))
+        return areas.mapIndexed { i, area ->
+            pictureOf(this, area, most = SEEN_MOST).also {
+                if (i < areas.lastIndex) return@also
+                val scale = it.width / (area.right - area.left)
+                over.drawRing(Canvas(it), ring.points.asList(), Viewport(scale, -area.left * scale, -area.top * scale), closed = true, width = 10f)
+            }
+        }
+    }
+
     /** What is on the screen now, without tools and panels. */
     suspend fun seenPicture(): Bitmap? {
         if (width == 0 || height == 0) return null
@@ -942,7 +962,7 @@ class PageView(
 }
 
 /** Pixels on the longer side of a picture for the tutor: enough to read handwriting, little to send. */
-private const val SEEN_MOST = 1536f
+private const val SEEN_MOST = PAGE_MOST
 
 private const val FOUND = 0x59FFCC00
 private val FOUND_NOW = 0x99FF8D28.toInt()
