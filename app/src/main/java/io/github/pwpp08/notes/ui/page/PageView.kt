@@ -742,7 +742,7 @@ class PageView(
         if (cropping) CropBox(it, viewport, dp).holdAt(x, y) else SelectionBox(it, viewport, dp).holdAt(x, y)
     }
 
-    private val cropping get() = editor.selection != null && editor.cropping
+    private val cropping get() = editor.cropping
 
     private fun Hold.job() = when (this) {
         Hold.Middle -> Job.Move

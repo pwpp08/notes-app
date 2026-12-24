@@ -251,8 +251,9 @@ class PageEditor(
         private set
 
     /** The selected picture is being cropped: its edges can be dragged. Ends when it is let go of. */
-    var cropping by mutableStateOf(false)
-        private set
+    val cropping get() = selection.let { it != null && it.ids.singleOrNull() == beingCropped }
+
+    private var beingCropped by mutableStateOf<String?>(null)
 
     /** Called when there is something new to draw. */
     var onChange: () -> Unit = {}
@@ -567,12 +568,12 @@ class PageEditor(
     fun startCropping(id: String) {
         if (items.none { it.id == id && it.kind == ItemKind.Image }) return
         selectItem(id)
-        cropping = true
+        beingCropped = id
         onChange()
     }
 
     fun stopCropping() {
-        cropping = false
+        beingCropped = null
         onChange()
     }
 
@@ -587,7 +588,7 @@ class PageEditor(
     }
 
     private fun selectOnly(ids: Set<String>) {
-        if (ids != selection?.ids) cropping = false
+        if (ids != selection?.ids) beingCropped = null
         val ink = marks.filter { it.row.id in ids }.mapNotNull { it.bounds }
         val placed = items.filter { it.id in ids }
         val one = placed.singleOrNull().takeIf { ink.isEmpty() }

@@ -3,7 +3,6 @@ package io.github.pwpp08.notes
 import android.app.Application
 import android.app.UiAutomation
 import android.content.Context
-import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Looper
@@ -156,6 +155,8 @@ abstract class TabletTest {
         return store
     }
 
+    private var turned = false
+
     @After fun closeAll() {
         // The screen goes first, or it would go on reading from a closed database.
         if (open.isNotEmpty()) compose.activityRule.scenario.moveToState(Lifecycle.State.DESTROYED)
@@ -165,6 +166,8 @@ abstract class TabletTest {
             db.close()
         }
         open.clear()
+        if (turned) InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+        turned = false
         reading?.close()
         reading = null
     }
@@ -222,8 +225,10 @@ abstract class TabletTest {
     /** For tests of updating. */
     protected open fun updates(store: LibraryStore): Updates? = null
 
+    /** Turns the tablet itself. An app that only asks for it gets a narrow window in the middle of a tablet that still lies. */
     protected fun turnUpright() {
-        compose.runOnUiThread { compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        turned = true
+        InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90)
         compose.waitUntil("the screen to turn", 30_000) {
             compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         }
