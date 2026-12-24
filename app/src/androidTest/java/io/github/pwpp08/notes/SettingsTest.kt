@@ -13,6 +13,7 @@ import android.webkit.WebViewClient
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -33,9 +34,11 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 
 @RunWith(AndroidJUnit4::class)
 class SettingsTest : TabletTest() {
@@ -50,6 +53,9 @@ class SettingsTest : TabletTest() {
             return Instrumentation.ActivityResult(Activity.RESULT_OK, null)
         }
     }
+
+    // Android fails on taking away a monitor when there never was one.
+    @Before fun watchOtherApps() = InstrumentationRegistry.getInstrumentation().addMonitor(watch)
 
     @After fun putBack() {
         Videos.installed = really
@@ -81,7 +87,16 @@ class SettingsTest : TabletTest() {
         choose("White paper in the dark theme")
 
         choose("Tap with two fingers to undo")
+        choose("While the button on the pen is held")
+        compose.onNodeWithText("Any document can have its own: open it and tap Paper on the toolbar.").performScrollTo()
+        shot("settings-pen-button")
         choose("Highlight")
+        compose.waitUntil("the list to close", 30_000) { count(hasText("Snapshot")) == 0 }
+        choose("When the button is pressed twice")
+        choose("Erase")
+        compose.waitUntil("the list to close", 30_000) { count(hasText("Snapshot")) == 0 }
+        compose.onNodeWithText("Pressing harder makes new lines thicker").performScrollTo()
+        shot("settings-pen-button-closed")
         choose("Lined")
         choose("Bottom")
         compose.onNodeWithText("Videos open in YouTube. Once Morphe is installed, they open there.").performScrollTo()
@@ -96,6 +111,7 @@ class SettingsTest : TabletTest() {
         assertFalse(later.twoFingersUndo)
         assertTrue(later.threeFingersRedo)
         assertEquals(PenButton.Highlight, later.penButton)
+        assertEquals(PenButton.Erase, later.penButtonTwice)
         assertEquals(VideoApp.Morphe, later.videoApp)
 
         tap("Home")
@@ -128,7 +144,6 @@ class SettingsTest : TabletTest() {
 
     @Test fun aTappedVideoOpensInMorpheBesideTheNotes() {
         Videos.installed = { _, app -> app == Videos.MORPHE }
-        InstrumentationRegistry.getInstrumentation().addMonitor(watch)
         show(sample())
         tap("Mind map")
         press("Add widget")
@@ -144,6 +159,15 @@ class SettingsTest : TabletTest() {
         }
         compose.waitUntil("the stand-in", 30_000) { title() == "stand-in" }
         assertEquals("opening a widget starts no other app", 0, opened.size)
+        // The title is known before there is a button to tap.
+        val drawn = CountDownLatch(1)
+        compose.runOnUiThread {
+            web(compose.activity.window.decorView)!!.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) = drawn.countDown()
+            })
+        }
+        compose.waitUntil("the button to be drawn", 30_000) { drawn.count == 0L }
+        shot("video-widget-before")
         // A real tap: the web view skips pages that change their address on their own when it goes back.
         compose.onNodeWithContentDescription("YouTube widget").performTouchInput { click(center) }
         compose.waitUntil("Morphe to be asked", 30_000) { opened.size == 1 }

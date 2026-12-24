@@ -231,6 +231,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
                                 readings?.look(doc.id)
                             }
                         },
+                        onPenButton = { button -> scope.launch { store.setPenButton(home ?: doc, button?.name) } },
                         onOpen = { actions.open(Place.doc(it.id)) },
                         onNew = { type -> store.addDoc(library.untitled(type), type, doc.spaceId, doc.folderId, paper = choices.paperFor(type)) },
                     )

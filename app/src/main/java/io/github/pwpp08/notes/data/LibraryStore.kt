@@ -125,6 +125,10 @@ class LibraryStore(
     suspend fun setLanguage(doc: Doc, language: String) =
         dao.save(Rows(docs = listOf(doc.copy(language = language, changedAt = now()))))
 
+    /** Null goes back to the choice in the settings. */
+    suspend fun setPenButton(doc: Doc, button: String?) =
+        dao.save(Rows(docs = listOf(doc.copy(penButton = button, changedAt = now()))))
+
     /** Puts PDFs at hand in [doc]. Those that are already there stay as they are. */
     suspend fun attach(doc: Doc, pdfs: List<Doc>) {
         val there = current().attached(doc)

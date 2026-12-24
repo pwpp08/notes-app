@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.semantics.Role
@@ -128,6 +130,38 @@ class AttachedTest : TabletTest() {
         awaitPage(DocType.Pdf)
         assertEquals(0, count(hasText("Notes")))
         assertEquals(1, compose.runOnUiThread { page()!!.current })
+    }
+
+    /** A touch in the middle of the page with the button held. */
+    private fun touchWithButton() = compose.runOnUiThread {
+        val page = page()!!
+        val at = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(
+                at, at + 50 * action, action, 1,
+                arrayOf(MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_STYLUS }),
+                arrayOf(MotionEvent.PointerCoords().apply { x = page.width / 2f; y = page.height / 2f }),
+                0, MotionEvent.BUTTON_STYLUS_PRIMARY, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0,
+            )
+            page.dispatchTouchEvent(event)
+            event.recycle()
+        }
+    }
+
+    @Test fun thePensButtonSwitchesThereAndBack() {
+        val store = openWithTwo()
+        press("Paper")
+        tap("As in Settings")
+        tap("Switch PDF")
+        compose.waitUntil("the choice to be saved", 30_000) { store.ready().doc("a")!!.penButton == "Flip" }
+        await("Hold it while the pen touches the page. This is for this notebook and its PDFs.")
+        shot("pen-button-flip")
+        device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        awaitGone("Switch PDF")
+        touchWithButton()
+        awaitPage(DocType.Pdf)
+        touchWithButton()
+        awaitPage(DocType.Notebook)
     }
 
     @Test fun holdingATabOnlyLooks() {

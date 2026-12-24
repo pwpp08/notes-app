@@ -95,6 +95,7 @@ import io.github.pwpp08.notes.pdf.pdfOf
 import io.github.pwpp08.notes.reading.Language
 import io.github.pwpp08.notes.reading.LocalReadings
 import io.github.pwpp08.notes.reading.PageSearchBar
+import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.ui.Actions
 import io.github.pwpp08.notes.ui.AddToCanvasDialog
 import io.github.pwpp08.notes.ui.Ask
@@ -146,6 +147,7 @@ fun PageScreen(
     onNotice: (String) -> Unit,
     onDesk: (Desk) -> Unit,
     onLanguage: (Language) -> Unit,
+    onPenButton: (PenButton?) -> Unit,
     onOpen: (Doc) -> Unit,
     onNew: suspend (DocType) -> Doc,
 ) = Box(Modifier.fillMaxSize()) {
@@ -156,7 +158,9 @@ fun PageScreen(
     // One document can lead straight to another, and nothing of the first may stay.
     key(doc.id) {
         OpenDoc(
-            doc, kept.takeIf { attached.isNotEmpty() }, library, store, widgets, tools, actions, onNotice, onDesk, onLanguage, onOpen, onNew,
+            doc, kept.takeIf { attached.isNotEmpty() }, library, store, widgets, tools, actions, onNotice, onDesk, onLanguage,
+            // A notebook and its PDFs are used as one, so the way back is under the same button.
+            PenButton.of((home ?: doc).penButton), onPenButton, onOpen, onNew,
             tabs = attached.isNotEmpty(),
             onAttach = { actions.ask(Ask.Attach(doc)) }.takeIf { home?.id == doc.id && attached.isEmpty() && !LocalRoom.current.viewer },
         )
@@ -178,6 +182,8 @@ private fun OpenDoc(
     onNotice: (String) -> Unit,
     onDesk: (Desk) -> Unit,
     onLanguage: (Language) -> Unit,
+    penButton: PenButton?,
+    onPenButton: (PenButton?) -> Unit,
     onOpen: (Doc) -> Unit,
     onNew: suspend (DocType) -> Doc,
     tabs: Boolean,
@@ -234,7 +240,7 @@ private fun OpenDoc(
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk).let { if (phone && desk == Desk.Plain) it.copy(desk = it.thumb) else it }) {
         Box(Modifier.fillMaxSize().padding(top = if (phone) 0.dp else 12.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.desk)) {
             val open = editor
-            if (open != null) Page(doc, open, library, store, widgets, tools, ink, desk, actions, onNotice, onDesk, onLanguage, onOpen, onNew, tabs, onAttach)
+            if (open != null) Page(doc, open, library, store, widgets, tools, ink, desk, actions, onNotice, onDesk, onLanguage, penButton, onPenButton, onOpen, onNew, tabs, onAttach)
             else tools.arriving?.takeIf { it.doc.id == doc.id }?.let { Box(if (phone) Modifier.safeDrawingPadding() else Modifier) { Grown(it, tools) } }
         }
     }
@@ -267,6 +273,8 @@ private fun Page(
     onNotice: (String) -> Unit,
     onDesk: (Desk) -> Unit,
     onLanguage: (Language) -> Unit,
+    penButton: PenButton?,
+    onPenButton: (PenButton?) -> Unit,
     onOpen: (Doc) -> Unit,
     onNew: suspend (DocType) -> Doc,
     tabbed: Boolean,
@@ -407,6 +415,7 @@ private fun Page(
                         }
                         val dp = it.resources.displayMetrics.density
                         it.keepClear((tools.clearTop + if (tabbed) TABS else 0f) * dp, tools.clearBottom * dp + bar + under)
+                        it.penButton = penButton
                         it.moment = listening.voice::moment
                         // Ink lies on top of cards and pictures.
                         it.onTap = { x, y -> if (!listening.jump(x, y, 12 * dp / it.viewport.scale)) editor.itemAt(x, y)?.let(::openCard) }
@@ -444,7 +453,7 @@ private fun Page(
                 }
                 if (onAttach != null) ToolButton("Attach a PDF", R.drawable.ic_paperclip, false, onClick = onAttach)
                 if (doc.type == DocType.Canvas) ToolButton("Add notebook", R.drawable.ic_book_plus, choosing) { choosing = true }
-                PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage)
+                PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage, penButton, onPenButton, tools)
             }
             if (tools.tool == Tool.Ask && !reading) view?.let {
                 val pdfs = LocalPdfs.current
@@ -567,7 +576,7 @@ internal fun PenTool(label: String, icon: Int, tool: Tool, kind: StrokeKind, too
 
 /** The color as it looks on this paper, solid even for highlighter. */
 @Composable
-private fun Int.shown() = if (this == StrokeRow.AUTO) colors.ink else Color(this).copy(alpha = 1f)
+internal fun Int.shown() = if (this == StrokeRow.AUTO) colors.ink else Color(this).copy(alpha = 1f)
 
 @Composable
 private fun PenMenu(label: String, kind: StrokeKind, tools: Tools) = Column(

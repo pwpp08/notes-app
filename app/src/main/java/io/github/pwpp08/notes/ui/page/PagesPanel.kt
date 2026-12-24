@@ -27,7 +27,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -74,6 +76,7 @@ import io.github.pwpp08.notes.pdf.Margin
 import io.github.pwpp08.notes.pdf.PdfPages
 import io.github.pwpp08.notes.reading.Language
 import io.github.pwpp08.notes.reading.LocalReadings
+import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.ui.Choices
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
@@ -289,14 +292,24 @@ private class PageMove(private val editor: PageEditor, private val list: LazyLis
 @Composable
 fun PaperTool(
     editor: PageEditor, type: DocType, desk: Desk, onDesk: (Desk) -> Unit, language: Language, onLanguage: (Language) -> Unit,
+    penButton: PenButton?, onPenButton: (PenButton?) -> Unit, tools: Tools,
 ) = Box {
     var open by remember { mutableStateOf(false) }
-    ToolButton("Paper", R.drawable.ic_sliders_horizontal, open) { open = true }
+    var button by remember { mutableStateOf(false) }
+    ToolButton("Paper", R.drawable.ic_sliders_horizontal, open) {
+        button = false
+        open = true
+    }
     if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
         Column(
-            Modifier.padding(8.dp).tray().width(292.dp).clip(NotesShapes.control).background(colors.surface).padding(12.dp),
+            Modifier.padding(8.dp).tray().width(340.dp).clip(NotesShapes.control).background(colors.surface)
+                .verticalScroll(rememberScrollState()).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (button) {
+                PenButtonPage(penButton, tools, onPenButton) { button = false }
+                return@Column
+            }
             if (type == DocType.Pdf) {
                 val margin = editor.leaves[0].page.margin ?: 0f
                 Txt("Margins", style = NotesType.caption, color = colors.ink3)
@@ -344,12 +357,13 @@ fun PaperTool(
                 Txt("Handwriting is in", style = NotesType.caption, color = colors.ink3)
                 Choices(Language.entries, language, onLanguage) { Txt(it.label) }
             }
+            if (!LocalRoom.current.viewer) PenButtonRow(penButton, tools) { button = true }
         }
     }
 }
 
 @Composable
-private fun Choice(name: String, on: Boolean, modifier: Modifier, onClick: () -> Unit, picture: @Composable () -> Unit) = Column(
+internal fun Choice(name: String, on: Boolean, modifier: Modifier, onClick: () -> Unit, picture: @Composable () -> Unit) = Column(
     modifier.clip(NotesShapes.button)
         .border(if (on) 1.5.dp else 1.dp, if (on) colors.ink2 else colors.line, NotesShapes.button)
         .clickable(role = Role.RadioButton, onClick = onClick)

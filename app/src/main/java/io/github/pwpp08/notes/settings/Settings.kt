@@ -10,8 +10,30 @@ import io.github.pwpp08.notes.data.Paper
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
-/** What the pen does while its button is held. */
-enum class PenButton(val label: String) { Erase("Erase"), Select("Select"), Highlight("Highlight"), Write("Nothing") }
+/** What the pen does while its button is held, and what two quick presses above the page change to. */
+enum class PenButton(val label: String) {
+    Erase("Erase"), Select("Select"), Highlight("Highlight"),
+    Pen1("Pen 1"), Pen2("Pen 2"), Pen3("Pen 3"),
+    Snapshot("Snapshot"), Ask("Ask tutor"), Move("Move page"),
+    Undo("Undo"),
+
+    /** Between the notes and the PDF that goes with them, where there is one. */
+    Flip("Switch PDF"),
+    Write("Nothing");
+
+    /** Which of the pens on the toolbar writes while the button is held. */
+    val pen get() = when (this) {
+        Pen1 -> 0
+        Pen2 -> 1
+        Pen3 -> 2
+        else -> null
+    }
+
+    companion object {
+        /** Null for none, and for one that only a newer version knows. */
+        fun of(name: String?) = entries.find { it.name == name }
+    }
+}
 
 /** How much harder pressing thickens a line, as a share of what the pen does by itself. */
 enum class Pressure(val label: String, val share: Float) { Off("Off", 0f), Light("Light", 0.5f), Normal("Normal", 1f), Strong("Strong", 1.6f) }
@@ -36,7 +58,10 @@ class Settings(private val saved: SharedPreferences) {
     var scribbleDeletes by switch("scribbleDeletes", true)
     var twoFingersUndo by switch("twoFingersUndo", true)
     var threeFingersRedo by switch("threeFingersRedo", true)
-    var penButton by choice("penButton", PenButton.Erase) { name -> PenButton.entries.find { it.name == name } }
+    /** For every document that has no choice of its own, which is `Doc.penButton`. */
+    var penButton by choice("penButton", PenButton.Erase, PenButton::of)
+    /** Nothing until someone asks for it, since the button is easily pressed by accident. */
+    var penButtonTwice by choice("penButtonTwice", PenButton.Write, PenButton::of)
     var pressure by choice("pressure", Pressure.Normal) { name -> Pressure.entries.find { it.name == name } }
 
     /** The paper a new notebook starts with. */

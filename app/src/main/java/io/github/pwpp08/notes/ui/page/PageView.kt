@@ -84,6 +84,9 @@ class PageView(
         }
     var inkColor = 0
 
+    /** What the pen's button does in this document, or null for the choice in the settings. */
+    var penButton: PenButton? = null
+
     /** The PDF under the ink. It may arrive after the page is on screen. */
     var pdf: PdfPages? = null
         set(value) {
@@ -452,7 +455,49 @@ class PageView(
 
     // Pen and finger
 
-    private enum class Job { Ink, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Crop, Grow }
+    /** What was in use before two presses of the pen's button, and what they changed it to. */
+    private var swapped: Pair<InUse, InUse>? = null
+    private data class InUse(val tool: Tool, val pen: Int)
+
+    private val pressedTwice = {
+        val now = InUse(tools.tool, tools.pen)
+        val wanted = tools.choices.penButtonTwice
+        val next = when (wanted) {
+            PenButton.Erase -> now.copy(tool = Tool.Eraser)
+            PenButton.Select -> now.copy(tool = Tool.Lasso)
+            PenButton.Highlight -> now.copy(tool = Tool.Highlighter)
+            PenButton.Pen1, PenButton.Pen2, PenButton.Pen3 -> InUse(Tool.Pen, wanted.pen ?: now.pen)
+            PenButton.Snapshot -> now.copy(tool = Tool.Snapshot)
+            PenButton.Ask -> now.copy(tool = Tool.Ask)
+            PenButton.Undo, PenButton.Flip, PenButton.Move, PenButton.Write -> null
+        }
+        if (job == null) when {
+            next != null -> {
+                val to = if (now != next) next else swapped?.takeIf { it.second == now }?.first ?: now.copy(tool = Tool.Pen)
+                swapped = now to to
+                if (to.tool != Tool.Lasso) editor.deselect()
+                if (to.pen != now.pen) tools.choose(StrokeKind.Pen, to.pen)
+                tools.tool = to.tool
+            }
+            wanted == PenButton.Undo -> editor.undo()
+            wanted == PenButton.Flip -> tools.flip?.invoke()
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!tools.phone) SPen.onPressTwice = pressedTwice
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        if (SPen.onPressTwice === pressedTwice) SPen.onPressTwice = null
+    }
+
+    private enum class Job { Ink, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Crop, Grow, Pan, Press }
+
+    /** What the pen's button makes of the touch under way. Null while it is not held. */
+    private var button: PenButton? = null
 
     private var job: Job? = null
     private var pointer = -1
@@ -560,14 +605,21 @@ class PageView(
         val px = viewport.toPageX(x)
         val py = viewport.toPageY(y)
         val leaf = editor.leafNear(py)
-        val tool = when {
-            SPen.erases(event, index) -> Tool.Eraser
-            SPen.buttonHeld(event, index) -> when (tools.choices.penButton) {
-                PenButton.Erase -> Tool.Eraser
-                PenButton.Select -> Tool.Lasso
-                PenButton.Highlight -> Tool.Highlighter
-                PenButton.Write -> tools.tool
-            }
+        button = if (!SPen.erases(event, index) && SPen.buttonHeld(event, index)) penButton ?: tools.choices.penButton else null
+        // These leave the page and what is selected as they are.
+        if (button == PenButton.Move || button == PenButton.Undo || button == PenButton.Flip) {
+            letGo = false
+            onNext = false
+            job = if (button == PenButton.Move) Job.Pan else Job.Press
+            return
+        }
+        val tool = if (SPen.erases(event, index)) Tool.Eraser else when (button) {
+            PenButton.Erase -> Tool.Eraser
+            PenButton.Select -> Tool.Lasso
+            PenButton.Highlight -> Tool.Highlighter
+            PenButton.Pen1, PenButton.Pen2, PenButton.Pen3 -> Tool.Pen
+            PenButton.Snapshot -> Tool.Snapshot
+            PenButton.Ask -> Tool.Ask
             else -> tools.tool
         }
         val held = if (!cropping && (tool == Tool.Eraser || tool == Tool.Snapshot)) null else holdAt(x, y)
@@ -590,7 +642,7 @@ class PageView(
                 requestUnbufferedDispatch(event)
                 predictor.record(event)
                 val kind = if (tool == Tool.Pen) StrokeKind.Pen else StrokeKind.Highlighter
-                val preset = tools.current(kind).run { copy(size = size * penScale()) }
+                val preset = (button?.pen?.let(tools.pens::getOrNull) ?: tools.current(kind)).run { copy(size = size * penScale()) }
                 trim(leaf)
                 // Strokes are measured from the corner of their own page, or far out on a canvas from
                 // a point nearby, because big numbers would leave no digits for the fine detail.
@@ -612,7 +664,7 @@ class PageView(
                 loop += px
                 loop += py
             }
-            Job.Snap, Job.Grow -> Unit
+            Job.Snap, Job.Grow, Job.Pan, Job.Press -> Unit
             // The picture itself stays as it is until the end. What changes is drawn over it.
             Job.Crop -> {
                 busy = true
@@ -650,6 +702,7 @@ class PageView(
         val box = selection?.bounds
         when (job) {
             Job.Erase -> rubTo(x, y)
+            Job.Pan -> look(viewport.moved(x - lastX, y - lastY, 1f, x, y, zoomLimits))
             Job.Lasso, Job.Circle -> {
                 loop += viewport.toPageX(x)
                 loop += viewport.toPageY(y)
@@ -714,6 +767,8 @@ class PageView(
                 val ring = Loop(loop.toFloatArray())
                 if (keep) circled = ring.takeIf { r -> r.bounds?.let { minOf(it.right - it.left, it.bottom - it.top) * viewport.scale > 24 * dp } == true }
                 loop.clear()
+                // Its menu asks what to do with the ring.
+                if (circled != null) tools.tool = Tool.Ask
             }
             Job.Snap -> if (keep) {
                 lastX = event.getX(event.actionIndex)
@@ -724,7 +779,12 @@ class PageView(
             Job.Move -> if (tapped && editor.selection?.hasInk == false) tap(startX, startY) else if (keep && change != Affine()) editor.place(change)
             Job.Scale, Job.Rotate -> if (keep && !tapped && change != Affine()) editor.place(change)
             Job.Crop -> if (keep && !tapped && part != null) editor.crop(part)
-            Job.Grow, null -> Unit
+            Job.Grow, Job.Pan, Job.Press, null -> Unit
+        }
+        if (job == Job.Press && still) when (button) {
+            PenButton.Undo -> editor.undo()
+            PenButton.Flip -> tools.flip?.let { flip -> post { flip() } }
+            else -> Unit
         }
         if (tapped && onNext) growPage()
         job = null
@@ -1000,7 +1060,8 @@ class PageView(
         /** The thick ring for the tutor, rounded like a marker's. */
         fun drawRing(canvas: Canvas, points: List<Float>, v: Viewport, closed: Boolean, width: Float = 7 * dp) {
             if (points.size < 4) return
-            line.color = ringColor
+            // Drawn with the pen's button, the first ring comes before the menu that gives it a color.
+            line.color = if (ringColor == 0) colors.accent else ringColor
             line.strokeWidth = width
             line.strokeCap = Paint.Cap.ROUND
             line.strokeJoin = Paint.Join.ROUND

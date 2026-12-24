@@ -74,6 +74,8 @@ data class Doc(
     val pdf: String? = null,
     /** What its handwriting is read as, "en" or "hu". Null means the tablet's own language. */
     val language: String? = null,
+    /** What the pen's button does here, by the name of a PenButton. Null means as chosen in the settings. */
+    val penButton: String? = null,
 ) : Item
 
 /**

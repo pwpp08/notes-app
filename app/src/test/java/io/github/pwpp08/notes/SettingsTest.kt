@@ -2,9 +2,11 @@ package io.github.pwpp08.notes
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.settings.VideoApp
 import io.github.pwpp08.notes.settings.Videos
 import io.github.pwpp08.notes.ui.page.ORDINARY
+import io.github.pwpp08.notes.ui.page.PressTwice
 import io.github.pwpp08.notes.ui.page.pressedBy
 import io.github.pwpp08.notes.ui.theme.DarkNotesColors
 import io.github.pwpp08.notes.ui.theme.LightNotesColors
@@ -49,6 +51,26 @@ class SettingsTest {
         assertEquals(ORDINARY, pressedBy(0f, 1f), 1e-6f)
         assertEquals(0.7f, pressedBy(1f, 0.7f), 1e-6f)
         assertEquals(1f, pressedBy(1.6f, 1f), 0f)
+    }
+
+    @Test fun aPenButtonFromANewerVersionIsNoChoice() {
+        for (button in PenButton.entries) assertEquals(button, PenButton.of(button.name))
+        assertNull(PenButton.of("Juggle"))
+        assertNull(PenButton.of(null))
+    }
+
+    @Test fun onlyTwoQuickPressesAboveThePageCount() {
+        /** Reports as held or not, above the page or on it, and when. Counts how often it was pressed twice. */
+        fun count(vararg reports: Triple<Boolean, Boolean, Long>) = PressTwice().run { reports.count { (held, above, at) -> sees(held, above, at) } }
+        fun press(at: Long, above: Boolean = true) = arrayOf(Triple(true, above, at), Triple(true, above, at + 20), Triple(false, above, at + 80))
+        assertEquals("one press", 0, count(*press(1000)))
+        assertEquals("two", 1, count(*press(1000), *press(1300)))
+        assertEquals("three are not two pairs", 1, count(*press(1000), *press(1300), *press(1600)))
+        assertEquals("two pairs", 2, count(*press(1000), *press(1300), *press(1600), *press(1900)))
+        assertEquals("too slow", 0, count(*press(1000), *press(1600)))
+        assertEquals("while writing", 0, count(*press(1000, above = false), *press(1300, above = false)))
+        assertEquals("written in between", 0, count(*press(1000), Triple(false, false, 1200), *press(1300)))
+        assertEquals("still held after writing", 0, count(Triple(true, false, 1000), Triple(true, true, 1100), Triple(false, true, 1200), *press(1300)))
     }
 
     @Test fun morpheComesFirstAndOnlyWhatIsThereIsUsed() {

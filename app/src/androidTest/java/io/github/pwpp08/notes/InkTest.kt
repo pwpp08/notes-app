@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.StrokeKind
@@ -23,6 +24,8 @@ import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.SHEET_GAP
 import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
 import io.github.pwpp08.notes.ui.page.SHEET_WIDTH
+import io.github.pwpp08.notes.ui.page.SPen
+import io.github.pwpp08.notes.ui.page.Tool
 import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.page.orientation
 import kotlinx.coroutines.runBlocking
@@ -48,10 +51,11 @@ class InkTest : TabletTest() {
 
     private fun page(): PageView = find(compose.activity.window.decorView)!!
 
-    private fun openDoc(name: String, theme: ThemeChoice = ThemeChoice.Light) {
-        show(sample(), theme)
+    private fun openDoc(name: String, theme: ThemeChoice = ThemeChoice.Light): LibraryStore {
+        val library = show(sample(), theme)
         tap(name)
         awaitPage()
+        return library
     }
 
     private fun awaitPage() {
@@ -222,6 +226,94 @@ class InkTest : TabletTest() {
         compose.runOnUiThread { tools.choices.twoFingersUndo = true }
         fingerTap(2)
         awaitStrokes("b", 0)
+    }
+
+    @Test fun aNotebookHasItsOwnPenButton() {
+        val library = openDoc("Power series")
+        val held = MotionEvent.BUTTON_STYLUS_PRIMARY
+        fun doc(id: String) = library.ready().docs.single { it.id == id }
+        fun choose(label: String, name: String?) {
+            press("Paper")
+            tap(if (doc("a").penButton == null) "As in Settings" else "Only here")
+            await("Hold it while the pen touches the page. This is for this document only.")
+            tap(label)
+            compose.waitUntil("$label to be saved", 30_000) { doc("a").penButton == name }
+            shot("pen-button-${name ?: "settings"}")
+            device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            awaitGone("Hold it while the pen touches the page. This is for this document only.")
+        }
+
+        choose("Pen 2", "Pen2")
+        pen(line(200f, 200f, 300f, 200f))
+        pen(line(200f, 240f, 300f, 240f), buttons = held)
+        awaitStrokes("a", 2)
+        assertEquals("the second pen writes, and only while the button is held", tools.pens.take(2).map { it.color }, strokes("a").map { it.color })
+
+        choose("Undo", "Undo")
+        pen(line(250f, 300f, 250f, 300f), buttons = held)
+        awaitStrokes("a", 1)
+
+        choose("Move page", "Move")
+        val before = page().viewport
+        val still = 250f to 500f
+        pen(line(still.first, still.second, still.first, still.second - 100f), buttons = held)
+        compose.waitUntil("the page to move", 30_000) { page().viewport.y < before.y - 20 }
+        assertEquals("nothing is written", 1, strokes("a").size)
+
+        choose("Snapshot", "Snapshot")
+        pen(line(180f, 400f, 380f, 500f), buttons = held)
+        await("Snapshot copied. Tap Paste here or in any other note.")
+
+        choose("Ask tutor", "Ask")
+        pen(ring(300f, 500f, 60f), buttons = held)
+        await("Send whole page")
+        assertEquals(Tool.Ask, tools.tool)
+        shot("pen-button-ask")
+        press("Pen")
+
+        choose("Use Settings: Erase", null)
+        assertEquals("the others keep what the settings say", null, doc("b").penButton)
+        assertEquals(PenButton.Erase, tools.choices.penButton)
+    }
+
+    /** The test has its own activity, so what [io.github.pwpp08.notes.MainActivity] would pass on is handed over here. */
+    private fun pressTwice() = compose.runOnUiThread {
+        val start = SystemClock.uptimeMillis()
+        listOf(0, MotionEvent.BUTTON_STYLUS_PRIMARY, 0, MotionEvent.BUTTON_STYLUS_PRIMARY, 0).forEachIndexed { i, buttons ->
+            val event = MotionEvent.obtain(
+                start, start + 100 * i, MotionEvent.ACTION_HOVER_MOVE, 1,
+                arrayOf(MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_STYLUS }), arrayOf(MotionEvent.PointerCoords()),
+                0, buttons, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0,
+            )
+            SPen.read(event)
+            event.recycle()
+        }
+    }.also { compose.waitForIdle() }
+
+    @Test fun pressingTheButtonTwiceSwapsTheTool() {
+        openDoc("Mind map")
+        pressTwice()
+        assertEquals("nothing until it is chosen", Tool.Pen, tools.tool)
+
+        compose.runOnUiThread { tools.choices.penButtonTwice = PenButton.Erase }
+        pen(line(200f, 200f, 300f, 200f))
+        awaitStrokes("b", 1)
+        pressTwice()
+        assertEquals(Tool.Eraser, tools.tool)
+        pen(line(250f, 150f, 250f, 250f))
+        awaitStrokes("b", 0)
+        pressTwice()
+        assertEquals("and back", Tool.Pen, tools.tool)
+
+        compose.runOnUiThread { tools.choices.penButtonTwice = PenButton.Pen3 }
+        pressTwice()
+        assertEquals(2, tools.pen)
+        pressTwice()
+        assertEquals("back to the pen before", 0, tools.pen)
+
+        compose.runOnUiThread { tools.choices.penButtonTwice = PenButton.Undo }
+        pressTwice()
+        awaitStrokes("b", 1)
     }
 
     @Test fun paperCanStayWhiteInTheDark() {
