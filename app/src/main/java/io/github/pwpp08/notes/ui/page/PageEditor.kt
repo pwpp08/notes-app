@@ -251,7 +251,7 @@ class PageEditor(
         private set
 
     /** The selected picture is being cropped: its edges can be dragged. Ends when it is let go of. */
-    val cropping get() = selection.let { it != null && it.ids.singleOrNull() == beingCropped }
+    val cropping get() = beingCropped != null && selection?.ids?.singleOrNull() == beingCropped
 
     private var beingCropped by mutableStateOf<String?>(null)
 
