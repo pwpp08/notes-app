@@ -384,11 +384,12 @@ class InkTest : TabletTest() {
         }
         turn(Orientation.Landscape)
         SystemClock.sleep(500)
-        for (row in 0..3) pen(List(100) { 120f + it * 10f to 200f + row * 60 + 14 * sin(it * 0.45f) })
+        // Pages share one middle line, so a wide one begins left of 0.
+        for (row in 0..3) pen(List(100) { -80f + it * 10f to 200f + row * 60 + 14 * sin(it * 0.45f) })
         awaitStrokes("a", 4)
         fun right() = strokes("a").maxOf { Mark.of(it, Color.BLACK).bounds!!.right }
         val wide = right()
-        assertTrue("written where an upright page has no paper: $wide", wide > 1100f)
+        assertTrue("written where an upright page has no paper: $wide", wide > 1000f)
 
         turn(Orientation.Portrait)
         compose.waitUntil("the ink to fit", 30_000) { right() < SHEET_WIDTH + 1 }
