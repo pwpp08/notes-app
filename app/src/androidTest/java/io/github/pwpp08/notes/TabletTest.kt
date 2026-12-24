@@ -278,7 +278,10 @@ abstract class TabletTest {
         compose.waitUntil("\"$text\" to show", 30_000) { count(hasText(text)) > 0 || count(folded) > 0 }
         if (count(hasText(text)) == 0) return compose.onAllNodes(folded).onLast().performClick().let {}
         val onTop = hasText(text) and (hasAnyAncestor(isDialog()) or hasAnyAncestor(isPopup()))
-        compose.onAllNodes(if (count(onTop) > 0) onTop else hasText(text)).onLast().performClick()
+        val node = compose.onAllNodes(if (count(onTop) > 0) onTop else hasText(text)).onLast()
+        // Above the keyboard a dialog may have to be scrolled to its button.
+        if (count(onTop and hasAnyAncestor(hasScrollAction())) > 0) node.performScrollTo()
+        node.performClick()
     }
 
     /** Presses a button, which may first have to be scrolled into view: a long toolbar does not fit the screen. */
