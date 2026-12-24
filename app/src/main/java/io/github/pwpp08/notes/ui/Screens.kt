@@ -275,8 +275,8 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = ca
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Two cards side by side leave no room for it on a phone.
-                if (width >= 200.dp) Icon(doc.type.icon(), tint = doc.type.tint())
+                // A phone's cards are too narrow for it.
+                if (!LocalRoom.current.phone) Icon(doc.type.icon(), tint = doc.type.tint())
                 Column(Modifier.weight(1f)) {
                     Txt(doc.name)
                     Txt(
@@ -507,6 +507,7 @@ private fun Contents(
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
             for ((i, t) in shownTabs.withIndex()) TabLabel(t, t === tab) { chosen = i }
         }
+        if (LocalRoom.current.phone) Gap(width = 8.dp)
         MenuButton(
             { open -> Button("New", open, icon = R.drawable.ic_plus, primary = true) },
             listOf(
