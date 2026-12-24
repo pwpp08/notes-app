@@ -10,6 +10,7 @@ on:
       - .github/workflows/update.yml
       - .github/check-update.sh
       - .github/describe-update.sh
+      - .github/publish-update.sh
 
 permissions:
   contents: read
@@ -19,9 +20,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Try the key to the public page
+        env:
+          GH_TOKEN: ${{ secrets.UPDATES_TOKEN }}
+        run: .github/publish-update.sh
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # avdmanager and the emulator disagree on where virtual tablets are kept.
+      ANDROID_AVD_HOME: /home/runner/.android/avd
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -36,6 +49,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Fetch the virtual tablet
         run: |
+          mkdir -p "$ANDROID_AVD_HOME"
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator platform-tools "system-images;android-36;google_apis;x86_64" > /dev/null
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tablet -k "system-images;android-36;google_apis;x86_64" -d pixel_tablet
       - name: Build two versions that look for updates on this machine
@@ -51,7 +65,7 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           "$ANDROID_HOME/emulator/emulator" -avd tablet -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
-          adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           sleep 10
           .github/check-update.sh 1.apk 2.apk 2
       - uses: actions/upload-artifact@v4
