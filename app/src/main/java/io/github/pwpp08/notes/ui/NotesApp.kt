@@ -66,6 +66,8 @@ import io.github.pwpp08.notes.ai.LocalTutor
 import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.backup.BackupDialog
 import io.github.pwpp08.notes.backup.Backups
+import io.github.pwpp08.notes.crash.CrashDialog
+import io.github.pwpp08.notes.crash.CrashReports
 import io.github.pwpp08.notes.cards.CardPlace
 import io.github.pwpp08.notes.cards.CardStore
 import io.github.pwpp08.notes.cards.LocalCards
@@ -146,6 +148,8 @@ sealed interface Ask {
     data object Account : Ask
     data object Backup : Ask
     data object Update : Ask
+    data object Crash : Ask
+    data object Privacy : Ask
     data class NotYet(val title: String, val text: String) : Ask
 }
 
@@ -190,7 +194,7 @@ private object CreateFile : ActivityResultContract<Pair<String, String>, Uri?>()
 private class Notice(val text: String, val stays: Boolean = false, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice, backups: Backups? = null, readings: Readings? = null, updates: Updates? = null) {
+fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice, backups: Backups? = null, readings: Readings? = null, updates: Updates? = null, crashes: CrashReports? = null) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -221,7 +225,12 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
                 LocalAutoCards provides autoCards,
                 LocalSettings provides choices, LocalUriHandler provides links,
             ) {
-                if (library != null) LoadedApp(store, library, ink, backups, updates, tools) { doc, home, actions, onNotice ->
+                if (library == null) return@CompositionLocalProvider
+                var welcome by rememberSaveable { mutableStateOf(store.isNew(library)) }
+                if (welcome) Welcome { name ->
+                    store.setYou(name, library.theme)
+                    welcome = false
+                } else LoadedApp(store, library, ink, backups, updates, crashes, tools) { doc, home, actions, onNotice ->
                     PageScreen(
                         doc, home, library, ink, widgets, tools, actions, onNotice,
                         onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
@@ -248,6 +257,7 @@ private fun LoadedApp(
     ink: InkStore,
     backups: Backups?,
     updates: Updates?,
+    crashes: CrashReports?,
     tools: Tools,
     page: @Composable (Doc, home: Doc?, Actions, onNotice: (String) -> Unit) -> Unit,
 ) {
@@ -277,11 +287,13 @@ private fun LoadedApp(
         seenRestores = restores
     }
 
-    // A new version comes up on Home only, never while the person writes, studies or records.
+    // A new version and a crash report come up on Home only, never while the person writes, studies or records.
+    val crash = crashes?.report?.collectAsState()?.value
     val offered = updates?.state?.collectAsState()?.value?.offer == true
     val recording = LocalVoice.current.live != null
-    LaunchedEffect(offered, place, ask, recording) {
-        if (offered && !recording && place == Place.HOME && ask == null) ask = Ask.Update
+    LaunchedEffect(crash, offered, place, ask, recording) {
+        if (recording || place != Place.HOME || ask != null) return@LaunchedEffect
+        if (crash?.offer == true) ask = Ask.Crash else if (offered) ask = Ask.Update
     }
 
     BackHandler(trail.size > 1) { go(trail.dropLast(1)) }
@@ -435,6 +447,8 @@ private fun LoadedApp(
             onAccount = { ask = Ask.Account },
             onBackup = backups?.let { { ask = Ask.Backup } },
             onWritingTest = readings?.let { { actions.open(Place.WRITING_TEST) } },
+            onPrivacy = { ask = Ask.Privacy },
+            onCrash = crash?.let { { ask = Ask.Crash } },
             version = updates?.currentName,
             onUpdate = {
                 // Installing ends the app, and with it the recording.
@@ -533,6 +547,20 @@ private fun LoadedApp(
                 close()
             }
         }
+        Ask.Crash -> crash?.let {
+            CrashDialog(
+                it.text,
+                onClose = {
+                    crashes.markSeen()
+                    close()
+                },
+                onDelete = {
+                    crashes.delete()
+                    close()
+                },
+            )
+        }
+        Ask.Privacy -> PrivacyDialog(close)
         is Ask.NotYet -> NotYetDialog(a, close)
     }
 }

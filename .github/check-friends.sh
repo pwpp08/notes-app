@@ -9,6 +9,8 @@ adb install -r "$1"
 adb logcat -c
 open() { adb shell am start -W -n $app/.MainActivity; sleep 8; }
 open
+tap "Start" 0-welcome
+sleep 3
 tap "New Notebook" 1-home
 tap "Create" 2-create
 sleep 8

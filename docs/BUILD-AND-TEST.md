@@ -71,6 +71,7 @@ A full run takes 26 to 40 minutes. **Opening or pushing to a pull request starts
 - The virtual tablet lies down again some seconds after being turned. `turnUpright()` draws the app upright; the `upright` input changes the screen itself.
 - Upright, the sidebar shows pictures without words. `tap("Trash")` finds those too.
 - A finger moves the page and a pen writes. Tests that write need stylus events.
+- The scripts that use the app like a person tap "Start" on the welcome first. `TabletTest.show(first = true)` shows it too; without it, tests begin on Home.
 - Set the answers of `FakeRecogniser` before the pen writes, and wait for the number of strokes, or test and app race.
 - Every test may take 5 minutes. After 100 seconds the log says `STUCK in` and where.
 - The virtual tablet's microphone sometimes gives no sound; the test then skips itself.

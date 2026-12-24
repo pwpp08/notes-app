@@ -62,6 +62,8 @@ fun SettingsScreen(
     onAccount: () -> Unit,
     onBackup: (() -> Unit)?,
     onWritingTest: (() -> Unit)? = null,
+    onPrivacy: () -> Unit = {},
+    onCrash: (() -> Unit)? = null,
     version: String? = null,
     onUpdate: () -> Unit = {},
 ) = Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
@@ -126,6 +128,12 @@ fun SettingsScreen(
                 Pick("Open YouTube videos in", VideoApp.entries, settings.videoApp, { it.label }) { settings.videoApp = it }
                 Txt(videoText(settings), style = NotesType.caption, color = colors.ink3, maxLines = 3)
                 Toggle("Open beside my notes", settings.videoBeside, "Asks Android for a split screen") { settings.videoBeside = it }
+            }
+        }
+        Group("Privacy and help") {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button("What is stored and shared", onPrivacy)
+                if (onCrash != null) Button("Crash report", onCrash)
             }
         }
         if (version != null) Group("Updates") {

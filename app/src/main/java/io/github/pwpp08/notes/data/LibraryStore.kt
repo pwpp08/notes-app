@@ -70,6 +70,9 @@ class LibraryStore(
         }
     }
 
+    /** Nobody has named themselves, chosen a look or made anything yet. [setYou] ends it. */
+    fun isNew(library: Library) = !settings.contains("userName") && library.rows.docs.isEmpty()
+
     fun setYou(name: String, theme: ThemeChoice) {
         settings.edit { putString("userName", name).putString("theme", theme.name) }
         you.value = name to theme

@@ -1,0 +1,46 @@
+package io.github.pwpp08.notes.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.pwpp08.notes.ui.theme.NotesType
+
+/**
+ * What people are told about where their notes go. It has to stay true: whoever sends something
+ * new, or sends it elsewhere, changes it here too. docs/SERVER.md says where each line comes from.
+ */
+internal val privacy = listOf(
+    "On this device" to
+        "Your notes, PDFs, recordings and flashcards are kept here. You can use them without an account. Handwriting is read here too, not online. " +
+        "If you use Android's own backup, it can keep a copy in your Google account while your notes take up less than 25 MB.",
+    "When you sign in" to
+        "Your notes, pictures, PDFs, recordings, flashcards and chats with the tutor are copied to the app's server in Frankfurt, so that your other devices get them. " +
+        "Your name and email address are kept there too. The person who runs the server could open them. " +
+        "Backup and sync has a button that deletes your account and everything in it from the server.",
+    "When you ask the tutor" to
+        "What you circled or typed goes to Google's Gemini by way of the server. So do the pages around it, the name of the document, the conversation, " +
+        "the files you gave the tutor and what it learned about how you study. You can leave out the whole page when you ask. " +
+        "Where you turned on automatic flashcards, the pages you write go there by themselves.",
+    "When you transcribe" to
+        "The recording goes to Gemini, but only after you tap Transcribe. The sound is deleted there once the text is ready.",
+    "What Google does with it" to
+        "Google keeps questions and answers for up to 55 days to look for misuse, and files for two days. It does not train its AI with them when the app is used in the EU. " +
+        "Leave out anything private.",
+    "What else goes out" to
+        "The app asks GitHub for new versions. Web pages and videos load from their own sites, as in a browser. " +
+        "Google's handwriting reader reports how well it works, but not what you write. " +
+        "There are no ads and nobody follows what you do. A crash report goes out only when you share it.",
+)
+
+@Composable
+fun PrivacyDialog(onClose: () -> Unit) = NotesDialog("What is stored and shared", onClose) {
+    for ((title, text) in privacy) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Txt(title, Modifier.semantics { heading() }, NotesType.bodyStrong)
+        Txt(text, color = colors.ink2, maxLines = 20)
+    }
+    WideButton("OK", onClose)
+}

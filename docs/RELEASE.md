@@ -19,7 +19,13 @@ Android sees two separate apps. Notes move from one to the other by backup file 
 3. It builds the version for people and puts it on the public repository `pwpp08/notes-updates`, with `.github/publish-update.sh`. Only the install file, `version.json` and the text of `whats-new.txt` go there.
 4. The app looks there when it opens and offers the new version on Home.
 
-The run number is the version (`versionCode`), so it only ever grows. **There is no way back to an older version:** Android refuses it. Undo the change on `main` and let a new build go out.
+The run number is the version for Android (`versionCode`), so it only ever grows. **There is no way back to an older version:** Android refuses it. Undo the change on `main` and let a new build go out.
+
+## The name of a version
+
+`version.txt` holds the name people see. The first green build of `main` with a new one is called just that, such as 1.0; those after it get their build number behind it, such as 1.0.312, until the file says something else (`.github/version-name.sh`). To release 1.1, change the file and `whats-new.txt`.
+
+On the public page the title of a release has the name and its tag is `build-<n>`, which the app needs to find the file: leave the tags as they are. The download is `notes.apk` itself. GitHub adds two "Source code" archives to every release, which cannot be turned off, so `.github/release-notes.sh` says which file to tap.
 
 ## Secrets in this repository's settings
 

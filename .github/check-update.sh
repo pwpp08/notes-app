@@ -6,7 +6,7 @@ old=$1 new=$2 build=$3 app=io.github.pwpp08.notes.test
 page=$(mktemp -d)
 mkdir -p "$page/latest/download" "$page/download/build-$build"
 cp "$new" "$page/download/build-$build/notes.apk"
-"$(dirname "$0")/describe-update.sh" "$new" "$build" > "$page/latest/download/version.json"
+"$(dirname "$0")/describe-update.sh" "$new" "$build" "1.0.$build" > "$page/latest/download/version.json"
 python3 -m http.server 8000 --directory "$page" &
 trap 'kill %1' EXIT
 
@@ -16,6 +16,7 @@ version() { adb shell dumpsys package $app | grep -m1 -o 'versionCode=[0-9]*' | 
 adb install -r "$old"
 echo "Installed build $(version)"
 adb shell am start -W -n $app/io.github.pwpp08.notes.MainActivity
+tap "Start" 0-welcome
 # Android's settings stay black on the slow virtual tablet, so the switch is turned by command. That they open is checked.
 # A tap that comes while the popup is still arriving gets lost, so it is given again.
 for _ in 1 2 3; do

@@ -1,9 +1,9 @@
 #!/bin/bash
 # Puts an install file on the public page the app updates itself from.
 # Only the file, its version and whats-new.txt go there, never code or screenshots.
-# Usage: publish-update.sh [<file.apk> <build number>]. Without a file it only makes the page ready. Needs GH_TOKEN, which may write to that repository only.
+# Usage: publish-update.sh [<file.apk> <build number> <name>]. Without a file it only makes the page ready. Needs GH_TOKEN, which may write to that repository only.
 set -euo pipefail
-apk=${1:-} build=${2:-} page=pwpp08/notes-updates
+apk=${1:-} build=${2:-} name=${3:-} page=pwpp08/notes-updates
 
 if [ -z "${GH_TOKEN:-}" ]; then
   echo "::notice::The secret UPDATES_TOKEN is not set, so this build is not offered as an update."
@@ -19,8 +19,11 @@ fi
 
 folder=$(mktemp -d)
 cp "$apk" "$folder/notes.apk"
-"$(dirname "$0")/describe-update.sh" "$folder/notes.apk" "$build" > "$folder/version.json"
+"$(dirname "$0")/describe-update.sh" "$folder/notes.apk" "$build" "$name" > "$folder/version.json"
 
+"$(dirname "$0")/release-notes.sh" > "$folder/notes.md"
+
+# The app looks for the file under build-<number>, so the name of the version is only in the title.
 # gh uploads the files before it publishes, so the app never sees half a release.
-gh release create "build-$build" --repo "$page" --latest --title "Version 0.1.$build" --notes-file whats-new.txt \
+gh release create "build-$build" --repo "$page" --latest --title "Notes $name" --notes-file "$folder/notes.md" \
   "$folder/notes.apk" "$folder/version.json"
