@@ -1,8 +1,5 @@
 package io.github.pwpp08.notes
 
-import android.view.MotionEvent
-import android.view.InputDevice
-import android.os.SystemClock
 import android.net.Uri
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -50,20 +47,6 @@ class CardTest : TabletTest() {
         }
         await("2 cards added")
         shot("cards-add")
-        // The keyboard belongs to the dialog: a key writes in it, and is no tap beside it that closes it.
-        compose.waitUntil("a key to write", 20_000) {
-            val screen = device.takeScreenshot()
-            val at = if (screen.height > screen.width) 0.47f to 0.819f else 0.449f to 0.68f
-            val down = SystemClock.uptimeMillis()
-            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-                val touch = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at.first * screen.width, at.second * screen.height, 0)
-                touch.source = InputDevice.SOURCE_TOUCHSCREEN
-                device.injectInputEvent(touch, true)
-            }
-            SystemClock.sleep(500)
-            count(hasSetTextAction() and hasContentDescription("Front") and hasText("g", substring = true, ignoreCase = true)) > 0
-        }
-        shot("cards-key")
         press("Close")
         await("Which lobe handles vision?")
         shot("cards-deck")

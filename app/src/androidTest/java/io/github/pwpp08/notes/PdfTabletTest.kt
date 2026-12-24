@@ -187,7 +187,9 @@ class PdfTabletTest : TabletTest() {
         shot("pdf-margins")
 
         compose.onNodeWithContentDescription("Page 1 options").performClick()
-        tap("Move down")
+        // Below the page of an upright tablet the pages are in a row.
+        val row = compose.activity.window.decorView.run { height > width }
+        tap(if (row) "Move right" else "Move down")
         compose.waitUntil("the first two pages to change places", 30_000) { pages(doc).map { it.pdfPage } == listOf(1, 0, 2, 3) }
         press("Undo")
         compose.waitUntil("the old order", 30_000) { pages(doc).map { it.pdfPage } == listOf(0, 1, 2, 3) }
@@ -195,7 +197,7 @@ class PdfTabletTest : TabletTest() {
             down(center)
             advanceEventTime(800)
             repeat(20) {
-                moveBy(Offset(0f, height * 0.05f))
+                moveBy(if (row) Offset(width * 0.05f, 0f) else Offset(0f, height * 0.05f))
                 advanceEventTime(16)
             }
             up()

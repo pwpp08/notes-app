@@ -271,16 +271,22 @@ class CanvasTest : TabletTest() {
         fun sheet() = page.run { viewport.toScreen(editor.leaves[0].bounds) }
         fun whole() = page.width.toFloat().let { sheet().left >= 0 && sheet().right <= it }
         val before = page.width
+        val high = page.height
+        val below = page.rootView.run { height > width }
         val scale = page.viewport.scale
         assertTrue("${sheet()}", whole())
         press("Side panel")
         press("Tutor")
-        compose.waitUntil("room for the panel", 30_000) { page.width < before }
+        compose.waitUntil("room for the panel", 30_000) { if (below) page.height < high else page.width < before }
         settle()
         shot("page-beside-panel")
+        if (below) {
+            assertEquals("the notes keep their size", scale, page.viewport.scale, 0.01f)
+            assertTrue("the page keeps the larger part", page.height > high / 2)
+        }
         assertTrue("${sheet()} of ${page.width}", whole())
         press("Close side panel")
-        compose.waitUntil("all the room again", 30_000) { page.width == before }
+        compose.waitUntil("all the room again", 30_000) { page.width == before && page.height == high }
         assertEquals(scale, page.viewport.scale, 0.01f)
     }
 

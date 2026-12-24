@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -82,24 +83,37 @@ class PanelTab(
     val content: @Composable () -> Unit,
 )
 
-/** A page with the panel on its left, or over it on a phone. */
+/** A page with the panel on its left, below it on an upright tablet, or over it on a phone. */
 @Composable
 fun WithSidePanel(state: SidePanelState, tabs: List<PanelTab>, page: @Composable () -> Unit) {
     if (LocalRoom.current.phone) Box(Modifier.fillMaxSize()) {
         page()
         PhonePanel(state, tabs)
-    } else Row(Modifier.fillMaxSize()) {
-        SidePanel(state, tabs, Modifier.padding(start = 16.dp, top = 12.dp, bottom = 16.dp))
-        Box(Modifier.weight(1f)) { page() }
+    } else {
+        val below = LocalRoom.current.panelBelow
+        // One layout for both ways, so that the page is not opened anew when the tablet turns.
+        Layout({
+            Box { SidePanel(state, tabs, below, Modifier.padding(start = 16.dp, top = 12.dp, bottom = 16.dp, end = if (below) 16.dp else 0.dp)) }
+            Box(propagateMinConstraints = true) { page() }
+        }, Modifier.fillMaxSize()) { (side, rest), limits ->
+            val panel = side.measure(limits.copy(minWidth = 0, minHeight = 0))
+            val x = if (below) 0 else panel.width
+            val y = if (below) panel.height else 0
+            val sheet = rest.measure(Constraints.fixed(limits.maxWidth - x, limits.maxHeight - y))
+            layout(limits.maxWidth, limits.maxHeight) {
+                panel.place(0, if (below) sheet.height else 0)
+                sheet.place(x, 0)
+            }
+        }
     }
 }
 
 /** The panel itself. It takes no room at all while it is closed. */
 @Composable
-private fun SidePanel(state: SidePanelState, tabs: List<PanelTab>, modifier: Modifier) {
+private fun SidePanel(state: SidePanelState, tabs: List<PanelTab>, below: Boolean, modifier: Modifier) {
     val tab = state.current(tabs) ?: return
     Column(
-        modifier.atMost(tab.width).fillMaxHeight()
+        modifier.then(if (below) Modifier.low(400.dp) else Modifier.atMost(tab.width).fillMaxHeight())
             .shadow(8.dp, NotesShapes.panel).background(colors.glass)
             .stopTaps()
             .padding(10.dp),
@@ -122,4 +136,10 @@ private fun Modifier.atMost(width: Dp) = layout { measurable, limits ->
     val w = minOf(width.roundToPx(), limits.maxWidth / 2)
     val placed = measurable.measure(Constraints(w, w, limits.minHeight, limits.maxHeight))
     layout(w, placed.height) { placed.place(0, 0) }
+}
+
+/** As wide as there is room, and never more than half as high, so that the page keeps the larger part. */
+private fun Modifier.low(height: Dp) = layout { measurable, limits ->
+    val placed = measurable.measure(Constraints.fixed(limits.maxWidth, minOf(height.roundToPx(), limits.maxHeight / 2)))
+    layout(placed.width, placed.height) { placed.place(0, 0) }
 }

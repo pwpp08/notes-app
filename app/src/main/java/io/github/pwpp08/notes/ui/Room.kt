@@ -14,6 +14,9 @@ import kotlin.math.floor
  * A small window on a tablet is not, and keeps every tool.
  */
 data class Room(val phone: Boolean, val upright: Boolean, val width: Dp, val viewer: Boolean = false) {
+    /** An upright tablet has its side panel below the page, which then stays as wide as it was. */
+    val panelBelow get() = upright && !phone
+
     companion object {
         /** [width] and [height] are the window's; [sides] is what cutouts and the like take of its width. */
         fun of(width: Dp, height: Dp, sides: Dp) = Room(minOf(width, height) < 600.dp, height > width, width - sides)
