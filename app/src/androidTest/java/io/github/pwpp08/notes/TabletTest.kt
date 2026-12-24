@@ -166,7 +166,7 @@ abstract class TabletTest {
             db.close()
         }
         open.clear()
-        if (turned) InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+        if (turned) device.setRotation(UiAutomation.ROTATION_FREEZE_0)
         turned = false
         reading?.close()
         reading = null
@@ -225,15 +225,18 @@ abstract class TabletTest {
     /** For tests of updating. */
     protected open fun updates(store: LibraryStore): Updates? = null
 
-    /** Turns the tablet itself. An app that only asks for it gets a narrow window in the middle of a tablet that still lies. */
+    /**
+     * Turns the tablet itself. An app that only asks for it gets a narrow window in the middle of a tablet that
+     * still lies. Asked of [device], since a second connection would turn it back as it takes over.
+     */
     protected fun turnUpright() {
         turned = true
-        InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+        device.setRotation(UiAutomation.ROTATION_FREEZE_90)
         compose.waitUntil("the screen to turn", 30_000) {
             compose.activity.resources.configuration.run { orientation == Configuration.ORIENTATION_PORTRAIT && screenWidthDp >= 600 }
         }
         // The turn makes the activity anew, and what is shown too early goes with the old one.
-        InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(1_500, 20_000)
+        device.waitForIdle(1_500, 20_000)
         compose.waitUntil("the turned screen", 30_000) { compose.activity.run { !isDestroyed && !isChangingConfigurations && hasWindowFocus() } }
     }
 
