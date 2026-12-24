@@ -53,6 +53,9 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
 
     var tool by mutableStateOf(Tool.Pen)
 
+    /** Switches between the notes and the PDF that goes with them. Null while the open document has none. */
+    var flip by mutableStateOf<(() -> Unit)?>(null)
+
     var pens by mutableStateOf(read("pens") ?: listOf(Preset(penColors[0], 2.5f), Preset(penColors[1], 2.5f), Preset(penColors[2], 2.5f)))
         private set
     var highlighters by mutableStateOf(

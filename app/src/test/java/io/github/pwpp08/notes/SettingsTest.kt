@@ -2,6 +2,7 @@ package io.github.pwpp08.notes
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.settings.VideoApp
 import io.github.pwpp08.notes.settings.Videos
 import io.github.pwpp08.notes.ui.page.ORDINARY
@@ -49,6 +50,12 @@ class SettingsTest {
         assertEquals(ORDINARY, pressedBy(0f, 1f), 1e-6f)
         assertEquals(0.7f, pressedBy(1f, 0.7f), 1e-6f)
         assertEquals(1f, pressedBy(1.6f, 1f), 0f)
+    }
+
+    @Test fun aPenButtonFromANewerVersionIsNoChoice() {
+        for (button in PenButton.entries) assertEquals(button, PenButton.of(button.name))
+        assertNull(PenButton.of("Juggle"))
+        assertNull(PenButton.of(null))
     }
 
     @Test fun morpheComesFirstAndOnlyWhatIsThereIsUsed() {

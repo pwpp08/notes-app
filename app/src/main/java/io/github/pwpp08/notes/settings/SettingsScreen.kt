@@ -45,6 +45,7 @@ import io.github.pwpp08.notes.ui.Toggle
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.page.Edge
+import io.github.pwpp08.notes.ui.page.PenButtonTiles
 import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.theme.LocalNotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
@@ -101,7 +102,9 @@ fun SettingsScreen(
                 Toggle("Write with a finger", tools.fingerWrites, "Off, a finger moves the page", tools::letFingerWrite)
                 Toggle("Tap with two fingers to undo", settings.twoFingersUndo) { settings.twoFingersUndo = it }
                 Toggle("Tap with three fingers to redo", settings.threeFingersRedo) { settings.threeFingersRedo = it }
-                Pick("While the button on the pen is held", PenButton.entries, settings.penButton, { it.label }) { settings.penButton = it }
+                Label("While the button on the pen is held")
+                PenButtonTiles(PenButton.entries - PenButton.Flip, settings.penButton, tools, if (LocalRoom.current.phone) 3 else 4) { settings.penButton = it }
+                Label("Any document can have its own: open it and tap Paper on the toolbar.")
                 Pick("Pressing harder makes new lines thicker", Pressure.entries, settings.pressure, { it.label }) { settings.pressure = it }
             }
             if (onWritingTest != null) Group("Handwriting") {

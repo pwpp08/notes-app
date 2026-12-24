@@ -89,6 +89,7 @@ import io.github.pwpp08.notes.pdf.pdfOf
 import io.github.pwpp08.notes.reading.Language
 import io.github.pwpp08.notes.reading.LocalReadings
 import io.github.pwpp08.notes.reading.PageSearchBar
+import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.ui.Actions
 import io.github.pwpp08.notes.ui.AddToCanvasDialog
 import io.github.pwpp08.notes.ui.Ask
@@ -138,6 +139,7 @@ fun PageScreen(
     onNotice: (String) -> Unit,
     onDesk: (Desk) -> Unit,
     onLanguage: (Language) -> Unit,
+    onPenButton: (PenButton?) -> Unit,
     onOpen: (Doc) -> Unit,
     onNew: suspend (DocType) -> Doc,
 ) = key(doc.id) { // One document can lead straight to another, and nothing of the first may stay.
@@ -173,7 +175,7 @@ fun PageScreen(
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk).let { if (phone && desk == Desk.Plain) it.copy(desk = it.thumb) else it }) {
         Box(Modifier.fillMaxSize().padding(top = if (phone) 0.dp else 12.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.desk)) {
             val open = editor
-            if (open != null) Page(doc, open, library, store, widgets, tools, ink, desk, actions, onNotice, onDesk, onLanguage, onOpen, onNew)
+            if (open != null) Page(doc, open, library, store, widgets, tools, ink, desk, actions, onNotice, onDesk, onLanguage, onPenButton, onOpen, onNew)
             else tools.arriving?.takeIf { it.doc.id == doc.id }?.let { Box(if (phone) Modifier.safeDrawingPadding() else Modifier) { Grown(it, tools) } }
         }
     }
@@ -206,6 +208,7 @@ private fun Page(
     onNotice: (String) -> Unit,
     onDesk: (Desk) -> Unit,
     onLanguage: (Language) -> Unit,
+    onPenButton: (PenButton?) -> Unit,
     onOpen: (Doc) -> Unit,
     onNew: suspend (DocType) -> Doc,
 ) {
@@ -334,6 +337,7 @@ private fun Page(
                         }
                         val dp = it.resources.displayMetrics.density
                         it.keepClear(tools.clearTop * dp, tools.clearBottom * dp + bar)
+                        it.penButton = PenButton.of(doc.penButton)
                         it.moment = listening.voice::moment
                         // Ink lies on top of cards and pictures.
                         it.onTap = { x, y -> if (!listening.jump(x, y, 12 * dp / it.viewport.scale)) editor.itemAt(x, y)?.let(::openCard) }
@@ -370,7 +374,7 @@ private fun Page(
                     ToolButton(searchName, R.drawable.ic_text_search, searching) { searching = !searching }
                 }
                 if (doc.type == DocType.Canvas) ToolButton("Add notebook", R.drawable.ic_book_plus, choosing) { choosing = true }
-                PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage)
+                PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage, PenButton.of(doc.penButton), onPenButton, tools)
             }
             if (tools.tool == Tool.Ask && !reading) view?.let {
                 val pdfs = LocalPdfs.current
@@ -488,7 +492,7 @@ internal fun PenTool(label: String, icon: Int, tool: Tool, kind: StrokeKind, too
 
 /** The color as it looks on this paper, solid even for highlighter. */
 @Composable
-private fun Int.shown() = if (this == StrokeRow.AUTO) colors.ink else Color(this).copy(alpha = 1f)
+internal fun Int.shown() = if (this == StrokeRow.AUTO) colors.ink else Color(this).copy(alpha = 1f)
 
 @Composable
 private fun PenMenu(label: String, kind: StrokeKind, tools: Tools) = Column(

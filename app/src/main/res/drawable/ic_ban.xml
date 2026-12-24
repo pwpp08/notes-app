@@ -1,0 +1,8 @@
+<!-- Lucide 0.544.0 "ban", ISC licence -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp" android:height="20dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M4.929 4.929 19.07 19.071 M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0z"
+        android:strokeColor="#FF000000" android:strokeWidth="1.75"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

@@ -82,6 +82,7 @@ class SettingsTest : TabletTest() {
 
         choose("Tap with two fingers to undo")
         choose("Highlight")
+        shot("settings-pen-button")
         choose("Lined")
         choose("Bottom")
         compose.onNodeWithText("Videos open in YouTube. Once Morphe is installed, they open there.").performScrollTo()

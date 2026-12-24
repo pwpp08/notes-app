@@ -125,6 +125,10 @@ class LibraryStore(
     suspend fun setLanguage(doc: Doc, language: String) =
         dao.save(Rows(docs = listOf(doc.copy(language = language, changedAt = now()))))
 
+    /** Null goes back to the choice in the settings. */
+    suspend fun setPenButton(doc: Doc, button: String?) =
+        dao.save(Rows(docs = listOf(doc.copy(penButton = button, changedAt = now()))))
+
     suspend fun rename(item: Item, name: String) = dao.save(current().renamed(item, name, now()))
 
     suspend fun move(item: Item, spaceId: String, folderId: String?) =
