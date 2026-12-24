@@ -1,4 +1,4 @@
-import { secondsOf } from "./aac.ts";
+import { secondsOf } from "./m4a.ts";
 
 export interface Job {
   user: string;
@@ -28,14 +28,14 @@ const API = "https://generativelanguage.googleapis.com/v1beta";
 const UPLOAD = "https://generativelanguage.googleapis.com/upload/v1beta/files";
 const FILES = `${API}/files/`;
 const MAX_BYTES = 10_000_000;
-// Longer ones come back with their end missing, and nothing says so. The app sends ten minutes at a time.
+// The app sends ten minutes at a time, and up to a third more at the end.
 const MAX_SECONDS = 15 * 60;
 
 const fail = (status: number, message: string) => Response.json({ message }, { status });
 const BUSY = "Google is busy, or today's free limit is used up. Try again later.";
 
 /**
- * POST with plain AAC frames starts writing them out and gives an id. GET ?id= says 202 while
+ * POST with an m4a file starts writing them out and gives an id. GET ?id= says 202 while
  * that is going on, then 200 with [start, end, word] for every word, once.
  * It takes two calls because Supabase ends a request after 150 seconds.
  */
@@ -76,7 +76,7 @@ async function start(request: Request, server: Server, user: string, google: Goo
       body: JSON.stringify({
         model: MODEL,
         background: true,
-        input: [{ type: "audio", uri: `${API}/${file}`, mime_type: "audio/aac" }],
+        input: [{ type: "audio", uri: `${API}/${file}`, mime_type: "audio/m4a" }],
         // Without a language, Gemini finds out by itself and follows when it changes.
         generation_config: { transcription_config: { mode: { type: "verbatim", timestamp_granularities: ["word"] } } },
       }),
@@ -146,7 +146,7 @@ async function upload(sound: Uint8Array, google: Google): Promise<string | null>
       "x-goog-upload-protocol": "resumable",
       "x-goog-upload-command": "start",
       "x-goog-upload-header-content-length": String(sound.length),
-      "x-goog-upload-header-content-type": "audio/aac",
+      "x-goog-upload-header-content-type": "audio/m4a",
     },
     body: JSON.stringify({ file: { display_name: "recording" } }),
   });

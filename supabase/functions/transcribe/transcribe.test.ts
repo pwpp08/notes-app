@@ -1,14 +1,35 @@
 // Run with: node --test supabase/functions/transcribe/transcribe.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { secondsOf } from "./aac.ts";
+import { secondsOf } from "./m4a.ts";
 import { handle, type Job, MODEL, type Server, wordsOf } from "./handler.ts";
 
-/** Frames of 1024 samples at 44100 a second, as the app writes them. */
-function sound(frames: number, size = 100) {
-  const all = new Uint8Array(frames * size);
-  for (let i = 0; i < frames; i++) all.set([0xff, 0xf1, 0x50, 0x40 | (size >> 11), (size >> 3) & 0xff, ((size & 7) << 5) | 0x1f, 0xfc], i * size);
+function box(name: string, ...inside: Uint8Array[]) {
+  const size = 8 + inside.reduce((n, i) => n + i.length, 0);
+  const all = new Uint8Array(size);
+  new DataView(all.buffer).setUint32(0, size);
+  all.set(new TextEncoder().encode(name), 4);
+  let at = 8;
+  for (const i of inside) {
+    all.set(i, at);
+    at += i.length;
+  }
   return all;
+}
+
+/** An m4a file as Android writes them, with the description after the sound. */
+function sound(seconds: number, bytes = 100, version = 0) {
+  const head = new Uint8Array(version ? 36 : 24);
+  const view = new DataView(head.buffer);
+  head[0] = version;
+  view.setUint32(version ? 20 : 12, 44100);
+  if (version) view.setBigUint64(24, BigInt(Math.round(seconds * 44100)));
+  else view.setUint32(16, Math.round(seconds * 44100));
+  return new Uint8Array([
+    ...box("ftyp", new TextEncoder().encode("mp42....")),
+    ...box("mdat", new Uint8Array(bytes)),
+    ...box("moov", box("mvhd", new Uint8Array(100)), box("trak", box("tkhd", new Uint8Array(84)), box("mdia", box("mdhd", head)))),
+  ]);
 }
 
 const said = {
@@ -45,12 +66,15 @@ function server(answers: Record<string, unknown> = {}, more: Partial<Server> = {
   return { s, calls, jobs, count };
 }
 
-const post = (body: BodyInit = sound(100)) => new Request("https://x.test", { method: "POST", body });
+const post = (body: BodyInit = sound(2.3)) => new Request("https://x.test", { method: "POST", body });
 const get = (id: string) => new Request(`https://x.test?id=${id}`);
 
-test("the length is counted from the frames", () => {
-  assert.ok(Math.abs(secondsOf(sound(441))! - (441 * 1024) / 44100) < 1e-6);
-  for (const bad of [new Uint8Array(0), new Uint8Array(50), sound(3).slice(0, 250), new TextEncoder().encode("not a recording")]) assert.equal(secondsOf(bad), null);
+test("the length is read from the file", () => {
+  assert.equal(secondsOf(sound(10.5)), 10.5);
+  assert.equal(secondsOf(sound(10.5, 100, 1)), 10.5);
+  assert.equal(secondsOf(sound(1, 1_200_000))! > 99, true, "a large file cannot pass for a second");
+  const whole = sound(10);
+  for (const bad of [new Uint8Array(0), new Uint8Array(50), whole.slice(0, whole.length - 30), whole.slice(0, 60), sound(0), new TextEncoder().encode("not a recording at all")]) assert.equal(secondsOf(bad), null);
 });
 
 test("a recording is uploaded and started, and its words come with the second call", async () => {
@@ -61,6 +85,7 @@ test("a recording is uploaded and started, and its words come with the second ca
   const body = JSON.parse(calls[2].init.body as string);
   assert.equal(body.model, MODEL);
   assert.equal(body.background, true);
+  assert.equal(body.input[0].mime_type, "audio/m4a");
   assert.equal(body.input[0].uri, "https://generativelanguage.googleapis.com/v1beta/files/f1");
   assert.ok(calls.every((c) => !c.url.includes("test-key") && new Headers(c.init.headers).get("x-goog-api-key") === "test-key"));
 
@@ -107,7 +132,7 @@ test("minutes are given back once when nothing comes of it", async () => {
 test("what is not a recording, or no longer fits the month, never reaches Google", async () => {
   const { s, calls, count } = server();
   assert.equal((await handle(post("hello there"), s)).status, 400);
-  assert.equal((await handle(post(sound(120_000, 8)), s)).status, 413);
+  assert.equal((await handle(post(sound(1000)), s)).status, 413);
   assert.equal(count.taken, 0);
   assert.equal((await handle(post(), { ...s, take: async () => false })).status, 429);
   assert.equal(calls.length, 0);

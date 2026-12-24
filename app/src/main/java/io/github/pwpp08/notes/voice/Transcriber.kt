@@ -15,7 +15,7 @@ import java.net.HttpURLConnection
 
 /** Turns speech into words with their times. Throws [TutorProblem] with something to tell the person. */
 fun interface Transcriber {
-    /** [sound] is plain AAC frames, ten minutes or so. Times count from its start. */
+    /** [sound] is an m4a file, ten minutes or so. Times count from its start. */
     suspend fun words(sound: File): List<Word>
 }
 
@@ -27,7 +27,7 @@ class GeminiTranscriber(private val account: Account) : Transcriber {
             try {
                 val call: HttpURLConnection = account.backend.open(method, "/functions/v1/transcribe$path", token)
                 if (sound != null) {
-                    call.setRequestProperty("Content-Type", "audio/aac")
+                    call.setRequestProperty("Content-Type", "audio/m4a")
                     call.doOutput = true
                     call.setFixedLengthStreamingMode(sound.length())
                     call.outputStream.use { to -> sound.inputStream().use { it.copyTo(to) } }

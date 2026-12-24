@@ -101,28 +101,38 @@ fun pack(frames: File, into: File): Long {
     return length
 }
 
-/** Cuts the time from [start] until [end] out of an m4a file, as plain frames. Gives the time the first one begins. */
+/**
+ * Copies the time from [start] until [end] of an m4a file into one of its own. Gives the time its
+ * first frame has in the whole. Not plain frames, though those would be simpler: they don't say how
+ * long they last, and Google then guesses too little and leaves out the end.
+ */
 fun cut(from: File, start: Long, end: Long, into: File): Long {
     val file = MediaExtractor()
     try {
         file.setDataSource(from.path)
         val track = (0 until file.trackCount).firstOrNull { file.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_AAC }
             ?: throw EOFException("No sound in ${from.name}")
-        val rate = file.getTrackFormat(track).getInteger(MediaFormat.KEY_SAMPLE_RATE)
         file.selectTrack(track)
         file.seekTo(start * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-        val first = maxOf(0, file.sampleTime) / 1000
-        val buffer = ByteBuffer.allocate(1 shl 13)
-        into.outputStream().buffered().use { to ->
+        val first = maxOf(0, file.sampleTime)
+        val muxer = MediaMuxer(into.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        try {
+            val copy = muxer.addTrack(file.getTrackFormat(track))
+            muxer.start()
+            val buffer = ByteBuffer.allocate(1 shl 13)
+            val info = MediaCodec.BufferInfo()
             while (true) {
                 val size = file.readSampleData(buffer, 0)
                 if (size < 0 || file.sampleTime >= end * 1000) break
-                Adts.write(to, ByteArray(size).also { buffer.position(0); buffer.get(it) }, rate)
-                buffer.clear()
+                info.set(0, size, file.sampleTime - first, MediaCodec.BUFFER_FLAG_KEY_FRAME)
+                muxer.writeSampleData(copy, buffer, info)
                 file.advance()
             }
+            muxer.stop()
+        } finally {
+            muxer.release()
         }
-        return first
+        return first / 1000
     } finally {
         file.release()
     }

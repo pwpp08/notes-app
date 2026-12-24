@@ -189,21 +189,11 @@ class Voice(
                     val id = "${recording.id}-$i"
                     if (id in done) continue
                     writing[recording.id] = Writing.Busy(i + 1, stretches.size)
-                    val words = mutableListOf<Word>()
-                    var next = stretch.first
-                    while (true) {
-                        val from = withContext(Dispatchers.IO) {
-                            scratch.mkdirs()
-                            cut(file, next, minOf(stretch.last + OVERLAP, recording.length), piece)
-                        }
-                        val heard = transcriber.words(piece).map { Word(it.start + from, it.end + from, it.text) }
-                        words += heard.filter { it.start in next..stretch.last }
-                        // A very long answer may have been cut off without a word about it, so the rest is asked for again.
-                        val last = heard.lastOrNull()?.start ?: break
-                        if (heard.size < FULL || last > stretch.last - OVERLAP || last <= next) break
-                        words.removeAll { it.start >= last }
-                        next = last
+                    val from = withContext(Dispatchers.IO) {
+                        scratch.mkdirs()
+                        cut(file, stretch.first, minOf(stretch.last + OVERLAP, recording.length), piece)
                     }
+                    val words = transcriber.words(piece).map { Word(it.start + from, it.end + from, it.text) }.filter { it.start in stretch }
                     // It may have been deleted meanwhile.
                     if (dao.recording(recording.id) == null) break
                     dao.put(Transcript(id, recording.id, stretch.first, words.toJson(), now()))
@@ -223,15 +213,8 @@ class Voice(
     }
 
     companion object {
-        /**
-         * Google stops after some 3,300 words without saying so, which was 26 minutes of calm
-         * speech. Ten minutes stay well below that, however fast someone talks.
-         */
+        /** Short enough that little has to be sent again when the connection breaks or Google is busy. */
         const val STRETCH = 10 * 60_000L
-
-        /** From this many words on, an answer may have been cut off. */
-        private const val FULL = 3_000
-
 
         /** Each stretch is heard a little further than it goes, so that no word is lost at a cut. */
         private const val OVERLAP = 5_000L

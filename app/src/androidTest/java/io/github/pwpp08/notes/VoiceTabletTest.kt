@@ -2,6 +2,7 @@ package io.github.pwpp08.notes
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
+import android.media.MediaMetadataRetriever
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -194,10 +195,13 @@ class VoiceTabletTest : TabletTest() {
         awaitButton("Pause")
         compose.waitUntil("the first word to be marked", 10_000) { page().heard?.let { it.right < 300 } == true }
         val before = page().heard
-        compose.waitUntil("the mark to move on with the sound", 30_000) {
+        val end = SystemClock.uptimeMillis() + 30_000
+        while (page().heard == before && SystemClock.uptimeMillis() < end) {
+            SystemClock.sleep(300)
             compose.mainClock.advanceTimeBy(200)
-            page().heard != before
+            compose.waitForIdle()
         }
+        assertTrue("the mark should move on with the sound", page().heard != before)
         shot("voice-playing")
         press("Close player")
         assertNull(page().heard)
@@ -283,10 +287,11 @@ class VoiceTabletTest : TabletTest() {
             }!!
             assertTrue("${saved.length}", saved.length!! > 1_000)
             assertTrue(!frames.exists())
-            val piece = File(files.root, "piece.aac")
+            val piece = File(files.root, "piece.m4a")
             val from = cut(File(voice.files, saved.file!!), 500, 1_000, piece)
             assertTrue("$from", abs(from - 500) < 60)
-            assertTrue("${piece.length()}", piece.length() in 1_000..8_000)
+            val length = MediaMetadataRetriever().run { setDataSource(piece.path); extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong().also { release() } }
+            assertTrue("$length", abs(length - 500) < 80)
         }
     }
 }
