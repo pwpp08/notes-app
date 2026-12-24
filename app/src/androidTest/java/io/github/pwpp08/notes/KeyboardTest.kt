@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.WindowInsets
-import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -57,31 +56,19 @@ class KeyboardTest {
             tap("Create")
             tap("Side panel")
             tap("Tutor")
-            fun look(name: String): String {
-                tap("Ask anything")
-                await("the keyboard") {
-                    var up = false
-                    app.onActivity { up = it.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.ime()) }
-                    up.takeIf { it }
-                }
-                shot(name)
-                val field = Rect().also { named("Ask anything")!!.getBoundsInScreen(it) }
-                var says = ""
-                app.onActivity {
-                    val window = it.window.decorView
-                    val keyboard = window.height - window.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
-                    says = "$name: field $field, keyboard from $keyboard, mode ${it.window.attributes.softInputMode.toString(16)}, ${if (field.top > 0 && field.bottom in keyboard - 200..keyboard) "good" else "bad"}"
-                }
-                return says
+            tap("Ask anything")
+            await("the keyboard") {
+                var up = false
+                app.onActivity { up = it.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.ime()) }
+                up.takeIf { it }
             }
-            val real = look("keyboard-real")
+            shot("keyboard")
+            val field = Rect().also { named("Ask anything")!!.getBoundsInScreen(it) }
             app.onActivity {
-                it.window.insetsController!!.hide(WindowInsets.Type.ime())
-                it.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+                val window = it.window.decorView
+                val keyboard = window.height - window.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+                assertTrue("$field above $keyboard", field.top > 0 && field.bottom in keyboard - 200..keyboard)
             }
-            SystemClock.sleep(1500)
-            val other = look("keyboard-nothing")
-            assertTrue("$real\n$other", false)
         }
     }
 }
