@@ -1,6 +1,8 @@
 package io.github.pwpp08.notes
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -21,6 +23,9 @@ import io.github.pwpp08.notes.data.Page
 import io.github.pwpp08.notes.data.Rows
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.data.WidgetColor
+import io.github.pwpp08.notes.data.WidgetKind
+import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.sync.FakeServer
 import io.github.pwpp08.notes.sync.RoomTables
@@ -50,10 +55,10 @@ class BackupSyncTest : TabletTest() {
     private lateinit var sync: Sync
 
     override fun backups(store: LibraryStore): Backups {
-        sync = syncWith(session, database, ink, files.root, server)
+        sync = syncWith(session, database, ink, widgets, files.root, server)
         val settings = context.getSharedPreferences("test-backups", Context.MODE_PRIVATE).apply { edit().clear().commit() }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        return Backups(context, RoomTables(database), files.root, store, ink, settings, scope, sync).also { backups = it }
+        return Backups(context, RoomTables(database), files.root, store, ink, widgets, settings, scope, sync).also { backups = it }
     }
 
     private fun openDialog() {
@@ -119,7 +124,7 @@ class BackupSyncTest : TabletTest() {
         try {
             runBlocking {
                 val otherInk = InkStore(other.ink(), scope)
-                val otherSync = syncWith(session, other, otherInk, files.newFolder(), server)
+                val otherSync = syncWith(session, other, otherInk, WidgetStore(other.widgets(), files.newFolder(), scope), files.newFolder(), server)
                 otherSync.run()
                 assertTrue(otherSync.state.value.toString(), otherSync.state.value is Sync.State.Done)
                 val doc = other.library().docs().first().single { it.id == "a" }
@@ -145,6 +150,60 @@ class BackupSyncTest : TabletTest() {
         compose.onNodeWithContentDescription("Side panel").performClick()
         compose.waitUntil("the page added on the other tablet", 30_000) { count(hasContentDescription("Page 2")) > 0 }
         shot("synced-page")
+    }
+
+    /** Each tablet changes something else about the same widgets, and both changes stay. */
+    @Test fun widgetsOpenOnBothTabletsKeepBothChanges() {
+        session.userId.value = "jo"
+        show(sample())
+        val list = runBlocking {
+            widgets.open("b").run {
+                add(WidgetKind.Todo, WidgetColor.Orange, 40f, 40f, 300f, 260f).also { addTodo(it.id).let { todo -> change(todo) { it.copy(text = "Past paper") } } }
+            }.also { sync.run() }
+        }
+        tap("Mind map")
+        await("Past paper")
+
+        val other = NotesDatabase.open(context, File(files.root, "other.db").path)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val folder = files.newFolder()
+            val otherWidgets = WidgetStore(other.widgets(), File(folder, "widgets"), scope)
+            val otherSync = syncWith(session, other, InkStore(other.ink(), scope), otherWidgets, folder, server)
+            runBlocking {
+                otherSync.run()
+                otherWidgets.open("b").run {
+                    change(todos.single()) { it.copy(text = "Past paper 2023") }
+                    change(list.id) { it.copy(color = WidgetColor.Green, x = 420f) }
+                    val document = add(WidgetKind.Document, WidgetColor.Blue, 40f, 340f, 300f, 300f)
+                    val picture = ByteArrayOutputStream()
+                    Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.CYAN) }.compress(Bitmap.CompressFormat.PNG, 100, picture)
+                    open(document.id, "Map.png", picture.toByteArray().inputStream())
+                }
+                otherSync.run()
+                // The row is here before its file is.
+                val (at, file) = server.files.entries.single { it.key.first == "widgets" }.toPair()
+                server.files -= at
+                sync.run()
+                server.files[at] = file
+            }
+            await("Past paper 2023")
+            await("This file is not on this tablet yet.")
+            compose.onNodeWithContentDescription("Done: Past paper 2023").performClick()
+            shot("synced-widgets")
+            runBlocking {
+                sync.run()
+                otherSync.run()
+                for (store in listOf(widgets, otherWidgets)) store.open("b").run {
+                    assertEquals("Past paper 2023" to true, todos.single().let { it.text to it.done })
+                    assertEquals(WidgetColor.Green to 420f, get(list.id)!!.let { it.color to it.x })
+                }
+            }
+            compose.waitUntil("the file to show", 30_000) { count(hasContentDescription("Page 1")) > 0 }
+        } finally {
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+            other.close()
+        }
     }
 
     @Test fun theAccountCanBeDeletedAndTheNotesStay() {

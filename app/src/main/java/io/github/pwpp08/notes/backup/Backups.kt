@@ -9,6 +9,7 @@ import androidx.core.content.edit
 import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.sync.Sync
 import io.github.pwpp08.notes.sync.Tables
 import kotlinx.coroutines.CancellationException
@@ -33,6 +34,7 @@ class Backups(
     root: File,
     private val store: LibraryStore,
     private val ink: InkStore,
+    private val widgets: WidgetStore,
     private val settings: SharedPreferences,
     private val scope: CoroutineScope,
     /** Null until there are accounts. */
@@ -112,6 +114,7 @@ class Backups(
 
     private suspend fun write(file: File): Backup.Summary {
         ink.finishWriting()
+        widgets.finishWriting()
         folder.mkdirs()
         val library = store.library.filterNotNull().first()
         return file.outputStream().use { backup.save(it, mapOf("userName" to library.userName, "theme" to library.theme.name)) }
@@ -119,10 +122,12 @@ class Backups(
 
     private suspend fun putBack(opened: Backup.Opened) {
         ink.finishWriting()
+        widgets.finishWriting()
         backup.restore(opened)
         val theme = ThemeChoice.entries.find { it.name == opened.summary.settings["theme"] } ?: ThemeChoice.System
         store.setYou(opened.summary.settings["userName"].orEmpty(), theme)
         ink.changedElsewhere()
+        widgets.changedElsewhere()
         _state.value = state.value.copy(restores = state.value.restores + 1)
     }
 

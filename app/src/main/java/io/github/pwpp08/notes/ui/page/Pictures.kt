@@ -44,8 +44,11 @@ class Pictures(private val folder: File, private val budget: Long) {
     private val longSides = HashMap<String, Int>()
     private val waiting = HashMap<String, MutableSet<(String) -> Unit>>()
 
-    /** Not to be read again before this time, because the file is missing or memory is full. */
+    /** Not to be read again before this time, because the file is damaged or memory is full. */
     private val later = HashMap<String, Long>()
+
+    /** Not on this tablet yet. Whoever wants one is told to ask again every few seconds. */
+    private val late = HashSet<String>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(2))
     private val main = Handler(Looper.getMainLooper())
 
@@ -60,7 +63,8 @@ class Pictures(private val folder: File, private val budget: Long) {
         val mine = held.filter { it.name == name }
         val best = mine.find { it.sample == sample } ?: mine.minByOrNull { it.sample }
         best?.used = now
-        if ((best == null || best.sample != sample) && now >= (later[name] ?: 0)) {
+        if (name in late) waiting.getOrPut(name) { linkedSetOf() } += onReady
+        else if ((best == null || best.sample != sample) && now >= (later[name] ?: 0)) {
             val asked = name in waiting
             waiting.getOrPut(name) { linkedSetOf() } += onReady
             if (!asked) scope.launch { load(name, wanted) }
@@ -79,6 +83,17 @@ class Pictures(private val folder: File, private val budget: Long) {
 
     private fun load(name: String, wanted: Float) {
         val path = File(folder, name).path
+        if (!File(path).exists()) {
+            synchronized(this) { late += name }
+            main.postDelayed({
+                val asking = synchronized(this) {
+                    late -= name
+                    waiting.remove(name).orEmpty()
+                }
+                for (tell in asking) tell(name)
+            }, 3000)
+            return
+        }
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(path, it) }
         val long = maxOf(size.outWidth, size.outHeight)
         val asked = if (long > 0) sampleFor(long, wanted) else 1

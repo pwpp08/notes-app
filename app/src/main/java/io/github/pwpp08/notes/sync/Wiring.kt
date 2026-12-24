@@ -5,6 +5,7 @@ import android.app.Application
 import android.os.Bundle
 import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.NotesDatabase
+import io.github.pwpp08.notes.data.WidgetStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,15 +15,26 @@ import kotlinx.coroutines.flow.map
 import java.io.File
 
 /** Sync for the app's own database and files. */
-fun syncWith(session: Session, database: NotesDatabase, ink: InkStore, root: File, server: SyncServer = SupabaseServer(session)): Sync = Sync(
+fun syncWith(
+    session: Session,
+    database: NotesDatabase,
+    ink: InkStore,
+    widgets: WidgetStore,
+    root: File,
+    server: SyncServer = SupabaseServer(session),
+): Sync = Sync(
     tables = RoomTables(database),
     session = session,
     server = server,
     root = root,
-    settle = ink::finishWriting,
+    settle = {
+        ink.finishWriting()
+        widgets.finishWriting()
+    },
     onArrived = { altered, deleted ->
         if (altered.any { it in setOf("spaces", "folders", "docs") }) database.library().repair(deleted)
         if (altered.any { it in setOf("pages", "strokes", "items") }) ink.changedElsewhere()
+        if (altered.any { it in setOf("widgets", "todos") }) widgets.changedElsewhere()
     },
 )
 
