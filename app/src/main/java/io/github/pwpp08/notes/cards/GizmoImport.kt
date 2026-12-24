@@ -186,7 +186,7 @@ internal fun CheckCardsDialog(store: CardStore, found: FoundCards, onClose: () -
     var deckId by remember { mutableStateOf(decks.find { it.name == found.name }?.id) }
     LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (found.unanswered.isNotEmpty()) item {
-            Txt("${counted(found.unanswered.size, "card")} had no answer in the file and will be left out. They are listed at the end.", color = colors.ink2, maxLines = 3)
+            Txt("${counted(found.unanswered.size, "card")} without an answer in the file: left out, and listed at the end.", color = colors.ink2, maxLines = 3)
         }
         itemsIndexed(cards) { i, card ->
             Row(Modifier.fillMaxWidth().border(1.dp, colors.line, NotesShapes.control).padding(start = 14.dp, top = 2.dp, bottom = 12.dp)) {
