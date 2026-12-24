@@ -193,6 +193,8 @@ class PdfTabletTest : TabletTest() {
         compose.waitUntil("the first two pages to change places", 30_000) { pages(doc).map { it.pdfPage } == listOf(1, 0, 2, 3) }
         press("Undo")
         compose.waitUntil("the old order", 30_000) { pages(doc).map { it.pdfPage } == listOf(0, 1, 2, 3) }
+        settle()
+        shot("pdf-before-drag")
         compose.onNodeWithContentDescription("Page 1").performTouchInput {
             down(center)
             advanceEventTime(800)
@@ -200,8 +202,11 @@ class PdfTabletTest : TabletTest() {
                 moveBy(if (row) Offset(width * 0.05f, 0f) else Offset(0f, height * 0.05f))
                 advanceEventTime(16)
             }
-            up()
         }
+        shot("pdf-dragging")
+        compose.onNodeWithContentDescription("Page 1").performTouchInput { up() }
+        settle()
+        shot("pdf-dragged")
         compose.waitUntil("the dragged page to stay", 30_000) { pages(doc).map { it.pdfPage } == listOf(1, 0, 2, 3) }
     }
 

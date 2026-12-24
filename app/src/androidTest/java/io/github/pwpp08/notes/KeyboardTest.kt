@@ -55,7 +55,12 @@ class KeyboardTest {
             tap("New Notebook")
             tap("Create")
             tap("Side panel")
-            tap("Tutor")
+            // A tap while the panel is still arriving can be lost.
+            await("the tutor") {
+                if (named("Ask anything") == null) named("Tutor")?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                SystemClock.sleep(500)
+                named("Ask anything")
+            }
             tap("Ask anything")
             await("the keyboard") {
                 var up = false
