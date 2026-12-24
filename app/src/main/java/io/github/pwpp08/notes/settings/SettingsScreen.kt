@@ -131,10 +131,9 @@ fun SettingsScreen(
             }
         }
         Group("Privacy and help") {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button("What is stored and shared", onPrivacy)
-                if (onCrash != null) Button("Crash report", onCrash)
-            }
+            // Below each other, since a phone has no room for both in one line.
+            Button("What is stored and shared", onPrivacy)
+            if (onCrash != null) Button("Crash report", onCrash)
         }
         if (version != null) Group("Updates") {
             Txt("You have version $version. New ones are fetched over Wi-Fi and offered on Home.", color = colors.ink2, maxLines = 3)
