@@ -61,8 +61,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private typealias Spot = Pair<Float, Float>
-
 @RunWith(AndroidJUnit4::class)
 class PdfTabletTest : TabletTest() {
     private val tests = InstrumentationRegistry.getInstrumentation().context

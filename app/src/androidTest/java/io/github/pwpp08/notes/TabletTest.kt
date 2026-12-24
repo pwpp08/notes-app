@@ -47,6 +47,9 @@ import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
+/** A point on the page or on the screen. */
+internal typealias Spot = Pair<Float, Float>
+
 /** Runs the whole app on a tablet, on files of its own. */
 abstract class TabletTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()

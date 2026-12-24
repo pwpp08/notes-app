@@ -29,8 +29,6 @@ import org.junit.runner.RunWith
 import kotlin.math.cos
 import kotlin.math.sin
 
-private typealias Spot = Pair<Float, Float>
-
 /** Documents shown on a canvas, opening them from there, and the toolbar on each edge. */
 @RunWith(AndroidJUnit4::class)
 class PlacedDocTest : TabletTest() {
