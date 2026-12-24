@@ -65,7 +65,7 @@ fun AutoCardsLine(doc: Doc, onOpen: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(R.drawable.ic_gallery_vertical_end, tint = colors.green, size = 18.dp)
-        Txt(if (waiting > 0) counted(waiting) else "Flashcards from these notes", Modifier.weight(1f))
+        Txt(if (waiting > 0) counted(waiting) else "Automatic flashcards", Modifier.weight(1f))
         Txt(if (waiting > 0) "Look" else if (on) "On" else "Off", style = NotesType.caption, color = colors.ink3)
     }
 }
