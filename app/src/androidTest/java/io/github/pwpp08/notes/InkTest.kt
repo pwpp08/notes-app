@@ -10,8 +10,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.StrokeKind
@@ -118,8 +116,6 @@ class InkTest : TabletTest() {
         send(MotionEvent.ACTION_UP, at.take(1), finger, down)
         compose.waitForIdle()
     }
-
-    private fun press(button: String) = compose.onNodeWithContentDescription(button).performClick()
 
     private fun darkAt(point: Point): Boolean {
         val (x, y) = point.onScreen()

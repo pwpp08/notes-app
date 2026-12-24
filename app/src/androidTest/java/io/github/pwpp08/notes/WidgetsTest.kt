@@ -11,7 +11,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -48,12 +47,6 @@ class WidgetsTest : TabletTest() {
 
     private fun awaitNode(label: String) =
         compose.waitUntil("\"$label\" to show", 30_000) { count(hasContentDescription(label)) > 0 }
-
-    private fun press(label: String) {
-        awaitNode(label)
-        compose.onNodeWithContentDescription(label).performClick()
-        compose.waitForIdle()
-    }
 
     private fun add(name: String) {
         press("Add widget")

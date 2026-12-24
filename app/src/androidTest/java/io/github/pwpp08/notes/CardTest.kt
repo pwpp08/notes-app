@@ -5,7 +5,6 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -28,7 +27,6 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class CardTest : TabletTest() {
-    private fun press(button: String) = compose.onNodeWithContentDescription(button).performClick()
     private fun study() = runBlocking { cards.study.first { it != null }!! }
 
     @Test fun aDeckIsMadeReviewedAndRemembered() {

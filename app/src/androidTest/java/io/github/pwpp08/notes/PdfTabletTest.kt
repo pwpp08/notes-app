@@ -144,8 +144,6 @@ class PdfTabletTest : TabletTest() {
         for (word in 0 until words) drag(List(40) { x + word * 62 + it * 1.2f + 4 * sin(it * 0.7f) to y + 8 * sin(it * 0.5f) })
     }
 
-    private fun press(button: String) = compose.onNodeWithContentDescription(button).performClick()
-
     private fun awaitStrokes(doc: Doc, count: Int) =
         compose.waitUntil("$count strokes", 30_000) { runBlocking { ink.open(doc.id).strokes.size } == count }
 

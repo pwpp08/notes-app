@@ -50,11 +50,6 @@ class TutorTest : TabletTest() {
         compose.waitUntil("the page to open", 30_000) { count(hasContentDescription("Eraser")) > 0 && find(compose.activity.window.decorView)?.let { it.width > 0 } == true }
     }
 
-    private fun press(button: String) {
-        compose.waitUntil("\"$button\" to show", 30_000) { count(hasContentDescription(button)) > 0 }
-        compose.onNodeWithContentDescription(button).performClick()
-    }
-
     /** Draws with a pretend pen, straight on the page. */
     private fun pen(points: List<Pair<Float, Float>>) {
         compose.runOnUiThread {

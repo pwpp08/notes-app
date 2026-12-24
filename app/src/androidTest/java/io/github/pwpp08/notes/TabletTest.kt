@@ -12,12 +12,16 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -41,6 +45,9 @@ import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.ui.NotesApp
 import io.github.pwpp08.notes.ui.page.Tools
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,9 +59,6 @@ import org.junit.After
 import org.junit.Rule
 import org.junit.rules.ExternalResource
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.concurrent.thread
 
 /** A point on the page or on the screen. */
 internal typealias Spot = Pair<Float, Float>
@@ -198,6 +202,15 @@ abstract class TabletTest {
         await(text)
         val onTop = hasText(text) and (hasAnyAncestor(isDialog()) or hasAnyAncestor(isPopup()))
         compose.onAllNodes(if (count(onTop) > 0) onTop else hasText(text)).onLast().performClick()
+    }
+
+    /** Presses a button, which may first have to be scrolled into view: a long toolbar does not fit the screen. */
+    protected fun press(button: String) {
+        compose.waitUntil("the button \"$button\"", 30_000) { count(hasContentDescription(button)) > 0 }
+        val node = compose.onNodeWithContentDescription(button)
+        if (count(hasContentDescription(button) and hasAnyAncestor(hasScrollAction())) > 0) node.performScrollTo()
+        node.performClick()
+        compose.waitForIdle()
     }
 
     protected fun shot(name: String) {
