@@ -198,6 +198,7 @@ private fun FloatingWidget(host: WidgetHost, row: WidgetRow, areaWidth: Float, a
     val width = held?.width ?: full.width
     val height = held?.height ?: full.height
     val away = held?.away == true
+    val shape = if (seen.width / width < .7f) NotesShapes.control else NotesShapes.card
     val shrink by animateFloatAsState(if (away) .6f else 1f)
     val start by rememberUpdatedState(rest)
     val size by rememberUpdatedState(full)
@@ -265,9 +266,9 @@ private fun FloatingWidget(host: WidgetHost, row: WidgetRow, areaWidth: Float, a
                 transformOrigin = TransformOrigin(.5f, 0f)
             }
             .size(seen.width.dp, seen.height.dp)
-            .shadow(6.dp, NotesShapes.card)
+            .shadow(6.dp, shape)
             .background(colors.surface)
-            .border(1.5.dp, row.color.color(), NotesShapes.card)
+            .border(1.5.dp, row.color.color(), shape)
             .handles { host.widgets.toFront(row.id) }
             .semantics { contentDescription = "${row.name} widget" },
     ) {

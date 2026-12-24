@@ -45,7 +45,8 @@ jobs:
           ONLY: ${{ inputs.only }}
         run: |
           # What the tablet says is shown as it happens, or a test that hangs would leave no trace.
-          (while true; do "$ANDROID_HOME/platform-tools/adb" logcat -v time TestRunner:V AndroidRuntime:E ActivityManager:E PdfTabletTest:V PdfText:V Pdfs:V PdfPages:V '*:S' 2>/dev/null; sleep 5; done) &
+          # Not for chosen tests: with a second adb at work, their screenshots often went missing.
+          [ -n "$ONLY" ] || (while true; do "$ANDROID_HOME/platform-tools/adb" logcat -v time TestRunner:V AndroidRuntime:E ActivityManager:E PdfTabletTest:V PdfText:V Pdfs:V PdfPages:V '*:S' 2>/dev/null; sleep 5; done) &
           ./gradlew tabletDebugAndroidTest ${ONLY:+"-Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.$ONLY"} -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000 -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
       - name: Test on a virtual phone
         if: ${{ !inputs.only || startsWith(inputs.only, 'Phone') }}
