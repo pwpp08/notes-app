@@ -54,6 +54,7 @@ import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.MenuButton
 import io.github.pwpp08.notes.ui.MenuItem
 import io.github.pwpp08.notes.ui.colors
+import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 
 /** The edge the toolbar is on, for whatever is inside it. */
@@ -138,8 +139,7 @@ internal fun Toolbar(editor: PageEditor, tools: Tools, canPaste: Boolean, onPast
                 .onGloballyPositioned { tools.toolbarAt = it.boundsInParent().roundToIntRect() }
                 .offset { finger?.minus(start)?.round() ?: IntOffset.Zero }
                 .tray()
-                // Taps between the buttons stop here instead of reaching the page.
-                .clickable(interactionSource = null, indication = null) {}
+                .stopTaps()
             val scroll = rememberScrollState()
             if (edge.upright) Column(bar) {
                 Handle()

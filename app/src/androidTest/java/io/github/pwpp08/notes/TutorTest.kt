@@ -114,20 +114,6 @@ class TutorTest : TabletTest() {
         tap("Send $action")
     }
 
-    private fun reach(button: String) {
-        for (i in 0..8) {
-            val n = compose.onNodeWithContentDescription(button).fetchSemanticsNode()
-            var p = n.parent!!
-            while (androidx.compose.ui.semantics.SemanticsActions.ScrollBy !in p.config) p = p.parent!!
-            val r = p.config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange]
-            val c = p.layoutInfo.coordinates
-            val part = with(c) { parentLayoutCoordinates!!.localBoundingBoxOf(this, true) }
-            android.util.Log.w("TestRunner", "STUCK in reach $i: node ${n.positionInRoot} ${n.size}, list $part in ${c.parentLayoutCoordinates!!.let { it.localToRoot(androidx.compose.ui.geometry.Offset.Zero) }} whole ${p.positionInRoot} ${p.size}, at ${r.value()} of ${r.maxValue()}")
-            compose.runOnUiThread { p.config[androidx.compose.ui.semantics.SemanticsActions.ScrollBy].action!!(0f, n.positionInRoot.y + n.size.height - part.bottom - c.parentLayoutCoordinates!!.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y) }
-        }
-        shot("tutor-reached")
-    }
-
     private fun awaitPart(text: String) = compose.waitUntil("\"$text\" to show", 30_000) { count(hasText(text, substring = true)) > 0 }
 
     @Test fun circledNotesAreAnswered() {
@@ -146,8 +132,7 @@ class TutorTest : TabletTest() {
         tutorServer.held.value = false
         compose.waitUntil("the first answer", 30_000) { count(hasContentDescription("Try again")) > 0 }
         shot("tutor-explain")
-        reach("Try again")
-        compose.onNodeWithContentDescription("Try again").performClick()
+        compose.onNodeWithContentDescription("Try again").performScrollTo().performClick()
         compose.waitUntil("the second answer", 30_000) { tutorServer.asked.size == 2 && count(hasContentDescription("Try again")) > 0 }
         val (first, again) = tutorServer.asked
         assertEquals("explain", first.getString("action"))

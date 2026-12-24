@@ -32,6 +32,7 @@ import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.tray
+import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import kotlinx.coroutines.launch
 
@@ -44,8 +45,7 @@ fun AskTray(view: PageView, onSend: (Action, ByteArray) -> Unit, modifier: Modif
     // The ring goes with the tool.
     DisposableEffect(view) { onDispose { view.clearCircled() } }
     Column(
-        // Taps between the buttons stop here instead of reaching the page.
-        modifier.tray().width(164.dp).clickable(interactionSource = null, indication = null) {},
+        modifier.tray().width(164.dp).stopTaps(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Column(Modifier.clip(NotesShapes.control).background(colors.surface).padding(4.dp)) {

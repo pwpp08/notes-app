@@ -3,7 +3,6 @@ package io.github.pwpp08.notes.pdf
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,6 +52,7 @@ import io.github.pwpp08.notes.ui.page.Bounds
 import io.github.pwpp08.notes.ui.page.PageEditor
 import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.tray
+import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import kotlinx.coroutines.Dispatchers
@@ -143,7 +143,7 @@ fun PdfSearchBar(text: PdfText, editor: PageEditor, view: PageView, modifier: Mo
     }
     Row(
         modifier.tray().width(440.dp).height(48.dp).clip(NotesShapes.control).background(colors.surface)
-            .clickable(interactionSource = null, indication = null) {},
+            .stopTaps(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(R.drawable.ic_text_search, tint = colors.ink3, modifier = Modifier.padding(start = 12.dp, end = 10.dp))

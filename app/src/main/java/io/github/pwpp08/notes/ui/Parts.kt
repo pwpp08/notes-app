@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -62,6 +64,12 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 val colors @Composable get() = LocalNotesColors.current
+
+/**
+ * Taps between the buttons stop here instead of reaching the page below. Not "clickable", which
+ * makes all that is inside one big button to TalkBack, and hides that a list in it can scroll.
+ */
+fun Modifier.stopTaps() = pointerInput(Unit) { detectTapGestures {} }
 
 @Composable
 fun Txt(
