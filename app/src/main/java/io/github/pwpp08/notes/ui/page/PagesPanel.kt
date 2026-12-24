@@ -85,7 +85,7 @@ fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column 
     LaunchedEffect(move.held) { if (move.held != null) move.scrollAtEdges() }
     Txt("Pages", Modifier.padding(8.dp), style = NotesType.bodyStrong)
     LazyColumn(
-        Modifier.weight(1f).pointerInput(move) {
+        Modifier.weight(1f).fillMaxWidth().pointerInput(move) {
             detectDragGesturesAfterLongPress(move::start, { move.end() }, { move.end() }) { change, by ->
                 change.consume()
                 move.by(by.y)

@@ -7,9 +7,14 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -156,7 +161,17 @@ class PhoneTest : TabletTest() {
         await("Add page")
         shot("phone-pages")
         press("Tutor")
+        compose.onNodeWithText("Sign in").assertIsDisplayed()
         shot("phone-tutor")
+        compose.onNodeWithContentDescription("Ask anything").performClick()
+        compose.waitUntil("the keyboard", 30_000) {
+            compose.runOnUiThread { compose.activity.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.ime()) }
+        }
+        SystemClock.sleep(1_000)
+        shot("phone-tutor-typing")
+        compose.onNodeWithContentDescription("Ask anything").assertIsDisplayed()
+        compose.runOnUiThread { compose.activity.window.insetsController!!.hide(WindowInsets.Type.ime()) }
+        SystemClock.sleep(1_000)
         press("Make side panel larger")
         shot("phone-tutor-tall")
         press("Close side panel")
