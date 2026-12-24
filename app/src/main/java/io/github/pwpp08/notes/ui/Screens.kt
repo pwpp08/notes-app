@@ -77,13 +77,15 @@ import java.time.LocalTime
 
 /** [from] is the document this one was opened from, if it was. [onMenu] opens the sidebar where there is no room to show it. */
 @Composable
-fun Screen(library: Library, place: String, from: Doc?, actions: Actions, onMenu: (() -> Unit)?, settings: @Composable () -> Unit, writingTest: @Composable () -> Unit, page: @Composable (Doc) -> Unit) {
+fun Screen(library: Library, place: String, from: Doc?, actions: Actions, onMenu: (() -> Unit)?, settings: @Composable () -> Unit, writingTest: @Composable () -> Unit, page: @Composable (Doc, home: Doc?) -> Unit) {
     val folder = library.folder(place.removePrefix("folder:"))
     val space = library.space(folder?.spaceId ?: place.removePrefix("space:"))
     val doc = library.doc(place.removePrefix("doc:"))
     val phone = LocalRoom.current.phone
+    val home = doc?.let { library.homeOf(it, from) }
     Column(Modifier.fillMaxSize()) {
-        if (!phone) TopBar(library, place, space, folder, doc, from, actions)
+        // From an attached PDF, the tab of the notebook leads back.
+        if (!phone) TopBar(library, place, space, folder, doc, from.takeIf { home == null || home == doc }, actions)
         else if (doc == null && !place.startsWith("review:")) PhoneBar(place, actions, onMenu ?: {})
         if (phone) when (place) {
             Place.SETTINGS -> "Settings"
@@ -101,7 +103,7 @@ fun Screen(library: Library, place: String, from: Doc?, actions: Actions, onMenu
             place == Place.TUTORS ->
                 TutorsScreen(LocalTutor.current)
             CardPlace.holds(place) -> CardsScreen(place, actions::open)
-            doc != null -> page(doc)
+            doc != null -> page(doc, home)
             space != null ->
                 Contents(library, space, folder, actions)
             else -> Empty(R.drawable.ic_folder, "Not found", "This item is no longer in your library.")
@@ -538,7 +540,9 @@ private fun Contents(
     PageTitle(folder?.name ?: space.name)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-            for ((i, t) in shownTabs.withIndex()) TabLabel(t, t === tab) { chosen = i }
+            // An upright tablet has room for the names alone.
+            val slim = LocalRoom.current.run { upright && !phone }
+            for ((i, t) in shownTabs.withIndex()) TabLabel(t, t === tab, slim) { chosen = i }
         }
         if (LocalRoom.current.phone) Gap(width = 8.dp)
         MenuButton(
@@ -616,7 +620,7 @@ private fun FolderTile(folder: Folder, library: Library, actions: Actions) = Men
 )
 
 @Composable
-private fun TabLabel(tab: Tab, on: Boolean, onClick: () -> Unit) {
+private fun TabLabel(tab: Tab, on: Boolean, slim: Boolean, onClick: () -> Unit) {
     val ink = colors.ink
     Row(
         Modifier.padding(end = 26.dp).height(56.dp)
@@ -629,7 +633,7 @@ private fun TabLabel(tab: Tab, on: Boolean, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(tab.icon, tint = if (on) colors.ink else colors.ink3)
+        if (!slim) Icon(tab.icon, tint = if (on) colors.ink else colors.ink3)
         Txt(tab.name, style = if (on) NotesType.bodyStrong else NotesType.body, color = if (on) colors.ink else colors.ink3)
     }
 }

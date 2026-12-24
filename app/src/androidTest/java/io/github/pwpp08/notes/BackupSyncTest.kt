@@ -63,7 +63,7 @@ class BackupSyncTest : TabletTest() {
     }
 
     private fun openDialog() {
-        compose.onNodeWithText("Settings").performClick()
+        tap("Settings")
         tap("Backup and sync")
         await("Save a backup")
     }

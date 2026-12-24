@@ -4,15 +4,21 @@ import android.app.Application
 import android.app.UiAutomation
 import android.content.Context
 import android.graphics.Bitmap
+import android.view.Display
+import android.view.WindowManager
+import android.hardware.display.DisplayManager
+import android.graphics.Point
 import android.os.Looper
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -74,8 +80,26 @@ import org.junit.rules.TemporaryFolder
 /** A point on the page or on the screen. */
 internal typealias Spot = Pair<Float, Float>
 
+/**
+ * Makes the virtual tablet one that is upright by nature, menus and dialogs included, for all
+ * tests of a run. Turning it does not last: it goes back to lying down after some seconds.
+ */
+internal fun standUp() {
+    val screen = ApplicationProvider.getApplicationContext<Application>().getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+    fun stands() = Point().also { @Suppress("DEPRECATION") screen.getRealSize(it) }.let { it.y > it.x }
+    if (stands()) return
+    InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("wm size 1600x2560").close()
+    for (i in 1..100) if (stands()) break else Thread.sleep(100)
+    check(stands()) { "The tablet stayed on its side" }
+    Thread.sleep(3_000) // The system draws its own bars anew.
+}
+
 /** Runs the whole app on a tablet, on files of its own. */
 abstract class TabletTest {
+    init {
+        if (InstrumentationRegistry.getArguments().getString("upright") == "true") standUp()
+    }
+
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val files = TemporaryFolder()
 
@@ -209,6 +233,12 @@ abstract class TabletTest {
         store.setYou(if (rows == null) "" else "Jo Smith", theme)
         val backups = backups(store)
         val updates = updates(store)
+        // As MainActivity does, so that the app sees to the system's bars and the keyboard.
+        compose.runOnUiThread {
+            compose.activity.enableEdgeToEdge()
+            @Suppress("DEPRECATION")
+            compose.activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
         compose.setContent {
             val app = @Composable { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards, voice, backups, readings, updates) }
             if (upright) DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 1200.dp)), app) else app()
@@ -243,9 +273,15 @@ abstract class TabletTest {
 
     /** Taps in the open dialog or menu when it has the text, since windows come in no fixed order. */
     protected fun tap(text: String) {
-        await(text)
+        // The sidebar of an upright tablet is folded, and has names for its pictures only.
+        val folded = hasContentDescription(text) and hasClickAction()
+        compose.waitUntil("\"$text\" to show", 30_000) { count(hasText(text)) > 0 || count(folded) > 0 }
+        if (count(hasText(text)) == 0) return compose.onAllNodes(folded).onLast().performClick().let {}
         val onTop = hasText(text) and (hasAnyAncestor(isDialog()) or hasAnyAncestor(isPopup()))
-        compose.onAllNodes(if (count(onTop) > 0) onTop else hasText(text)).onLast().performClick()
+        val node = compose.onAllNodes(if (count(onTop) > 0) onTop else hasText(text)).onLast()
+        // Above the keyboard a dialog may have to be scrolled to its button.
+        if (count(onTop and hasAnyAncestor(hasScrollAction())) > 0) node.performScrollTo()
+        node.performClick()
     }
 
     /** Presses a button, which may first have to be scrolled into view: a long toolbar does not fit the screen. */

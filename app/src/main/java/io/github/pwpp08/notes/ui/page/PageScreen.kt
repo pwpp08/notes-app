@@ -40,12 +40,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -56,6 +60,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Popup
@@ -89,6 +95,7 @@ import io.github.pwpp08.notes.pdf.pdfOf
 import io.github.pwpp08.notes.reading.Language
 import io.github.pwpp08.notes.reading.LocalReadings
 import io.github.pwpp08.notes.reading.PageSearchBar
+import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.ui.Actions
 import io.github.pwpp08.notes.ui.AddToCanvasDialog
 import io.github.pwpp08.notes.ui.Ask
@@ -122,14 +129,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** An open document: the page, with the tools floating along one edge. */
+/** An open document, and the tabs that lead from the notes of [home] to its PDFs and back. */
 @Composable
 fun PageScreen(
     doc: Doc,
+    home: Doc?,
     library: Library,
     store: InkStore,
     widgets: WidgetStore,
@@ -138,12 +147,60 @@ fun PageScreen(
     onNotice: (String) -> Unit,
     onDesk: (Desk) -> Unit,
     onLanguage: (Language) -> Unit,
+    onPenButton: (PenButton?) -> Unit,
     onOpen: (Doc) -> Unit,
     onNew: suspend (DocType) -> Doc,
-) = key(doc.id) { // One document can lead straight to another, and nothing of the first may stay.
+) = Box(Modifier.fillMaxSize()) {
+    val attached = home?.let(library::attached).orEmpty()
+    // What is open in the tabs stays read, so that going from one to the other takes no time.
+    val kept = remember(home?.id) { HashMap<String, PageEditor>() }
+    DisposableEffect(tools) { onDispose { tools.pageAt = null } }
+    // One document can lead straight to another, and nothing of the first may stay.
+    key(doc.id) {
+        OpenDoc(
+            doc, kept.takeIf { attached.isNotEmpty() }, library, store, widgets, tools, actions, onNotice, onDesk, onLanguage,
+            // A notebook and its PDFs are used as one, so the way back is under the same button.
+            PenButton.of((home ?: doc).penButton), onPenButton, onOpen, onNew,
+            tabs = attached.isNotEmpty(),
+            onAttach = { actions.ask(Ask.Attach(doc)) }.takeIf { home?.id == doc.id && attached.isEmpty() && !LocalRoom.current.viewer },
+        )
+    }
+    // Outside of the key, so that a finger can stay on a tab while the page under it changes.
+    if (home != null && attached.isNotEmpty()) Switcher(home, attached, doc, tools, actions::flip) { actions.ask(Ask.Attach(home)) }
+}
+
+/** The page, with the tools floating along one edge. */
+@Composable
+private fun OpenDoc(
+    doc: Doc,
+    kept: MutableMap<String, PageEditor>?,
+    library: Library,
+    store: InkStore,
+    widgets: WidgetStore,
+    tools: Tools,
+    actions: Actions,
+    onNotice: (String) -> Unit,
+    onDesk: (Desk) -> Unit,
+    onLanguage: (Language) -> Unit,
+    penButton: PenButton?,
+    onPenButton: (PenButton?) -> Unit,
+    onOpen: (Doc) -> Unit,
+    onNew: suspend (DocType) -> Doc,
+    tabs: Boolean,
+    onAttach: (() -> Unit)?,
+) {
     val ink = colors.pageInk.toArgb()
     val before = remember { store.arrived.value }
-    val editor by produceState<PageEditor?>(null) {
+    val editor by produceState(kept?.get(doc.id)) {
+        value?.let { ready ->
+            tools.arriving = null
+            // It may have changed while another tab was open.
+            do {
+                val seen = ready.version
+                val now = store.read(doc.id)
+            } while (!ready.takeOver(now.pages, now.strokes, now.items, seen))
+            return@produceState
+        }
         val open = store.open(doc.id)
         val history = tools.histories.remove(doc.id) ?: History()
         value = withContext(Dispatchers.Default) {
@@ -163,6 +220,16 @@ fun PageScreen(
             } while (!open.takeOver(now.pages, now.strokes, now.items, seen))
         }
     }
+    LaunchedEffect(editor, kept) { editor?.let { kept?.put(doc.id, it) } }
+    DisposableEffect(editor) {
+        val open = editor
+        onDispose {
+            open?.deselect()
+            // Kept without the view, which holds on to large pictures.
+            open?.onTouched = {}
+            open?.onChange = {}
+        }
+    }
     // Imported notes come with ink that was never written here.
     val readings = LocalReadings.current
     LaunchedEffect(readings) { readings?.look(doc.id) }
@@ -173,7 +240,7 @@ fun PageScreen(
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk).let { if (phone && desk == Desk.Plain) it.copy(desk = it.thumb) else it }) {
         Box(Modifier.fillMaxSize().padding(top = if (phone) 0.dp else 12.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.desk)) {
             val open = editor
-            if (open != null) Page(doc, open, library, store, widgets, tools, ink, desk, actions, onNotice, onDesk, onLanguage, onOpen, onNew)
+            if (open != null) Page(doc, open, library, store, widgets, tools, ink, desk, actions, onNotice, onDesk, onLanguage, penButton, onPenButton, onOpen, onNew, tabs, onAttach)
             else tools.arriving?.takeIf { it.doc.id == doc.id }?.let { Box(if (phone) Modifier.safeDrawingPadding() else Modifier) { Grown(it, tools) } }
         }
     }
@@ -206,8 +273,12 @@ private fun Page(
     onNotice: (String) -> Unit,
     onDesk: (Desk) -> Unit,
     onLanguage: (Language) -> Unit,
+    penButton: PenButton?,
+    onPenButton: (PenButton?) -> Unit,
     onOpen: (Doc) -> Unit,
     onNew: suspend (DocType) -> Doc,
+    tabbed: Boolean,
+    onAttach: (() -> Unit)?,
 ) {
     var view by remember(editor) { mutableStateOf<PageView?>(null) }
     val look = colors
@@ -275,6 +346,12 @@ private fun Page(
         tools.goal = null
     }
 
+    LaunchedEffect(view) {
+        val open = view ?: return@LaunchedEffect
+        // Its place is known once it was laid out, which moves it.
+        snapshotFlow { open.viewport.let { if (open.width == 0) null else open.current + 1 } }.filterNotNull().collect { tools.turnedTo(doc.id, it) }
+    }
+
     /** Remembers the place, so that a textbook opens where reading stopped. */
     fun leave(open: PageView?) {
         if (open == null || open.width == 0) return
@@ -308,8 +385,12 @@ private fun Page(
     val bar = if (phone) WindowInsets.navigationBars.getBottom(LocalDensity.current) else 0
     // Beside the panel the toolbar would only be in the way.
     val reading = phone && (!tools.out || side.current(tabs) != null)
-    WithSidePanel(side, tabs) {
-        Box(if (phone) Modifier.fillMaxSize().safeDrawingPadding() else Modifier.fillMaxSize().clipToBounds()) {
+    WithSidePanel(side, tabs, tools.panel) {
+        // Nor does it end at a panel below it, which can leave some of it in sight beside itself.
+        val under = tools.panel.under
+        val free = !(phone && side.current(tabs) != null) && growing == null
+        val room = if (phone) Modifier.fillMaxSize().safeDrawingPadding() else Modifier.fillMaxSize().clip(remember(under) { Over(under) })
+        Box(room.tabsOver(tools, free)) {
             key(editor) {
                 AndroidView(
                     factory = {
@@ -321,7 +402,7 @@ private fun Page(
                         }
                     },
                     // Android would take a line that starts at the edge of the screen for going back.
-                    modifier = Modifier.fillMaxSize().reaching(low).then(if (tools.out && tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
+                    modifier = Modifier.fillMaxSize().reaching(low + under).then(if (tools.out && tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
                     update = {
                         it.inkColor = ink
                         it.colors = paper
@@ -333,7 +414,8 @@ private fun Page(
                             }
                         }
                         val dp = it.resources.displayMetrics.density
-                        it.keepClear(tools.clearTop * dp, tools.clearBottom * dp + bar)
+                        it.keepClear((tools.clearTop + if (tabbed) TABS else 0f) * dp, tools.clearBottom * dp + bar + under)
+                        it.penButton = penButton
                         it.moment = listening.voice::moment
                         // Ink lies on top of cards and pictures.
                         it.onTap = { x, y -> if (!listening.jump(x, y, 12 * dp / it.viewport.scale)) editor.itemAt(x, y)?.let(::openCard) }
@@ -369,8 +451,9 @@ private fun Page(
                 if (searches) {
                     ToolButton(searchName, R.drawable.ic_text_search, searching) { searching = !searching }
                 }
+                if (onAttach != null) ToolButton("Attach a PDF", R.drawable.ic_paperclip, false, onClick = onAttach)
                 if (doc.type == DocType.Canvas) ToolButton("Add notebook", R.drawable.ic_book_plus, choosing) { choosing = true }
-                PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage)
+                PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage, penButton, onPenButton, tools, doc)
             }
             if (tools.tool == Tool.Ask && !reading) view?.let {
                 val pdfs = LocalPdfs.current
@@ -385,7 +468,7 @@ private fun Page(
             view?.let { SelectionMenu(editor, tools, it) }
             if (searching) view?.let {
                 val pdfs = LocalPdfs.current
-                val top = tools.clearTop.dp + 12.dp
+                val top = tools.clearTop.dp + 12.dp + if (tabbed) TABS.dp else 0.dp
                 PageSearchBar(doc, remember(doc.pdf) { doc.pdf?.let(pdfs::text) }, editor, it, Modifier.align(Alignment.TopCenter).padding(top = top)) { searching = false }
             }
             val below = Modifier.align(Alignment.BottomCenter).padding(bottom = tools.clearBottom.dp, end = if (reading) TRAY - 10.dp else 0.dp)
@@ -408,6 +491,11 @@ private fun Page(
         }
     }
     if (choosing) AddToCanvasDialog(library, doc, { choosing = false }, { place { onNew(DocType.Notebook) } }) { place { it } }
+}
+
+/** All of something, and [more] pixels below it. */
+private class Over(val more: Int) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rectangle(Rect(0f, 0f, size.width, size.height + more))
 }
 
 /** As high as there is room, and [more] pixels past that at the bottom. */
@@ -488,7 +576,7 @@ internal fun PenTool(label: String, icon: Int, tool: Tool, kind: StrokeKind, too
 
 /** The color as it looks on this paper, solid even for highlighter. */
 @Composable
-private fun Int.shown() = if (this == StrokeRow.AUTO) colors.ink else Color(this).copy(alpha = 1f)
+internal fun Int.shown() = if (this == StrokeRow.AUTO) colors.ink else Color(this).copy(alpha = 1f)
 
 @Composable
 private fun PenMenu(label: String, kind: StrokeKind, tools: Tools) = Column(

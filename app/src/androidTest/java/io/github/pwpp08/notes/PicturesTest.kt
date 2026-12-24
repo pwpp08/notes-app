@@ -184,7 +184,7 @@ class PicturesTest : TabletTest() {
         assertEquals(moved.width - 118, smaller.width, 15f)
 
         press("Undo")
-        awaitItems("b", "the old size") { it.single().width == placed.width }
+        awaitItems("b", "the old size") { it.single().width == moved.width }
         press("Undo")
         press("Undo")
         awaitItems("b", "no picture") { it.isEmpty() }

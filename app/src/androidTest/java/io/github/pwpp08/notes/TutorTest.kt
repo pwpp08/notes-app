@@ -142,6 +142,7 @@ class TutorTest : TabletTest() {
         assertEquals("asking again is the same question", first.toString(), again.toString())
 
         compose.onNode(hasSetTextAction() and hasContentDescription("Ask anything")).performTextInput("Is -2 right?")
+        shot("tutor-typing")
         press("Send")
         awaitPart("Yes. With")
         shot("tutor-chat")
@@ -172,9 +173,9 @@ class TutorTest : TabletTest() {
         signIn()
         openPage()
         for (i in 0 until 5) writeEquation(i * 80f)
-        press("Side panel")
-        press("Tutor")
-        tap("Flashcards from these notes")
+        press("Paper")
+        shot("notebook-flashcards")
+        tap("Automatic flashcards")
         assertTrue("nothing is sent before it is switched on", tutorServer.asked.isEmpty())
         tap("Make flashcards automatically")
         await("Keep 2 cards")
@@ -198,6 +199,7 @@ class TutorTest : TabletTest() {
         assertEquals(2, tutorServer.asked.size)
         assertEquals(2, tutorServer.asked.last().getJSONArray("avoid").length())
         press("Close")
+        press("Paper")
         await("2 new flashcards")
     }
 
@@ -268,7 +270,7 @@ class TutorTest : TabletTest() {
     @Test fun theAccountShowsWhatIsLeft() {
         signIn()
         show(sample())
-        tap("Jo Smith")
+        tap("Settings")
         tap("Account")
         await("12 of 200 questions used this month")
         shot("tutor-account")

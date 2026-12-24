@@ -2,10 +2,11 @@
 
 A note-taking app for Android tablets, built for the Samsung Galaxy Tab S9 FE and its S Pen. It runs on phones too. "Notes" is a placeholder name.
 
-- [10-step plan](https://claude.ai/artifact/LhoYmTU4cSE69pYVGbVFJC)
-- [Design system](https://claude.ai/artifact/4uTPEWcQPp7Rzyxw9V1TQt). Colors live in `ui/theme/NotesTheme.kt` and come from its `tokens.json`; change them there first.
+**Taking over the work, as a person or a coding agent? Start with [AGENTS.md](AGENTS.md).** It leads to where things stand, how to build and test, what was decided and why, the server, releases and the look.
 
-## Where it stands
+This page says what the app does and which part of the code does it. The code is in `app/src/main/java/io/github/pwpp08/notes`, and paths below start there.
+
+## What there is
 
 Steps 1 and 2: Home, spaces with pictures, nested folders, pins, search, rename, move, trash and restore, light and dark.
 
@@ -17,7 +18,9 @@ Step 6: widgets that float over a page or dock in the side panel: timer, to-do, 
 
 Step 7: flashcards in `cards/`. Daily review, streak, activity grid, decks, Anki import and export, and cards from circled ink. Only decks, cards and one row per grade are saved; `Study` works out due dates, the streak and today's queue from those rows with `Fsrs`, so reviews from two tablets add up. `CardStore` is the only way in and out, and `ReviewPane` is the review itself, at any size. `cards/fsrs.csv` in the test resources was made with py-fsrs, and the two `.apkg` files with Anki 26.11.
 
-Settings, in `settings/`: how dark the dark theme is, white paper, gestures, the pen's button and pressure, and the app that plays YouTube videos. Notes hands a video to Morphe or YouTube when one is installed; it brings neither along.
+Settings, in `settings/`: how dark the dark theme is, white paper, gestures, the pen's button (which any document can have its own choice for, in its Paper menu) and pressure, and the app that plays YouTube videos. Notes hands a video to Morphe or YouTube when one is installed; it brings neither along.
+
+Clean shapes: keep the pen still at the end of a drawing and it becomes a line, circle, oval, rectangle, triangle, star or arrow; until the pen lifts it can still be pulled larger. `ui/page/Shapes.kt` finds the shape and knows nothing of Android, `Rest.kt` notices the resting pen, and the result is saved as an ordinary stroke. The limits in `shapeOf` were set with about 7,000 drawings from the [$1 recognizer](https://depts.washington.edu/acelab/proj/dollar/) and [Quick, Draw!](https://github.com/googlecreativelab/quickdraw-dataset) collections, which are not in this repository.
 
 The library is a Room database. `data/Library.kt` holds the rules for what is where, `data/LibraryStore.kt` is the only way in and out. Ink goes through `data/InkStore.kt`, which writes changes in the order they were made. Any change to the tables needs a new version number and a migration; the layouts so far are in `app/schemas`.
 
@@ -32,6 +35,8 @@ Step 5, in `pdf/`: PDFs are documents of type `Pdf` whose pages point at the pag
 - `PdfPages` draws with Android's own `PdfRenderer`, in the background: a rough picture of each page, then sharp tiles for the zoom in use.
 - `PdfText` reads the words with PdfBox and keeps them in the cache folder. Android's own text search needs a newer system than some tablets have, and so does Jetpack PDF, which passes on to it.
 - `PdfExport` adds ink to the original pages as shapes, so text and links stay. `toPdf` holds the arithmetic for turned and cropped pages.
+
+PDFs can be attached to notebooks and canvases (`Attachment`, a row for each pair, so one book can be in several). `ui/page/Switcher.kt` shows them as tabs over the page; `Library.homeOf` says whether a PDF was opened from the notebook it is attached to, and only then does it have tabs. The editors of open tabs are kept, so switching reads nothing anew.
 
 Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language at a time (`docs.language`), after a download of about 20 MB for each.
 
@@ -48,7 +53,7 @@ A phone is for viewing, organizing and studying; notes are written on a tablet. 
 
 ## Build
 
-`./gradlew assembleDebug` needs JDK 17 or newer and the Android SDK. Every push to `main` runs the tests and publishes an install file under Releases, along with screenshots of the main screens.
+`./gradlew assembleDebug` needs JDK 17 or newer and the Android SDK; [docs/BUILD-AND-TEST.md](docs/BUILD-AND-TEST.md) sets both up from nothing. Every push to `main` runs the tests and publishes an install file under Releases, along with screenshots of the main screens.
 
 `app/test-builds.keystore` signs test builds only, so that each one installs over the last. Friends get the release build, which has its unused code cut away (`app/keep.pro`); the workflow "Friends version check" uses it on a virtual tablet. Its key, `app/friends.keystore`, is made once by the workflow "Make the signing key" and is locked with the secret `SIGNING_PASSWORD`. Never commit that password or replace the key: updates would end. Once the key is there, every green build of `main` offers the friends version as the update instead of the test build.
 

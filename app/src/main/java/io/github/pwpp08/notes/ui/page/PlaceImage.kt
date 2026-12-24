@@ -38,11 +38,11 @@ fun PageView.placeImage(
     image: StoredImage,
     source: SnapshotSource? = null,
     x: Float = width / 2f,
-    y: Float = height / 2f,
+    y: Float = freeHeight / 2f,
 ): PlacedItem {
     val v = viewport
     val leaf = editor.leafNear(v.toPageY(y))
-    val seen = Bounds(v.toPageX(0f), v.toPageY(0f), v.toPageX(width.toFloat()), v.toPageY(height.toFloat()))
+    val seen = Bounds(v.toPageX(0f), v.toPageY(0f), v.toPageX(width.toFloat()), v.toPageY(freeHeight))
     val paper = leaf.bounds.takeIf { type.paged }
     val box = placeFor(image.width, image.height, v.toPageX(x), v.toPageY(y), seen, paper)
     val now = System.currentTimeMillis()
@@ -63,7 +63,7 @@ suspend fun PageView.placeImage(bitmap: Bitmap, source: SnapshotSource? = null):
     placeImage(ImageFiles(context).add(bitmap), source)
 
 /** Keeps a copy of a picture from elsewhere and places it, ready to be cropped. Null when it cannot be read. */
-suspend fun PageView.placeImage(from: Uri, x: Float = width / 2f, y: Float = height / 2f): PlacedItem? =
+suspend fun PageView.placeImage(from: Uri, x: Float = width / 2f, y: Float = freeHeight / 2f): PlacedItem? =
     ImageFiles(context).add(from)?.let { placeImage(it, null, x, y) }?.also { editor.startCropping(it.id) }
 
 /** The ways to bring in a picture. [copied] is true while the newest thing copied is a picture from another app. */
@@ -75,7 +75,7 @@ fun rememberPictureTools(view: PageView?, tools: Tools, onNotice: (String) -> Un
     val activity = LocalActivity.current
     val notice by rememberUpdatedState(onNotice)
 
-    suspend fun bring(to: PageView, from: Uri, x: Float = to.width / 2f, y: Float = to.height / 2f) {
+    suspend fun bring(to: PageView, from: Uri, x: Float = to.width / 2f, y: Float = to.freeHeight / 2f) {
         if (to.placeImage(from, x, y) == null) notice("That picture could not be opened.")
     }
 

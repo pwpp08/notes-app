@@ -1,14 +1,14 @@
 # Where to hook in
 
-For anyone adding a feature on a branch. `main` always builds; the page editor and the shared model belong to step 4.
+For anyone adding a feature on a branch. `main` always builds. Start with [AGENTS.md](../AGENTS.md) if you are new here, and add to this page whatever the next one has to know.
 
 ## Database
 
 - The model lives in `data/Library.kt` (spaces, folders, docs) and `data/Ink.kt` (pages, strokes, placed items).
 - Ids come from `newId()`. New columns are nullable or have a default. Links between rows are plain ids without foreign keys, one fact per column, because step 9 merges column by column.
-- A new table of your own: add the entity and a DAO, raise `version` by one and add an `AutoMigration`. Two branches will pick the same number; whoever merges second renumbers. The build publishes the new layout as `<n>.json`; check it in under `app/schemas`. Prefix tables that can be rebuilt or stay on the tablet with `local_`.
+- A new table of your own: add the entity and a DAO, raise `version` by one and add an `AutoMigration`. Two branches will pick the same number; whoever merges second renumbers. The build publishes the new layout as `<n>.json`; check it in under `app/schemas`. After a run on a branch it lies on `shots-<your-branch>`, and a build on your own machine writes it there by itself. Prefix tables that can be rebuilt or stay on the tablet with `local_`.
 - Deleting removes children by their parent's id. Never "whatever has no parent".
-- Files go in a named folder under `filesDir`, are named by `newId()` and are never rewritten.
+- Files go in a named folder under `filesDir`, are named by `newId()` and are never rewritten. There are `images`, `pdfs`, `pictures` (of spaces), `card-pictures`, `widgets`, `context` (of tutors) and `recordings`. What belongs to one device, such as the sign-in, goes in `noBackupFilesDir`; what can be made again goes in `cacheDir`.
 
 ## Backup and sync
 
@@ -27,6 +27,13 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 - `Leaf` is a page in the layout. Pages can differ in size (`Page.width`, `height`, `margin`); the pages of one document share a middle line.
 - Ink and items are saved in the measure of their own page, from `Leaf.left` and `Leaf.top`. `Mark` and `boundsOf(item)` give the measure of the whole document. `PageView.viewport` turns that into pixels.
 - `editor.version` goes up with every change; read it to draw again.
+- The empty page with a plus below the last one is not a page yet. `PageView.nextPage` is its place.
+
+## Clean shapes
+
+- A stroke whose pen rests becomes a `Job.Shape` in `PageView` and is saved with `editor.addShape`, in two steps, so that one undo brings back what the hand drew. It never reaches `deleteScribbled`.
+- `shapeOf` turns down whatever goes to and fro as often as a scribble (`PASSES`).
+- A new shape is a branch in `shapeOf` that returns a `Shape`. `Shape.inputs` draws it as the pen would, with a short wait at each corner, because Ink rounds corners off otherwise.
 
 ## Things on a page
 
@@ -44,6 +51,7 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 - Look things up by place with `editor.marksIn` and `itemsIn`, not by going through all `marks`: a canvas may hold tens of thousands. `Mark.bounds` and `Mark.stroke` work out the shape when first asked, `Mark.reach` and `Mark.path` do not.
 - Widgets float over the screen and are not part of the document. They are composables in the `Box` of `Page` in `ui/page/PageScreen.kt`, between `PageView` and `Toolbar`. Pen input outside them must still reach `PageView`.
 - `tools.toolbarAt` is where the toolbar lies, in pixels in that same `Box`; keep out of it. It can be on any edge (`tools.edge`).
+- Over the page of a notebook with attached PDFs lie its tabs (`Switcher.kt`), `TABS` dp high below `tools.clearTop`. `tools.flip` goes from the notes to the PDF that was open last, or back; it is null when there is none. `Actions.flip` goes to a certain one.
 - A document on a page is drawn from its `Face`, in `ui/page/Cards.kt`. `rememberFaces` reads faces and reads them again after `InkStore.saved` or a change in the library; `editor.faces` holds them. A face inside a face has a name only, so nothing shows itself without end.
 
 ## Recordings
@@ -56,6 +64,7 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 ## Settings
 
 - A choice of the person's is one line in `settings/Settings.kt` and a row in `settings/SettingsScreen.kt`. It is kept in the preferences, redraws whoever reads it and goes along in backups. Read it with `LocalSettings.current`, or `tools.choices` outside Compose.
+- What the pen's button does is a `PenButton`. A document's own choice (`Doc.penButton`) comes before the one in the settings; the PDFs attached to a notebook follow the notebook. A new one needs a label there, an icon in `ui/page/PenButtons.kt` and its work in `PageView.startJob`. `tools.flip` is what "Switch PDF" calls; it is offered only while that is set. Two quick presses above the page (`penButtonTwice`) are told by `SPen` from the hovering pen and done by `PageView.pressedTwice`.
 - Links to YouTube go through `LocalUriHandler`, which opens them in the app chosen there.
 - Paper and the ink on it can be light in a dark app: use `colors.canvas`, `colors.paper` and `colors.pageInk` for what is on a page, never `colors.page` or `colors.ink`.
 

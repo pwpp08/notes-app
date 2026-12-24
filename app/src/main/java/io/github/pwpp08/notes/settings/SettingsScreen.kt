@@ -45,6 +45,7 @@ import io.github.pwpp08.notes.ui.Toggle
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.page.Edge
+import io.github.pwpp08.notes.ui.page.PenButtonList
 import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.theme.LocalNotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
@@ -98,10 +99,19 @@ fun SettingsScreen(
         if (!LocalRoom.current.viewer) {
             Group("Pen and gestures") {
                 Toggle("Scribble to delete", settings.scribbleDeletes, "Scribble over a word, line or shape with the pen to remove it") { settings.scribbleDeletes = it }
+                Toggle("Hold for a clean shape", settings.holdShapes, "Keep the pen still after drawing a circle, a line or a rectangle") { settings.holdShapes = it }
                 Toggle("Write with a finger", tools.fingerWrites, "Off, a finger moves the page", tools::letFingerWrite)
                 Toggle("Tap with two fingers to undo", settings.twoFingersUndo) { settings.twoFingersUndo = it }
                 Toggle("Tap with three fingers to redo", settings.threeFingersRedo) { settings.threeFingersRedo = it }
-                Pick("While the button on the pen is held", PenButton.entries, settings.penButton, { it.label }) { settings.penButton = it }
+                PenButtonList(
+                    "While the button on the pen is held", PenButton.entries, settings.penButton, tools,
+                    "Any document can have its own: open it and tap Paper on the toolbar.",
+                ) { settings.penButton = it }
+                PenButtonList(
+                    "When the button is pressed twice", PenButton.entries - PenButton.Move, settings.penButtonTwice, tools,
+                    "Hold the pen just above the page and press twice. Do it again to go back to what you had. If Samsung's menu opens instead, " +
+                        "turn this off on the tablet: Settings > Advanced features > S Pen > Air command > Open Air command with Pen button.",
+                ) { settings.penButtonTwice = it }
                 Pick("Pressing harder makes new lines thicker", Pressure.entries, settings.pressure, { it.label }) { settings.pressure = it }
             }
             if (onWritingTest != null) Group("Handwriting") {

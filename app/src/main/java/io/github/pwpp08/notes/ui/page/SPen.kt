@@ -11,6 +11,11 @@ object SPen {
     private var lastSeen = 0L
     private var heldInSamsungsWay = false
 
+    private val button = PressTwice()
+
+    /** Called after two quick presses of the button with the pen above the screen. The open page listens. */
+    var onPressTwice: (() -> Unit)? = null
+
     /** The pen is on or just above the screen, so any touch is likely to be the hand holding it. */
     val isNear get() = SystemClock.uptimeMillis() - lastSeen < 500
 
@@ -20,6 +25,7 @@ object SPen {
      */
     fun read(event: MotionEvent): MotionEvent {
         if (event.getToolType(event.actionIndex).isPen()) lastSeen = SystemClock.uptimeMillis()
+        watchButton(event)
         val usual = when (event.actionMasked) {
             211 -> MotionEvent.ACTION_DOWN
             212 -> MotionEvent.ACTION_UP
@@ -34,11 +40,40 @@ object SPen {
         return MotionEvent.obtain(event).apply { action = usual }
     }
 
+    private fun watchButton(event: MotionEvent) {
+        if (event.getToolType(event.actionIndex) != MotionEvent.TOOL_TYPE_STYLUS) return
+        val above = when (event.actionMasked) {
+            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> true
+            // It comes before a touch too, and does not say reliably whether the button is held.
+            MotionEvent.ACTION_HOVER_EXIT -> return
+            else -> false
+        }
+        val held = event.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_STYLUS_SECONDARY) != 0
+        if (button.sees(held, above, event.eventTime)) onPressTwice?.invoke()
+    }
+
     /** The other end of the pen, on pens that have an eraser there. */
     fun erases(event: MotionEvent, index: Int) = event.getToolType(index) == MotionEvent.TOOL_TYPE_ERASER
 
     fun buttonHeld(event: MotionEvent, index: Int) = event.getToolType(index).isPen() && (heldInSamsungsWay ||
         event.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_STYLUS_SECONDARY) != 0)
+}
+
+/** Tells two quick presses from the stream of reports on whether the button is held. */
+class PressTwice {
+    private var held = false
+    private var first: Long? = null
+
+    /** Whether this report completes the second press. A press while the pen writes does not count. */
+    fun sees(held: Boolean, above: Boolean, at: Long): Boolean {
+        val pressed = held && !this.held
+        this.held = held
+        if (!above) first = null
+        if (!above || !pressed) return false
+        val twice = first?.let { at - it <= 500 } == true
+        first = if (twice) null else at
+        return twice
+    }
 }
 
 fun Int.isPen() = this == MotionEvent.TOOL_TYPE_STYLUS || this == MotionEvent.TOOL_TYPE_ERASER

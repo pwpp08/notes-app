@@ -11,7 +11,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** How often a scribble has to go to and fro. Fewer is what letters do too, such as an m. */
-private const val PASSES = 5
+internal const val PASSES = 5
 
 /**
  * Which of [others] are scribbled out by the stroke [drawn], when it goes to and fro over them:

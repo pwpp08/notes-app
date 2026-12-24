@@ -321,12 +321,23 @@ class PageEditor(
 
     /** Takes a finished stroke, drawn from the point [x], [y] of the page it is on. */
     fun add(stroke: Stroke, kind: StrokeKind, preset: Preset, pageId: String, x: Float = 0f, y: Float = 0f, moment: Moment? = null) {
-        if (stroke.inputs.isEmpty()) return
-        val bytes = ByteArrayOutputStream().also { stroke.inputs.encode(it) }.toByteArray()
+        if (!stroke.inputs.isEmpty()) add(markOf(stroke.inputs, kind, preset, pageId, x, y, moment, stroke))
+    }
+
+    private fun add(mark: Mark) = commit(InkChange(added = listOf(mark.row)), mapOf(mark.row.id to mark))
+
+    /** A stroke that is not in the document yet. [drawn] is its shape, if that is known. */
+    fun markOf(inputs: StrokeInputBatch, kind: StrokeKind, preset: Preset, pageId: String, x: Float, y: Float, moment: Moment?, drawn: Stroke? = null): Mark {
+        val bytes = ByteArrayOutputStream().also { inputs.encode(it) }.toByteArray()
         val row = StrokeRow(newId(), pageId, ++topZ, kind, preset.color, preset.size, Affine.move(x, y), bytes, now(), moment?.recording, moment?.at)
         // The stroke just drawn is reused, so the first redraw costs nothing.
-        val mark = leafOf[pageId].let { Mark(row, Trace(stroke.inputs), ink, it?.left ?: 0f, it?.top ?: 0f, stroke) }
-        commit(InkChange(added = listOf(row)), mapOf(row.id to mark))
+        return leafOf[pageId].let { Mark(row, Trace(inputs), ink, it?.left ?: 0f, it?.top ?: 0f, drawn) }
+    }
+
+    /** Puts [clean] where [drawn] was. Two steps, so that undoing once brings back what the hand drew. */
+    fun addShape(drawn: Mark, clean: Mark) {
+        add(drawn)
+        commit(InkChange(removed = listOf(drawn.row), added = listOf(clean.row)), mapOf(clean.row.id to clean))
     }
 
     /**

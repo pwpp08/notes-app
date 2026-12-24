@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.StrokeKind
@@ -23,6 +24,8 @@ import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.SHEET_GAP
 import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
 import io.github.pwpp08.notes.ui.page.SHEET_WIDTH
+import io.github.pwpp08.notes.ui.page.SPen
+import io.github.pwpp08.notes.ui.page.Tool
 import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.page.orientation
 import kotlinx.coroutines.runBlocking
@@ -33,6 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 private typealias Point = Pair<Float, Float>
@@ -48,10 +52,11 @@ class InkTest : TabletTest() {
 
     private fun page(): PageView = find(compose.activity.window.decorView)!!
 
-    private fun openDoc(name: String, theme: ThemeChoice = ThemeChoice.Light) {
-        show(sample(), theme)
+    private fun openDoc(name: String, theme: ThemeChoice = ThemeChoice.Light): LibraryStore {
+        val library = show(sample(), theme)
         tap(name)
         awaitPage()
+        return library
     }
 
     private fun awaitPage() {
@@ -102,6 +107,21 @@ class InkTest : TabletTest() {
             send(MotionEvent.ACTION_MOVE, listOf(p), pen, down, buttons, 0.3f + 0.6f * i / path.size)
         }
         send(if (cancel) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, path.takeLast(1), pen, down, buttons)
+        compose.waitForIdle()
+    }
+
+    /** Draws, then keeps the pen where it is until [held] has run. */
+    private fun penAndHold(points: List<Point>, held: (down: Long) -> Unit = {}): Unit = points.map { it.onScreen() }.let { path ->
+        val down = SystemClock.uptimeMillis()
+        val pen = MotionEvent.TOOL_TYPE_STYLUS
+        send(MotionEvent.ACTION_DOWN, path.take(1), pen, down)
+        for (p in path.drop(1)) {
+            SystemClock.sleep(8)
+            send(MotionEvent.ACTION_MOVE, listOf(p), pen, down)
+        }
+        SystemClock.sleep(1200)
+        held(down)
+        send(MotionEvent.ACTION_UP, path.takeLast(1), pen, down)
         compose.waitForIdle()
     }
 
@@ -197,6 +217,80 @@ class InkTest : TabletTest() {
         shot("page-pressure")
     }
 
+    /** A ring as a hand draws it: neither round nor closed. */
+    private fun wobblyRing(x: Float, y: Float, radius: Float) = List(75) {
+        val far = radius * (1 + 0.05f * sin(it * 0.25f) + 0.03f * cos(it * 0.43f))
+        x + far * cos(it * 0.08f - 1.4f) to y + 0.93f * far * sin(it * 0.08f - 1.4f)
+    }
+
+    private fun wobbly(vararg corners: Point) = corners.toList().zipWithNext().flatMap { (a, b) ->
+        line(a.first, a.second, b.first, b.second, 24).dropLast(1).mapIndexed { i, (x, y) -> x + 3 * sin(i * 0.5f) to y + 3 * cos(i * 0.4f) }
+    }
+
+    @Test fun holdingThePenMakesACleanShape() {
+        openDoc("Mind map")
+        pen(wobblyRing(180f, 220f, 80f))
+        awaitStrokes("b", 1)
+        penAndHold(wobblyRing(400f, 220f, 80f)) { shot("shape-held") }
+        awaitStrokes("b", 2)
+        val circle = Mark.of(strokes("b").last(), Color.BLACK).bounds!!
+        assertEquals("round", circle.right - circle.left, circle.bottom - circle.top, 0.5f)
+        assertEquals(400f, circle.centerX, 5f)
+
+        press("Undo")
+        awaitStrokes("b", 2)
+        val drawn = Mark.of(strokes("b").last(), Color.BLACK).bounds!!
+        assertTrue("undoing brings the drawing back", drawn.right - drawn.left - (drawn.bottom - drawn.top) > 2f)
+        press("Redo")
+        compose.waitUntil("the circle again", 30_000) {
+            strokes("b").size == 2 && Mark.of(strokes("b").last(), Color.BLACK).bounds!!.let { it.right - it.left - (it.bottom - it.top) } in -0.5f..0.5f
+        }
+
+        // The rest is for the picture: each drawing as it was, and what it becomes.
+        val shapes = listOf(
+            arrayOf(100f to 350f, 250f to 354f, 247f to 440f, 98f to 436f, 101f to 352f),
+            arrayOf(180f to 480f, 255f to 590f, 98f to 594f, 178f to 484f),
+            arrayOf(600f to 200f, 755f to 208f),
+            arrayOf(600f to 330f, 750f to 310f, 725f to 292f, 749f to 312f, 732f to 337f),
+        )
+        // An upright tablet has room for the last two only below the others.
+        val upright = page().height > page().width
+        for (at in shapes) {
+            val corners = if (upright && at[0].first == 600f) Array(at.size) { at[it].first - 500 to at[it].second + 450 } else at
+            pen(wobbly(*corners))
+            penAndHold(wobbly(*corners.map { (x, y) -> x + 220f to y }.toTypedArray()))
+        }
+        awaitStrokes("b", 10)
+        shot("shape-all")
+        val box = Mark.of(strokes("b")[3], Color.BLACK)
+        val path = box.path
+        assertTrue("four sharp corners", box.bounds!!.let { b ->
+            listOf(b.left to b.top, b.right to b.top, b.left to b.bottom, b.right to b.bottom).all { (x, y) ->
+                path.indices.step(2).any { hypot(path[it] - x, path[it + 1] - y) < 3f }
+            }
+        })
+    }
+
+    @Test fun aHeldPenPullsTheShapeAndTheSettingTurnsItOff() {
+        openDoc("Mind map")
+        val path = line(100f, 200f, 300f, 206f)
+        penAndHold(path) { down ->
+            // From here on the pen moves the end of the line. The test lifts it where it was, at the old end.
+            for (p in line(300f, 206f, 400f, 300f)) send(MotionEvent.ACTION_MOVE, listOf(p.onScreen()), MotionEvent.TOOL_TYPE_STYLUS, down)
+            compose.waitForIdle()
+            shot("shape-pulled")
+        }
+        awaitStrokes("b", 1)
+        val pulled = Mark.of(strokes("b").single(), Color.BLACK).bounds!!
+        assertTrue("the end followed the pen: $pulled", pulled.right > 370f && pulled.bottom > 270f)
+
+        compose.runOnUiThread { tools.choices.holdShapes = false }
+        penAndHold(wobblyRing(400f, 500f, 80f))
+        awaitStrokes("b", 2)
+        val ring = Mark.of(strokes("b").last(), Color.BLACK).bounds!!
+        assertTrue("still as drawn", ring.right - ring.left - (ring.bottom - ring.top) > 2f)
+    }
+
     @Test fun aCanceledStrokeLeavesNothing() {
         openDoc("Mind map")
         pen(line(100f, 200f, 400f, 200f), cancel = true)
@@ -222,6 +316,94 @@ class InkTest : TabletTest() {
         compose.runOnUiThread { tools.choices.twoFingersUndo = true }
         fingerTap(2)
         awaitStrokes("b", 0)
+    }
+
+    @Test fun aNotebookHasItsOwnPenButton() {
+        val library = openDoc("Power series")
+        val held = MotionEvent.BUTTON_STYLUS_PRIMARY
+        fun doc(id: String) = library.ready().docs.single { it.id == id }
+        fun choose(label: String, name: String?) {
+            press("Paper")
+            tap(if (doc("a").penButton == null) "As in Settings" else "Only here")
+            await("Hold it while the pen touches the page. This is for this document only.")
+            tap(label)
+            compose.waitUntil("$label to be saved", 30_000) { doc("a").penButton == name }
+            shot("pen-button-${name ?: "settings"}")
+            device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            awaitGone("Hold it while the pen touches the page. This is for this document only.")
+        }
+
+        choose("Pen 2", "Pen2")
+        pen(line(200f, 200f, 300f, 200f))
+        pen(line(200f, 240f, 300f, 240f), buttons = held)
+        awaitStrokes("a", 2)
+        assertEquals("the second pen writes, and only while the button is held", tools.pens.take(2).map { it.color }, strokes("a").map { it.color })
+
+        choose("Undo", "Undo")
+        pen(line(250f, 300f, 250f, 300f), buttons = held)
+        awaitStrokes("a", 1)
+
+        choose("Move page", "Move")
+        val before = page().viewport
+        val still = 250f to 500f
+        pen(line(still.first, still.second, still.first, still.second - 100f), buttons = held)
+        compose.waitUntil("the page to move", 30_000) { page().viewport.y < before.y - 20 }
+        assertEquals("nothing is written", 1, strokes("a").size)
+
+        choose("Snapshot", "Snapshot")
+        pen(line(180f, 400f, 380f, 500f), buttons = held)
+        await("Snapshot copied. Tap Paste here or in any other note.")
+
+        choose("Ask tutor", "Ask")
+        pen(ring(300f, 500f, 60f), buttons = held)
+        await("Send whole page")
+        assertEquals(Tool.Ask, tools.tool)
+        shot("pen-button-ask")
+        press("Pen")
+
+        choose("Use Settings: Erase", null)
+        assertEquals("the others keep what the settings say", null, doc("b").penButton)
+        assertEquals(PenButton.Erase, tools.choices.penButton)
+    }
+
+    /** The test has its own activity, so what [io.github.pwpp08.notes.MainActivity] would pass on is handed over here. */
+    private fun pressTwice() = compose.runOnUiThread {
+        val start = SystemClock.uptimeMillis()
+        listOf(0, MotionEvent.BUTTON_STYLUS_PRIMARY, 0, MotionEvent.BUTTON_STYLUS_PRIMARY, 0).forEachIndexed { i, buttons ->
+            val event = MotionEvent.obtain(
+                start, start + 100 * i, MotionEvent.ACTION_HOVER_MOVE, 1,
+                arrayOf(MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_STYLUS }), arrayOf(MotionEvent.PointerCoords()),
+                0, buttons, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0,
+            )
+            SPen.read(event)
+            event.recycle()
+        }
+    }.also { compose.waitForIdle() }
+
+    @Test fun pressingTheButtonTwiceSwapsTheTool() {
+        openDoc("Mind map")
+        pressTwice()
+        assertEquals("nothing until it is chosen", Tool.Pen, tools.tool)
+
+        compose.runOnUiThread { tools.choices.penButtonTwice = PenButton.Erase }
+        pen(line(200f, 200f, 300f, 200f))
+        awaitStrokes("b", 1)
+        pressTwice()
+        assertEquals(Tool.Eraser, tools.tool)
+        pen(line(250f, 150f, 250f, 250f))
+        awaitStrokes("b", 0)
+        pressTwice()
+        assertEquals("and back", Tool.Pen, tools.tool)
+
+        compose.runOnUiThread { tools.choices.penButtonTwice = PenButton.Pen3 }
+        pressTwice()
+        assertEquals(2, tools.pen)
+        pressTwice()
+        assertEquals("back to the pen before", 0, tools.pen)
+
+        compose.runOnUiThread { tools.choices.penButtonTwice = PenButton.Undo }
+        pressTwice()
+        awaitStrokes("b", 1)
     }
 
     @Test fun paperCanStayWhiteInTheDark() {
