@@ -27,10 +27,15 @@ tap() {
   done
   shot "no-$2"
   echo "::error::\"$1\" never showed"
-  adb logcat -d -s Updates AndroidRuntime | tail -40
+  adb logcat -d -s Updates AndroidRuntime:E | tail -40
   return 1
 }
 
+# The virtual tablet is slow: its own "isn't responding" would cover the app, and fewer pixels help.
+adb shell settings put global hide_error_dialogs 1
+adb shell wm size 1280x800
+adb shell wm density 160
+sleep 10
 adb install -r "$old"
 echo "Installed build $(version)"
 adb shell am start -W -n $app/io.github.pwpp08.notes.MainActivity
