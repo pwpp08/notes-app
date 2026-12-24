@@ -11,18 +11,28 @@ import androidx.room3.RoomDatabase
 import androidx.room3.Transaction
 import androidx.room3.Upsert
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import io.github.pwpp08.notes.cards.Card
+import io.github.pwpp08.notes.cards.CardDao
+import io.github.pwpp08.notes.cards.Deck
+import io.github.pwpp08.notes.cards.Review
 import io.github.pwpp08.notes.sync.ChangeLog
 import kotlinx.coroutines.flow.Flow
 
 @Database(
-    entities = [Space::class, Folder::class, Doc::class, Page::class, StrokeRow::class, PlacedItem::class, WidgetRow::class, Todo::class],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    entities = [
+        Space::class, Folder::class, Doc::class, Page::class, StrokeRow::class, PlacedItem::class,
+        WidgetRow::class, Todo::class, Deck::class, Card::class, Review::class,
+    ],
+    version = 5,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5),
+    ],
 )
 abstract class NotesDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
     abstract fun ink(): InkDao
     abstract fun widgets(): WidgetDao
+    abstract fun cards(): CardDao
 
     companion object {
         fun open(context: Context, name: String = "notes.db"): NotesDatabase =

@@ -19,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.pwpp08.notes.backup.Backups
+import io.github.pwpp08.notes.cards.CardStore
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
@@ -59,6 +60,7 @@ abstract class TabletTest {
     protected lateinit var ink: InkStore
     protected lateinit var database: NotesDatabase
     protected lateinit var widgets: WidgetStore
+    protected lateinit var cards: CardStore
     private val open = mutableListOf<Pair<NotesDatabase, CoroutineScope>>()
 
     /** Opening a second store on the same files stands in for closing and starting the app. */
@@ -70,6 +72,7 @@ abstract class TabletTest {
         database = db
         ink = InkStore(db.ink(), scope)
         widgets = WidgetStore(db.widgets(), File(files.root, "widgets"), scope)
+        cards = CardStore(db.cards(), File(files.root, "card-pictures"), scope)
         return LibraryStore(
             context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
             OldLibraryFile(oldFile), File(files.root, "pictures"), scope,
@@ -121,7 +124,7 @@ abstract class TabletTest {
         val store = store()
         store.setYou(if (rows == null) "" else "Jo Smith", theme)
         val backups = backups(store)
-        compose.setContent { NotesApp(store, ink, widgets, tools, backups) }
+        compose.setContent { NotesApp(store, ink, widgets, cards, tools, backups) }
         await("Recents")
         return store
     }

@@ -1,0 +1,204 @@
+package io.github.pwpp08.notes.cards
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.ui.Button
+import io.github.pwpp08.notes.ui.Choices
+import io.github.pwpp08.notes.ui.IconButton
+import io.github.pwpp08.notes.ui.NotesDialog
+import io.github.pwpp08.notes.ui.Txt
+import io.github.pwpp08.notes.ui.WideButton
+import io.github.pwpp08.notes.ui.colors
+import io.github.pwpp08.notes.ui.theme.NotesShapes
+import io.github.pwpp08.notes.ui.theme.NotesType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+
+@Composable
+fun SureDialog(title: String, text: String, button: String, onClose: () -> Unit, onDone: () -> Unit) = NotesDialog(title, onClose) {
+    Txt(text, color = colors.ink2, maxLines = 5)
+    WideButton(button, onDone)
+}
+
+@Composable
+internal fun MessageDialog(title: String, text: String, button: String?, onClose: () -> Unit) = NotesDialog(title, onClose) {
+    Txt(text, Modifier.padding(bottom = 6.dp), color = colors.ink2, maxLines = 8)
+    if (button != null) WideButton(button, onClose)
+}
+
+@Composable
+internal fun NewPerDayDialog(deck: Deck, onClose: () -> Unit, onDone: (Int) -> Unit) = NotesDialog("New cards per day", onClose) {
+    Txt(
+        "Every new card comes back several times in its first week, so 20 a day grows to about 150 reviews.",
+        color = colors.ink2, maxLines = 4,
+    )
+    Choices(listOf(0, 5, 10, 20, 50), deck.newPerDay, onDone) { Txt("$it") }
+}
+
+/** Makes cards one after another, or changes [card]. */
+@Composable
+fun CardDialog(store: CardStore, deckId: String, card: Card?, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val front = rememberTextFieldState(card?.front ?: "")
+    val back = rememberTextFieldState(card?.back ?: "")
+    var frontPicture by rememberSaveable { mutableStateOf(card?.frontPicture) }
+    var backPicture by rememberSaveable { mutableStateOf(card?.backPicture) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var added by rememberSaveable { mutableIntStateOf(0) }
+    var deleting by remember { mutableStateOf(false) }
+    var forFront by rememberSaveable { mutableStateOf(true) }
+    val focus = remember { FocusRequester() }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { from ->
+        if (from != null) scope.launch {
+            val name = store.addPhoto(context, from)
+            problem = if (name == null) "That picture could not be opened." else null
+            if (name != null) if (forFront) frontPicture = name else backPicture = name
+        }
+    }
+    fun choose(front: Boolean) {
+        forFront = front
+        pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    NotesDialog(if (card == null) "Add cards" else "Edit card", onClose) {
+        if (card == null) LaunchedEffect(Unit) { focus.requestFocus() }
+        Side("Front", front, frontPicture, Modifier.focusRequester(focus), { choose(true) }) { frontPicture = null }
+        Side("Back", back, backPicture, Modifier, { choose(false) }) { backPicture = null }
+        problem?.let { Txt(it, style = NotesType.caption, color = colors.ink2) }
+        val ready = (front.text.isNotBlank() || frontPicture != null) && (back.text.isNotBlank() || backPicture != null)
+        WideButton(if (card == null) "Add card" else "Save", {
+            val f = front.text.toString().trim()
+            val b = back.text.toString().trim()
+            if (card == null) {
+                val new = NewCard(f, b, frontPicture, backPicture)
+                scope.launch { store.addCards(deckId, listOf(new)) }
+                front.clearText()
+                back.clearText()
+                frontPicture = null
+                backPicture = null
+                added++
+                focus.requestFocus()
+            } else {
+                scope.launch {
+                    store.changeCard(card.copy(front = f, back = b, frontPicture = frontPicture, backPicture = backPicture))
+                    onClose()
+                }
+            }
+        }, ready)
+        if (card == null) {
+            if (added > 0) Txt("${counted(added, "card")} added", style = NotesType.caption, color = colors.ink3)
+        } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(if (card.paused) "Resume" else "Pause", {
+                scope.launch {
+                    store.changeCard(card.copy(paused = !card.paused))
+                    onClose()
+                }
+            }, icon = if (card.paused) R.drawable.ic_play else R.drawable.ic_pause)
+            Button("Delete", { deleting = true }, icon = R.drawable.ic_trash_2)
+        }
+    }
+    if (deleting && card != null) SureDialog("Delete this card?", "This cannot be undone. Your streak stays.", "Delete", { deleting = false }) {
+        scope.launch {
+            store.deleteCard(card)
+            onClose()
+        }
+    }
+}
+
+/** The text and picture of one side. */
+@Composable
+internal fun Side(
+    name: String,
+    text: TextFieldState,
+    picture: String?,
+    modifier: Modifier,
+    onPick: (() -> Unit)?,
+    onDrop: () -> Unit,
+) {
+    Txt(name, style = NotesType.caption, color = colors.ink3)
+    BasicTextField(
+        text,
+        modifier.fillMaxWidth().semantics { contentDescription = name },
+        textStyle = NotesType.body.copy(color = colors.ink),
+        cursorBrush = SolidColor(colors.blue),
+        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = if (picture == null) 2 else 1, maxHeightInLines = 6),
+        decorator = { input ->
+            Row(
+                Modifier.border(1.dp, colors.line, NotesShapes.button).padding(start = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f).heightIn(min = if (picture == null) 72.dp else 48.dp).padding(vertical = 12.dp)) {
+                    if (text.text.isEmpty()) Txt(if (name == "Front") "Question" else "Answer", color = colors.ink3)
+                    input()
+                }
+                if (onPick != null && picture == null) {
+                    IconButton(R.drawable.ic_image_plus, "Add picture to ${name.lowercase()}", onPick, tint = colors.ink3)
+                }
+            }
+        },
+    )
+    if (picture != null) Row(verticalAlignment = Alignment.CenterVertically) {
+        CardPicture(picture, Modifier.weight(1f, fill = false).heightIn(max = 140.dp))
+        IconButton(R.drawable.ic_x, "Remove picture from ${name.lowercase()}", onDrop)
+    }
+}
+
+/** Copies a photo into the app at a size fit for a card. Null when it cannot be read. */
+internal suspend fun CardStore.addPhoto(context: Context, from: Uri): String? = withContext(Dispatchers.IO) {
+    try {
+        val picture = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, from)) { d, info, _ ->
+            val shrink = maxOf(info.size.width, info.size.height) / 1600f
+            if (shrink > 1) d.setTargetSize((info.size.width / shrink).toInt().coerceAtLeast(1), (info.size.height / shrink).toInt().coerceAtLeast(1))
+            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        val bytes = ByteArrayOutputStream().also {
+            picture.compress(if (picture.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 88, it)
+        }.toByteArray()
+        addPicture(bytes, newId() + if (picture.hasAlpha()) ".png" else ".jpg")
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
+}

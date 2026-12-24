@@ -2,6 +2,7 @@ package io.github.pwpp08.notes
 
 import android.app.Application
 import io.github.pwpp08.notes.backup.Backups
+import io.github.pwpp08.notes.cards.CardStore
 import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.NotesDatabase
@@ -24,6 +25,7 @@ class NotesApplication : Application() {
 
     val ink by lazy { InkStore(database.ink(), scope) }
     val widgets by lazy { WidgetStore(database.widgets(), File(filesDir, "widgets"), scope) }
+    val cards by lazy { CardStore(database.cards(), File(filesDir, "card-pictures"), scope) }
     val tools by lazy { Tools(settings) }
     val store by lazy {
         LibraryStore(
