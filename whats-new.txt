@@ -1,5 +1,6 @@
-A new look on phones: notes fill the screen, the side panel slides over them, and flashcards review full screen. Tap the pen to write.
-Export a note as PDF, PNG or JPEG on a phone.
+Crop a picture right after adding it, or later with Crop.
+On a phone: read your notes full screen, study your flashcards, and export a note as PDF, PNG or JPEG. Writing stays on the tablet.
+Widgets move and shrink like floating windows on the tablet.
 Notes that you write while recording: tap a word to hear that moment.
 Search finds your handwriting, and scribbling over a word deletes it.
 Import from Samsung Notes and Gizmo.

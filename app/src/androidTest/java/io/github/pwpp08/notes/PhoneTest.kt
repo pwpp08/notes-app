@@ -16,12 +16,9 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -37,23 +34,18 @@ import io.github.pwpp08.notes.data.WidgetColor
 import io.github.pwpp08.notes.data.WidgetKind
 import io.github.pwpp08.notes.pdf.Format
 import io.github.pwpp08.notes.pdf.PictureExport
-import io.github.pwpp08.notes.ui.page.Edge
 import io.github.pwpp08.notes.ui.page.PageEditor
 import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.Preset
-import io.github.pwpp08.notes.ui.page.Tool
 import io.github.pwpp08.notes.ui.page.brush
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import kotlin.math.cos
-import kotlin.math.sin
 
 /** The app on a phone without a pen. Skipped on a tablet. */
 @RunWith(AndroidJUnit4::class)
@@ -124,8 +116,6 @@ class PhoneTest : TabletTest() {
 
     private fun strokes(doc: String) = runBlocking { ink.open(doc).strokes.size }
 
-    private fun awaitStrokes(doc: String, count: Int) = compose.waitUntil("$count strokes to be saved", 30_000) { strokes(doc) == count }
-
     private fun send(action: Int, at: List<Spot>, down: Long) {
         val event = MotionEvent.obtain(
             down, SystemClock.uptimeMillis(), action, at.size,
@@ -144,23 +134,18 @@ class PhoneTest : TabletTest() {
         return at[0] + v.width * first to at[1] + v.height * .3f + v.width * second
     }
 
-    /** Draws with [fingers] side by side. */
-    private fun finger(path: List<Spot>, fingers: Int = 1) {
+    /** Draws with one finger. */
+    private fun finger(path: List<Spot>) {
         val down = SystemClock.uptimeMillis()
-        fun at(p: Spot) = p.onScreen().let { (x, y) -> List(fingers) { x + 150f * it to y } }
-        send(MotionEvent.ACTION_DOWN, at(path[0]).take(1), down)
-        if (fingers == 2) send(MotionEvent.ACTION_POINTER_DOWN or (1 shl 8), at(path[0]), down)
+        fun at(p: Spot) = listOf(p.onScreen())
+        send(MotionEvent.ACTION_DOWN, at(path[0]), down)
         for (p in path.drop(1)) {
             SystemClock.sleep(8)
             send(MotionEvent.ACTION_MOVE, at(p), down)
         }
-        if (fingers == 2) send(MotionEvent.ACTION_POINTER_UP or (1 shl 8), at(path.last()), down)
-        send(MotionEvent.ACTION_UP, at(path.last()).take(1), down)
+        send(MotionEvent.ACTION_UP, at(path.last()), down)
         compose.waitForIdle()
     }
-
-    private fun wave(y: Float) = List(40) { .2f + it * .012f to y + .03f * sin(it * .6f) }
-    private fun ring(x: Float, y: Float, r: Float) = List(41) { x + r * cos(it * .157f) to y + r * sin(it * .157f) }
 
     @Test fun findingTheWay() {
         show(sample())

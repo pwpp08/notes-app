@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.media.ExifInterface
+import android.net.Uri
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.InputDevice
@@ -31,7 +32,9 @@ import io.github.pwpp08.notes.ui.page.SHEET_GAP
 import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
 import io.github.pwpp08.notes.ui.page.SnapshotSource
 import io.github.pwpp08.notes.ui.page.placeImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -344,6 +347,63 @@ class PicturesTest : TabletTest() {
         awaitItems("b", "both to be saved") { it.size == 2 }
         compose.waitUntil("a quiet box", 20_000) { !near(colorAt(350f to 312f), colorAt(150f to 312f)).also { if (it) SystemClock.sleep(200) } }
         shot("image-missing")
+    }
+
+    @Test fun aNewPictureCanBeCroppedUntilATapElsewhere() {
+        show(sample())
+        openDoc("Mind map")
+        val file = File(context.cacheDir, "new.png").apply { outputStream().use { landscape().compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        lateinit var placed: PlacedItem
+        val view = page()
+        runBlocking { withContext(Dispatchers.Main) { placed = view.placeImage(Uri.fromFile(file))!! } }
+        compose.waitForIdle()
+        awaitItems("b", "the picture to be saved") { it.size == 1 }
+        assertTrue("cropping starts by itself", page().editor.cropping)
+        val b = box(placed)
+        awaitColor("the sky", b.centerX to b.top + 60, sky)
+        shot("crop-1-added")
+
+        // The sun is in the left half, the grass at the bottom.
+        val half = b.centerX
+        touch(line(b.left to b.centerY, half to b.centerY), MotionEvent.TOOL_TYPE_FINGER)
+        val narrow = awaitItems("b", "the crop") { it.single().crop != null }.single()
+        assertEquals(placed.width / 2, narrow.width, 3f)
+        assertEquals(placed.height, narrow.height, 0.01f)
+        assertEquals("the right edge stays", placed.x + placed.width, narrow.x + narrow.width, 0.5f)
+        val low = b.top + 0.5f * (b.bottom - b.top)
+        touch(line(b.right to b.bottom, b.right to low))
+        val small = awaitItems("b", "the second crop") { it.single().height < placed.height - 1 }.single()
+        assertEquals(placed.height / 2, small.height, 3f)
+        assertTrue("still cropping", page().editor.cropping)
+        shot("crop-2-cropped")
+
+        press("Undo")
+        awaitItems("b", "the first crop again") { it.single().height == placed.height }
+        assertTrue(page().editor.cropping)
+        press("Redo")
+        awaitItems("b", "the second crop again") { it.single().height == small.height }
+
+        SystemClock.sleep(700)
+        touch(listOf(20f to 20f, 20f to 20f), MotionEvent.TOOL_TYPE_FINGER)
+        assertNull(page().editor.selection)
+        assertFalse(page().editor.cropping)
+        assertEquals(0, strokes("b").size)
+        val s = box(small)
+        awaitColor("only sky is left", s.centerX to s.bottom - 5, sky)
+        val paper = colorAt(b.left - 7 to b.top - 7)
+        awaitColor("nothing where the sun was", b.left + 7 to b.top + 7, paper)
+        shot("crop-3-done")
+
+        // The whole picture is still there to go back to.
+        compose.runOnUiThread { page().editor.selectItem(placed.id) }
+        compose.waitForIdle()
+        press("Crop")
+        touch(line(s.left to s.centerY, s.left - 900 to s.centerY))
+        touch(line(b.centerX to s.bottom, b.centerX to s.bottom + 900))
+        val whole = awaitItems("b", "all of it again") { it.single().crop == null }.single()
+        assertEquals(placed.width, whole.width, 0.5f)
+        assertEquals(placed.height, whole.height, 0.5f)
+        assertEquals(placed.x, whole.x, 0.5f)
     }
 
     @Test fun aPictureIsPastedFromAnotherApp() {

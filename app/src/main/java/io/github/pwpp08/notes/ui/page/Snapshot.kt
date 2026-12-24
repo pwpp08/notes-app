@@ -65,7 +65,7 @@ suspend fun pictureOf(context: Context, editor: PageEditor, type: DocType, area:
     val items = editor.itemsIn(area).filter { it.pageId in ids }
     val faces = editor.faces
     val pictures = Pictures.of(context)
-    for (i in items) i.image?.let { pictures.awaited(it, maxOf(i.width, i.height) * scale) }
+    for (i in items) i.image?.let { pictures.awaited(it, i.wholeLength * scale) }
     val prints = leaves.map { leaf -> leaf.page.pdfPage?.let { page -> pdf?.let { printOf(it, page, leaf, area, scale) } } }
     return withContext(Dispatchers.Default) {
         val bitmap = Bitmap.createBitmap((wide * scale).roundToInt().coerceAtLeast(1), (high * scale).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
