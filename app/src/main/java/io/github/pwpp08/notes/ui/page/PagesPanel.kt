@@ -190,6 +190,8 @@ private class PageMove(private val editor: PageEditor, private val list: LazyLis
             ?: shown().firstOrNull { it.index < to && it.offset + it.size / 2 > top } ?: return
         // The page stays under the finger while its place in the list changes.
         offset += if (over.index > to) me.offset - (over.offset + over.size - me.size) else me.offset - over.offset
+        // Without this the list follows the page at its top to its new place, which undoes the move.
+        list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
         to = over.index
     }
 
