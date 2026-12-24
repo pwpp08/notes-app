@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 8,
-    "identityHash": "665513f7c53b7308cdb09d807225aaf3",
+    "identityHash": "024bbc8d8f64d4de0bf4a05756278f97",
     "entities": [
       {
         "tableName": "spaces",
@@ -268,7 +268,7 @@
       },
       {
         "tableName": "strokes",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `pageId` TEXT NOT NULL, `z` INTEGER NOT NULL, `kind` TEXT NOT NULL, `color` INTEGER NOT NULL, `size` REAL NOT NULL, `inputs` BLOB NOT NULL, `changedAt` INTEGER NOT NULL, `recording` TEXT, `recordedAt` INTEGER, `place_a` REAL NOT NULL, `place_b` REAL NOT NULL, `place_c` REAL NOT NULL, `place_d` REAL NOT NULL, `place_e` REAL NOT NULL, `place_f` REAL NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `pageId` TEXT NOT NULL, `z` INTEGER NOT NULL, `kind` TEXT NOT NULL, `color` INTEGER NOT NULL, `size` REAL NOT NULL, `inputs` BLOB NOT NULL, `changedAt` INTEGER NOT NULL, `place_a` REAL NOT NULL, `place_b` REAL NOT NULL, `place_c` REAL NOT NULL, `place_d` REAL NOT NULL, `place_e` REAL NOT NULL, `place_f` REAL NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -317,16 +317,6 @@
             "columnName": "changedAt",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "recording",
-            "columnName": "recording",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "recordedAt",
-            "columnName": "recordedAt",
-            "affinity": "INTEGER"
           },
           {
             "fieldPath": "place.a",
@@ -1233,8 +1223,8 @@
         }
       },
       {
-        "tableName": "recordings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `docId` TEXT NOT NULL, `name` TEXT, `file` TEXT, `length` INTEGER, `createdAt` INTEGER NOT NULL, `changedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "tableName": "suggestions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `docId` TEXT NOT NULL, `front` TEXT NOT NULL, `back` TEXT NOT NULL, `kind` TEXT, `verdict` TEXT NOT NULL, `cardId` TEXT, `createdAt` INTEGER NOT NULL, `changedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -1249,19 +1239,32 @@
             "notNull": true
           },
           {
-            "fieldPath": "name",
-            "columnName": "name",
+            "fieldPath": "front",
+            "columnName": "front",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "back",
+            "columnName": "back",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "file",
-            "columnName": "file",
-            "affinity": "TEXT"
+            "fieldPath": "verdict",
+            "columnName": "verdict",
+            "affinity": "TEXT",
+            "notNull": true
           },
           {
-            "fieldPath": "length",
-            "columnName": "length",
-            "affinity": "INTEGER"
+            "fieldPath": "cardId",
+            "columnName": "cardId",
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "createdAt",
@@ -1284,19 +1287,19 @@
         },
         "indices": [
           {
-            "name": "index_recordings_docId",
+            "name": "index_suggestions_docId",
             "unique": false,
             "columnNames": [
               "docId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_recordings_docId` ON `${TABLE_NAME}` (`docId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_suggestions_docId` ON `${TABLE_NAME}` (`docId`)"
           }
         ]
       },
       {
-        "tableName": "transcripts",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `recordingId` TEXT NOT NULL, `start` INTEGER NOT NULL, `words` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "tableName": "habits",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `text` TEXT, `hidden` INTEGER NOT NULL, `erasedAt` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `changedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -1305,26 +1308,31 @@
             "notNull": true
           },
           {
-            "fieldPath": "recordingId",
-            "columnName": "recordingId",
-            "affinity": "TEXT",
-            "notNull": true
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT"
           },
           {
-            "fieldPath": "start",
-            "columnName": "start",
+            "fieldPath": "hidden",
+            "columnName": "hidden",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "words",
-            "columnName": "words",
-            "affinity": "TEXT",
+            "fieldPath": "erasedAt",
+            "columnName": "erasedAt",
+            "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "createdAt",
             "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "changedAt",
+            "columnName": "changedAt",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -1334,23 +1342,66 @@
           "columnNames": [
             "id"
           ]
-        },
-        "indices": [
+        }
+      },
+      {
+        "tableName": "auto_cards",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `wanted` INTEGER NOT NULL, `askedAt` INTEGER NOT NULL, `month` TEXT NOT NULL, `asked` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `changedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
           {
-            "name": "index_transcripts_recordingId",
-            "unique": false,
-            "columnNames": [
-              "recordingId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_transcripts_recordingId` ON `${TABLE_NAME}` (`recordingId`)"
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wanted",
+            "columnName": "wanted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "askedAt",
+            "columnName": "askedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "month",
+            "columnName": "month",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "asked",
+            "columnName": "asked",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "changedAt",
+            "columnName": "changedAt",
+            "affinity": "INTEGER",
+            "notNull": true
           }
-        ]
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '665513f7c53b7308cdb09d807225aaf3')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '024bbc8d8f64d4de0bf4a05756278f97')"
     ]
   }
 }

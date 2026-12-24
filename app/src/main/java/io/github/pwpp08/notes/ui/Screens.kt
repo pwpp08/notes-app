@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,14 +60,21 @@ import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.pdf.FirstPage
+import io.github.pwpp08.notes.reading.Language
+import io.github.pwpp08.notes.reading.LocalReadings
+import io.github.pwpp08.notes.reading.NoteFind
+import io.github.pwpp08.notes.reading.changes
+import io.github.pwpp08.notes.reading.hurdle
+import io.github.pwpp08.notes.ui.page.Goal
 import io.github.pwpp08.notes.ui.theme.NotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import kotlinx.coroutines.delay
 import java.time.LocalTime
 
 /** [from] is the document this one was opened from, if it was. */
 @Composable
-fun Screen(library: Library, place: String, from: Doc?, actions: Actions, page: @Composable (Doc) -> Unit) {
+fun Screen(library: Library, place: String, from: Doc?, actions: Actions, settings: @Composable () -> Unit, writingTest: @Composable () -> Unit, page: @Composable (Doc) -> Unit) {
     val folder = library.folder(place.removePrefix("folder:"))
     val space = library.space(folder?.spaceId ?: place.removePrefix("space:"))
     val doc = library.doc(place.removePrefix("doc:"))
@@ -77,6 +85,8 @@ fun Screen(library: Library, place: String, from: Doc?, actions: Actions, page: 
             place == Place.RECENTS -> Recents(library, actions)
             place == Place.SEARCH -> Search(library, actions)
             place == Place.TRASH -> Trash(library, actions)
+            place == Place.WRITING_TEST -> writingTest()
+            place == Place.SETTINGS -> settings()
             place == Place.TUTORS ->
                 TutorsScreen(LocalTutor.current)
             CardPlace.holds(place) -> CardsScreen(place, actions::open)
@@ -107,7 +117,9 @@ private fun TopBar(
             Place.HOME -> add(Crumb("Home", place) { Icon(R.drawable.ic_house) })
             Place.RECENTS -> add(Crumb("Recents", place) { Icon(R.drawable.ic_clock) })
             Place.SEARCH -> add(Crumb("Search", place) { Icon(R.drawable.ic_search) })
+            Place.WRITING_TEST -> add(Crumb("Handwriting test", place) { Icon(R.drawable.ic_pencil) })
             Place.TRASH -> add(Crumb("Trash", place) { Icon(R.drawable.ic_trash_2) })
+            Place.SETTINGS -> add(Crumb("Settings", place) { Icon(R.drawable.ic_sliders_horizontal) })
             Place.TUTORS -> add(Crumb("AI Tutors", place) { Icon(R.drawable.ic_git_branch) })
         }
         if (CardPlace.holds(place)) {
@@ -174,8 +186,8 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
         val card = Modifier.weight(1f)
         NewCard("New Canvas", R.drawable.ic_square_pen, colors.blue, card) { actions.newDocument(DocType.Canvas) }
         NewCard("New Notebook", R.drawable.ic_notebook_pen, colors.green, card) { actions.newDocument(DocType.Notebook) }
-        NewCard("Import PDF", R.drawable.ic_book_open, colors.orange, card) {
-            actions.importPdf()
+        NewCard("Import file", R.drawable.ic_book_open, colors.orange, card) {
+            actions.importFiles()
         }
     }
     Row(
@@ -265,7 +277,7 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions) = MenuButton(
 
 @Composable
 private fun Thumbnail(doc: Doc) = Box(
-    Modifier.fillMaxWidth().height(140.dp).background(if (doc.type == DocType.Canvas) colors.page else colors.thumb),
+    Modifier.fillMaxWidth().height(140.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.thumb),
     contentAlignment = Alignment.Center,
 ) {
     when (doc.type) {
@@ -350,12 +362,49 @@ private fun Search(library: Library, actions: Actions) =
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
         Gap(height = 24.dp)
-        Field("Name", text, "Search spaces, folders and documents", Modifier.focusRequester(focus)) { text = it }
+        Field("Search for", text, "Search names and handwriting", Modifier.focusRequester(focus)) { text = it }
         Gap(height = 12.dp)
         val found = remember(library, text) { library.search(text) }
         for (item in found) ItemRow(item, library.where(item), { actions.open(item.place()) })
-        if (found.isEmpty() && text.isNotBlank()) Quiet("Nothing is called \u201C${text.trim()}\u201D.")
+        val written = writtenIn(library, text)
+        if (written.isNotEmpty()) {
+            Txt("In your handwriting", Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp), NotesType.caption, colors.ink3)
+            for (hit in written) WrittenRow(hit, library) { actions.show(Goal(hit.doc.id, hit.find.pageId, hit.find.area)) }
+        }
+        if (found.isEmpty() && written.isEmpty() && text.isNotBlank()) Quiet("Nothing was found for \u201C${text.trim()}\u201D.")
+        val readings = LocalReadings.current
+        for (language in Language.entries) readings.hurdle(language)?.let { Quiet("$it Until then, handwriting in it is not searched.") }
     }
+
+/** A line of handwriting with the words that are searched for. [more] counts the other places in the same document. */
+private class Written(val doc: Doc, val find: NoteFind, val more: Int)
+
+/** One line for each document, the latest first. */
+@Composable
+private fun writtenIn(library: Library, text: String): List<Written> {
+    val readings = LocalReadings.current
+    val changes = readings.changes()
+    return produceState(emptyList<Written>(), library, text, changes) {
+        delay(150)
+        val finds = readings?.search(text).orEmpty().groupBy { it.docId }
+        value = library.recents.mapNotNull { doc -> finds[doc.id]?.let { Written(doc, it.first(), it.size - 1) } }.take(50)
+    }.value
+}
+
+@Composable
+private fun WrittenRow(hit: Written, library: Library, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(NotesShapes.control)
+        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Icon(hit.doc.type.icon(), tint = hit.doc.type.tint())
+    Column(Modifier.weight(1f)) {
+        Txt(hit.find.line)
+        val more = if (hit.more == 0) "" else ", ${hit.more} more"
+        Txt("${hit.doc.name} in ${library.where(hit.doc)}$more", style = NotesType.caption, color = colors.ink3)
+    }
+}
 
 @Composable
 private fun Trash(library: Library, actions: Actions) =
@@ -448,7 +497,7 @@ private fun Contents(
                 MenuItem("Folder", R.drawable.ic_folder, colors.ink) { actions.ask(Ask.NewFolder(space.id, folder?.id)) },
                 MenuItem("Canvas", R.drawable.ic_square_pen, colors.blue) { actions.newDocument(DocType.Canvas) },
                 MenuItem("Notebook", R.drawable.ic_notebook_pen, colors.green) { actions.newDocument(DocType.Notebook) },
-                MenuItem("PDF", R.drawable.ic_book_open, colors.orange) { actions.importPdf() },
+                MenuItem("Import file", R.drawable.ic_book_open, colors.orange) { actions.importFiles() },
             ),
         )
         Gap(width = 8.dp)

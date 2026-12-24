@@ -12,6 +12,7 @@ import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.sync.Sync
 import io.github.pwpp08.notes.sync.Tables
+import io.github.pwpp08.notes.ui.page.Tools
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,8 @@ class Backups(
     private val scope: CoroutineScope,
     /** Null until there are accounts. */
     val sync: Sync? = null,
+    /** Whose choices go along in a backup. */
+    private val tools: Tools? = null,
 ) {
     data class State(
         /** What is being done, or null. */
@@ -117,7 +120,7 @@ class Backups(
         widgets.finishWriting()
         folder.mkdirs()
         val library = store.library.filterNotNull().first()
-        return file.outputStream().use { backup.save(it, mapOf("userName" to library.userName, "theme" to library.theme.name)) }
+        return file.outputStream().use { backup.save(it, tools?.chosen().orEmpty() + mapOf("userName" to library.userName, "theme" to library.theme.name)) }
     }
 
     private suspend fun putBack(opened: Backup.Opened) {
@@ -126,6 +129,7 @@ class Backups(
         backup.restore(opened)
         val theme = ThemeChoice.entries.find { it.name == opened.summary.settings["theme"] } ?: ThemeChoice.System
         store.setYou(opened.summary.settings["userName"].orEmpty(), theme)
+        withContext(Dispatchers.Main) { tools?.restore(opened.summary.settings) }
         ink.changedElsewhere()
         widgets.changedElsewhere()
         _state.value = state.value.copy(restores = state.value.restores + 1)

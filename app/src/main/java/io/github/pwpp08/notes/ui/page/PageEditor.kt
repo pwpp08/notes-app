@@ -34,6 +34,8 @@ import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.reading.Scrap
+import io.github.pwpp08.notes.reading.scribbledOut
 import io.github.pwpp08.notes.voice.Moment
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -319,6 +321,20 @@ class PageEditor(
         // The stroke just drawn is reused, so the first redraw costs nothing.
         val mark = leafOf[pageId].let { Mark(row, Trace(stroke.inputs), ink, it?.left ?: 0f, it?.top ?: 0f, stroke) }
         commit(InkChange(added = listOf(row)), mapOf(row.id to mark))
+    }
+
+    /**
+     * Deletes what the newest stroke was scribbled over, and the scribble with it. A step of its own
+     * after the stroke, so that undoing it once leaves a drawing that only looked like a scribble.
+     */
+    fun deleteScribbled(): Boolean {
+        val scribble = marks.maxByOrNull { it.row.z }?.takeIf { it.row.kind == StrokeKind.Pen } ?: return false
+        val area = scribble.reach ?: return false
+        val under = marksIn(area).filter { it !== scribble && it.row.kind == StrokeKind.Pen && it.row.pageId == scribble.row.pageId && it.path.isNotEmpty() }
+        val gone = scribbledOut(scribble.path, under.map { Scrap(it.row.id, it.row.z, it.path) }).map { it.id }.toSet()
+        if (gone.isEmpty()) return false
+        commit(InkChange(removed = under.map { it.row }.filter { it.id in gone } + scribble.row))
+        return true
     }
 
     // Pages

@@ -49,9 +49,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.zIndex
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Desk
 import io.github.pwpp08.notes.data.DocType
@@ -59,6 +59,9 @@ import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.pdf.Margin
 import io.github.pwpp08.notes.pdf.PdfPages
+import io.github.pwpp08.notes.reading.Language
+import io.github.pwpp08.notes.reading.LocalReadings
+import io.github.pwpp08.notes.ui.Choices
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.MenuButton
@@ -221,9 +224,11 @@ private class PageMove(private val editor: PageEditor, private val list: LazyLis
     }
 }
 
-/** Chooses the paper, the desk around it, and for a PDF the margins. */
+/** Chooses the paper, the desk around it, what language the handwriting is in, and for a PDF the margins. */
 @Composable
-fun PaperTool(editor: PageEditor, type: DocType, desk: Desk, onDesk: (Desk) -> Unit) = Box {
+fun PaperTool(
+    editor: PageEditor, type: DocType, desk: Desk, onDesk: (Desk) -> Unit, language: Language, onLanguage: (Language) -> Unit,
+) = Box {
     var open by remember { mutableStateOf(false) }
     ToolButton("Paper", R.drawable.ic_sliders_horizontal, open) { open = true }
     if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
@@ -273,6 +278,10 @@ fun PaperTool(editor: PageEditor, type: DocType, desk: Desk, onDesk: (Desk) -> U
                         Box(Modifier.size(28.dp).background(color, CircleShape).border(1.dp, colors.line, CircleShape))
                     }
                 }
+            }
+            if (LocalReadings.current != null) {
+                Txt("Handwriting is in", style = NotesType.caption, color = colors.ink3)
+                Choices(Language.entries, language, onLanguage) { Txt(it.label) }
             }
         }
     }

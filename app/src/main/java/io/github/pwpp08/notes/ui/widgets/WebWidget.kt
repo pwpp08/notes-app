@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -49,6 +50,8 @@ import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.DocWidgets
 import io.github.pwpp08.notes.data.WidgetKind
 import io.github.pwpp08.notes.data.WidgetRow
+import io.github.pwpp08.notes.settings.LocalSettings
+import io.github.pwpp08.notes.settings.Videos
 import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.Txt
@@ -64,14 +67,21 @@ import io.github.pwpp08.notes.ui.theme.NotesType
 fun WebWidget(widgets: DocWidgets, row: WidgetRow) {
     val youTube = row.kind == WidgetKind.YouTube
     val web = remember { WebState(row.url ?: if (youTube) Address.YOUTUBE else Address.BROWSER) { url -> widgets.change(row.id) { it.copy(url = url) } } }
+    val context = LocalContext.current
+    val settings = LocalSettings.current
+    val app = Videos.appFor(context, settings)
+    web.onVideo = { Videos.open(context, settings, it) }
     BackHandler(web.full) { web.leaveFull() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { web.view?.onPause() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { web.view?.onResume() }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(R.drawable.ic_arrow_left, "Back", { web.view?.goBack() }, tint = if (web.back) colors.ink else colors.disabled, iconSize = 18.dp)
-            IconButton(R.drawable.ic_arrow_right, "Forward", { web.view?.goForward() }, tint = if (web.forward) colors.ink else colors.disabled, iconSize = 18.dp)
+            IconButton(R.drawable.ic_arrow_left, "Back", { web.goBack() }, tint = if (web.back) colors.ink else colors.disabled, iconSize = 18.dp)
+            IconButton(R.drawable.ic_arrow_right, "Forward", { web.goForward() }, tint = if (web.forward) colors.ink else colors.disabled, iconSize = 18.dp)
             AddressField(web, row, youTube, Modifier.weight(1f))
+            if (app != null && Videos.isYouTube(web.url)) {
+                IconButton(R.drawable.ic_square_arrow_out_up_right, "Open in ${Videos.nameOf(app)}", { web.onVideo(web.url) }, iconSize = 18.dp)
+            }
             IconButton(R.drawable.ic_rotate_cw, "Load again", { web.retry() }, iconSize = 18.dp)
         }
         Box(Modifier.fillMaxWidth().height(2.dp)) {
@@ -143,6 +153,28 @@ private class WebState(start: String, private val onUrl: (String) -> Unit) {
         private set
     var full by mutableStateOf(false)
         private set
+
+    /** Offers a video to another app. True when it was taken. */
+    var onVideo: (String) -> Boolean = { false }
+
+    /** The page a widget opens with stays here, or opening a document would start another app. */
+    private var begun = false
+
+    /** Back and forward show what was here before, without handing it over again. */
+    private var stepping = false
+
+    fun goBack() {
+        val view = view?.takeIf { it.canGoBack() } ?: return
+        stepping = true
+        view.goBack()
+    }
+
+    fun goForward() {
+        val view = view?.takeIf { it.canGoForward() } ?: return
+        stepping = true
+        view.goForward()
+    }
+
     private var leaving: WebChromeClient.CustomViewCallback? = null
 
     fun go(to: String) {
@@ -175,8 +207,11 @@ private class WebState(start: String, private val onUrl: (String) -> Unit) {
         }
         web.webViewClient = object : WebViewClient() {
             // Links into other apps stay closed; everything else opens here.
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
-                request.url.scheme != "https" && request.url.scheme != "http"
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (request.url.scheme != "https" && request.url.scheme != "http") return true
+                val to = request.url.toString()
+                return begun && request.isForMainFrame && Videos.isVideo(to) && onVideo(to)
+            }
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 failed = false
@@ -185,6 +220,15 @@ private class WebState(start: String, private val onUrl: (String) -> Unit) {
             override fun doUpdateVisitedHistory(view: WebView, now: String, isReload: Boolean) {
                 back = view.canGoBack()
                 forward = view.canGoForward()
+                // YouTube changes its pages itself, so a tapped video shows up only here.
+                val tapped = begun && !stepping && !isReload && now != url && Videos.isVideo(now)
+                begun = true
+                stepping = false
+                if (tapped && onVideo(now)) {
+                    // The web view is still busy with this change, and would not go back yet.
+                    view.post(::goBack)
+                    return
+                }
                 if (now.startsWith("http")) {
                     url = now
                     onUrl(now)

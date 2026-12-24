@@ -39,6 +39,7 @@ import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.pdf.PdfPages
+import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.voice.Moment
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
@@ -175,6 +176,9 @@ class PageView(
         circled = null
         over.invalidate()
     }
+
+    /** Whether pulling past the end adds a page. */
+    var grows = true
 
     /** How far a notebook is pulled up past its end, from 0 to 1. Letting go at 1 adds a page. */
     var pull by mutableFloatStateOf(0f)
@@ -420,7 +424,11 @@ class PageView(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) scroller.forceFinished(true)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            scroller.forceFinished(true)
+            // On a screen that scrolls, a stroke that starts downwards would be taken for scrolling.
+            parent?.requestDisallowInterceptTouchEvent(true)
+        }
         val index = event.actionIndex
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> when {
@@ -480,7 +488,16 @@ class PageView(
         val px = viewport.toPageX(x)
         val py = viewport.toPageY(y)
         val leaf = editor.leafNear(py)
-        val tool = if (SPen.erases(event, index)) Tool.Eraser else tools.tool
+        val tool = when {
+            SPen.erases(event, index) -> Tool.Eraser
+            SPen.buttonHeld(event, index) -> when (tools.choices.penButton) {
+                PenButton.Erase -> Tool.Eraser
+                PenButton.Select -> Tool.Lasso
+                PenButton.Highlight -> Tool.Highlighter
+                PenButton.Write -> tools.tool
+            }
+            else -> tools.tool
+        }
         val held = if (tool == Tool.Eraser || tool == Tool.Snapshot) null else holdAt(x, y)
         letGo = held == null && editor.selection != null
         if (held == null) editor.deselect()
@@ -512,7 +529,7 @@ class PageView(
                     setScale(1 / viewport.scale, 1 / viewport.scale)
                     postTranslate((-viewport.x / zoom - leaf.left - left).toFloat(), (-viewport.y / zoom - leaf.top - top).toFloat())
                 }
-                strokeId = wet.startStroke(event, pointer, brush(kind, preset.color, preset.size, inkColor), toPage)
+                strokeId = wet.startStroke(event.pressed(tools.choices.pressure.share), pointer, brush(kind, preset.color, preset.size, inkColor), toPage)
                     .also { pending[it] = Pending(kind, preset, leaf.page.id, left, top, moment()) }
             }
             Job.Erase -> rubTo(x, y)
@@ -539,7 +556,8 @@ class PageView(
         if (job == Job.Ink) {
             predictor.record(event)
             val guess = predictor.predict()
-            strokeId?.let { wet.addToStroke(event, pointer, it, guess) }
+            val share = tools.choices.pressure.share
+            strokeId?.let { wet.addToStroke(event.pressed(share), pointer, it, guess?.pressed(share)) }
             guess?.recycle()
             return
         }
@@ -595,7 +613,7 @@ class PageView(
         under?.drop()
         when (job) {
             Job.Ink -> strokeId?.let {
-                if (keep && !(still && letGo)) wet.finishStroke(event, pointer, it) else {
+                if (keep && !(still && letGo)) wet.finishStroke(event.pressed(tools.choices.pressure.share), pointer, it) else {
                     wet.cancelStroke(it, event)
                     pending.remove(it)
                 }
@@ -651,6 +669,7 @@ class PageView(
         for ((id, stroke) in strokes) {
             val from = pending.remove(id) ?: continue
             editor.add(stroke, from.kind, from.preset, from.pageId, from.x, from.y, from.moment)
+            if (from.kind == StrokeKind.Pen && tools.choices.scribbleDeletes) editor.deleteScribbled()
         }
         wet.removeFinishedStrokes(strokes.keys)
     }
@@ -752,7 +771,7 @@ class PageView(
             val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)
             look(asked)
             // What the page would not follow counts as pulling.
-            if (type.paged) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
+            if (type.paged && grows) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
         }
 
         fun up(event: MotionEvent, canceled: Boolean) {
@@ -774,8 +793,8 @@ class PageView(
             if (moved || event.eventTime - since > 350) return
             when (most) {
                 1 -> if (tools.tool == Tool.Lasso) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
-                2 -> editor.undo()
-                3 -> editor.redo()
+                2 -> if (tools.choices.twoFingersUndo) editor.undo()
+                3 -> if (tools.choices.threeFingersRedo) editor.redo()
             }
         }
     }
@@ -797,6 +816,26 @@ class PageView(
         return pictureOf(this, area, most = SEEN_MOST).also {
             val scale = it.width / (area.right - area.left)
             over.drawRing(Canvas(it), ring.points.asList(), Viewport(scale, -area.left * scale, -area.top * scale), closed = true, width = 10f)
+        }
+    }
+
+    /**
+     * The whole page around [ring] with the ring on it, after the page before it when there is
+     * anything on that. Of a canvas, a wide piece around the ring.
+     */
+    suspend fun picturesAround(ring: Loop): List<Bitmap> {
+        val box = ring.bounds ?: return emptyList()
+        val areas = if (type.paged) {
+            val leaf = editor.leafNear(box.centerY)
+            val before = editor.leaves.getOrNull(leaf.index - 1)?.takeIf { b -> b.page.pdfPage != null || editor.marks.any { it.row.pageId == b.page.id } }
+            listOfNotNull(before, leaf).map { it.bounds }
+        } else listOf(box.grown(maxOf(500f, box.right - box.left, box.bottom - box.top)))
+        return areas.mapIndexed { i, area ->
+            pictureOf(this, area, most = SEEN_MOST).also {
+                if (i < areas.lastIndex) return@also
+                val scale = it.width / (area.right - area.left)
+                over.drawRing(Canvas(it), ring.points.asList(), Viewport(scale, -area.left * scale, -area.top * scale), closed = true, width = 10f)
+            }
         }
     }
 
@@ -959,7 +998,7 @@ class PageView(
 }
 
 /** Pixels on the longer side of a picture for the tutor: enough to read handwriting, little to send. */
-private const val SEEN_MOST = 1536f
+private const val SEEN_MOST = PAGE_MOST
 
 private const val FOUND = 0x59FFCC00
 private val FOUND_NOW = 0x99FF8D28.toInt()

@@ -3,7 +3,9 @@ package io.github.pwpp08.notes
 import android.app.Application
 import io.github.pwpp08.notes.ai.Account
 import io.github.pwpp08.notes.ai.AccountSession
+import io.github.pwpp08.notes.ai.AutoCards
 import io.github.pwpp08.notes.ai.Backend
+import io.github.pwpp08.notes.ai.Learning
 import io.github.pwpp08.notes.ai.SupabaseTutorServer
 import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.backup.Backups
@@ -13,11 +15,15 @@ import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.NotesDatabase
 import io.github.pwpp08.notes.data.OldLibraryFile
 import io.github.pwpp08.notes.data.WidgetStore
+import io.github.pwpp08.notes.reading.MlKitRecogniser
+import io.github.pwpp08.notes.reading.ReadingDatabase
+import io.github.pwpp08.notes.reading.Readings
 import io.github.pwpp08.notes.sync.RoomTables
 import io.github.pwpp08.notes.sync.edits
 import io.github.pwpp08.notes.sync.onScreen
 import io.github.pwpp08.notes.sync.syncWith
 import io.github.pwpp08.notes.ui.page.Tools
+import io.github.pwpp08.notes.ui.page.pagePictures
 import io.github.pwpp08.notes.voice.GeminiTranscriber
 import io.github.pwpp08.notes.voice.Voice
 import io.github.pwpp08.notes.voice.VoiceService
@@ -31,16 +37,21 @@ class NotesApplication : Application() {
     private val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
 
     val ink by lazy { InkStore(database.ink(), scope) }
+    val readings by lazy { Readings(ReadingDatabase.open(this).reading(), database.inkSource(), ink, MlKitRecogniser(), scope) }
     val widgets by lazy { WidgetStore(database.widgets(), File(filesDir, "widgets"), scope) }
     val cards by lazy { CardStore(database.cards(), File(filesDir, "card-pictures"), scope) }
     val tools by lazy { Tools(settings) }
     val account by lazy { Account(Backend.Real, File(noBackupFilesDir, "session.json"), scope) }
-    val tutor by lazy { Tutor(database.tutors(), SupabaseTutorServer(account), account, File(filesDir, "context"), scope) }
     val voice by lazy {
         Voice(
             database.voice(), File(filesDir, "recordings"), File(noBackupFilesDir, "recording"), scope, GeminiTranscriber(account),
             stayAwake = { VoiceService.run(this, it) },
         )
+    }
+    val tutor: Tutor by lazy { Tutor(database.tutors(), SupabaseTutorServer(account), account, File(filesDir, "context"), scope, onForget = { autoCards.forget(it) }).also { it.learner = learning::forTutor } }
+    private val learning by lazy { Learning(database.learning(), cards, scope) }
+    val autoCards: AutoCards by lazy {
+        AutoCards(database.learning(), tutor, learning, cards, ink, store.library, scope, { doc, contents, pages -> pagePictures(this, store.pdfs, doc, contents, pages) })
     }
     val store by lazy {
         LibraryStore(
@@ -55,10 +66,12 @@ class NotesApplication : Application() {
     }
 
     private val sync by lazy { syncWith(AccountSession(account), database, ink, widgets, filesDir) }
-    val backups by lazy { Backups(this, RoomTables(database), filesDir, store, ink, widgets, settings, scope, sync) }
+    val backups by lazy { Backups(this, RoomTables(database), filesDir, store, ink, widgets, settings, scope, sync, tools) }
 
     override fun onCreate() {
         super.onCreate()
+        readings.start()
         sync.start(scope, onScreen(), database.edits())
+        autoCards.start()
     }
 }

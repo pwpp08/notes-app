@@ -9,6 +9,12 @@
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <!-- To see whether these are installed, so that videos can open in them. -->
+    <queries>
+        <package android:name="app.morphe.android.youtube" />
+        <package android:name="com.google.android.youtube" />
+    </queries>
+
     <application
         android:name=".NotesApplication"
         android:allowBackup="true"

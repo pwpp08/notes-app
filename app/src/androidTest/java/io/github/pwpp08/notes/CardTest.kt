@@ -32,7 +32,7 @@ class CardTest : TabletTest() {
     @Test fun aDeckIsMadeReviewedAndRemembered() {
         show(sample())
         tap("Flashcards")
-        await("Make a deck or import one from Anki to begin")
+        await("Make a deck or import one to begin")
         shot("cards-empty")
         tap("New deck")
         compose.onNode(hasSetTextAction() and hasContentDescription("Name")).performTextInput("Neuroanatomy")

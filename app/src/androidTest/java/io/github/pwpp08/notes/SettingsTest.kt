@@ -1,0 +1,162 @@
+package io.github.pwpp08.notes
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Context
+import android.content.Intent
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.pwpp08.notes.data.Paper
+import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.settings.PenButton
+import io.github.pwpp08.notes.settings.Settings
+import io.github.pwpp08.notes.settings.VideoApp
+import io.github.pwpp08.notes.settings.Videos
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.CopyOnWriteArrayList
+
+@RunWith(AndroidJUnit4::class)
+class SettingsTest : TabletTest() {
+    private val really = Videos.installed
+
+    /** Notes what would be opened in other apps and keeps it from happening. */
+    private val opened = CopyOnWriteArrayList<Intent>()
+    private val watch = object : Instrumentation.ActivityMonitor() {
+        override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+            if (intent.`package` == null) return null
+            opened += intent
+            return Instrumentation.ActivityResult(Activity.RESULT_OK, null)
+        }
+    }
+
+    @After fun putBack() {
+        Videos.installed = really
+        InstrumentationRegistry.getInstrumentation().removeMonitor(watch)
+    }
+
+    private fun choose(text: String) {
+        compose.onNodeWithText(text).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    private fun slide(to: Float) = compose.onNodeWithContentDescription("How dark the dark theme is").performScrollTo()
+        .performSemanticsAction(SemanticsActions.SetProgress) { it(to) }
+
+    @Test fun choicesWorkAtOnceAndAreRemembered() {
+        Videos.installed = { _, app -> app == Videos.YOUTUBE }
+        val store = show(sample())
+        tap("Settings")
+        await("Look")
+        shot("settings-light")
+
+        compose.onNodeWithContentDescription("How dark the dark theme is").performTouchInput { swipe(center, centerRight, 300) }
+        compose.waitForIdle()
+        assertEquals("dragged to the end", 1f, tools.choices.darkness)
+        choose("Dark")
+        shot("settings-black")
+        slide(0f)
+        shot("settings-soft")
+        choose("White paper in the dark theme")
+
+        choose("Tap with two fingers to undo")
+        choose("Highlight")
+        choose("Lined")
+        choose("Bottom")
+        compose.onNodeWithText("Videos open in YouTube. Once Morphe is installed, they open there.").performScrollTo()
+        shot("settings-videos")
+        choose("Morphe")
+        await("Morphe is not installed, so videos play in the YouTube widget.")
+
+        assertEquals(ThemeChoice.Dark, store.ready().theme)
+        val later = Settings(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE))
+        assertEquals(0f, later.darkness)
+        assertTrue(later.whitePaper)
+        assertFalse(later.twoFingersUndo)
+        assertTrue(later.threeFingersRedo)
+        assertEquals(PenButton.Highlight, later.penButton)
+        assertEquals(VideoApp.Morphe, later.videoApp)
+
+        tap("Home")
+        await("Recents")
+        shot("home-soft")
+        tap("New Notebook")
+        tap("Create")
+        compose.waitUntil("the page to open", 30_000) { count(hasContentDescription("Eraser")) > 0 }
+        val made = store.ready().docs.single { it.name == "Untitled Notebook" }
+        assertEquals(Paper.Lines, runBlocking { ink.open(made.id).pages.single().paper })
+    }
+
+    private companion object {
+        /** One big button that leads to a video the way YouTube does. */
+        const val PAGE = """<title>stand-in</title><body style="margin:0"><button style="width:100vw;height:100vh"
+            onclick="history.pushState({}, '', '/watch?v=abc123')">A video</button></body>"""
+    }
+
+    private fun web(view: View): WebView? = view as? WebView
+        ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { web(group.getChildAt(it)) } }
+
+    /** Answers for YouTube, which changes its address without loading a page. The rest is the widget's own. */
+    private class StandIn(private val own: WebViewClient) : WebViewClient() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
+            WebResourceResponse("text/html", "utf-8", PAGE.byteInputStream())
+
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = own.shouldOverrideUrlLoading(view, request)
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = own.doUpdateVisitedHistory(view, url, isReload)
+    }
+
+    @Test fun aTappedVideoOpensInMorpheBesideTheNotes() {
+        Videos.installed = { _, app -> app == Videos.MORPHE }
+        InstrumentationRegistry.getInstrumentation().addMonitor(watch)
+        show(sample())
+        tap("Mind map")
+        press("Add widget")
+        tap("YouTube")
+        compose.waitUntil("the web view", 30_000) { compose.runOnUiThread { web(compose.activity.window.decorView) != null } }
+        fun title() = compose.runOnUiThread { web(compose.activity.window.decorView)!!.title }
+        compose.runOnUiThread {
+            web(compose.activity.window.decorView)!!.run {
+                stopLoading()
+                webViewClient = StandIn(webViewClient)
+                loadUrl("https://m.youtube.com/results?search_query=x")
+            }
+        }
+        compose.waitUntil("the stand-in", 30_000) { title() == "stand-in" }
+        assertEquals("opening a widget starts no other app", 0, opened.size)
+        // A real tap: the web view skips pages that change their address on their own when it goes back.
+        compose.onNodeWithContentDescription("YouTube widget").performTouchInput { click(center) }
+        compose.waitUntil("Morphe to be asked", 30_000) { opened.size == 1 }
+
+        val asked = opened.single()
+        assertEquals(Videos.MORPHE, asked.`package`)
+        assertEquals("https://m.youtube.com/watch?v=abc123", asked.dataString)
+        assertTrue(asked.flags and Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT != 0)
+        compose.waitUntil("the results to be back", 30_000) {
+            compose.runOnUiThread { "results" in web(compose.activity.window.decorView)!!.url.orEmpty() }
+        }
+        compose.onNodeWithContentDescription("Open in Morphe").assertExists()
+        assertEquals("going back hands nothing over", 1, opened.size)
+        shot("video-widget-morphe")
+    }
+}
