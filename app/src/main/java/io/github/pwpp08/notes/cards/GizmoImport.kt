@@ -91,7 +91,8 @@ private class PrintReader : PDFTextStripper() {
             part.forEachIndexed { n, p ->
                 // Some files leave out the spaces between words.
                 if (n > 0 && p.x - part[n - 1].run { x + width } > 0.2f * p.yScale && !words.endsWith(" ")) words.append(' ')
-                words.append(p.unicode.orEmpty())
+                // Letters of a font's own, such as the raised colon in the time that Chrome prints, would show as boxes.
+                words.append(p.unicode.orEmpty().filter { it !in '\uE000'..'\uF8FF' })
             }
             if (words.isBlank()) continue
             val first = part.first()
