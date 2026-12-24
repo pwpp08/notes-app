@@ -62,9 +62,9 @@ fun PageView.placeImage(
 suspend fun PageView.placeImage(bitmap: Bitmap, source: SnapshotSource? = null): PlacedItem =
     placeImage(ImageFiles(context).add(bitmap), source)
 
-/** Keeps a copy of a picture from elsewhere and places it. Null when it cannot be read. */
+/** Keeps a copy of a picture from elsewhere and places it, ready to be cropped. Null when it cannot be read. */
 suspend fun PageView.placeImage(from: Uri, x: Float = width / 2f, y: Float = height / 2f): PlacedItem? =
-    ImageFiles(context).add(from)?.let { placeImage(it, null, x, y) }
+    ImageFiles(context).add(from)?.let { placeImage(it, null, x, y) }?.also { editor.startCropping(it.id) }
 
 /** The ways to bring in a picture. [copied] is true while the newest thing copied is a picture from another app. */
 class PictureTools(val copied: Boolean, val choose: () -> Unit, val paste: () -> Unit)

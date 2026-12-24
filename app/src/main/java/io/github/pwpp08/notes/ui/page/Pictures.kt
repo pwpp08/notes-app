@@ -154,6 +154,16 @@ class ImagePainter(private val pictures: Pictures, private val onReady: (String)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val area = RectF()
 
+    private fun read(item: PlacedItem, v: Viewport) = item.image?.let { pictures.get(it, item.wholeLength * v.scale, onReady) }
+
+    /** All of a picture that lies at [whole] in pixels, on a canvas that is turned already. */
+    fun drawWhole(canvas: Canvas, item: PlacedItem, whole: Bounds, v: Viewport, alpha: Int) {
+        val bitmap = read(item, v) ?: return
+        area.set(whole.left, whole.top, whole.right, whole.bottom)
+        paint.color = alpha shl 24
+        canvas.drawBitmap(bitmap, null, area, paint)
+    }
+
     /** [box] is where the picture lies in the document before it is turned. */
     fun draw(canvas: Canvas, item: PlacedItem, box: Bounds, v: Viewport, colors: PaperColors) {
         val clip = canvas.clipBounds
@@ -162,9 +172,14 @@ class ImagePainter(private val pictures: Pictures, private val onReady: (String)
         if (!s.turned(item.turn).touches(seen)) return
         area.set(s.left, s.top, s.right, s.bottom)
         canvas.withRotation(item.turn * 180 / PI.toFloat(), s.centerX, s.centerY) {
-            val bitmap = item.image?.let { pictures.get(it, maxOf(item.width, item.height) * v.scale, onReady) }
+            val bitmap = read(item, v)
             if (bitmap != null) {
                 paint.color = 0xFF shl 24
+                // Cut on the canvas and not in the bitmap, whose pixels may be coarse.
+                if (item.crop != null) {
+                    clipRect(area)
+                    v.toScreen(item.wholeOf(box)).let { area.set(it.left, it.top, it.right, it.bottom) }
+                }
                 drawBitmap(bitmap, null, area, paint)
             } else {
                 paint.color = colors.line

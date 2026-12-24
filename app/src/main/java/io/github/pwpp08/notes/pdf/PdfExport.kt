@@ -28,6 +28,7 @@ import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.ui.page.Bounds
 import io.github.pwpp08.notes.ui.page.Leaf
 import io.github.pwpp08.notes.ui.page.Mark
+import io.github.pwpp08.notes.ui.page.wholeOf
 import java.io.File
 import java.io.OutputStream
 import kotlin.math.hypot
@@ -170,9 +171,19 @@ class PdfExport(private val context: Context, private val images: File) {
         val image = if (start == listOf(0xFF, 0xD8)) file.inputStream().use { JPEGFactory.createFromStream(pdf, it) }
         else LosslessFactory.createFromImage(pdf, BitmapFactory.decodeFile(file.path) ?: return)
         val turned = Affine.rotate(item.turn, item.x + item.width / 2, item.y + item.height / 2)
+        val box = Bounds(item.x, item.y, item.x + item.width, item.y + item.height)
+        val whole = item.wholeOf(box)
         // A PDF picture is one unit wide and high, with its bottom at 0.
-        val at = Affine(item.width, 0f, item.x, 0f, -item.height, item.y + item.height).then(turned)
+        val at = Affine(whole.right - whole.left, 0f, whole.left, 0f, whole.top - whole.bottom, whole.bottom).then(turned)
+        out.saveGraphicsState()
+        if (item.crop != null) {
+            val corners = box.run { listOf(left to top, right to top, right to bottom, left to bottom) }
+            corners.forEachIndexed { i, (x, y) -> if (i == 0) out.moveTo(turned.x(x, y), turned.y(x, y)) else out.lineTo(turned.x(x, y), turned.y(x, y)) }
+            out.closePath()
+            out.clip()
+        }
         out.drawImage(image, Matrix(at.a, at.d, at.b, at.e, at.c, at.f))
+        out.restoreGraphicsState()
     }
 
     private fun ink(out: PDPageContentStream, mark: Mark) {
