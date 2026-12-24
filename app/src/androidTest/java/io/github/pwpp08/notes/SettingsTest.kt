@@ -33,6 +33,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
@@ -50,6 +51,9 @@ class SettingsTest : TabletTest() {
             return Instrumentation.ActivityResult(Activity.RESULT_OK, null)
         }
     }
+
+    // Android fails on taking away a monitor when there never was one.
+    @Before fun watchOtherApps() = InstrumentationRegistry.getInstrumentation().addMonitor(watch)
 
     @After fun putBack() {
         Videos.installed = really
@@ -129,7 +133,6 @@ class SettingsTest : TabletTest() {
 
     @Test fun aTappedVideoOpensInMorpheBesideTheNotes() {
         Videos.installed = { _, app -> app == Videos.MORPHE }
-        InstrumentationRegistry.getInstrumentation().addMonitor(watch)
         show(sample())
         tap("Mind map")
         press("Add widget")
