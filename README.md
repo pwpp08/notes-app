@@ -11,7 +11,7 @@ Steps 1 and 2: Home, spaces with pictures, nested folders, pins, search, rename,
 
 Step 3: pages with pen, highlighter, eraser, lasso, undo and redo, and three presets each for pen and highlighter.
 
-Step 4: notebooks with many pages, paper styles and desk colors; a canvas without edges, with deep zoom and a small map; pictures, kept in `filesDir/images`; documents placed on a canvas that open full screen; a toolbar that docks to any edge.
+Step 4: notebooks with many pages, upright or on their side, paper styles and desk colors; a canvas without edges, with deep zoom and a small map; pictures, kept in `filesDir/images`; documents placed on a canvas that open full screen; a toolbar that docks to any edge.
 
 Step 6: widgets that float over a page or dock in the side panel: timer, to-do, calculator, browser, YouTube, document and graph. They live in `ui/widgets`; `data/Widgets.kt` saves them. Wolfram Alpha is left out because its terms forbid showing it inside another app, and the graph is our own because Desmos charges for apps with other users.
 

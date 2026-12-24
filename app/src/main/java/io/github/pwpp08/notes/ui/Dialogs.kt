@@ -4,13 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Doc
@@ -31,6 +35,7 @@ import io.github.pwpp08.notes.data.Folder
 import io.github.pwpp08.notes.data.FolderColor
 import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
+import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.ui.theme.NotesShapes
@@ -41,13 +46,20 @@ fun CreateDocumentDialog(
     library: Library,
     ask: Ask.NewDocument,
     onClose: () -> Unit,
-    onCreate: (DocType, String, spaceId: String, folderId: String?) -> Unit,
+    onCreate: (DocType, Orientation, String, spaceId: String, folderId: String?) -> Unit,
 ) {
     var type by rememberSaveable { mutableStateOf(ask.type) }
+    var way by rememberSaveable { mutableStateOf(Orientation.Portrait) }
     var name by rememberSaveable { mutableStateOf("") }
     NotesDialog("Create ${type.label}", onClose) {
         Choices(DocType.entries - DocType.Pdf, type, { type = it }) {
             Icon(it.icon(), tint = it.tint())
+            Gap(width = 10.dp)
+            Txt(it.label)
+        }
+        Txt(if (type.paged) "Pages, one below the other" else "One endless sheet, without pages", style = NotesType.caption, color = colors.ink3)
+        if (type.paged) Choices(Orientation.entries, way, { way = it }) {
+            Sheet(it)
             Gap(width = 10.dp)
             Txt(it.label)
         }
@@ -72,9 +84,16 @@ fun CreateDocumentDialog(
             folderId = folder
             choosing = false
         }
-        WideButton("Create", { onCreate(type, name.trim().ifEmpty { suggested }, spaceId, folderId) })
+        WideButton("Create", { onCreate(type, if (type.paged) way else Orientation.Portrait, name.trim().ifEmpty { suggested }, spaceId, folderId) })
     }
 }
+
+/** A small sheet of paper, upright or on its side. */
+@Composable
+internal fun Sheet(way: Orientation) = Box(
+    Modifier.size(if (way == Orientation.Portrait) DpSize(14.dp, 20.dp) else DpSize(20.dp, 14.dp))
+        .border(1.5.dp, colors.ink2, RoundedCornerShape(2.dp)),
+)
 
 /** Every space and folder, indented to show what is inside what. */
 @Composable

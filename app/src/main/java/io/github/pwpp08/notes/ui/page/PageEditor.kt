@@ -27,6 +27,7 @@ import androidx.ink.strokes.StrokeInput
 import androidx.ink.strokes.StrokeInputBatch
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.InkChange
+import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.Page
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.PlacedItem
@@ -166,6 +167,14 @@ class Mark(val row: StrokeRow, val trace: Trace, private val ink: Int, val left:
 /** Paper size in page units, in the proportions of A4. */
 const val SHEET_WIDTH = 840f
 const val SHEET_HEIGHT = 1188f
+
+val Page.orientation get() = if ((width ?: SHEET_WIDTH) > (height ?: SHEET_HEIGHT)) Orientation.Landscape else Orientation.Portrait
+
+/** An ordinary sheet, lying this way round. */
+fun Page.lying(way: Orientation) = when (way) {
+    Orientation.Portrait -> copy(width = null, height = null)
+    Orientation.Landscape -> copy(width = SHEET_HEIGHT, height = SHEET_WIDTH)
+}
 
 /** Room between two pages, with the page number in it. */
 const val SHEET_GAP = 44f
@@ -357,6 +366,44 @@ class PageEditor(
     fun setPaper(paper: Paper) {
         val pages = leaves.map { it.page }.filter { it.pdfPage == null }
         commit(InkChange(pagesRemoved = pages, pagesAdded = pages.map { it.copy(paper = paper, changedAt = now()) }))
+    }
+
+    /**
+     * Turns every page but the PDF's own. What is written on a page stays where it is, unless it
+     * would fall off the edge: then all of it is made just small enough to fit.
+     */
+    fun setOrientation(way: Orientation) {
+        val turning = leaves.filter { it.page.pdfPage == null && it.page.orientation != way }
+        if (turning.isEmpty()) return
+        selection = null
+        val removed = ArrayList<StrokeRow>()
+        val added = ArrayList<StrokeRow>()
+        val itemsRemoved = ArrayList<PlacedItem>()
+        val itemsAdded = ArrayList<PlacedItem>()
+        val turned = turning.map { leaf ->
+            val page = leaf.page.lying(way).copy(changedAt = now())
+            val rows = marks.filter { it.row.pageId == leaf.page.id }
+            val placed = items.filter { it.pageId == leaf.page.id }
+            val used = (rows.mapNotNull { it.bounds } + placed.map(::reachOf)).reduceOrNull(Bounds::plus)
+            if (used != null) {
+                // What already lay beyond the edge does not count.
+                val right = minOf(used.right, leaf.printed.right) - leaf.left
+                val bottom = minOf(used.bottom, leaf.printed.bottom) - leaf.top
+                val by = minOf(1f, (page.width ?: SHEET_WIDTH) / maxOf(right, 1f), (page.height ?: SHEET_HEIGHT) / maxOf(bottom, 1f))
+                if (by < 1f) {
+                    for (m in rows) {
+                        removed += m.row
+                        added += m.row.copy(place = m.row.place.then(Affine.scale(by, 0f, 0f)), changedAt = now())
+                    }
+                    for (i in placed) {
+                        itemsRemoved += i
+                        itemsAdded += i.copy(x = i.x * by, y = i.y * by, width = i.width * by, height = i.height * by, changedAt = now())
+                    }
+                }
+            }
+            page
+        }
+        commit(InkChange(removed, added, turning.map { it.page }, turned, itemsRemoved, itemsAdded))
     }
 
     // Things on the page
