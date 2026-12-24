@@ -186,7 +186,7 @@ internal fun DeckPicker(decks: List<Deck>, title: String, deckId: String?, onPic
 }
 
 @Composable
-private fun DeckLine(name: String, on: Boolean, onClick: () -> Unit) = Row(
+internal fun DeckLine(name: String, on: Boolean, onClick: () -> Unit) = Row(
     Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button).background(if (on) colors.panel else colors.surface)
         .clickable(role = Role.RadioButton, onClick = onClick).semantics { selected = on }.padding(horizontal = 12.dp),
     horizontalArrangement = Arrangement.spacedBy(10.dp),

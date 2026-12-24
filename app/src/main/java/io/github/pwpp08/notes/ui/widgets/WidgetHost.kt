@@ -13,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.cards.FlashcardWidget
+import io.github.pwpp08.notes.cards.LocalCards
 import io.github.pwpp08.notes.data.DocWidgets
 import io.github.pwpp08.notes.data.WidgetColor
 import io.github.pwpp08.notes.data.WidgetKind
@@ -46,6 +48,7 @@ private val looks = mapOf(
     WidgetKind.YouTube to WidgetLook("YouTube", "Watch while you write", R.drawable.ic_square_play, WidgetColor.Red, 440f, 440f, 300f, 280f),
     WidgetKind.Document to WidgetLook("Document", "A PDF or picture to look at", R.drawable.ic_file_text, WidgetColor.Green, 420f, 520f, 260f, 260f),
     WidgetKind.Graph to WidgetLook("Graph", "Draw functions of x", R.drawable.ic_chart_spline, WidgetColor.Green, 440f, 360f, 280f, 300f),
+    WidgetKind.Flashcards to WidgetLook("Flashcards", "Review beside your notes", R.drawable.ic_gallery_vertical_end, WidgetColor.Green, 400f, 440f, 300f, 320f),
 )
 
 @Composable
@@ -180,4 +183,5 @@ private fun WidgetContent(host: WidgetHost, row: WidgetRow) = when (row.kind) {
     WidgetKind.Browser, WidgetKind.YouTube -> WebWidget(host.widgets, row)
     WidgetKind.Document -> DocumentWidget(host.widgets, row)
     WidgetKind.Graph -> GraphWidget(host.widgets, row)
+    WidgetKind.Flashcards -> FlashcardWidget(LocalCards.current, row.deckId) { deck -> host.widgets.change(row.id) { it.copy(deckId = deck) } }
 }
