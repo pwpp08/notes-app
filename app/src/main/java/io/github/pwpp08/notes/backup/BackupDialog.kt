@@ -139,7 +139,7 @@ private fun DeleteAccountDialog(sync: Sync, onClose: () -> Unit) = NotesDialog("
 }
 
 @Composable
-private fun QuietButton(text: String, enabled: Boolean = true, color: Color = colors.ink, onClick: () -> Unit) = Box(
+internal fun QuietButton(text: String, enabled: Boolean = true, color: Color = colors.ink, onClick: () -> Unit) = Box(
     Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button).border(1.dp, colors.line, NotesShapes.button)
         .clickable(enabled, role = Role.Button, onClick = onClick),
     contentAlignment = Alignment.Center,

@@ -94,3 +94,8 @@ jobs:
           # A new database layout is offered for download until it is checked in.
           new=$(git ls-files --others --exclude-standard app/schemas)
           if [ -n "$new" ]; then gh release upload "test-${{ github.run_number }}" $new; fi
+      - name: Offer it as an update
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.UPDATES_TOKEN }}
+        run: .github/publish-update.sh notes-test-${{ github.run_number }}.apk ${{ github.run_number }}

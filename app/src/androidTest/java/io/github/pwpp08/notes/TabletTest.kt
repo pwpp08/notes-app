@@ -51,6 +51,7 @@ import io.github.pwpp08.notes.reading.Recogniser
 import io.github.pwpp08.notes.ui.NotesApp
 import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.page.pagePictures
+import io.github.pwpp08.notes.update.Updates
 import io.github.pwpp08.notes.voice.Voice
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -202,7 +203,8 @@ abstract class TabletTest {
         val store = store()
         store.setYou(if (rows == null) "" else "Jo Smith", theme)
         val backups = backups(store)
-        compose.setContent { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards, voice, backups, readings) }
+        val updates = updates(store)
+        compose.setContent { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards, voice, backups, readings, updates) }
         await("Recents")
         return store
     }
@@ -216,6 +218,9 @@ abstract class TabletTest {
 
     /** For tests of backup and sync. */
     protected open fun backups(store: LibraryStore): Backups? = null
+
+    /** For tests of updating. */
+    protected open fun updates(store: LibraryStore): Updates? = null
 
     protected fun turnUpright() {
         compose.runOnUiThread { compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }

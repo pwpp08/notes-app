@@ -77,6 +77,8 @@ import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesTheme
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.update.UpdateDialog
+import io.github.pwpp08.notes.update.Updates
 import io.github.pwpp08.notes.voice.LocalVoice
 import io.github.pwpp08.notes.voice.Voice
 import kotlinx.coroutines.delay
@@ -114,6 +116,7 @@ sealed interface Ask {
     data class DeleteForever(val items: List<Item>) : Ask
     data object Account : Ask
     data object Backup : Ask
+    data object Update : Ask
     data class NotYet(val title: String, val text: String) : Ask
 }
 
@@ -144,7 +147,7 @@ private fun Settings.paperFor(type: DocType) = paper.takeIf { type == DocType.No
 private class Notice(val text: String, val stays: Boolean = false, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice, backups: Backups? = null, readings: Readings? = null) {
+fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice, backups: Backups? = null, readings: Readings? = null, updates: Updates? = null) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -167,7 +170,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
                 LocalAutoCards provides autoCards,
                 LocalSettings provides choices, LocalUriHandler provides links,
             ) {
-                if (library != null) LoadedApp(store, library, ink, backups, tools) { doc, actions, onNotice ->
+                if (library != null) LoadedApp(store, library, ink, backups, updates, tools) { doc, actions, onNotice ->
                     PageScreen(
                         doc, library, ink, widgets, tools, onNotice,
                         onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
@@ -192,6 +195,7 @@ private fun LoadedApp(
     library: Library,
     ink: InkStore,
     backups: Backups?,
+    updates: Updates?,
     tools: Tools,
     page: @Composable (Doc, Actions, onNotice: (String) -> Unit) -> Unit,
 ) {
@@ -219,6 +223,13 @@ private fun LoadedApp(
     LaunchedEffect(restores) {
         if (restores > seenRestores) jump(Place.HOME)
         seenRestores = restores
+    }
+
+    // A new version comes up on Home only, never while the person writes, studies or records.
+    val offered = updates?.state?.collectAsState()?.value?.offer == true
+    val recording = LocalVoice.current.live != null
+    LaunchedEffect(offered, place, ask, recording) {
+        if (offered && !recording && place == Place.HOME && ask == null) ask = Ask.Update
     }
 
     BackHandler(trail.size > 1) { go(trail.dropLast(1)) }
@@ -325,7 +336,21 @@ private fun LoadedApp(
     }
 
     val settings = @Composable {
-        SettingsScreen(library, tools, store::setYou, onAccount = { ask = Ask.Account }, onBackup = backups?.let { { ask = Ask.Backup } }, onWritingTest = readings?.let { { actions.open(Place.WRITING_TEST) } })
+        SettingsScreen(
+            library, tools, store::setYou,
+            onAccount = { ask = Ask.Account },
+            onBackup = backups?.let { { ask = Ask.Backup } },
+            onWritingTest = readings?.let { { actions.open(Place.WRITING_TEST) } },
+            version = updates?.currentName,
+            onUpdate = {
+                // Installing ends the app, and with it the recording.
+                if (recording) notice = Notice("Finish your recording first.")
+                else {
+                    updates?.look(asked = true)
+                    ask = Ask.Update
+                }
+            },
+        )
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -391,6 +416,12 @@ private fun LoadedApp(
         }
         Ask.Account -> AccountDialog(LocalTutor.current, close)
         Ask.Backup -> backups?.let { BackupDialog(it, close) { ask = Ask.Account } }
+        Ask.Update -> updates?.let {
+            UpdateDialog(it) {
+                it.later()
+                close()
+            }
+        }
         is Ask.NotYet -> NotYetDialog(a, close)
     }
 }

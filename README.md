@@ -52,6 +52,10 @@ Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language
 
 In the app, everything is in the `ai` package. `Tutor` keeps the conversations, the tutors and their files, and goes on answering when the panel or the page is closed. `TutorServer` is the way to the server; tests put a stand-in there. `Account` holds the sign-in, in a file that Android never backs up. `RichText` shows Markdown with equations, also outside the chat.
 
+## Updates
+
+`update/` looks for a newer version when the app opens, fetches it over Wi-Fi, offers it on Home and hands it to Android. Every build of `main` goes to the public repository `pwpp08/notes-updates` with `.github/publish-update.sh`, which needs the secret `UPDATES_TOKEN`. What people read in the popup is `whats-new.txt`; change it with every feature. The workflow "Update check" lets one build replace itself with the next. Updates only work between builds with the same signature and the same app id.
+
 ## Sync server
 
 `supabase/migrations/*_sync.sql` holds rows without knowing the app's tables, so new tables need no change there. `supabase/functions/delete-account` removes a person with all their files. `supabase/tests/run.sh` tests the database part on a local Postgres and then runs the app's own sync tests against it.

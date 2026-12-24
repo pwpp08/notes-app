@@ -23,6 +23,8 @@ import io.github.pwpp08.notes.sync.edits
 import io.github.pwpp08.notes.sync.onScreen
 import io.github.pwpp08.notes.sync.syncWith
 import io.github.pwpp08.notes.ui.page.Tools
+import io.github.pwpp08.notes.update.PackageUpdater
+import io.github.pwpp08.notes.update.Updates
 import io.github.pwpp08.notes.ui.page.pagePictures
 import io.github.pwpp08.notes.voice.GeminiTranscriber
 import io.github.pwpp08.notes.voice.Voice
@@ -67,6 +69,8 @@ class NotesApplication : Application() {
 
     private val sync by lazy { syncWith(AccountSession(account), database, ink, widgets, filesDir) }
     val backups by lazy { Backups(this, RoomTables(database), filesDir, store, ink, widgets, settings, scope, sync, tools) }
+
+    val updates: Updates by lazy { PackageUpdater.updates(this, settings, scope) }
 
     override fun onCreate() {
         super.onCreate()

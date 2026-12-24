@@ -60,6 +60,8 @@ fun SettingsScreen(
     onAccount: () -> Unit,
     onBackup: (() -> Unit)?,
     onWritingTest: (() -> Unit)? = null,
+    version: String? = null,
+    onUpdate: () -> Unit = {},
 ) = Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
     val settings = tools.choices
     Column(
@@ -111,6 +113,10 @@ fun SettingsScreen(
             Pick("Open YouTube videos in", VideoApp.entries, settings.videoApp, { it.label }) { settings.videoApp = it }
             Txt(videoText(settings), style = NotesType.caption, color = colors.ink3, maxLines = 3)
             Toggle("Open beside my notes", settings.videoBeside, "Asks Android for a split screen") { settings.videoBeside = it }
+        }
+        if (version != null) Group("Updates") {
+            Txt("You have version $version. New ones are fetched over Wi-Fi and offered on Home.", color = colors.ink2, maxLines = 3)
+            Row { Button("Check for updates", onUpdate) }
         }
     }
 }
