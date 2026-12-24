@@ -104,8 +104,12 @@ abstract class PenTest : TabletTest() {
     /** Returns how many strokes that took. */
     protected fun write(text: String, x: Float, y: Float, size: Float = 4f): Int = strokesOf(text, x, y, size).onEach { pen(it) }.size
 
-    protected fun scribble(left: Float, top: Float, right: Float, bottom: Float) = pen(
-        List(8) { i -> (if (i % 2 == 0) left else right) to top + (bottom - top) * i / 7 }.zipWithNext()
+    /** To and fro from side to side, or up and down when it goes [across] a line that lies flat. */
+    protected fun scribble(left: Float, top: Float, right: Float, bottom: Float, across: Boolean = false) = pen(
+        List(8) { i ->
+            if (across) left + (right - left) * i / 7 to (if (i % 2 == 0) top else bottom)
+            else (if (i % 2 == 0) left else right) to top + (bottom - top) * i / 7
+        }.zipWithNext()
             .flatMap { (a, b) -> List(8) { k -> a.first + (b.first - a.first) * k / 8 to a.second + (b.second - a.second) * k / 8 } },
     )
 }
@@ -129,6 +133,26 @@ class HandwritingTest : PenTest() {
         compose.runOnUiThread { tools.choices.scribbleDeletes = false }
         scribble(94f, 198f, 212f, 228f)
         awaitStrokes("b", all + 1)
+    }
+
+    @Test fun aScribbleAcrossALineDeletesAllOfItButShadingStays() {
+        openDoc("Mind map")
+        fun line(vararg corners: Spot) = pen(
+            corners.toList().zipWithNext().flatMap { (a, b) -> List(20) { a.first + (b.first - a.first) * it / 20 to a.second + (b.second - a.second) * it / 20 } } + corners.last(),
+        )
+        line(100f to 300f, 500f to 300f)
+        line(100f to 140f, 220f to 140f, 220f to 220f, 100f to 220f, 100f to 140f)
+        awaitStrokes("b", 2)
+        scribble(104f, 146f, 216f, 214f)
+        awaitStrokes("b", 3)
+        shot("scribble-line-1-before")
+        scribble(270f, 280f, 300f, 320f, across = true)
+        awaitStrokes("b", 2)
+        shot("scribble-line-2-gone")
+        press("Undo")
+        awaitStrokes("b", 4)
+        press("Undo")
+        awaitStrokes("b", 3)
     }
 
     @Test fun searchFindsHandwritingAndOpensThePage() {

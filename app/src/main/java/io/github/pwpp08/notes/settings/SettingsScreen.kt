@@ -97,7 +97,7 @@ fun SettingsScreen(
         // Nothing is written on a phone.
         if (!LocalRoom.current.viewer) {
             Group("Pen and gestures") {
-                Toggle("Scribble to delete", settings.scribbleDeletes, "Scribble over a word with the pen to remove it") { settings.scribbleDeletes = it }
+                Toggle("Scribble to delete", settings.scribbleDeletes, "Scribble over a word, line or shape with the pen to remove it") { settings.scribbleDeletes = it }
                 Toggle("Write with a finger", tools.fingerWrites, "Off, a finger moves the page", tools::letFingerWrite)
                 Toggle("Tap with two fingers to undo", settings.twoFingersUndo) { settings.twoFingersUndo = it }
                 Toggle("Tap with three fingers to redo", settings.threeFingersRedo) { settings.threeFingersRedo = it }
