@@ -39,6 +39,7 @@ import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.pdf.PdfPages
+import io.github.pwpp08.notes.settings.PenButton
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -468,7 +469,16 @@ class PageView(
         val px = viewport.toPageX(x)
         val py = viewport.toPageY(y)
         val leaf = editor.leafNear(py)
-        val tool = if (SPen.erases(event, index)) Tool.Eraser else tools.tool
+        val tool = when {
+            SPen.erases(event, index) -> Tool.Eraser
+            SPen.buttonHeld(event, index) -> when (tools.choices.penButton) {
+                PenButton.Erase -> Tool.Eraser
+                PenButton.Select -> Tool.Lasso
+                PenButton.Highlight -> Tool.Highlighter
+                PenButton.Write -> tools.tool
+            }
+            else -> tools.tool
+        }
         val held = if (tool == Tool.Eraser || tool == Tool.Snapshot) null else holdAt(x, y)
         letGo = held == null && editor.selection != null
         if (held == null) editor.deselect()
@@ -500,7 +510,7 @@ class PageView(
                     setScale(1 / viewport.scale, 1 / viewport.scale)
                     postTranslate((-viewport.x / zoom - leaf.left - left).toFloat(), (-viewport.y / zoom - leaf.top - top).toFloat())
                 }
-                strokeId = wet.startStroke(event, pointer, brush(kind, preset.color, preset.size, inkColor), toPage)
+                strokeId = wet.startStroke(event.pressed(tools.choices.pressure.share), pointer, brush(kind, preset.color, preset.size, inkColor), toPage)
                     .also { pending[it] = Pending(kind, preset, leaf.page.id, left, top) }
             }
             Job.Erase -> rubTo(x, y)
@@ -527,7 +537,8 @@ class PageView(
         if (job == Job.Ink) {
             predictor.record(event)
             val guess = predictor.predict()
-            strokeId?.let { wet.addToStroke(event, pointer, it, guess) }
+            val share = tools.choices.pressure.share
+            strokeId?.let { wet.addToStroke(event.pressed(share), pointer, it, guess?.pressed(share)) }
             guess?.recycle()
             return
         }
@@ -583,7 +594,7 @@ class PageView(
         under?.drop()
         when (job) {
             Job.Ink -> strokeId?.let {
-                if (keep && !(still && letGo)) wet.finishStroke(event, pointer, it) else {
+                if (keep && !(still && letGo)) wet.finishStroke(event.pressed(tools.choices.pressure.share), pointer, it) else {
                     wet.cancelStroke(it, event)
                     pending.remove(it)
                 }
@@ -762,8 +773,8 @@ class PageView(
             if (moved || event.eventTime - since > 350) return
             when (most) {
                 1 -> if (tools.tool == Tool.Lasso) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
-                2 -> editor.undo()
-                3 -> editor.redo()
+                2 -> if (tools.choices.twoFingersUndo) editor.undo()
+                3 -> if (tools.choices.threeFingersRedo) editor.redo()
             }
         }
     }

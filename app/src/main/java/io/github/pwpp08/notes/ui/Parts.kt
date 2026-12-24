@@ -7,20 +7,29 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -28,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,12 +52,16 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -263,6 +277,66 @@ fun <T> Choices(options: List<T>, chosen: T, onChoose: (T) -> Unit, content: @Co
             verticalAlignment = Alignment.CenterVertically,
         ) { content(option) }
     }
+
+/** A switch with its name, and what it does when that is not plain. */
+@Composable
+fun Toggle(name: String, on: Boolean, about: String? = null, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(NotesShapes.button)
+        .toggleable(on, role = Role.Switch, onValueChange = onChange),
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f)) {
+        Txt(name)
+        if (about != null) Txt(about, style = NotesType.caption, color = colors.ink3, maxLines = 3)
+    }
+    Box(
+        Modifier.size(52.dp, 32.dp).background(if (on) colors.toggle else colors.key, CircleShape).padding(2.dp),
+        contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+    ) { Box(Modifier.size(28.dp).background(Color.White, CircleShape)) }
+}
+
+/** Drag or tap to set a value from 0 to 1. */
+@Composable
+fun Slider(label: String, value: Float, onChange: (Float) -> Unit) {
+    val now by rememberUpdatedState(onChange)
+    val knob = 28.dp
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(48.dp)
+            .semantics {
+                contentDescription = label
+                progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f)
+                setProgress { to ->
+                    now(to.coerceIn(0f, 1f))
+                    true
+                }
+            }
+            .pointerInput(Unit) {
+                fun at(x: Float) = ((x - knob.toPx() / 2) / (size.width - knob.toPx())).coerceIn(0f, 1f)
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    // Sideways only, so that the screen can still be scrolled from here.
+                    val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                    if (drag == null) {
+                        if (currentEvent.changes.all { it.changedToUp() && !it.isConsumed }) now(at(down.position.x))
+                        return@awaitEachGesture
+                    }
+                    now(at(drag.position.x))
+                    horizontalDrag(drag.id) {
+                        it.consume()
+                        now(at(it.position.x))
+                    }
+                }
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.fillMaxWidth().height(6.dp).background(colors.key, CircleShape))
+        Box(
+            Modifier.offset(x = (maxWidth - knob) * value).size(knob).background(Color.White, CircleShape)
+                .border(1.dp, colors.line, CircleShape),
+        )
+    }
+}
 
 @Composable
 fun Gap(width: Dp = 0.dp, height: Dp = 0.dp) = Spacer(Modifier.width(width).height(height))

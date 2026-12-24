@@ -66,7 +66,7 @@ import java.time.LocalTime
 
 /** [from] is the document this one was opened from, if it was. */
 @Composable
-fun Screen(library: Library, place: String, from: Doc?, actions: Actions, page: @Composable (Doc) -> Unit) {
+fun Screen(library: Library, place: String, from: Doc?, actions: Actions, settings: @Composable () -> Unit, page: @Composable (Doc) -> Unit) {
     val folder = library.folder(place.removePrefix("folder:"))
     val space = library.space(folder?.spaceId ?: place.removePrefix("space:"))
     val doc = library.doc(place.removePrefix("doc:"))
@@ -77,6 +77,7 @@ fun Screen(library: Library, place: String, from: Doc?, actions: Actions, page: 
             place == Place.RECENTS -> Recents(library, actions)
             place == Place.SEARCH -> Search(library, actions)
             place == Place.TRASH -> Trash(library, actions)
+            place == Place.SETTINGS -> settings()
             place == Place.TUTORS ->
                 TutorsScreen(LocalTutor.current)
             CardPlace.holds(place) -> CardsScreen(place, actions::open)
@@ -108,6 +109,7 @@ private fun TopBar(
             Place.RECENTS -> add(Crumb("Recents", place) { Icon(R.drawable.ic_clock) })
             Place.SEARCH -> add(Crumb("Search", place) { Icon(R.drawable.ic_search) })
             Place.TRASH -> add(Crumb("Trash", place) { Icon(R.drawable.ic_trash_2) })
+            Place.SETTINGS -> add(Crumb("Settings", place) { Icon(R.drawable.ic_sliders_horizontal) })
             Place.TUTORS -> add(Crumb("AI Tutors", place) { Icon(R.drawable.ic_git_branch) })
         }
         if (CardPlace.holds(place)) {
@@ -265,7 +267,7 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions) = MenuButton(
 
 @Composable
 private fun Thumbnail(doc: Doc) = Box(
-    Modifier.fillMaxWidth().height(140.dp).background(if (doc.type == DocType.Canvas) colors.page else colors.thumb),
+    Modifier.fillMaxWidth().height(140.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.thumb),
     contentAlignment = Alignment.Center,
 ) {
     when (doc.type) {

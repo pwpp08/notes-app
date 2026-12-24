@@ -16,6 +16,8 @@ import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.settings.PenButton
+import io.github.pwpp08.notes.settings.Pressure
 import io.github.pwpp08.notes.ui.page.Mark
 import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.SHEET_GAP
@@ -25,6 +27,7 @@ import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.page.orientation
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -199,6 +202,39 @@ class InkTest : TabletTest() {
         pen(line(100f, 200f, 400f, 200f), cancel = true)
         pen(line(100f, 300f, 400f, 300f))
         awaitStrokes("b", 1)
+    }
+
+    @Test fun theSettingsChangeWhatPenAndFingersDo() {
+        openDoc("Mind map")
+        compose.runOnUiThread {
+            tools.choices.pressure = Pressure.Strong
+            tools.choices.penButton = PenButton.Select
+            tools.choices.twoFingersUndo = false
+        }
+        pen(line(200f, 200f, 300f, 200f))
+        awaitStrokes("b", 1)
+        assertTrue("the line lies where the pen went", darkAt(250f to 200f))
+        fingerTap(2)
+        pen(ring(250f, 200f, 90f), buttons = MotionEvent.BUTTON_STYLUS_PRIMARY)
+        compose.waitUntil("the line to be selected", 30_000) { count(hasContentDescription("Copy")) > 0 }
+        assertEquals("neither undone, nor erased, nor written over", 1, strokes("b").size)
+
+        compose.runOnUiThread { tools.choices.twoFingersUndo = true }
+        fingerTap(2)
+        awaitStrokes("b", 0)
+    }
+
+    @Test fun paperCanStayWhiteInTheDark() {
+        compose.runOnUiThread {
+            tools.choices.whitePaper = true
+            tools.choices.darkness = 1f
+        }
+        openDoc("Power series", ThemeChoice.Dark)
+        pen(line(200f, 200f, 300f, 200f))
+        awaitStrokes("a", 1)
+        assertTrue("dark ink", darkAt(250f to 200f))
+        assertFalse("on white paper", darkAt(250f to 230f))
+        shot("white-paper-dark")
     }
 
     @Test fun theButtonErasesAndTwoFingersUndo() {

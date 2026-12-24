@@ -32,6 +32,7 @@ import io.github.pwpp08.notes.sync.RoomTables
 import io.github.pwpp08.notes.sync.Sync
 import io.github.pwpp08.notes.sync.TestSession
 import io.github.pwpp08.notes.sync.syncWith
+import io.github.pwpp08.notes.ui.page.Edge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,11 +59,11 @@ class BackupSyncTest : TabletTest() {
         sync = syncWith(session, database, ink, widgets, files.root, server)
         val settings = context.getSharedPreferences("test-backups", Context.MODE_PRIVATE).apply { edit().clear().commit() }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        return Backups(context, RoomTables(database), files.root, store, ink, widgets, settings, scope, sync).also { backups = it }
+        return Backups(context, RoomTables(database), files.root, store, ink, widgets, settings, scope, sync, tools).also { backups = it }
     }
 
     private fun openDialog() {
-        compose.onNodeWithText("Name and theme").performClick()
+        compose.onNodeWithText("Settings").performClick()
         tap("Backup and sync")
         await("Save a backup")
     }
@@ -81,6 +82,11 @@ class BackupSyncTest : TabletTest() {
             ink.save("a", InkChange(added = listOf(wave(page.id, 200f, 1))))
         }
         val file = Uri.fromFile(File(files.root, "Notes backup.zip"))
+        compose.runOnUiThread {
+            tools.choices.darkness = 0.2f
+            tools.choices.videoBeside = false
+            tools.dock(Edge.Bottom)
+        }
         openDialog()
         backups.saveTo(file)
         await("Backup saved.")
@@ -92,6 +98,11 @@ class BackupSyncTest : TabletTest() {
             ink.save("a", InkChange(removed = ink.open("a").strokes))
             store.trash(library.doc("b")!!)
         }
+        compose.runOnUiThread {
+            tools.choices.darkness = 1f
+            tools.choices.videoBeside = true
+            tools.dock(Edge.Top)
+        }
         backups.open(file)
         await("Restore this backup?")
         shot("backup-restore")
@@ -101,10 +112,15 @@ class BackupSyncTest : TabletTest() {
         compose.waitUntil("the old names", 30_000) { "Power series" in names() && "Mind map" in names() }
         assertEquals(1, runBlocking { ink.open("a").strokes.size })
 
+        assertEquals(0.2f, tools.choices.darkness)
+        assertEquals(false, tools.choices.videoBeside)
+        assertEquals(Edge.Bottom, tools.edge)
+
         tap("Undo the last restore")
         await("Your notes are back as they were before the restore.")
         compose.waitUntil("the newer names", 30_000) { "Changed later" in names() && "Mind map" !in names() }
         assertEquals(0, runBlocking { ink.open("a").strokes.size })
+        assertEquals(1f, tools.choices.darkness)
 
         File(files.root, "holiday.zip").writeText("not a backup")
         backups.open(Uri.fromFile(File(files.root, "holiday.zip")))
