@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.BlendMode
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
@@ -212,6 +213,34 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
         if (area.right <= area.left || area.bottom <= area.top) return
         paint.color = color
         dotted(canvas, area, s.left.mod(step), s.top.mod(step), step, dp.coerceAtMost(v.scale), color)
+    }
+
+    private val dashes by lazy { DashPathEffect(floatArrayOf(8 * dp, 6 * dp), 0f) }
+
+    /** Where the next page will be: [s] on the screen, with a plus in the middle of what shows of it between [top] and [bottom]. */
+    fun next(canvas: Canvas, s: Bounds, top: Float, bottom: Float, colors: PaperColors) {
+        paint.color = ColorUtils.setAlphaComponent(colors.paper, 0x73)
+        canvas.drawRoundRect(s.left, s.top, s.right, s.bottom, 8 * dp, 8 * dp, paint)
+        paint.style = Paint.Style.STROKE
+        paint.color = colors.accent
+        paint.strokeWidth = 1.5f * dp
+        paint.pathEffect = dashes
+        canvas.drawRoundRect(s.left, s.top, s.right, s.bottom, 8 * dp, 8 * dp, paint)
+        paint.pathEffect = null
+        paint.style = Paint.Style.FILL
+
+        val x = s.centerX
+        val room = minOf(64 * dp, (s.bottom - s.top) / 2)
+        val y = ((maxOf(s.top, top) + minOf(s.bottom, bottom)) / 2).coerceIn(s.top + room, s.bottom - room)
+        paint.color = colors.handle
+        canvas.drawCircle(x, y - 10 * dp, 26 * dp, paint)
+        paint.color = colors.accent
+        paint.strokeWidth = 2 * dp
+        canvas.drawLine(x - 9 * dp, y - 10 * dp, x + 9 * dp, y - 10 * dp, paint)
+        canvas.drawLine(x, y - 19 * dp, x, y - dp, paint)
+        text.color = colors.accent
+        text.textSize = 14 * dp
+        canvas.drawText("Add page", x, y + 38 * dp, text)
     }
 
     /** The page number, in the gap below its page. */

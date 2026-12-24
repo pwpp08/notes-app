@@ -43,9 +43,13 @@ adb shell wm size 1080x2340
 adb shell wm density 440
 sleep 5
 open
+# The notebook's name is below the edge of the screen, under the imported PDF.
+adb shell input swipe 540 1700 540 700 500
+sleep 2
 tap "Untitled Notebook" 8-phone-home
 sleep 8
-adb shell input swipe 300 1300 800 1500 600
+# A phone only shows the notebook, so a finger moves it.
+adb shell input swipe 540 1500 540 900 600
 sleep 3
 shot 9-phone-notebook
 adb logcat -d > logcat.txt
