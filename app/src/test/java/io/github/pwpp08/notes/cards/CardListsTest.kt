@@ -50,6 +50,15 @@ class CardListsTest {
         assertEquals(two + ("Liver" to "Cleans blood"), cardsFromPrint(print, 595f).map { it.front to it.back })
     }
 
+    /** PdfBox loses the colon of the time that Chrome prints. */
+    @Test fun aSinglePageLosesItsEdgesToo() {
+        val print = listOf(
+            at(1, 20f, 10f, "12/24/26, 1218 PM"), at(1, 320f, 10f, "Anatomy"), at(1, 40f, 100f, "Heart"), at(1, 320f, 100f, "Pumps blood"),
+            at(1, 40f, 150f, "Lung"), at(1, 320f, 150f, "Takes in air"), at(1, 20f, 820f, "about:blank"), at(1, 560f, 820f, "1/1"),
+        )
+        assertEquals(two, cardsFromPrint(print, 595f).map { it.front to it.back })
+    }
+
     @Test fun readsFrontsAboveBacks() {
         val print = listOf(
             at(1, 40f, 100f, "Heart", bold = true), at(1, 40f, 114f, "Pumps blood"),

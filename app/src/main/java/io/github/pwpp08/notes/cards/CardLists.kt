@@ -1,5 +1,7 @@
 package io.github.pwpp08.notes.cards
 
+import kotlin.math.abs
+
 /**
  * Makes cards of a list from elsewhere: a table with commas, semicolons or tabs between front
  * and back, lines that say which side they are, or paragraphs.
@@ -39,7 +41,8 @@ fun cardsFromPrint(all: List<PrintedText>, width: Float): List<NewCard> {
 
     // Rows with a wide gap above them begin something new.
     val gaps = rows.zipWithNext { a, b -> if (a[0].page == b[0].page) (b[0].top - a[0].top) / a[0].height else null }
-    val usual = gaps.filterNotNull().minOrNull() ?: 1.2f
+    // In a deck of short cards there may be no two lines that belong together.
+    val usual = (gaps.filterNotNull().minOrNull() ?: 1.2f).coerceAtMost(1.4f)
     val blocks = arrayListOf(arrayListOf(rows[0]))
     for (i in 1 until rows.size) {
         val gap = gaps[i - 1]
@@ -62,14 +65,16 @@ fun cardsFromPrint(all: List<PrintedText>, width: Float): List<NewCard> {
     })
 }
 
-/** Leaves out what the browser prints on the edge of every page: the date, the address and the page number. */
+/** Leaves out what the browser prints on the edge of every page: the date, the title, the address and the page number. */
 private fun withoutEdges(all: List<PrintedText>): List<PrintedText> {
     val pages = all.map { it.page }.distinct().size
     fun sign(p: PrintedText) = Math.round(p.top / 4) to p.text.replace(Regex("\\d+"), "#")
     val repeated = all.groupBy(::sign).filterValues { same -> same.map { it.page }.distinct().size.let { it > 1 && it >= 0.6 * pages } }.keys
     val address = Regex("https?://\\S+|\\d+\\s*/\\s*\\d+")
-    val date = Regex("\\d{1,4}[./-]\\s?\\d{1,2}[./-]\\s?\\d{1,4}\\.?,? .*\\d{1,2}[:.]\\d{2}.*")
-    return all.filter { p -> sign(p) !in repeated && !address.matches(p.text.trim()) && !date.matches(p.text.trim()) }
+    val date = Regex("\\d{1,4}[./-]\\s?\\d{1,2}[./-]\\s?\\d{1,4}\\.?,? .*\\d{1,2}[:.]?\\d{2}.*")
+    val edges = all.filter { address.matches(it.text.trim()) || date.matches(it.text.trim()) }
+    // The title of the web page stands beside the date.
+    return all.filter { p -> sign(p) !in repeated && edges.none { it.page == p.page && abs(it.top - p.top) < 0.5f * p.height } }
 }
 
 private val frontLabel = Regex("^(?:q|question|front|term)\\s*\\d*\\s*[:.)]\\s*", RegexOption.IGNORE_CASE)

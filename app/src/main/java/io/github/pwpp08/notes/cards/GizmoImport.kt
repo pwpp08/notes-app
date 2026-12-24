@@ -79,23 +79,24 @@ private class PrintReader : PDFTextStripper() {
     var width = 1f
         private set
 
+    // yScale is the size of the letters on the page; fontSizeInPt leaves out how far the page itself is scaled.
     override fun writeString(text: String, positions: List<TextPosition>) {
         var start = 0
         for (i in 1..positions.size) {
-            val ends = i == positions.size || positions[i].run { x - positions[i - 1].run { x + width } > 1.5f * fontSizeInPt || x < positions[i - 1].x }
+            val ends = i == positions.size || positions[i].run { x - positions[i - 1].run { x + width } > 1.5f * yScale || x < positions[i - 1].x }
             if (!ends) continue
             val part = positions.subList(start, i)
             start = i
             val words = StringBuilder()
             part.forEachIndexed { n, p ->
                 // Some files leave out the spaces between words.
-                if (n > 0 && p.x - part[n - 1].run { x + width } > 0.2f * p.fontSizeInPt && !words.endsWith(" ")) words.append(' ')
+                if (n > 0 && p.x - part[n - 1].run { x + width } > 0.2f * p.yScale && !words.endsWith(" ")) words.append(' ')
                 words.append(p.unicode.orEmpty())
             }
             if (words.isBlank()) continue
             val first = part.first()
             width = first.pageWidth
-            val high = first.fontSizeInPt.coerceAtLeast(1f)
+            val high = first.yScale.coerceAtLeast(1f)
             val font = first.font?.name.orEmpty()
             found += PrintedText(currentPageNo, first.x, first.y - high, part.last().run { x + width }, high, Regex("bold|black|heavy", RegexOption.IGNORE_CASE).containsMatchIn(font), words.toString().trim())
         }

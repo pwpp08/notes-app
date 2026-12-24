@@ -3,10 +3,14 @@ package io.github.pwpp08.notes
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -39,6 +43,8 @@ class ImportTest : TabletTest() {
 
     @Test fun aRealSamsungNoteComesInAsInk() {
         val store = show(sample())
+        await("Import file")
+        Thread.sleep(1500)
         shot("import-home")
         val done = runBlocking { store.importFiles(context, listOf(Uri.fromFile(asset("ThisIsTheTitle_251009_042302.sdocx"))), "uni", "ma") }
         assertNull(done.summary())
@@ -83,6 +89,12 @@ class ImportTest : TabletTest() {
         tap("Lecture 4")
         awaitPage()
         shot("import-samsung-pdf")
+        repeat(3) {
+            compose.onRoot().performTouchInput { swipe(Offset(centerX, height * 0.85f), Offset(centerX, height * 0.2f), 600) }
+            compose.waitForIdle()
+        }
+        Thread.sleep(2500)
+        shot("import-samsung-things")
     }
 
     @Test fun printedDecksBecomeCards() = runBlocking {
