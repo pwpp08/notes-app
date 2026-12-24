@@ -187,15 +187,29 @@ class PageView(
         over.invalidate()
     }
 
-    /** Whether pulling past the end adds a page. */
+    /** Whether a page can be added at the end, by a tap on the empty one there or by pulling past it. */
     var grows = true
+
+    /** The place of the next page, shown with a plus in it. In the measure of the document. */
+    val nextPage: Bounds?
+        get() = if (!type.paged || !grows || !tools.out) null else editor.leaves.last().bounds.run {
+            val by = bottom - top + SHEET_GAP
+            copy(top = top + by, bottom = bottom + by)
+        }
+
+    private fun onNextPage(x: Float, y: Float) = nextPage?.contains(viewport.toPageX(x), viewport.toPageY(y)) == true
+
+    private fun growPage() {
+        editor.addPage()
+        goTo(editor.leaves.lastIndex)
+    }
 
     /** How far a notebook is pulled up past its end, from 0 to 1. Letting go at 1 adds a page. */
     var pull by mutableFloatStateOf(0f)
         private set
 
-    /** All pages together, or null for a canvas, which has no edges. */
-    private val stack get() = if (type.paged) editor.leaves.map { it.bounds }.reduce(Bounds::plus)
+    /** All pages together with the place of the next one, or null for a canvas, which has no edges. */
+    private val stack get() = if (type.paged) (editor.leaves.map { it.bounds } + listOfNotNull(nextPage)).reduce(Bounds::plus)
         .let { it.copy(top = it.top - clearTop / viewport.scale, bottom = it.bottom + clearBottom / viewport.scale) } else null
 
     /** The page in the middle of the screen. */
@@ -431,7 +445,7 @@ class PageView(
 
     // Pen and finger
 
-    private enum class Job { Ink, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Crop }
+    private enum class Job { Ink, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Crop, Grow }
 
     private var job: Job? = null
     private var pointer = -1
@@ -455,6 +469,9 @@ class PageView(
 
     /** The touch began by letting go of a selection, so a mere tap leaves no dot of ink. */
     private var letGo = false
+
+    /** The pen came down on the next page's place, where a tap adds it. */
+    private var onNext = false
     private val loop = ArrayList<Float>()
 
     private var strokeId: InProgressStrokeId? = null
@@ -549,12 +566,12 @@ class PageView(
         val held = if (!cropping && (tool == Tool.Eraser || tool == Tool.Snapshot)) null else holdAt(x, y)
         letGo = held == null && editor.selection != null
         if (held == null) editor.deselect()
+        onNext = held == null && !letGo && onNextPage(x, y)
         if (held is Hold.Corner) anchor = held
         if (held is Hold.Edge) edge = held
         job = if (held != null) held.job() else when (tool) {
             Tool.Pen, Tool.Highlighter -> {
-                if (type.paged && !leaf.bounds.contains(px, py)) return
-                Job.Ink
+                if (!type.paged || leaf.bounds.contains(px, py)) Job.Ink else if (onNext) Job.Grow else return
             }
             Tool.Eraser -> Job.Erase
             Tool.Lasso -> Job.Lasso
@@ -588,7 +605,7 @@ class PageView(
                 loop += px
                 loop += py
             }
-            Job.Snap -> Unit
+            Job.Snap, Job.Grow -> Unit
             // The picture itself stays as it is until the end. What changes is drawn over it.
             Job.Crop -> {
                 busy = true
@@ -700,8 +717,9 @@ class PageView(
             Job.Move -> if (tapped && editor.selection?.hasInk == false) tap(startX, startY) else if (keep && change != Affine()) editor.place(change)
             Job.Scale, Job.Rotate -> if (keep && !tapped && change != Affine()) editor.place(change)
             Job.Crop -> if (keep && !tapped && part != null) editor.crop(part)
-            null -> Unit
+            Job.Grow, null -> Unit
         }
+        if (tapped && onNext) growPage()
         job = null
         pointer = -1
         redraw()
@@ -843,7 +861,7 @@ class PageView(
             val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)
             look(asked)
             // What the page would not follow counts as pulling.
-            if (type.paged && grows && tools.out) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
+            if (nextPage != null) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
         }
 
         fun up(event: MotionEvent, canceled: Boolean) {
@@ -856,8 +874,7 @@ class PageView(
             val pulled = pull == 1f
             drop()
             if (pulled) {
-                editor.addPage()
-                goTo(editor.leaves.lastIndex)
+                growPage()
                 return
             }
             // After a pinch the last finger's speed means nothing. Two fingers that only moved the page may let it glide,
@@ -866,7 +883,7 @@ class PageView(
             if (moved && slides && hypot(vx, vy) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) fling(vx, vy)
             if (moved || event.eventTime - since > 350) return
             when (most) {
-                1 -> if (tools.out && tools.tool == Tool.Lasso) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
+                1 -> if (editor.selection == null && onNextPage(x, y)) growPage() else if (tools.out && tools.tool == Tool.Lasso) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
                 2 -> if (tools.out && tools.choices.twoFingersUndo) editor.undo()
                 3 -> if (tools.out && tools.choices.threeFingersRedo) editor.redo()
             }
@@ -943,6 +960,7 @@ class PageView(
                     painter.sheet(canvas, leaf, v, colors)
                     painter.number(canvas, leaf, v, colors)
                 }
+                nextPage?.takeIf { it.touches(seen) }?.let { painter.next(canvas, v.toScreen(it), clearTop, height - clearBottom, colors) }
             }
             under?.draw(canvas, v)
             cache.draw(canvas, v, live)
