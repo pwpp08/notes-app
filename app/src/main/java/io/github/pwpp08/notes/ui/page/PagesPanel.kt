@@ -37,8 +37,13 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -74,6 +79,9 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 
+/** The key of the empty page at the end of the list. */
+private const val NEXT = "next"
+
 /** Small pictures of all pages, for the side panel. */
 @Composable
 fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column {
@@ -104,18 +112,35 @@ fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column 
                 Thumbnail(editor, view.pdf, leaf, leaf.index == current, paper) { view.goTo(leaf.index) }
             }
         }
-    }
-    if (!viewer) Row(
-        Modifier.padding(top = 8.dp).fillMaxWidth().height(48.dp).clip(NotesShapes.control).background(colors.surface)
-            .clickable(role = Role.Button) {
+        if (!viewer) item(key = NEXT) {
+            NextPage(editor.leaves.last().bounds) {
                 editor.addPage()
                 view.goTo(editor.leaves.lastIndex)
-            },
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+            }
+        }
+    }
+}
+
+/** An empty page that becomes a real one with a tap. */
+@Composable
+private fun NextPage(shape: Bounds, onAdd: () -> Unit) {
+    val blue = colors.blue
+    Column(
+        Modifier.widthIn(max = 188.dp).fillMaxWidth().aspectRatio(shape.run { (right - left) / (bottom - top) }).clip(NotesShapes.button)
+            .background(colors.surface.copy(alpha = .45f))
+            .drawBehind {
+                val line = 1.5.dp.toPx()
+                drawRoundRect(
+                    blue, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(8.dp.toPx()),
+                    Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
+                )
+            }
+            .clickable(role = Role.Button, onClick = onAdd),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
-        Icon(R.drawable.ic_plus)
-        Txt("Add page")
+        Icon(R.drawable.ic_plus, tint = blue)
+        Txt("Add page", style = NotesType.caption, color = blue)
     }
 }
 
@@ -174,7 +199,7 @@ private class PageMove(private val editor: PageEditor, private val list: LazyLis
         if (held == null || from !in leaves.indices || to !in leaves.indices) leaves
         else leaves.toMutableList().apply { add(to, removeAt(from)) }
 
-    private fun shown() = list.layoutInfo.visibleItemsInfo
+    private fun shown() = list.layoutInfo.visibleItemsInfo.filter { it.key != NEXT }
 
     fun start(at: Offset) {
         val item = shown().find { at.y.toInt() - list.layoutInfo.beforeContentPadding in it.offset..it.offset + it.size } ?: return
