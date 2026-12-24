@@ -92,6 +92,23 @@ class SyncTest {
         assertEquals(listOf(0L, 0L, 0L), listOf("docs", "pages", "strokes").map { a.one("SELECT COUNT(*) FROM $it") })
     }
 
+    @Test fun attachedPdfsFollowAndGoWithEitherOfTheirDocuments() = two { a, b ->
+        suspend fun Tablet.attach(id: String, doc: String, pdf: String) =
+            sql("INSERT INTO attachments (id, docId, pdfId, createdAt, changedAt) VALUES (?, ?, ?, 1, 1)", id, doc, pdf)
+        a.space("s"); a.doc("notes"); a.doc("other"); a.doc("book"); a.doc("sheet")
+        a.attach("1", "notes", "book"); a.attach("2", "notes", "sheet"); a.attach("3", "other", "book")
+        same(a, b)
+        assertEquals(3L, b.one("SELECT COUNT(*) FROM attachments"))
+        // Deleted for good here while it is attached once more there.
+        a.sql("DELETE FROM attachments WHERE pdfId = 'book'"); a.sql("DELETE FROM docs WHERE id = 'book'")
+        b.doc("third"); b.attach("4", "third", "book")
+        same(a, b)
+        assertEquals("sheet", a.one("SELECT group_concat(pdfId) FROM attachments"))
+        a.sql("DELETE FROM docs WHERE id = 'notes'")
+        same(a, b)
+        assertEquals(0L, b.one("SELECT COUNT(*) FROM attachments"))
+    }
+
     @Test fun undoingADeleteBringsItBackEverywhere() = two { a, b ->
         a.note(); same(a, b)
         a.sql("DELETE FROM strokes")

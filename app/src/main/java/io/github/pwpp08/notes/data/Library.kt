@@ -1,6 +1,7 @@
 package io.github.pwpp08.notes.data
 
 import androidx.room3.Entity
+import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import java.text.Normalizer
 import java.util.UUID
@@ -75,6 +76,19 @@ data class Doc(
     val language: String? = null,
 ) : Item
 
+/**
+ * A PDF that is at hand in a notebook, with a tab of its own over the page. Both are documents and
+ * live on when this goes. Taken off and added again it is a new row, because a deleted one stays deleted.
+ */
+@Entity(tableName = "attachments", indices = [Index("docId"), Index("pdfId")])
+data class Attachment(
+    @PrimaryKey val id: String,
+    val docId: String,
+    val pdfId: String,
+    val createdAt: Long,
+    val changedAt: Long = createdAt,
+)
+
 /** A set of rows to save or delete together. */
 data class Rows(
     val spaces: List<Space> = emptyList(),
@@ -86,7 +100,7 @@ data class Rows(
 }
 
 /** Everything stored, and the rules for what is where. [rows] includes what is in the trash. */
-class Library(val rows: Rows, val userName: String = "", val theme: ThemeChoice = ThemeChoice.System) {
+class Library(val rows: Rows, val userName: String = "", val theme: ThemeChoice = ThemeChoice.System, val attachments: List<Attachment> = emptyList()) {
     private val allFolders = rows.folders.associateBy { it.id }
 
     val spaces = rows.spaces.filter { it.trashedAt == null }.sortedBy { it.createdAt }
@@ -123,6 +137,14 @@ class Library(val rows: Rows, val userName: String = "", val theme: ThemeChoice 
     fun space(id: String) = spaces.find { it.id == id }
     fun folder(id: String) = folders.find { it.id == id }
     fun doc(id: String) = docs.find { it.id == id }
+
+    /** The PDFs at hand in [doc], in the order they were added. Two tablets may each have added the same one. */
+    fun attached(doc: Doc): List<Doc> =
+        attachments.filter { it.docId == doc.id }.sortedWith(compareBy({ it.createdAt }, { it.id })).mapNotNull { doc(it.pdfId) }.distinct()
+
+    /** Where the tabs over [open] belong: to itself, or to the notebook it was opened [from]. */
+    fun homeOf(open: Doc, from: Doc?): Doc? = if (open.type != DocType.Pdf) open else from?.takeIf { open in attached(it) }
+
     fun path(folderId: String?) = folderId?.let(::chain).orEmpty()
 
     fun foldersIn(spaceId: String, folderId: String?) =

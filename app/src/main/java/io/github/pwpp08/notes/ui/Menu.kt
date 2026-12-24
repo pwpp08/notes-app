@@ -32,6 +32,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Doc
+import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
 import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
@@ -53,6 +54,9 @@ fun menuFor(item: Item, library: Library, actions: Actions): List<MenuItem> = bu
     }
     if (item is Doc && LocalRoom.current.phone) add(MenuItem("Export", R.drawable.ic_upload, ink) { actions.ask(Ask.Export(item)) })
     else if (item is Doc && item.type.paged) add(MenuItem("Export as PDF", R.drawable.ic_file_down, ink) { actions.ask(Ask.Export(item)) })
+    if (item is Doc && item.type != DocType.Pdf && !LocalRoom.current.viewer) {
+        add(MenuItem("Attach a PDF", R.drawable.ic_paperclip, ink) { actions.ask(Ask.Attach(item)) })
+    }
     // There is always one space, so that new documents have somewhere to go.
     if (item !is Space || library.spaces.size > 1) {
         add(MenuItem("Move to trash", R.drawable.ic_trash_2, colors.red) { actions.trash(item) })

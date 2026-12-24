@@ -2,6 +2,7 @@ package io.github.pwpp08.notes.ui.page
 
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntRect
@@ -132,10 +133,32 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
     /** Documents that were left with the whole width of the page in view, to open so again when the screen was turned. */
     val wholes = mutableSetOf<String>()
 
+    /** The number of the page each document is at, or was left at. Null when that is not known. */
+    fun pageNumber(doc: String): Int? = numbers[doc] ?: settings.getInt("number:$doc", 0).takeIf { it > 0 } ?: 1.takeIf { lastPage(doc) == null }
+    private val numbers = mutableStateMapOf<String, Int>()
+
+    fun turnedTo(doc: String, number: Int) {
+        numbers[doc] = number
+    }
+
+    /** The PDF that was open last beside a notebook. */
+    fun lastBeside(doc: String): String? = settings.getString("beside:$doc", null)
+
+    fun openedBeside(doc: String, pdf: String) {
+        if (pdf != lastBeside(doc)) settings.edit { putString("beside:$doc", pdf) }
+    }
+
+    /** Goes from the notes to the PDF that was open last beside them, or back. Null when there is none. */
+    var flip by mutableStateOf<(() -> Unit)?>(null)
+
+    /** Where the open page lies in the window, in pixels, for the tabs over it. Null when they would be in the way. */
+    var pageAt by mutableStateOf<IntRect?>(null)
+
     fun leave(doc: String, at: Viewport, page: String?, whole: Boolean = false) {
         places[doc] = at
         if (whole) wholes += doc else wholes -= doc
         if (page != lastPage(doc)) settings.edit { putString("page:$doc", page) }
+        numbers[doc]?.let { if (it != settings.getInt("number:$doc", 0)) settings.edit { putInt("number:$doc", it) } }
     }
 
     /** What can be undone in documents left through a card on them, for coming back. By their id. */

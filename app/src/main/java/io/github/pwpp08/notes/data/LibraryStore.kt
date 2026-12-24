@@ -47,8 +47,8 @@ class LibraryStore(
     /** Null for the moment it takes to open the database. */
     val library: StateFlow<Library?> = flow {
         prepare()
-        emitAll(combine(dao.spaces(), dao.folders(), dao.docs(), you) { spaces, folders, docs, (name, theme) ->
-            Library(Rows(spaces, folders, docs), name, theme)
+        emitAll(combine(dao.spaces(), dao.folders(), dao.docs(), dao.attachments(), you) { spaces, folders, docs, attachments, (name, theme) ->
+            Library(Rows(spaces, folders, docs), name, theme, attachments)
         })
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -124,6 +124,17 @@ class LibraryStore(
 
     suspend fun setLanguage(doc: Doc, language: String) =
         dao.save(Rows(docs = listOf(doc.copy(language = language, changedAt = now()))))
+
+    /** Puts PDFs at hand in [doc]. Those that are already there stay as they are. */
+    suspend fun attach(doc: Doc, pdfs: List<Doc>) {
+        val there = current().attached(doc)
+        val at = now()
+        dao.putAttachments(pdfs.filter { it !in there }.mapIndexed { i, pdf -> Attachment(newId(), doc.id, pdf.id, at + i) })
+        library.first { now -> now == null || now.attached(doc).map { it.id }.containsAll(pdfs.map { it.id }) }
+    }
+
+    /** The PDF itself stays in the library. */
+    suspend fun detach(doc: Doc, pdf: Doc) = dao.dropAttachment(doc.id, pdf.id)
 
     suspend fun rename(item: Item, name: String) = dao.save(current().renamed(item, name, now()))
 
