@@ -16,7 +16,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.ImageFiles
@@ -133,8 +132,6 @@ class PicturesTest : TabletTest() {
 
     private fun around(b: Bounds) = listOf(b.left to b.top, b.right to b.top, b.right to b.bottom, b.left to b.bottom, b.left to b.top)
         .zipWithNext { a, c -> line(a, c, 12) }.flatten()
-
-    private fun press(button: String) = compose.onNodeWithContentDescription(button).performClick()
 
     private fun colorAt(point: Spot): Int {
         val (x, y) = point.onScreen()

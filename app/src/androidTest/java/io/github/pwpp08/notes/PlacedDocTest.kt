@@ -54,8 +54,6 @@ class PlacedDocTest : TabletTest() {
 
     private fun awaitButton(name: String) = compose.waitUntil("the button $name", 30_000) { count(hasContentDescription(name)) > 0 }
 
-    private fun press(button: String) = compose.onNodeWithContentDescription(button).performClick()
-
     private fun back() {
         device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
         compose.waitForIdle()
