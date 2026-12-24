@@ -268,7 +268,7 @@ class TutorTest : TabletTest() {
     @Test fun theAccountShowsWhatIsLeft() {
         signIn()
         show(sample())
-        tap("Jo Smith")
+        tap("Settings")
         tap("Account")
         await("12 of 200 questions used this month")
         shot("tutor-account")

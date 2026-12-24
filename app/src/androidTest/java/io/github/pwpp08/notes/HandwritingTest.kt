@@ -184,7 +184,7 @@ class HandwritingTest : PenTest() {
     @Test fun theHandwritingTestCountsWords() {
         show(sample())
         
-        tap("Jo Smith")
+        tap("Settings")
         compose.waitUntil("the settings", 30_000) { count(hasText("Handwriting test")) > 0 }
         compose.onNodeWithText("Handwriting test").performScrollTo().performClick()
         await("1 of 5")

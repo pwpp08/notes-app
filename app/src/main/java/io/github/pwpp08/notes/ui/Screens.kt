@@ -538,7 +538,9 @@ private fun Contents(
     PageTitle(folder?.name ?: space.name)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-            for ((i, t) in shownTabs.withIndex()) TabLabel(t, t === tab) { chosen = i }
+            // An upright tablet has room for the names alone.
+            val slim = LocalRoom.current.run { upright && !phone }
+            for ((i, t) in shownTabs.withIndex()) TabLabel(t, t === tab, slim) { chosen = i }
         }
         if (LocalRoom.current.phone) Gap(width = 8.dp)
         MenuButton(
@@ -616,7 +618,7 @@ private fun FolderTile(folder: Folder, library: Library, actions: Actions) = Men
 )
 
 @Composable
-private fun TabLabel(tab: Tab, on: Boolean, onClick: () -> Unit) {
+private fun TabLabel(tab: Tab, on: Boolean, slim: Boolean, onClick: () -> Unit) {
     val ink = colors.ink
     Row(
         Modifier.padding(end = 26.dp).height(56.dp)
@@ -629,7 +631,7 @@ private fun TabLabel(tab: Tab, on: Boolean, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(tab.icon, tint = if (on) colors.ink else colors.ink3)
+        if (!slim) Icon(tab.icon, tint = if (on) colors.ink else colors.ink3)
         Txt(tab.name, style = if (on) NotesType.bodyStrong else NotesType.body, color = if (on) colors.ink else colors.ink3)
     }
 }

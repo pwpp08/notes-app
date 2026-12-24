@@ -153,7 +153,7 @@ class CanvasTest : TabletTest() {
         val start = page.cache.recorded
         var before = start
         var most = 0
-        val from = if (dx < 0) 1800f else 1200f
+        val from = (if (dx < 0) 0.7f else 0.45f) * context.resources.displayMetrics.widthPixels
         drag(List(61) { from + dx * it / 60 to 700f }, MotionEvent.TOOL_TYPE_FINGER) {
             most = maxOf(most, page.cache.recorded - before)
             before = page.cache.recorded
@@ -262,6 +262,26 @@ class CanvasTest : TabletTest() {
         assertTrue("$seen", seen.contains(500f, 200f))
         assertTrue("the line is back", darkAt(500f, 200f))
         compose.waitUntil("the map to fade", 30_000) { count(hasContentDescription("Map")) == 0 }
+    }
+
+    @Test fun aWholePageStaysWholeBesideThePanel() {
+        show(sample())
+        tap("Power series")
+        compose.waitUntil("the page to be laid out", 30_000) { count(hasContentDescription("Eraser")) > 0 && page.width > 0 }
+        fun sheet() = page.run { viewport.toScreen(editor.leaves[0].bounds) }
+        fun whole() = page.width.toFloat().let { sheet().left >= 0 && sheet().right <= it }
+        val before = page.width
+        val scale = page.viewport.scale
+        assertTrue("${sheet()}", whole())
+        press("Side panel")
+        press("Tutor")
+        compose.waitUntil("room for the panel", 30_000) { page.width < before }
+        settle()
+        shot("page-beside-panel")
+        assertTrue("${sheet()} of ${page.width}", whole())
+        press("Close side panel")
+        compose.waitUntil("all the room again", 30_000) { page.width == before }
+        assertEquals(scale, page.viewport.scale, 0.01f)
     }
 
     @Test fun aDraggedSelectionLeavesNothingBehind() {

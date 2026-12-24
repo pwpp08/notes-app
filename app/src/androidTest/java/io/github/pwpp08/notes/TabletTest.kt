@@ -5,17 +5,20 @@ import android.app.UiAutomation
 import android.content.Context
 import android.graphics.Bitmap
 import android.view.Display
+import android.view.WindowManager
 import android.hardware.display.DisplayManager
 import android.graphics.Point
 import android.os.Looper
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -230,6 +233,12 @@ abstract class TabletTest {
         store.setYou(if (rows == null) "" else "Jo Smith", theme)
         val backups = backups(store)
         val updates = updates(store)
+        // As MainActivity does, so that the app sees to the system's bars and the keyboard.
+        compose.runOnUiThread {
+            compose.activity.enableEdgeToEdge()
+            @Suppress("DEPRECATION")
+            compose.activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
         compose.setContent {
             val app = @Composable { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards, voice, backups, readings, updates) }
             if (upright) DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 1200.dp)), app) else app()
@@ -264,7 +273,10 @@ abstract class TabletTest {
 
     /** Taps in the open dialog or menu when it has the text, since windows come in no fixed order. */
     protected fun tap(text: String) {
-        await(text)
+        // The sidebar of an upright tablet is folded, and has names for its pictures only.
+        val folded = hasContentDescription(text) and hasClickAction()
+        compose.waitUntil("\"$text\" to show", 30_000) { count(hasText(text)) > 0 || count(folded) > 0 }
+        if (count(hasText(text)) == 0) return compose.onAllNodes(folded).onLast().performClick().let {}
         val onTop = hasText(text) and (hasAnyAncestor(isDialog()) or hasAnyAncestor(isPopup()))
         compose.onAllNodes(if (count(onTop) > 0) onTop else hasText(text)).onLast().performClick()
     }

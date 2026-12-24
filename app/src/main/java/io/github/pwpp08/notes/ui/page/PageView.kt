@@ -294,6 +294,9 @@ class PageView(
             // A small screen shows but a corner of what was drawn on a tablet, so it begins with an overview.
             if (start == null && type == DocType.Canvas && tools.phone) overview()?.let { viewport = it }
             if (start != null && startWhole) viewport = viewport.moved(0f, 0f, fit() / viewport.scale, 0f, 0f, zoomLimits)
+        } else if (w != oldw && type.paged && viewport.scale <= fit(oldw) * 1.01f) {
+            // Beside an open panel, or on a tablet that was turned, a page seen whole stays whole.
+            viewport = viewport.moved(0f, 0f, fit() / viewport.scale, w / 2f, clearTop, zoomLimits)
         }
         look(viewport)
         if (oldw == 0) startAt?.let {
@@ -312,7 +315,7 @@ class PageView(
     /** Pages with margins added or taken away are shown whole again, if they were before. */
     private var paperWidth = SHEET_WIDTH
 
-    private fun fit() = minOf(1.25f * dp, (width - besidePaper(width.toFloat(), dp)) / paperWidth).coerceIn(zoomLimits)
+    private fun fit(width: Int = this.width) = minOf(1.25f * dp, (width - besidePaper(width.toFloat(), dp)) / paperWidth).coerceIn(zoomLimits)
 
     private fun refit() {
         val now = stack?.run { right - left } ?: return
