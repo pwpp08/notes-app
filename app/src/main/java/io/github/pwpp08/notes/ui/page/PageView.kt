@@ -246,6 +246,20 @@ class PageView(
         over.invalidate()
     }
 
+    /**
+     * The wet layer is as big as the window, however much of it the page gets. Its size must not
+     * change while something is being drawn: Ink 1.1.0-alpha14 then crashes in a thread of its
+     * own, which happened when the side panel opened right after writing.
+     */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val window = resources.displayMetrics
+        wet.measure(
+            MeasureSpec.makeMeasureSpec(maxOf(measuredWidth, window.widthPixels), MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(maxOf(measuredHeight, window.heightPixels), MeasureSpec.EXACTLY),
+        )
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (oldw == 0) {
@@ -292,7 +306,7 @@ class PageView(
         val s = viewport.toScreen(leaf.bounds)
         wet.maskPath = Path().apply {
             fillType = Path.FillType.EVEN_ODD
-            addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
+            addRect(0f, 0f, wet.measuredWidth.toFloat(), wet.measuredHeight.toFloat(), Path.Direction.CW)
             addRect(s.left, s.top, s.right, s.bottom, Path.Direction.CW)
         }
     }
