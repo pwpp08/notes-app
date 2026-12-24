@@ -11,6 +11,7 @@ import androidx.room3.RoomDatabase
 import androidx.room3.Transaction
 import androidx.room3.Upsert
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import io.github.pwpp08.notes.sync.ChangeLog
 import kotlinx.coroutines.flow.Flow
 
 @Database(
@@ -26,6 +27,7 @@ abstract class NotesDatabase : RoomDatabase() {
         fun open(context: Context, name: String = "notes.db"): NotesDatabase =
             Room.databaseBuilder<NotesDatabase>(context, name)
                 .setDriver(AndroidSQLiteDriver())
+                .addCallback(ChangeLog)
                 .build()
     }
 }

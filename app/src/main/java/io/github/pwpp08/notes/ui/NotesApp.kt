@@ -22,6 +22,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,6 +35,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.pwpp08.notes.backup.BackupDialog
+import io.github.pwpp08.notes.backup.Backups
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
@@ -79,6 +82,7 @@ sealed interface Ask {
     data class Move(val item: Item) : Ask
     data class DeleteForever(val items: List<Item>) : Ask
     data object You : Ask
+    data object Backup : Ask
     data class NotYet(val title: String, val text: String) : Ask
 }
 
@@ -97,7 +101,7 @@ interface Actions {
 private class Notice(val text: String, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
+fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools, backups: Backups? = null) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -110,7 +114,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
         SystemBars(dark)
         Box(Modifier.fillMaxSize().background(colors.page)) {
             CompositionLocalProvider(LocalPictures provides store.pictures) {
-                if (library != null) LoadedApp(store, library, tools::finishWriting) { doc, actions, onNotice ->
+                if (library != null) LoadedApp(store, library, backups, tools::finishWriting) { doc, actions, onNotice ->
                     PageScreen(
                         doc, library, ink, tools, onNotice,
                         onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
@@ -127,6 +131,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
 private fun LoadedApp(
     store: LibraryStore,
     library: Library,
+    backups: Backups?,
     onLeave: () -> Unit,
     page: @Composable (Doc, Actions, onNotice: (String) -> Unit) -> Unit,
 ) {
@@ -145,6 +150,14 @@ private fun LoadedApp(
     /** Sidebar destinations start a fresh trail, so Back always leads Home and then out. */
     fun jump(to: String) {
         go(if (to == Place.HOME) listOf(Place.HOME) else listOf(Place.HOME, to))
+    }
+
+    // A restore may take away whatever is open.
+    val restores = backups?.state?.collectAsState()?.value?.restores ?: 0
+    var seenRestores by rememberSaveable { mutableIntStateOf(restores) }
+    LaunchedEffect(restores) {
+        if (restores > seenRestores) jump(Place.HOME)
+        seenRestores = restores
     }
 
     BackHandler(trail.size > 1) { go(trail.dropLast(1)) }
@@ -258,7 +271,8 @@ private fun LoadedApp(
             close()
             scope.launch { store.deleteForever(a.items) }
         }
-        Ask.You -> YouDialog(library, close, store::setYou)
+        Ask.You -> YouDialog(library, close, store::setYou, backups?.let { { ask = Ask.Backup } })
+        Ask.Backup -> backups?.let { BackupDialog(it, close) }
         is Ask.NotYet -> NotYetDialog(a, close)
     }
 }

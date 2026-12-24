@@ -95,6 +95,15 @@ fun PageScreen(
         // The side panel shows all pages of a notebook, and shaping their ink while scrolling would hold it up.
         if (doc.type == DocType.Notebook) withContext(Dispatchers.Default) { value?.marks?.forEach { it.shape(fine = false) } }
     }
+    LaunchedEffect(editor) {
+        val open = editor ?: return@LaunchedEffect
+        store.arrived.collect {
+            do {
+                val seen = open.version
+                val now = store.read(doc.id)
+            } while (!open.takeOver(now.pages, now.strokes, now.items, seen))
+        }
+    }
     val desk = if (doc.type == DocType.Notebook) doc.desk ?: Desk.Plain else Desk.Plain
     // The trays take on the desk's color.
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk)) {

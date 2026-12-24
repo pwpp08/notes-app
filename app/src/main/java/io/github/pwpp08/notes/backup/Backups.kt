@@ -1,0 +1,157 @@
+package io.github.pwpp08.notes.backup
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.util.Log
+import androidx.core.content.edit
+import io.github.pwpp08.notes.data.InkStore
+import io.github.pwpp08.notes.data.LibraryStore
+import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.sync.Sync
+import io.github.pwpp08.notes.sync.Tables
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.io.InputStream
+
+/** Saves and restores backups in the app's own scope, so turning the tablet does not interrupt one. */
+class Backups(
+    private val context: Context,
+    tables: Tables,
+    root: File,
+    private val store: LibraryStore,
+    private val ink: InkStore,
+    private val settings: SharedPreferences,
+    private val scope: CoroutineScope,
+    /** Null until there are accounts. */
+    val sync: Sync? = null,
+) {
+    data class State(
+        /** What is being done, or null. */
+        val busy: String? = null,
+        /** Opened and checked, waiting for a yes. */
+        val opened: Backup.Opened? = null,
+        /** How the last thing went. */
+        val message: String? = null,
+        val lastSaved: Long? = null,
+        val canGoBack: Boolean = false,
+        /** Goes up with every restore, so the app can leave what was on screen. */
+        val restores: Int = 0,
+    )
+
+    private val folder = File(root, "backup")
+    private val backup = Backup(tables, root, File(folder, "opened"))
+
+    /** Everything as it was before the last restore. */
+    private val before = File(folder, "before-restore.zip")
+    private val _state = MutableStateFlow(
+        State(lastSaved = settings.getLong(LAST, 0).takeIf { it > 0 }, canGoBack = before.exists()),
+    )
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    fun saveTo(target: Uri) = work("Saving your notes\u2026") {
+        val made = File(folder, "new.zip")
+        try {
+            val summary = write(made)
+            try {
+                val out = context.contentResolver.openOutputStream(target, "wt") ?: throw FileNotFoundException()
+                out.use { to -> made.inputStream().use { it.copyTo(to) } }
+            } catch (e: Exception) {
+                // Half a backup is worse than none.
+                runCatching { DocumentsContract.deleteDocument(context.contentResolver, target) }
+                throw e
+            }
+            settings.edit { putLong(LAST, summary.createdAt) }
+            val missing = if (summary.missing == 0) "" else " ${files(summary.missing)} not on this tablet yet, so save another backup later."
+            it.copy(lastSaved = summary.createdAt, message = "Backup saved.$missing")
+        } finally {
+            made.delete()
+        }
+    }
+
+    fun open(source: Uri) = work("Checking the backup\u2026") {
+        it.copy(opened = context.read(source).use { input -> backup.open(input) })
+    }
+
+    private fun Context.read(source: Uri): InputStream = contentResolver.openInputStream(source) ?: throw FileNotFoundException()
+
+    fun restore() {
+        val opened = state.value.opened ?: return
+        work("Restoring\u2026") {
+            write(File(folder, "keep.zip")).let { File(folder, "keep.zip").renameTo(before) }
+            putBack(opened)
+            it.copy(opened = null, canGoBack = true, message = "Your notes are back as they were in the backup.")
+        }
+    }
+
+    fun goBack() = work("Going back\u2026") {
+        putBack(before.inputStream().use { input -> backup.open(input) })
+        before.delete()
+        it.copy(canGoBack = false, message = "Your notes are back as they were before the restore.")
+    }
+
+    fun cancel() {
+        if (state.value.busy == null) _state.value = state.value.copy(opened = null)
+    }
+
+    fun forgetMessage() {
+        _state.value = state.value.copy(message = null)
+    }
+
+    private suspend fun write(file: File): Backup.Summary {
+        ink.finishWriting()
+        folder.mkdirs()
+        val library = store.library.filterNotNull().first()
+        return file.outputStream().use { backup.save(it, mapOf("userName" to library.userName, "theme" to library.theme.name)) }
+    }
+
+    private suspend fun putBack(opened: Backup.Opened) {
+        ink.finishWriting()
+        backup.restore(opened)
+        val theme = ThemeChoice.entries.find { it.name == opened.summary.settings["theme"] } ?: ThemeChoice.System
+        store.setYou(opened.summary.settings["userName"].orEmpty(), theme)
+        ink.changedElsewhere()
+        _state.value = state.value.copy(restores = state.value.restores + 1)
+    }
+
+    private fun work(what: String, block: suspend (State) -> State) {
+        if (state.value.busy != null) return
+        _state.value = state.value.copy(busy = what, message = null)
+        scope.launch {
+            val done = try {
+                withContext(Dispatchers.IO) { block(state.value) }.copy(restores = state.value.restores)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: BackupException) {
+                Log.w("Backups", "Not a usable backup", e)
+                state.value.copy(opened = null, message = e.message)
+            } catch (e: Exception) {
+                Log.e("Backups", "$what failed", e)
+                val why = when (e) {
+                    is IOException, is SecurityException -> "That file could not be used. Check that there is enough space, or choose another place."
+                    else -> "That did not work. Your notes were not changed."
+                }
+                state.value.copy(opened = null, message = why)
+            }
+            _state.value = done.copy(busy = null)
+        }
+    }
+
+    private fun files(count: Int) = if (count == 1) "One file is" else "$count files are"
+
+    private companion object {
+        const val LAST = "lastBackup"
+    }
+}

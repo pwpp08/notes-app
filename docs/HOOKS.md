@@ -10,6 +10,15 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 - Deleting removes children by their parent's id. Never "whatever has no parent".
 - Files go in a named folder under `filesDir`, are named by `newId()` and are never rewritten.
 
+## Backup and sync
+
+- A table with a single text key called `id` is backed up and synced without doing anything. `local_` tables are left out.
+- Three things have to be told, each one line in `Synced` in `sync/Db.kt`: a column that names a file (`files`), a child table (`links`), and columns that only make sense as a set, such as x and y (`together`).
+- A file may arrive after its row. Show that it is still downloading.
+- Never write to tables that start with `sync_`. Do not add `UNIQUE` columns: two tablets can each add a row, and one of them would not fit.
+- A migration that uses `DROP COLUMN` by hand fails on the triggers. Room's own migrations are fine.
+- `InkStore.arrived` says that pages, ink or items came from elsewhere; an open page takes them in with `PageEditor.takeOver`.
+
 ## The open document
 
 `ui/page/PageEditor.kt` holds the open document and is the only way to change it. Everything goes through `commit(InkChange(...))`, which undoes, redraws and saves. Whatever is altered goes in both lists, before and after.
