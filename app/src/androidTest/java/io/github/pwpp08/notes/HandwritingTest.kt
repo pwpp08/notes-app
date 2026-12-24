@@ -94,6 +94,13 @@ abstract class PenTest : TabletTest() {
         }
     }
 
+    /** How many strokes this text takes. */
+    protected fun count(text: String) = strokesOf(text, 0f, 0f, 1f).size
+
+    /** The pad of the handwriting test saves nothing, so its strokes are counted where they arrive. */
+    protected fun awaitMarks(count: Int) =
+        compose.waitUntil("$count strokes on the page", 30_000) { page().editor.marks.size == count }
+
     /** Returns how many strokes that took. */
     protected fun write(text: String, x: Float, y: Float, size: Float = 4f): Int = strokesOf(text, x, y, size).onEach { pen(it) }.size
 
@@ -126,9 +133,10 @@ class HandwritingTest : PenTest() {
 
     @Test fun searchFindsHandwritingAndOpensThePage() {
         openDoc("Power series")
+        // Said beforehand, because a page is read soon after the pen rests, and lines are not read twice.
+        recogniser.says = mapOf(count("matrix") to listOf("matlab", "matrix"), count("the third note") to listOf("the third note"))
         val one = write("matrix", 100f, 200f)
         val two = write("the third note", 100f, 320f)
-        recogniser.says = mapOf(one to listOf("matlab", "matrix"), two to listOf("the third note"))
         awaitStrokes("a", one + two)
 
         press("Search in Notebook")
@@ -150,8 +158,8 @@ class HandwritingTest : PenTest() {
 
     @Test fun aNotebookIsReadInItsOwnLanguage() {
         openDoc("Power series")
-        val strokes = write("note", 100f, 200f)
-        recogniser.says = mapOf(strokes to listOf("note"))
+        recogniser.says = mapOf(count("note") to listOf("note"))
+        write("note", 100f, 200f)
         compose.waitUntil("English to be read", 30_000) { Language.default in recogniser.languages }
         press("Paper")
         val other = Language.entries.first { it != Language.default }
@@ -181,16 +189,18 @@ class HandwritingTest : PenTest() {
         compose.onNodeWithText("Handwriting test").performScrollTo().performClick()
         await("1 of 5")
         awaitPage()
-        val strokes = write("the current", 40f, 90f)
+        val strokes = count("the current")
         recogniser.says = mapOf(strokes to listOf("The current in a closed loop is hero"))
+        write("the current", 40f, 90f)
         shot("handwriting-test")
-        assertEquals("every stroke lands, also those that start downwards", strokes, page().editor.marks.size)
+        // Also those that start downwards, which the screen could take for scrolling.
+        awaitMarks(strokes)
         repeat(4) {
             tap("Next sentence")
             await("${it + 2} of 5")
             awaitPage()
             write("the current", 40f, 90f)
-            assertEquals(strokes, page().editor.marks.size)
+            awaitMarks(strokes)
         }
         tap("Finish")
         compose.waitUntil("the result", 30_000) { count(hasText("Search finds", substring = true)) > 0 }
