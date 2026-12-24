@@ -25,7 +25,10 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 - `PageView.placeImage` in `ui/page/PlaceImage.kt` keeps a copy of a picture, places it in the middle of the view and selects it. Give a `SnapshotSource` when it was taken from a document or a web page.
 - `ItemPainter` in `ui/page/Pictures.kt` draws items, one branch for each `ItemKind`. Whoever makes a `Painter` says what to draw again once a picture has been read from its file.
 - A `Selection` holds ink and items together, by id. `editor.selectItem`, `itemAt` and `place` work on both.
-- Drawn things (paper, PDF pages, pictures, ink) belong in `Painter.page`, which draws the open page and its thumbnail. Order: paper, PDF page, items, highlighter, pen.
+- Drawn things (paper, PDF pages, pictures, ink) belong in `Painter`. Order: paper, PDF page, items, highlighter, pen. `Painter.page` draws all of it for a thumbnail. The open page draws `Painter.sheet` (paper, PDF page) in every frame and keeps the rest in `InkCache`.
+- `InkCache` keeps pictures of what lies on the paper, in cells of 512 pixels. Items are drawn into them by its `drawItems`, for one cell at a time, so draw only what it asks for. Changes made through `commit` redraw the cells they touch. When something looks different without a change to the document, such as a picture that has finished loading, call `pageView.cache.touch(editor.reachOf(item))`.
+- What is being dragged goes through `cache.lift(ids)` and `cache.drop()`; ids may be of strokes and of items.
+- Look things up by place with `editor.marksIn` and `itemsIn`, not by going through all `marks`: a canvas may hold tens of thousands. `Mark.bounds` and `Mark.stroke` work out the shape when first asked, `Mark.reach` and `Mark.path` do not.
 - Widgets float over the screen and are not part of the document. They are composables in the `Box` of `Page` in `ui/page/PageScreen.kt`, between `PageView` and `Toolbar`. Pen input outside them must still reach `PageView`.
 
 ## The rest

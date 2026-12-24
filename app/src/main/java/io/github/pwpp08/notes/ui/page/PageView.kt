@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.withMatrix
+import androidx.core.graphics.withSave
 import androidx.ink.authoring.ExperimentalInkHandoffApi
 import androidx.ink.authoring.InProgressStrokeId
 import androidx.ink.authoring.InProgressStrokesFinishedListener
@@ -30,10 +31,13 @@ import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Paper
+import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StrokeKind
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
+import kotlin.math.round
 
 /**
  * Shows a document and turns pen and finger into ink, erasing, selecting and moving about.
@@ -55,7 +59,20 @@ class PageView(
     var inkColor = 0
 
     private val dp = resources.displayMetrics.density
-    private val zoomLimits = 0.25f * dp..8f * dp
+
+    /** From five hundredths to thirty times life size on a canvas, less when so far out that numbers run out of digits. */
+    private val zoomLimits: ClosedFloatingPointRange<Float>
+        get() {
+            if (type == DocType.Notebook) return 0.25f * dp..8f * dp
+            val away = maxOf(abs(viewport.toPageX(width / 2f)), abs(viewport.toPageY(height / 2f)), 1f)
+            return 0.05f * dp..maxOf(minOf(30 * dp, 4e6f / away), viewport.scale)
+        }
+
+    /** Pens draw on a canvas as thick as chosen, but never too thin to see when far away or like a wall when close. */
+    private fun penScale(): Float {
+        val zoom = viewport.scale / dp
+        return if (type == DocType.Canvas) zoom.coerceIn(0.4f, 3f) / zoom else 1f
+    }
 
     /** Read by the toolbar too, to place the selection's menu. */
     var viewport by mutableStateOf(Viewport(dp, 0f, 0f))
@@ -75,7 +92,11 @@ class PageView(
     /** The page in the middle of the screen. */
     val current get() = editor.leafNear(viewport.toPageY(height / 2f)).index
 
+    private val items = ItemPainter(Pictures.of(context)) { arrived(it) }
     private val dry = Dry()
+
+    /** Everything on the paper. Call its touch when something there looks different without a change to the document. */
+    val cache = InkCache(dry, dp, editor, sheets = type == DocType.Notebook)
     private val wet = InProgressStrokesView(context)
     private val over = Over()
 
@@ -85,8 +106,25 @@ class PageView(
         addView(over)
         wet.addFinishedStrokesListener(this)
         wet.eagerInit()
+        cache.drawItems = { canvas, placed, v -> for (i in placed) draw(canvas, i, v) }
+        editor.onTouched = cache::touch
         editor.onChange = ::redraw
         contentDescription = "Page"
+    }
+
+    /** A dragged item may leave its paper, one at rest is cut off at the edge. */
+    private fun draw(canvas: Canvas, item: PlacedItem, v: Viewport) {
+        val dragged = busy && item.id in editor.selection?.ids.orEmpty()
+        val paper = if (type == DocType.Canvas || dragged) null else editor.paperOf(item.pageId)?.let(v::toScreen)
+        canvas.withSave {
+            if (paper != null) clipRect(paper.left, paper.top, paper.right, paper.bottom)
+            items.draw(this, item, editor.boundsOf(item), v, colors)
+        }
+    }
+
+    /** A picture has been read from its file. */
+    private fun arrived(image: String) {
+        for (i in editor.items) if (i.image == image) cache.touch(editor.reachOf(i))
     }
 
     private fun redraw() {
@@ -151,6 +189,15 @@ class PageView(
         postOnAnimation(glide)
     }
 
+    /** Brings a point of the document to the middle of the screen. */
+    fun centerOn(x: Float, y: Float) =
+        lookAt(viewport.copy(x = width / 2f - x * viewport.scale, y = height / 2f - y * viewport.scale))
+
+    fun lookAt(next: Viewport) {
+        scroller.forceFinished(true)
+        look(next)
+    }
+
     // Pen and finger
 
     private enum class Job { Ink, Erase, Lasso, Move, Scale, Rotate }
@@ -176,7 +223,7 @@ class PageView(
     private val loop = ArrayList<Float>()
 
     private var strokeId: InProgressStrokeId? = null
-    private class Pending(val kind: StrokeKind, val preset: Preset, val pageId: String)
+    private class Pending(val kind: StrokeKind, val preset: Preset, val pageId: String, val x: Float, val y: Float)
     private val pending = mutableMapOf<InProgressStrokeId, Pending>()
     private val predictor = MotionEventPredictor.newInstance(this)
 
@@ -229,6 +276,8 @@ class PageView(
     }
 
     private fun startJob(event: MotionEvent, index: Int) {
+        // Finished ink lies on whole pixels. If the page does too, wet ink changes into it without a step.
+        viewport = viewport.run { copy(x = round(x), y = round(y)) }
         val x = event.getX(index)
         val y = event.getY(index)
         pointer = event.getPointerId(index)
@@ -260,16 +309,20 @@ class PageView(
                 requestUnbufferedDispatch(event)
                 predictor.record(event)
                 val kind = if (tool == Tool.Pen) StrokeKind.Pen else StrokeKind.Highlighter
-                val preset = tools.current(kind)
+                val preset = tools.current(kind).run { copy(size = size * penScale()) }
                 trim(leaf)
-                // Strokes are measured from the corner of their own page.
+                // Strokes are measured from the corner of their own page, or far out on a canvas from
+                // a point nearby, because big numbers would leave no digits for the fine detail.
+                fun near(at: Float) = if (type == DocType.Canvas) (at / 4096).toInt() * 4096f else 0f
+                val left = near(px)
+                val top = near(py)
+                val zoom = viewport.scale.toDouble()
                 val toPage = Matrix().apply {
-                    setTranslate(-viewport.x, -viewport.y)
-                    postScale(1 / viewport.scale, 1 / viewport.scale)
-                    postTranslate(-leaf.left, -leaf.top)
+                    setScale(1 / viewport.scale, 1 / viewport.scale)
+                    postTranslate((-viewport.x / zoom - leaf.left - left).toFloat(), (-viewport.y / zoom - leaf.top - top).toFloat())
                 }
                 strokeId = wet.startStroke(event, pointer, brush(kind, preset.color, preset.size, inkColor), toPage)
-                    .also { pending[it] = Pending(kind, preset, leaf.page.id) }
+                    .also { pending[it] = Pending(kind, preset, leaf.page.id, left, top) }
             }
             Job.Erase -> rubTo(x, y)
             Job.Lasso -> {
@@ -277,7 +330,10 @@ class PageView(
                 loop += px
                 loop += py
             }
-            else -> busy = true
+            else -> {
+                busy = true
+                cache.lift(editor.selection?.ids.orEmpty())
+            }
         }
         over.invalidate()
     }
@@ -341,6 +397,7 @@ class PageView(
         val tapped = still && event.eventTime - since < 350
         live = Affine()
         busy = false
+        cache.drop()
         when (job) {
             Job.Ink -> strokeId?.let {
                 if (keep && !(still && letGo)) wet.finishStroke(event, pointer, it) else {
@@ -374,7 +431,7 @@ class PageView(
     override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {
         for ((id, stroke) in strokes) {
             val from = pending.remove(id) ?: continue
-            editor.add(stroke, from.kind, from.preset, from.pageId)
+            editor.add(stroke, from.kind, from.preset, from.pageId, from.x, from.y)
         }
         wet.removeFinishedStrokes(strokes.keys)
     }
@@ -469,7 +526,7 @@ class PageView(
             speed?.addMovement(event)
             val (x0, y0, spread0) = Triple(x, y, spread)
             measure(event, except = -1)
-            travelled += hypot(x - x0, y - y0) + kotlin.math.abs(spread - spread0)
+            travelled += hypot(x - x0, y - y0) + abs(spread - spread0)
             if (!moved && travelled < slop) return
             moved = true
             val zoom = if (count > 1 && spread0 > 1) spread / spread0 else 1f
@@ -512,37 +569,26 @@ class PageView(
 
     private val eraserRadius get() = 9 * dp
 
-    /** The paper and all finished ink. */
+    /** The paper, and all finished ink from the [cache]. */
     private inner class Dry : View(context) {
-        private val painter = Painter(dp, ItemPainter(Pictures.of(context)) { redraw() }, ResourcesCompat.getFont(context, R.font.space_grotesk))
+        private val painter = Painter(dp, items, ResourcesCompat.getFont(context, R.font.space_grotesk))
 
         override fun onDraw(canvas: Canvas) {
-            val v = viewport
-            val seen = Bounds(v.toPageX(0f), v.toPageY(0f), v.toPageX(width.toFloat()), v.toPageY(height.toFloat()))
-            val selected = if (busy) editor.selection?.ids.orEmpty() else emptySet()
-            val marks = editor.visible.filter { it.bounds?.touches(seen) == true }
+            // On whole pixels, or ink would be blurred. Nobody sees half a pixel while the page moves.
+            val v = viewport.run { copy(x = round(x), y = round(y)) }
             if (type == DocType.Canvas) {
                 canvas.drawColor(colors.paper)
-                painter.pattern(canvas, editor.leaves[0].page.paper ?: Paper.Dots, v, endless(v), colors)
-                painter.items(canvas, editor.leaves[0], editor.items, v, colors, selected)
-                for (m in marks) if (m.row.id !in selected) painter.stroke(canvas, m, m.at, v)
+                painter.endless(canvas, editor.leaves[0].page.paper ?: Paper.Dots, v, colors)
             } else {
                 canvas.drawColor(colors.desk)
+                val seen = v.seen(width, height)
                 for (leaf in editor.leaves) {
                     if (!leaf.bounds.grown(SHEET_GAP).touches(seen)) continue
-                    painter.page(canvas, leaf, editor.items, marks, v, colors, selected)
+                    painter.sheet(canvas, leaf, v, colors)
                     painter.number(canvas, leaf, v, colors)
                 }
             }
-            if (selected.isEmpty()) return
-            for (i in editor.items) if (i.id in selected) painter.items.draw(canvas, i, editor.boundsOf(i), v, colors, live)
-            for (m in editor.visible) if (m.row.id in selected) painter.stroke(canvas, m, m.at.then(live), v)
-        }
-
-        /** A canvas's print has no start, so one is made a whole number of steps off the screen. */
-        private fun endless(v: Viewport): Bounds {
-            val step = 24f * 4096 * v.scale
-            return Bounds(v.x.mod(step) - 2 * step, v.y.mod(step) - 2 * step, Float.MAX_VALUE, Float.MAX_VALUE)
+            cache.draw(canvas, v, live)
         }
     }
 

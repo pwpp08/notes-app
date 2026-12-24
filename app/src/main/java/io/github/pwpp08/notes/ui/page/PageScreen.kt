@@ -77,7 +77,12 @@ fun PageScreen(doc: Doc, store: InkStore, tools: Tools, onNotice: (String) -> Un
     val ink = colors.ink.toArgb()
     val editor by produceState<PageEditor?>(null, doc.id) {
         val open = store.open(doc.id)
-        value = withContext(Dispatchers.Default) { PageEditor(open.pages, open.strokes, open.items, ink) { store.save(doc.id, it) } }
+        value = withContext(Dispatchers.Default) {
+            // Pages open at their top. The rest is shaped when it comes into view.
+            PageEditor(open.pages, open.strokes, open.items, ink) { store.save(doc.id, it) }.also { it.prepare(Bounds(0f, 0f, 1400f, 900f)) }
+        }
+        // The side panel shows all pages of a notebook, and shaping their ink while scrolling would hold it up.
+        if (doc.type == DocType.Notebook) withContext(Dispatchers.Default) { value?.marks?.forEach { it.shape(fine = false) } }
     }
     val desk = if (doc.type == DocType.Notebook) doc.desk ?: Desk.Plain else Desk.Plain
     // The trays take on the desk's color.
@@ -128,6 +133,7 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Des
                     },
                 )
             }
+            if (doc.type == DocType.Canvas) view?.let { MiniMap(editor, it, Modifier.align(Alignment.BottomStart).padding(16.dp)) }
             Toolbar(
                 editor, tools, Modifier.align(Alignment.CenterEnd).padding(16.dp),
                 canPaste = pictures.copied || tools.tool == Tool.Lasso && !tools.clipboard.isEmpty,
