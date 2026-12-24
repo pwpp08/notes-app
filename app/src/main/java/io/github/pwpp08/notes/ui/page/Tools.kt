@@ -44,8 +44,18 @@ class Tools(private val settings: SharedPreferences) {
     var fingerWrites by mutableStateOf(settings.getBoolean("fingerWrites", false))
         private set
 
-    /** Copied strokes, kept while the app is open so they can go to another page. */
-    var clipboard by mutableStateOf<List<StrokeRow>>(emptyList())
+    /** Copied ink and items, kept while the app is open so they can go to another page. */
+    var clipboard by mutableStateOf(Copied())
+        private set
+
+    /** When that was, to tell whether something newer was copied in another app. */
+    var copiedAt = 0L
+        private set
+
+    fun copy(copied: Copied) {
+        copiedAt = System.currentTimeMillis()
+        clipboard = copied
+    }
 
     fun presets(kind: StrokeKind) = if (kind == StrokeKind.Pen) pens else highlighters
     fun chosen(kind: StrokeKind) = if (kind == StrokeKind.Pen) pen else highlighter

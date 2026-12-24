@@ -9,14 +9,15 @@ import androidx.core.graphics.withSave
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.Paper
+import io.github.pwpp08.notes.data.PlacedItem
 
 class PaperColors(
     val desk: Int, val paper: Int, val line: Int, val dot: Int, val accent: Int, val handle: Int,
     val label: Int, val onLabel: Int,
 )
 
-/** Draws paper and finished ink, for the open page and for its thumbnail alike. */
-class Painter(private val dp: Float, private val font: Typeface? = null) {
+/** Draws paper, what is placed on it and finished ink, for the open page and for its thumbnail alike. */
+class Painter(private val dp: Float, val items: ItemPainter, private val font: Typeface? = null) {
     private val renderer = CanvasStrokeRenderer.create()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -27,17 +28,26 @@ class Painter(private val dp: Float, private val font: Typeface? = null) {
     // Not "matrix": inside withSave that would mean the canvas's own.
     private val toScreen = Matrix()
 
-    /** One page of a notebook with its ink, cut off at the paper's edge. */
-    fun page(canvas: Canvas, leaf: Leaf, marks: List<Mark>, v: Viewport, colors: PaperColors, skip: Set<String> = emptySet()) {
+    /** One page of a notebook with everything on it, cut off at the paper's edge. */
+    fun page(
+        canvas: Canvas, leaf: Leaf, placed: List<PlacedItem>, marks: List<Mark>, v: Viewport, colors: PaperColors,
+        skip: Set<String> = emptySet(),
+    ) {
         val s = v.toScreen(leaf.bounds)
         canvas.withSave {
             clipRect(s.left, s.top, s.right, s.bottom)
             drawColor(colors.paper)
             pattern(this, leaf.page.paper ?: Paper.Grid, v, s, colors)
+            items(this, leaf, placed, v, colors, skip)
             for (m in marks) {
                 if (m.row.pageId == leaf.page.id && m.row.id !in skip) stroke(this, m, m.at, v)
             }
         }
+    }
+
+    /** What is placed on one page, lowest first. */
+    fun items(canvas: Canvas, leaf: Leaf, placed: List<PlacedItem>, v: Viewport, colors: PaperColors, skip: Set<String> = emptySet()) {
+        for (i in placed) if (i.pageId == leaf.page.id && i.id !in skip) items.draw(canvas, i, leaf.boundsOf(i), v, colors)
     }
 
     fun stroke(canvas: Canvas, mark: Mark, at: Affine, v: Viewport) {

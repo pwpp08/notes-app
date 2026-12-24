@@ -22,7 +22,9 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 
 `PlacedItem` in `data/Ink.kt` is one row for anything placed on a page: a picture or another document (`shownDoc`, any type). `addItem`, `changeItem` and `removeItem` on the editor can be undone.
 
-- A snapshot is an `Image` with `sourceDoc`, `sourcePage` and `sourceArea`, or `sourceUrl`.
+- `PageView.placeImage` in `ui/page/PlaceImage.kt` keeps a copy of a picture, places it in the middle of the view and selects it. Give a `SnapshotSource` when it was taken from a document or a web page.
+- `ItemPainter` in `ui/page/Pictures.kt` draws items, one branch for each `ItemKind`. Whoever makes a `Painter` says what to draw again once a picture has been read from its file.
+- A `Selection` holds ink and items together, by id. `editor.selectItem`, `itemAt` and `place` work on both.
 - Drawn things (paper, PDF pages, pictures, ink) belong in `Painter.page`, which draws the open page and its thumbnail. Order: paper, PDF page, items, highlighter, pen.
 - Widgets float over the screen and are not part of the document. They are composables in the `Box` of `Page` in `ui/page/PageScreen.kt`, between `PageView` and `Toolbar`. Pen input outside them must still reach `PageView`.
 

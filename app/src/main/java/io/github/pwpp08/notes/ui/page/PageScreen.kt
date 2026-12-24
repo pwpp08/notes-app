@@ -73,7 +73,7 @@ import kotlinx.coroutines.withContext
 
 /** An open document: the page, with the tools floating on its right. */
 @Composable
-fun PageScreen(doc: Doc, store: InkStore, tools: Tools, onDesk: (Desk) -> Unit) {
+fun PageScreen(doc: Doc, store: InkStore, tools: Tools, onNotice: (String) -> Unit, onDesk: (Desk) -> Unit) {
     val ink = colors.ink.toArgb()
     val editor by produceState<PageEditor?>(null, doc.id) {
         val open = store.open(doc.id)
@@ -82,7 +82,7 @@ fun PageScreen(doc: Doc, store: InkStore, tools: Tools, onDesk: (Desk) -> Unit) 
     val desk = if (doc.type == DocType.Notebook) doc.desk ?: Desk.Plain else Desk.Plain
     // The trays take on the desk's color.
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk)) {
-        editor?.let { Page(doc, it, tools, ink, desk, onDesk) }
+        editor?.let { Page(doc, it, tools, ink, desk, onNotice, onDesk) }
     }
 }
 
@@ -93,7 +93,7 @@ private fun NotesColors.on(desk: Desk) = when (desk) {
 }
 
 @Composable
-private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Desk, onDesk: (Desk) -> Unit) {
+private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Desk, onNotice: (String) -> Unit, onDesk: (Desk) -> Unit) {
     var view by remember(editor) { mutableStateOf<PageView?>(null) }
     val paper = PaperColors(
         desk = colors.desk.toArgb(),
@@ -107,6 +107,7 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Des
             add(PanelTab("pages", "Pages", R.drawable.ic_gallery_vertical_end, width = 232.dp) { PagesPanel(editor, it, paper) })
         }
     }
+    val pictures = rememberPictureTools(view, tools, onNotice)
     LaunchedEffect(editor, ink) { editor.setInk(ink) }
     DisposableEffect(view) {
         val finish = view?.let { it::finishWriting }
@@ -127,7 +128,12 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Des
                     },
                 )
             }
-            Toolbar(editor, tools, Modifier.align(Alignment.CenterEnd).padding(16.dp), onPaste = { view?.paste() }) {
+            Toolbar(
+                editor, tools, Modifier.align(Alignment.CenterEnd).padding(16.dp),
+                canPaste = pictures.copied || tools.tool == Tool.Lasso && !tools.clipboard.isEmpty,
+                onPaste = { if (pictures.copied) pictures.paste() else view?.paste() },
+            ) {
+                ToolButton("Image", R.drawable.ic_image, false, onClick = pictures.choose)
                 if (tabs.isNotEmpty()) {
                     ToolButton("Side panel", R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
                 }
@@ -142,7 +148,9 @@ private fun Page(doc: Doc, editor: PageEditor, tools: Tools, ink: Int, desk: Des
 internal fun Modifier.tray() = shadow(8.dp, NotesShapes.toolbar).background(colors.glass).padding(5.dp)
 
 @Composable
-private fun Toolbar(editor: PageEditor, tools: Tools, modifier: Modifier, onPaste: () -> Unit, more: @Composable () -> Unit) = Column(
+private fun Toolbar(
+    editor: PageEditor, tools: Tools, modifier: Modifier, canPaste: Boolean, onPaste: () -> Unit, more: @Composable () -> Unit,
+) = Column(
     // Taps between the buttons stop here instead of reaching the page.
     modifier.tray().clickable(interactionSource = null, indication = null) {},
     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -161,7 +169,7 @@ private fun Toolbar(editor: PageEditor, tools: Tools, modifier: Modifier, onPast
         ToolButton("Eraser", R.drawable.ic_eraser, tools.tool == Tool.Eraser) { pick(Tool.Eraser) }
         ToolButton("Lasso", R.drawable.ic_lasso, tools.tool == Tool.Lasso) { pick(Tool.Lasso) }
     }
-    if (tools.tool == Tool.Lasso && tools.clipboard.isNotEmpty()) Group {
+    if (canPaste) Group {
         ToolButton("Paste", R.drawable.ic_clipboard_paste, false, onClick = onPaste)
     }
     Group {
@@ -285,7 +293,7 @@ private fun ColorDot(color: Int, on: Boolean, modifier: Modifier = Modifier, onC
     Box(Modifier.size(24.dp).background(color.shown(), CircleShape))
 }
 
-/** What can be done with circled ink, above it or below it when there is no room. */
+/** What can be done with what is selected, above it or below it when there is no room. */
 @Composable
 private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageView) {
     val selection = editor.selection ?: return
@@ -305,8 +313,9 @@ private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageV
         }.tray().clip(NotesShapes.control).background(colors.surface),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        for (color in penColors) ColorDot(color, false, Modifier.width(40.dp)) { editor.recolor(color) }
-        ToolButton("Copy", R.drawable.ic_copy, false) { tools.clipboard = editor.copied() }
+        if (selection.hasInk) for (color in penColors) ColorDot(color, false, Modifier.width(40.dp)) { editor.recolor(color) }
+        ToolButton("Copy", R.drawable.ic_copy, false) { tools.copy(editor.copied()) }
+        ToolButton("Duplicate", R.drawable.ic_copy_plus, false) { editor.duplicate() }
         ToolButton("Delete", R.drawable.ic_trash_2, false, tint = colors.red) { editor.delete() }
     }
 }

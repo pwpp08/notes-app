@@ -110,8 +110,6 @@ class Mark(val row: StrokeRow, val stroke: Stroke, val left: Float, val top: Flo
     }
 }
 
-class Selection(val ids: Set<String>, val bounds: Bounds)
-
 /** Paper size in page units, in the proportions of A4. */
 const val SHEET_WIDTH = 840f
 const val SHEET_HEIGHT = 1188f
@@ -130,6 +128,10 @@ class Leaf(val page: Page, val index: Int, val top: Float) {
 
     /** The whole paper, margins included. */
     val bounds = Bounds(left - margin, top, left + width + margin, top + height)
+
+    /** Where an item on this page is in the document, before it is turned. */
+    fun boundsOf(item: PlacedItem) =
+        Bounds(left + item.x, top + item.y, left + item.x + item.width, top + item.y + item.height)
 
     companion object {
         fun laidOut(pages: List<Page>): List<Leaf> {
@@ -185,11 +187,10 @@ class PageEditor(
     val visible get() = if (rubbed.isEmpty()) marks else marks.filter { it.row.id !in rubbed }
 
     /** Where an item is in the measure of the document, before it is turned. */
-    fun boundsOf(item: PlacedItem): Bounds {
-        val left = (leafOf[item.pageId]?.left ?: 0f) + item.x
-        val top = (leafOf[item.pageId]?.top ?: 0f) + item.y
-        return Bounds(left, top, left + item.width, top + item.height)
-    }
+    fun boundsOf(item: PlacedItem) = (leafOf[item.pageId] ?: leaves[0]).boundsOf(item)
+
+    /** The topmost item at a point of the document. */
+    fun itemAt(x: Float, y: Float) = items.lastOrNull { boundsOf(it).holds(x, y, it.turn) }
 
     fun setInk(color: Int) {
         if (color == ink) return
@@ -250,10 +251,13 @@ class PageEditor(
     fun changeItem(item: PlacedItem) {
         val old = items.find { it.id == item.id } ?: return
         commit(InkChange(itemsRemoved = listOf(old), itemsAdded = listOf(item.copy(changedAt = now()))))
+        selection?.ids?.let { if (item.id in it) selectOnly(it) }
     }
 
     fun removeItem(id: String) {
-        items.find { it.id == id }?.let { commit(InkChange(itemsRemoved = listOf(it))) }
+        val old = items.find { it.id == id } ?: return
+        if (selection?.ids?.contains(id) == true) selection = null
+        commit(InkChange(itemsRemoved = listOf(old)))
     }
 
     private fun commit(change: InkChange, ready: Map<String, Mark> = emptyMap()) {
@@ -324,12 +328,18 @@ class PageEditor(
 
     fun select(loop: Loop) {
         val area = loop.bounds
-        selectOnly(marks.filter { area != null && it.bounds?.touches(area) == true && loop.holds(it.path) }.map { it.row.id }.toSet())
+        val ink = marks.filter { area != null && it.bounds?.touches(area) == true && loop.holds(it.path) }.map { it.row.id }
+        selectOnly((ink + items.filter { loop.holds(boundsOf(it).spread(it.turn)) }.map { it.id }).toSet())
     }
 
+    fun selectItem(id: String) = selectOnly(setOf(id))
+
     private fun selectOnly(ids: Set<String>) {
-        val bounds = marks.filter { it.row.id in ids }.mapNotNull { it.bounds }.reduceOrNull(Bounds::plus)
-        selection = bounds?.let { Selection(ids, it) }
+        val ink = marks.filter { it.row.id in ids }.mapNotNull { it.bounds }
+        val placed = items.filter { it.id in ids }
+        val one = placed.singleOrNull().takeIf { ink.isEmpty() }
+        selection = if (one != null) Selection(ids, boundsOf(one), one.turn, hasInk = false)
+        else (ink + placed.map { boundsOf(it).turned(it.turn) }).reduceOrNull(Bounds::plus)?.let { Selection(ids, it, hasInk = ink.isNotEmpty()) }
         onChange()
     }
 
@@ -341,12 +351,7 @@ class PageEditor(
 
     private fun selected() = selection?.let { s -> marks.filter { it.row.id in s.ids } }.orEmpty()
 
-    private fun alter(change: (Mark) -> StrokeRow) {
-        val picked = selected()
-        if (picked.isEmpty()) return
-        commit(InkChange(picked.map { it.row }, picked.map(change)))
-        selectOnly(picked.map { it.row.id }.toSet())
-    }
+    private fun selectedItems() = selection?.let { s -> items.filter { it.id in s.ids } }.orEmpty()
 
     /** The row for a stroke at [at] in the document, on the page where its middle now lies. */
     private fun StrokeRow.settled(at: Affine, middle: Float?): StrokeRow {
@@ -354,38 +359,84 @@ class PageEditor(
         return copy(pageId = leaf.page.id, place = at.then(Affine.move(-leaf.left, -leaf.top)), changedAt = now())
     }
 
-    fun place(change: Affine) = alter { it.row.settled(it.at.then(change), it.bounds?.after(change)?.centerY) }
+    /** The same for an item that now fills [box], before it is turned. */
+    private fun PlacedItem.settled(box: Bounds, turn: Float): PlacedItem {
+        val leaf = leafNear(box.centerY)
+        return copy(
+            pageId = leaf.page.id, x = box.left - leaf.left, y = box.top - leaf.top,
+            width = box.right - box.left, height = box.bottom - box.top, turn = turn, changedAt = now(),
+        )
+    }
+
+    /** Moves, resizes or turns all that is selected, as one step. */
+    fun place(change: Affine) {
+        val ids = selection?.ids ?: return
+        val ink = selected()
+        val placed = selectedItems()
+        if (ink.isEmpty() && placed.isEmpty()) return
+        commit(
+            InkChange(
+                removed = ink.map { it.row },
+                added = ink.map { it.row.settled(it.at.then(change), it.bounds?.after(change)?.centerY) },
+                itemsRemoved = placed,
+                itemsAdded = placed.map { it.settled(boundsOf(it).placed(change), it.turn + turnOf(change)) },
+            ),
+        )
+        selectOnly(ids)
+    }
 
     /** Highlighter keeps its see-through strength whatever color it is given. */
-    fun recolor(color: Int) = alter { mark ->
-        val it = mark.row
-        val fit = when {
-            it.kind == StrokeKind.Pen -> color
-            color == StrokeRow.AUTO -> it.color
-            else -> (color and 0xFFFFFF) or (0x66 shl 24)
+    fun recolor(color: Int) {
+        val ids = selection?.ids ?: return
+        val ink = selected().map { it.row }
+        if (ink.isEmpty()) return
+        val new = ink.map {
+            val fit = when {
+                it.kind == StrokeKind.Pen -> color
+                color == StrokeRow.AUTO -> it.color
+                else -> (color and 0xFFFFFF) or (0x66 shl 24)
+            }
+            it.copy(color = fit, changedAt = now())
         }
-        it.copy(color = fit, changedAt = now())
+        commit(InkChange(ink, new))
+        selectOnly(ids)
     }
 
     fun delete() {
         val rows = selected().map { it.row }
+        val placed = selectedItems()
         selection = null
-        if (rows.isNotEmpty()) commit(InkChange(removed = rows))
+        if (rows.isNotEmpty() || placed.isNotEmpty()) commit(InkChange(removed = rows, itemsRemoved = placed))
     }
 
-    /** Copies are placed in the measure of the document, so strokes from several pages keep together. */
-    fun copied(): List<StrokeRow> = selected().map { it.row.copy(place = it.at, changedAt = it.row.changedAt) }
+    /** Copies are placed in the measure of the document, so things from several pages keep together. */
+    fun copied() = Copied(
+        selected().map { it.row.copy(place = it.at, changedAt = it.row.changedAt) },
+        selectedItems().map { item -> boundsOf(item).let { item.copy(x = it.left, y = it.top) } },
+    )
 
-    /** Puts copies of [rows] around a point and selects them, ready to be moved. */
-    fun paste(rows: List<StrokeRow>, x: Float, y: Float) {
+    /** Puts a copy of what is selected next to it. */
+    fun duplicate() {
+        val at = selection?.bounds ?: return
+        paste(copied(), at.centerX + 24, at.centerY + 24)
+    }
+
+    /** Puts copies around a point and selects them, ready to be moved. */
+    fun paste(copied: Copied, x: Float, y: Float) {
+        val rows = copied.strokes
         val boxes = rows.map { Mark.of(it, ink).bounds }
-        val bounds = boxes.filterNotNull().reduceOrNull(Bounds::plus) ?: return
+        val places = copied.items.map { Bounds(it.x, it.y, it.x + it.width, it.y + it.height) }
+        val bounds = (boxes.filterNotNull() + copied.items.zip(places) { item, box -> box.turned(item.turn) })
+            .reduceOrNull(Bounds::plus) ?: return
         val shift = Affine.move(x - bounds.centerX, y - bounds.centerY)
+        val placed = copied.items.zip(places) { item, box ->
+            item.copy(id = newId(), z = ++topZ, createdAt = now()).settled(box.after(shift), item.turn)
+        }
         val new = rows.zip(boxes) { row, box ->
             row.copy(id = newId(), z = ++topZ, changedAt = now()).settled(row.place.then(shift), box?.after(shift)?.centerY)
         }
-        commit(InkChange(added = new))
-        selectOnly(new.map { it.id }.toSet())
+        commit(InkChange(added = new, itemsAdded = placed))
+        selectOnly((new.map { it.id } + placed.map { it.id }).toSet())
     }
 
     private companion object {

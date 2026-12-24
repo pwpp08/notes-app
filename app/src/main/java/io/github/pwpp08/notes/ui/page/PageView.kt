@@ -7,6 +7,7 @@ import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
@@ -41,9 +42,9 @@ import kotlin.math.hypot
 @SuppressLint("ViewConstructor")
 class PageView(
     context: Context,
-    private val editor: PageEditor,
+    val editor: PageEditor,
     private val tools: Tools,
-    private val type: DocType,
+    val type: DocType,
 ) : FrameLayout(context), InProgressStrokesFinishedListener {
 
     var colors: PaperColors = PaperColors(0, 0, 0, 0, 0, 0, 0, 0)
@@ -161,6 +162,17 @@ class PageView(
     private var startX = 0f
     private var startY = 0f
     private var live = Affine()
+
+    /** The point that stays where it is while a corner is dragged. */
+    private var anchor = Hold.Corner(0f, 0f)
+
+    /** Tells a tap from a drag. */
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private var since = 0L
+    private var travelled = 0f
+
+    /** The touch began by letting go of a selection, so a mere tap leaves no dot of ink. */
+    private var letGo = false
     private val loop = ArrayList<Float>()
 
     private var strokeId: InProgressStrokeId? = null
@@ -183,7 +195,13 @@ class PageView(
                 // A second finger means moving the page, not writing with the first one.
                 job != null && event.findPointerIndex(pointer).let { it >= 0 && !event.getToolType(it).isPen() } -> {
                     endJob(event, keep = false)
-                    fingers.down(event)
+                    if (event.getToolType(index).isPen()) {
+                        // The finger was the writing hand, resting on a picture.
+                        editor.deselect()
+                        startJob(event, index)
+                    } else {
+                        fingers.down(event)
+                    }
                 }
                 job == null -> fingers.down(event)
             }
@@ -207,7 +225,7 @@ class PageView(
     private fun works(event: MotionEvent, index: Int): Boolean {
         if (event.getToolType(index).isPen()) return true
         if (event.pointerCount > 1 || SPen.isNear) return false
-        return tools.fingerWrites || grip(event.getX(index), event.getY(index)) != null
+        return tools.fingerWrites || holdAt(event.getX(index), event.getY(index)) != null
     }
 
     private fun startJob(event: MotionEvent, index: Int) {
@@ -219,13 +237,17 @@ class PageView(
         lastX = x
         lastY = y
         live = Affine()
+        since = event.eventTime
+        travelled = 0f
         val px = viewport.toPageX(x)
         val py = viewport.toPageY(y)
         val leaf = editor.leafNear(py)
         val tool = if (SPen.erases(event, index)) Tool.Eraser else tools.tool
-        val held = if (tool == Tool.Eraser) null else grip(x, y)
+        val held = if (tool == Tool.Eraser) null else holdAt(x, y)
+        letGo = held == null && editor.selection != null
         if (held == null) editor.deselect()
-        job = held ?: when (tool) {
+        if (held is Hold.Corner) anchor = held
+        job = if (held != null) held.job() else when (tool) {
             Tool.Pen, Tool.Highlighter -> {
                 if (type == DocType.Notebook && !leaf.bounds.contains(px, py)) return
                 Job.Ink
@@ -263,6 +285,7 @@ class PageView(
     private fun moveJob(event: MotionEvent) {
         val index = event.findPointerIndex(pointer)
         if (index < 0) return
+        travelled = maxOf(travelled, hypot(event.getX(index) - startX, event.getY(index) - startY))
         if (job == Job.Ink) {
             predictor.record(event)
             val guess = predictor.predict()
@@ -277,7 +300,8 @@ class PageView(
     }
 
     private fun jobTo(x: Float, y: Float) {
-        val box = editor.selection?.bounds
+        val selection = editor.selection
+        val box = selection?.bounds
         when (job) {
             Job.Erase -> rubTo(x, y)
             Job.Lasso -> {
@@ -286,16 +310,17 @@ class PageView(
             }
             Job.Move -> live = Affine.move((x - startX) / viewport.scale, (y - startY) / viewport.scale)
             Job.Scale -> if (box != null) {
-                // The opposite corner stays where it is.
-                val s = viewport.toScreen(box)
-                val before = hypot(startX - s.left, startY - s.top)
-                val by = (hypot(x - s.left, y - s.top) / before.coerceAtLeast(1f)).coerceIn(0.1f, 10f)
-                live = Affine.scale(by, box.left, box.top)
+                val ax = anchor.anchorX * viewport.scale + viewport.x
+                val ay = anchor.anchorY * viewport.scale + viewport.y
+                // Never so small that it cannot be found again.
+                val least = (16 / maxOf(box.right - box.left, box.bottom - box.top, 1f)).coerceIn(0.1f, 1f)
+                val by = (hypot(x - ax, y - ay) / hypot(startX - ax, startY - ay).coerceAtLeast(1f)).coerceIn(least, 10f)
+                live = Affine.scale(by, anchor.anchorX, anchor.anchorY)
             }
-            Job.Rotate -> if (box != null) {
+            Job.Rotate -> if (selection != null && box != null) {
                 val s = viewport.toScreen(box)
                 val turn = atan2(y - s.centerY, x - s.centerX) - atan2(startY - s.centerY, startX - s.centerX)
-                live = Affine.rotate(turn, box.centerX, box.centerY)
+                live = Affine.rotate(settledTurn(selection.turn, turn), box.centerX, box.centerY)
             }
             else -> Unit
         }
@@ -311,11 +336,14 @@ class PageView(
 
     private fun endJob(event: MotionEvent, keep: Boolean) {
         val change = live
+        val still = keep && travelled < slop
+        // A slow, small drag is a careful nudge.
+        val tapped = still && event.eventTime - since < 350
         live = Affine()
         busy = false
         when (job) {
             Job.Ink -> strokeId?.let {
-                if (keep) wet.finishStroke(event, pointer, it) else {
+                if (keep && !(still && letGo)) wet.finishStroke(event, pointer, it) else {
                     wet.cancelStroke(it, event)
                     pending.remove(it)
                 }
@@ -323,15 +351,23 @@ class PageView(
             }
             Job.Erase -> editor.finishRubbing(keep)
             Job.Lasso -> {
-                if (keep) editor.select(Loop(loop.toFloatArray()))
+                if (still) tap(startX, startY) else if (keep) editor.select(Loop(loop.toFloatArray()))
                 loop.clear()
             }
-            Job.Move, Job.Scale, Job.Rotate -> if (keep && change != Affine()) editor.place(change)
+            // A tap on a picture may be meant for something small lying on top of it.
+            Job.Move -> if (tapped && editor.selection?.hasInk == false) tap(startX, startY) else if (keep && change != Affine()) editor.place(change)
+            Job.Scale, Job.Rotate -> if (keep && !tapped && change != Affine()) editor.place(change)
             null -> Unit
         }
         job = null
         pointer = -1
         redraw()
+    }
+
+    /** Selects the item under a tap, or nothing. */
+    private fun tap(x: Float, y: Float) {
+        val item = editor.itemAt(viewport.toPageX(x), viewport.toPageY(y))
+        if (item == null) editor.deselect() else if (editor.selection?.ids?.contains(item.id) != true) editor.selectItem(item.id)
     }
 
     /** Finished ink moves from the wet layer to the page within one frame, so it never blinks. */
@@ -353,21 +389,17 @@ class PageView(
         wet.flush(2, TimeUnit.SECONDS)
     }
 
-    /** What a touch at this point does to the selection, or null when it misses. */
-    private fun grip(x: Float, y: Float): Job? {
-        val s = viewport.toScreen(editor.selection?.bounds ?: return null).grown(selectionPadding)
-        fun near(hx: Float, hy: Float) = hypot(x - hx, y - hy) < 24 * dp
-        return when {
-            near(s.right, s.bottom) -> Job.Scale
-            near(s.centerX, s.top - knobDistance) -> Job.Rotate
-            s.contains(x, y) -> Job.Move
-            else -> null
-        }
+    /** The part of the selection's box a touch at this point takes hold of, or null when it misses. */
+    private fun holdAt(x: Float, y: Float) = editor.selection?.let { SelectionBox(it, viewport, dp).holdAt(x, y) }
+
+    private fun Hold.job() = when (this) {
+        Hold.Middle -> Job.Move
+        Hold.Knob -> Job.Rotate
+        is Hold.Corner -> Job.Scale
     }
 
-    /** One finger drags the page, two also zoom. A quick tap with two undoes, with three redoes. */
+    /** One finger drags the page, two also zoom. A quick tap with two undoes, with three redoes. Resting on an item picks it up. */
     private inner class Fingers {
-        private val slop = ViewConfiguration.get(context).scaledTouchSlop
         private var on = false
         private var most = 0
         private var moved = false
@@ -378,9 +410,26 @@ class PageView(
         private var spread = 0f
         private var travelled = 0f
         private var speed: VelocityTracker? = null
+        private var finger = -1
+
+        private val rest = Runnable {
+            if (!on || moved || most != 1) return@Runnable
+            val item = editor.itemAt(viewport.toPageX(x), viewport.toPageY(y)) ?: return@Runnable
+            drop()
+            editor.selectItem(item.id)
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            // It can be dragged on without lifting the finger.
+            job = Job.Move
+            busy = true
+            pointer = finger
+            startX = x
+            startY = y
+            redraw()
+        }
 
         fun drop() {
             on = false
+            removeCallbacks(rest)
             pull = 0f
             speed?.recycle()
             speed = null
@@ -396,6 +445,9 @@ class PageView(
                 since = event.eventTime
                 speed?.recycle()
                 speed = VelocityTracker.obtain()
+                finger = event.getPointerId(0)
+                removeCallbacks(rest)
+                if (event.pointerCount == 1) postDelayed(rest, ViewConfiguration.getLongPressTimeout().toLong())
             }
             most = maxOf(most, event.pointerCount)
             measure(event, except = -1)
@@ -445,7 +497,7 @@ class PageView(
             if (moved && most == 1 && hypot(vx, vy) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) fling(vx, vy)
             if (moved || event.eventTime - since > 350) return
             when (most) {
-                1 -> editor.deselect()
+                1 -> if (tools.tool == Tool.Lasso) tap(x, y) else editor.deselect()
                 2 -> editor.undo()
                 3 -> editor.redo()
             }
@@ -459,12 +511,10 @@ class PageView(
     // Drawing
 
     private val eraserRadius get() = 9 * dp
-    private val selectionPadding get() = 8 * dp
-    private val knobDistance get() = 28 * dp
 
     /** The paper and all finished ink. */
     private inner class Dry : View(context) {
-        private val painter = Painter(dp, ResourcesCompat.getFont(context, R.font.space_grotesk))
+        private val painter = Painter(dp, ItemPainter(Pictures.of(context)) { redraw() }, ResourcesCompat.getFont(context, R.font.space_grotesk))
 
         override fun onDraw(canvas: Canvas) {
             val v = viewport
@@ -474,18 +524,19 @@ class PageView(
             if (type == DocType.Canvas) {
                 canvas.drawColor(colors.paper)
                 painter.pattern(canvas, editor.leaves[0].page.paper ?: Paper.Dots, v, endless(v), colors)
+                painter.items(canvas, editor.leaves[0], editor.items, v, colors, selected)
                 for (m in marks) if (m.row.id !in selected) painter.stroke(canvas, m, m.at, v)
             } else {
                 canvas.drawColor(colors.desk)
                 for (leaf in editor.leaves) {
                     if (!leaf.bounds.grown(SHEET_GAP).touches(seen)) continue
-                    painter.page(canvas, leaf, marks, v, colors, selected)
+                    painter.page(canvas, leaf, editor.items, marks, v, colors, selected)
                     painter.number(canvas, leaf, v, colors)
                 }
             }
-            if (selected.isNotEmpty()) for (m in editor.visible) {
-                if (m.row.id in selected) painter.stroke(canvas, m, m.at.then(live), v)
-            }
+            if (selected.isEmpty()) return
+            for (i in editor.items) if (i.id in selected) painter.items.draw(canvas, i, editor.boundsOf(i), v, colors, live)
+            for (m in editor.visible) if (m.row.id in selected) painter.stroke(canvas, m, m.at.then(live), v)
         }
 
         /** A canvas's print has no start, so one is made a whole number of steps off the screen. */
@@ -535,9 +586,10 @@ class PageView(
                 )
                 line.pathEffect = null
             }
-            val box = editor.selection?.bounds ?: return
-            val s = viewport.toScreen(box).grown(selectionPadding)
+            val selection = editor.selection ?: return
             val v = viewport
+            val frame = SelectionBox(selection, v, dp)
+            val s = frame.box
             // The live change happens on the page; the box is drawn in pixels.
             val onScreen = Matrix().apply {
                 setTranslate(-v.x, -v.y)
@@ -546,13 +598,14 @@ class PageView(
                 postScale(v.scale, v.scale)
                 postTranslate(v.x, v.y)
             }
+            onScreen.preConcat(Matrix().apply { setRotate(Math.toDegrees(selection.turn.toDouble()).toFloat(), s.centerX, s.centerY) })
             canvas.withMatrix(onScreen) {
                 line.pathEffect = dashes
                 drawRoundRect(s.left, s.top, s.right, s.bottom, 6 * dp, 6 * dp, line)
                 line.pathEffect = null
-                drawLine(s.centerX, s.top, s.centerX, s.top - knobDistance, line)
+                drawLine(s.centerX, s.top, s.centerX, frame.knobY, line)
                 fill.color = colors.handle
-                for ((hx, hy) in listOf(s.right to s.bottom, s.centerX to s.top - knobDistance)) {
+                for ((hx, hy) in frame.corners + (s.centerX to frame.knobY)) {
                     drawCircle(hx, hy, 7 * dp, fill)
                     drawCircle(hx, hy, 7 * dp, line)
                 }
