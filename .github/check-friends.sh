@@ -37,6 +37,17 @@ tap "Import file" 5-import
 tap "lecture.pdf" 6-picker
 sleep 15
 shot 7-pdf
+# The same app on a phone.
+adb shell am force-stop $app
+adb shell wm size 1080x2340
+adb shell wm density 440
+sleep 5
+open
+tap "Untitled Notebook" 8-phone-home
+sleep 8
+adb shell input swipe 300 1300 800 1500 600
+sleep 3
+shot 9-phone-notebook
 adb logcat -d > logcat.txt
 if grep -E "FATAL EXCEPTION|ClassNotFoundException|NoClassDefFoundError|NoSuchMethodError|NoSuchFieldError|UnsatisfiedLinkError" -A25 logcat.txt | grep -B25 -A25 "io.github.pwpp08" | head -120 | grep .; then
   echo "::error::Something needed was cut away"
