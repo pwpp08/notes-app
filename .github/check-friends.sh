@@ -12,14 +12,27 @@ open
 tap "New Notebook" 1-home
 tap "Create" 2-create
 sleep 8
-adb shell input swipe 400 300 800 400 600
-adb shell input swipe 400 450 800 350 600
-sleep 3
+# A finger would only move the page.
+adb shell input stylus swipe 400 300 800 400 600
+adb shell input stylus swipe 400 450 800 350 600
+# Long enough for the pen to rest and the handwriting to be read.
+sleep 10
 shot 3-notebook
 # Opened again, so what was saved is read back.
 adb shell am force-stop $app
 open
-shot 4-again
+tap "Untitled Notebook" 4-again
+sleep 8
+shot 4-reopened
+for place in "Flashcards" "AI Tutors" "You"; do
+  adb shell am force-stop $app
+  open
+  tap "$place" 4-home
+  sleep 5
+  shot "4-${place// /-}"
+done
+adb shell am force-stop $app
+open
 tap "Import file" 5-import
 tap "lecture.pdf" 6-picker
 sleep 15
