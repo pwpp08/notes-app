@@ -38,6 +38,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 
 @RunWith(AndroidJUnit4::class)
 class SettingsTest : TabletTest() {
@@ -158,6 +159,15 @@ class SettingsTest : TabletTest() {
         }
         compose.waitUntil("the stand-in", 30_000) { title() == "stand-in" }
         assertEquals("opening a widget starts no other app", 0, opened.size)
+        // The title is known before there is a button to tap.
+        val drawn = CountDownLatch(1)
+        compose.runOnUiThread {
+            web(compose.activity.window.decorView)!!.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) = drawn.countDown()
+            })
+        }
+        compose.waitUntil("the button to be drawn", 30_000) { drawn.count == 0L }
+        shot("video-widget-before")
         // A real tap: the web view skips pages that change their address on their own when it goes back.
         compose.onNodeWithContentDescription("YouTube widget").performTouchInput { click(center) }
         compose.waitUntil("Morphe to be asked", 30_000) { opened.size == 1 }
