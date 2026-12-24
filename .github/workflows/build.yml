@@ -54,6 +54,7 @@ jobs:
           ls app/build/screenshots
           find app/build/outputs/androidTest-results -name '*.xml' -exec grep -hE -A12 '<(testsuite |testcase|failure)' {} \; || true
           find app/build/outputs -name 'logcat*' -exec grep -h 'NotesTiming' {} \; || true
+          find app/build/outputs -name 'logcat*' -exec grep -hE -A60 'STUCK in' {} \; | head -400 || true
           find app/build/outputs -name 'logcat*' -exec grep -hE -A40 'FATAL EXCEPTION|Fatal signal|DEBUG +: (signal|Abort|#)|F DEBUG' {} \; | head -200 || true
       - name: Show the screenshots on their own branch
         if: always()
