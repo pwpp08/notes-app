@@ -3,14 +3,14 @@ package io.github.pwpp08.notes
 import android.app.Application
 import android.app.UiAutomation
 import android.content.Context
-import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Looper
-import android.os.ParcelFileDescriptor
-import android.os.SystemClock
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -23,6 +23,8 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -157,7 +159,7 @@ abstract class TabletTest {
         return store
     }
 
-    private var turned = false
+    private var upright = false
 
     @After fun closeAll() {
         // The screen goes first, or it would go on reading from a closed database.
@@ -168,10 +170,6 @@ abstract class TabletTest {
             db.close()
         }
         open.clear()
-        if (turned) {
-            run("wm size reset")
-        }
-        turned = false
         reading?.close()
         reading = null
     }
@@ -211,7 +209,10 @@ abstract class TabletTest {
         store.setYou(if (rows == null) "" else "Jo Smith", theme)
         val backups = backups(store)
         val updates = updates(store)
-        compose.setContent { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards, voice, backups, readings, updates) }
+        compose.setContent {
+            val app = @Composable { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards, voice, backups, readings, updates) }
+            if (upright) DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 1200.dp)), app) else app()
+        }
         await("Recents")
         return store
     }
@@ -229,22 +230,10 @@ abstract class TabletTest {
     /** For tests of updating. */
     protected open fun updates(store: LibraryStore): Updates? = null
 
-    /** Gives the tablet an upright screen. Turning it does not last: the virtual one turns itself back after some seconds. */
+    /** Draws the app as on an upright tablet, before it is shown. The virtual one turns itself back after some seconds. */
     protected fun turnUpright() {
-        turned = true
-        run("wm size 1600x2560")
-        var last: ComponentActivity? = null
-        var since = 0L
-        compose.waitUntil("the screen to be upright and stay so", 40_000) {
-            val now = compose.activity
-            val upright = now.resources.configuration.run { orientation == Configuration.ORIENTATION_PORTRAIT && screenWidthDp >= 600 }
-            if (now !== last || !upright) since = SystemClock.uptimeMillis()
-            last = now
-            SystemClock.uptimeMillis() - since > 2_000
-        }
+        upright = true
     }
-
-    private fun run(command: String) = ParcelFileDescriptor.AutoCloseInputStream(device.executeShellCommand(command)).use { it.readBytes() }
 
     protected fun count(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().size
 
