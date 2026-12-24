@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
 
-enum class WidgetKind { Timer, Todo, Calculator, Browser, YouTube, Document, Graph }
+enum class WidgetKind { Timer, Todo, Calculator, Browser, YouTube, Document, Graph, Flashcards }
 
 enum class WidgetColor { Blue, Green, Orange, Red }
 
@@ -59,6 +59,8 @@ data class WidgetRow(
     /** Timer: when it was last started, null while it stands still, and the milliseconds from before that. */
     val startedAt: Long? = null,
     val spent: Long? = null,
+    /** Flashcards: the deck under review, or null for all of them. */
+    val deckId: String? = null,
     val createdAt: Long,
     val changedAt: Long = createdAt,
 )

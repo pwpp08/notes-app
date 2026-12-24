@@ -13,7 +13,7 @@ Step 3: pages with pen, highlighter, eraser, lasso, undo and redo, and three pre
 
 Step 4: notebooks with many pages, paper styles and desk colors; a canvas without edges, with deep zoom and a small map; pictures, kept in `filesDir/images`; documents placed on a canvas that open full screen; a toolbar that docks to any edge.
 
-Step 6: widgets that float over a page or dock in the side panel: timer, to-do, calculator, browser, YouTube, document and graph. They live in `ui/widgets`; `data/Widgets.kt` saves them. Wolfram Alpha is left out because its terms forbid showing it inside another app, and the graph is our own because Desmos charges for apps with other users.
+Step 6: widgets that float over a page or dock in the side panel: timer, to-do, calculator, browser, YouTube, document, graph and flashcards. They live in `ui/widgets`; `data/Widgets.kt` saves them. Wolfram Alpha is left out because its terms forbid showing it inside another app, and the graph is our own because Desmos charges for apps with other users.
 
 Step 7: flashcards in `cards/`. Daily review, streak, activity grid, decks, Anki import and export, and cards from circled ink. Only decks, cards and one row per grade are saved; `Study` works out due dates, the streak and today's queue from those rows with `Fsrs`, so reviews from two tablets add up. `CardStore` is the only way in and out, and `ReviewPane` is the review itself, at any size. `cards/fsrs.csv` in the test resources was made with py-fsrs, and the two `.apkg` files with Anki 26.11.
 

@@ -10,13 +10,16 @@ import android.view.WindowInsets
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.pwpp08.notes.cards.NewCard
 import io.github.pwpp08.notes.data.DocWidgets
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.data.WidgetColor
@@ -119,6 +122,24 @@ class WidgetsTest : TabletTest() {
 
         assertEquals("the empty line is not kept", listOf("2023 Past Paper 1"), runBlocking { widgets.open("b") }.todos.map { it.text }.filter { it.isNotEmpty() })
         assertTrue(saved().single { it.kind == WidgetKind.Timer }.startedAt != null)
+    }
+
+    @Test fun flashcardsAreReviewedBesideThePage() {
+        runBlocking {
+            val deck = cards.addDeck("Calculus").id
+            cards.addCards(deck, listOf(NewCard("What is the integral of $x^2$?", "$$\\frac{x^3}{3} + C$$"), NewCard("What is a derivative?", "The slope at a point.")))
+        }
+        openDoc()
+        add("Flashcards")
+        press("Choose a deck")
+        tap("Calculus")
+        compose.waitUntil("the deck to be remembered", 30_000) { saved().single().deckId != null }
+        shot("widget-flashcards-question")
+        tap("Show answer")
+        shot("widget-flashcards")
+        tap("Easy")
+        compose.waitUntil("the next card", 30_000) { count(hasText("2 of 2")) > 0 }
+        compose.onNodeWithText("Show answer").assertExists()
     }
 
     @Test fun aWidgetMovesGrowsDocksAndHides() {

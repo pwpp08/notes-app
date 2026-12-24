@@ -87,9 +87,9 @@ private class Sitting(val store: CardStore, val deckId: String?) {
     fun time() = System.currentTimeMillis()
 }
 
-/** Review of one deck, or of all decks when [deckId] is null. Fits a whole screen or a small widget. */
+/** Review of one deck, or of all decks when [deckId] is null. [small] is for a widget. */
 @Composable
-fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier, onCards: () -> Unit) {
+fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier, small: Boolean = false, onCards: () -> Unit) {
     val loaded by store.study.collectAsState()
     val study = loaded ?: return
     val sitting = remember(store, deckId) { Sitting(store, deckId).also { it.follow(study) } }
@@ -112,18 +112,18 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
                 if (total == 0) "" else "${minOf(finished + 1, total)} of $total",
                 Modifier.weight(1f), NotesType.body.copy(textAlign = TextAlign.Center), colors.ink2,
             )
-            IconButton(R.drawable.ic_layout_grid, "All cards", onCards)
+            IconButton(R.drawable.ic_layout_grid, if (small) "Choose a deck" else "All cards", onCards)
         }
-        Box(Modifier.widthIn(max = 696.dp).fillMaxWidth().padding(horizontal = 24.dp).height(3.dp).clip(CircleShape).background(colors.line)) {
+        Box(Modifier.widthIn(max = 696.dp).fillMaxWidth().padding(horizontal = if (small) 12.dp else 24.dp).height(3.dp).clip(CircleShape).background(colors.line)) {
             Box(Modifier.fillMaxWidth(if (total == 0) 1f else finished / total.toFloat()).fillMaxHeight().background(colors.green))
         }
         val card = sitting.card
         if (card == null) {
-            Done(study, sitting.given.size, onCards)
+            Done(study, sitting.given.size, small, onCards)
         } else {
             Column(
-                Modifier.weight(1f).widthIn(max = 696.dp).fillMaxWidth().padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+                Modifier.weight(1f).widthIn(max = 696.dp).fillMaxWidth().padding(if (small) 12.dp else 24.dp),
+                verticalArrangement = Arrangement.spacedBy(if (small) 12.dp else 24.dp, Alignment.CenterVertically),
             ) {
                 key(card.id, study.reviewsOf(card.id).size) {
                     Face(
@@ -138,12 +138,12 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
                     val next = remember(card.id, study) { study.preview(card.id, sitting.time()) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (grade in Grade.entries) {
-                            GradeButton(grade, wait(next.getValue(grade)), Modifier.weight(1f)) { sitting.grade(grade) }
+                            GradeButton(grade, wait(next.getValue(grade)), Modifier.weight(1f).height(if (small) 52.dp else 64.dp)) { sitting.grade(grade) }
                         }
                     }
                 } else {
                     Box(
-                        Modifier.fillMaxWidth().height(64.dp).clip(NotesShapes.button).background(colors.surface)
+                        Modifier.fillMaxWidth().height(if (small) 52.dp else 64.dp).clip(NotesShapes.button).background(colors.surface)
                             .border(1.dp, colors.line, NotesShapes.button)
                             .clickable(role = Role.Button) { sitting.flipped = true },
                         contentAlignment = Alignment.Center,
@@ -226,7 +226,7 @@ private fun GradeButton(grade: Grade, wait: String, modifier: Modifier, onClick:
         Grade.Easy -> colors.green
     }
     Column(
-        modifier.height(64.dp).clip(NotesShapes.button).background(colors.surface)
+        modifier.clip(NotesShapes.button).background(colors.surface)
             .border(1.dp, tint, NotesShapes.button)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = "${grade.name}, back in $wait" },
@@ -242,13 +242,13 @@ private fun GradeButton(grade: Grade, wait: String, modifier: Modifier, onClick:
 }
 
 @Composable
-private fun Done(study: Study, given: Int, onCards: () -> Unit) = Column(
-    Modifier.fillMaxSize().padding(40.dp),
+private fun Done(study: Study, given: Int, small: Boolean, onCards: () -> Unit) = Column(
+    Modifier.fillMaxSize().padding(if (small) 16.dp else 40.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     Icon(R.drawable.ic_calendar_check, size = 36.dp, tint = colors.green)
-    Txt("Done for today", style = NotesType.greeting)
+    Txt("Done for today", style = if (small) NotesType.brand else NotesType.greeting)
     val streak = study.streak(System.currentTimeMillis())
     Txt(
         listOfNotNull(
@@ -257,7 +257,7 @@ private fun Done(study: Study, given: Int, onCards: () -> Unit) = Column(
         ).joinToString(" "),
         style = NotesType.body.copy(textAlign = TextAlign.Center), color = colors.ink3, maxLines = 3,
     )
-    Button("See all cards", onCards)
+    Button(if (small) "Choose a deck" else "See all cards", onCards)
 }
 
 internal fun counted(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
