@@ -217,7 +217,7 @@ class CanvasTest : TabletTest() {
 
         look(0.05f * dp, 3600f, 2400f)
         shot("canvas-far")
-        look(0.3f * dp, 2000f, 1200f)
+        look(0.3f * dp, 1200f, 1200f)
         shot("canvas-third")
         assertTrue("ink from afar", darkAt(x, y, below = 0.6f))
         pan("pan at 30%", -500f)
