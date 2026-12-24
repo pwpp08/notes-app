@@ -94,6 +94,7 @@ dependencies {
     implementation(libs.latex.renderer)
     implementation(libs.latex.fonts)
     implementation(libs.pdfbox.android)
+    implementation(libs.digital.ink)
     // Anki packs its decks with Zstandard. Android needs the @aar, tests on this computer the plain one.
     implementation(variantOf(libs.zstd) { artifactType("aar") })
     ksp(libs.room.compiler)

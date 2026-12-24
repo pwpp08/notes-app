@@ -43,6 +43,9 @@ import io.github.pwpp08.notes.data.Rows
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.data.WidgetStore
+import io.github.pwpp08.notes.reading.ReadingDatabase
+import io.github.pwpp08.notes.reading.Readings
+import io.github.pwpp08.notes.reading.Recogniser
 import io.github.pwpp08.notes.ui.NotesApp
 import io.github.pwpp08.notes.ui.page.Tools
 import java.io.File
@@ -109,6 +112,9 @@ abstract class TabletTest {
     protected lateinit var database: NotesDatabase
     protected lateinit var widgets: WidgetStore
     protected lateinit var cards: CardStore
+    protected lateinit var readings: Readings
+    protected val recogniser = FakeRecogniser()
+    private var reading: ReadingDatabase? = null
     private val open = mutableListOf<Pair<NotesDatabase, CoroutineScope>>()
 
     /** Opening a second store on the same files stands in for closing and starting the app. */
@@ -124,6 +130,9 @@ abstract class TabletTest {
         this.tutor = tutor
         widgets = WidgetStore(db.widgets(), File(files.root, "widgets"), scope)
         cards = CardStore(db.cards(), File(files.root, "card-pictures"), scope)
+        val reading = ReadingDatabase.open(context, File(files.root, "reading.db").path)
+        this.reading = reading
+        readings = Readings(reading.reading(), db.inkSource(), ink, testedRecogniser, scope, rest = 300).also { it.start() }
         return LibraryStore(
             context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
             OldLibraryFile(oldFile), File(files.root, "pictures"), scope,
@@ -140,6 +149,8 @@ abstract class TabletTest {
             db.close()
         }
         open.clear()
+        reading?.close()
+        reading = null
     }
 
     protected fun LibraryStore.ready(): Library = runBlocking { library.first { it != null }!! }
@@ -176,10 +187,13 @@ abstract class TabletTest {
         val store = store()
         store.setYou(if (rows == null) "" else "Jo Smith", theme)
         val backups = backups(store)
-        compose.setContent { NotesApp(store, ink, widgets, cards, tools, tutor, backups) }
+        compose.setContent { NotesApp(store, ink, widgets, cards, tools, tutor, backups, readings) }
         await("Recents")
         return store
     }
+
+    /** What reads handwriting in this test. */
+    protected open val testedRecogniser: Recogniser get() = recogniser
 
     /** For tests of backup and sync. */
     protected open fun backups(store: LibraryStore): Backups? = null

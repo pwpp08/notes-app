@@ -31,6 +31,13 @@ Step 5, in `pdf/`: PDFs are documents of type `Pdf` whose pages point at the pag
 - `PdfText` reads the words with PdfBox and keeps them in the cache folder. Android's own text search needs a newer system than some tablets have, and so does Jetpack PDF, which passes on to it.
 - `PdfExport` adds ink to the original pages as shapes, so text and links stay. `toPdf` holds the arithmetic for turned and cropped pages.
 
+Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language at a time (`docs.language`), after a download of about 20 MB for each.
+
+- `Lines.kt` sorts strokes into lines and finds the place of each word; the recogniser returns only text. `Readings` reads a page once the pen has rested, only the lines that changed, and answers searches. `textOf` and `settled` are for whoever needs the text of notes.
+- What was read is in `reading.db`, apart from the notes: it can be made again and is neither synced nor backed up.
+- `Scribble.kt` decides whether a stroke crosses out what lies under it. The switch is `Tools.scribbleDeletes`.
+- The recogniser cannot be trained. The handwriting test (`WritingTest.kt`) measures it, and teaches search which letters get mixed up.
+
 ## Build
 
 `./gradlew assembleDebug` needs JDK 17 or newer and the Android SDK. Every push to `main` runs the tests and publishes an install file under Releases, along with screenshots of the main screens.

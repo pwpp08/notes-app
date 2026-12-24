@@ -57,6 +57,15 @@ class Tools(private val settings: SharedPreferences) {
     var fingerWrites by mutableStateOf(settings.getBoolean("fingerWrites", false))
         private set
 
+    /** Scribbling over ink with the pen deletes it. */
+    var scribbleDeletes by mutableStateOf(settings.getBoolean("scribbleDeletes", true))
+        private set
+
+    fun letScribbleDelete(on: Boolean) {
+        scribbleDeletes = on
+        settings.edit { putBoolean("scribbleDeletes", on) }
+    }
+
     /** Copied ink and items, kept while the app is open so they can go to another page. */
     var clipboard by mutableStateOf(Copied())
         private set

@@ -164,6 +164,9 @@ class PageView(
         over.invalidate()
     }
 
+    /** Whether pulling past the end adds a page. */
+    var grows = true
+
     /** How far a notebook is pulled up past its end, from 0 to 1. Letting go at 1 adds a page. */
     var pull by mutableFloatStateOf(0f)
         private set
@@ -639,6 +642,7 @@ class PageView(
         for ((id, stroke) in strokes) {
             val from = pending.remove(id) ?: continue
             editor.add(stroke, from.kind, from.preset, from.pageId, from.x, from.y)
+            if (from.kind == StrokeKind.Pen && tools.scribbleDeletes) editor.deleteScribbled()
         }
         wet.removeFinishedStrokes(strokes.keys)
     }
@@ -740,7 +744,7 @@ class PageView(
             val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)
             look(asked)
             // What the page would not follow counts as pulling.
-            if (type.paged) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
+            if (type.paged && grows) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
         }
 
         fun up(event: MotionEvent, canceled: Boolean) {

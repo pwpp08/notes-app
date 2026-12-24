@@ -69,8 +69,10 @@ import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.pdf.LocalPdfs
-import io.github.pwpp08.notes.pdf.PdfSearchBar
 import io.github.pwpp08.notes.pdf.pdfOf
+import io.github.pwpp08.notes.reading.Language
+import io.github.pwpp08.notes.reading.LocalReadings
+import io.github.pwpp08.notes.reading.PageSearchBar
 import io.github.pwpp08.notes.ui.AddToCanvasDialog
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.LocalGoToSource
@@ -102,6 +104,7 @@ fun PageScreen(
     tools: Tools,
     onNotice: (String) -> Unit,
     onDesk: (Desk) -> Unit,
+    onLanguage: (Language) -> Unit,
     onOpen: (Doc) -> Unit,
     onNew: suspend (DocType) -> Doc,
 ) = key(doc.id) { // One document can lead straight to another, and nothing of the first may stay.
@@ -132,7 +135,7 @@ fun PageScreen(
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk)) {
         Box(Modifier.fillMaxSize().padding(top = 12.dp).background(if (doc.type == DocType.Canvas) colors.page else colors.desk)) {
             val open = editor
-            if (open != null) Page(doc, open, library, store, widgets, tools, ink, desk, onNotice, onDesk, onOpen, onNew)
+            if (open != null) Page(doc, open, library, store, widgets, tools, ink, desk, onNotice, onDesk, onLanguage, onOpen, onNew)
             else tools.arriving?.takeIf { it.doc.id == doc.id }?.let { Grown(it, tools) }
         }
     }
@@ -163,6 +166,7 @@ private fun Page(
     desk: Desk,
     onNotice: (String) -> Unit,
     onDesk: (Desk) -> Unit,
+    onLanguage: (Language) -> Unit,
     onOpen: (Doc) -> Unit,
     onNew: suspend (DocType) -> Doc,
 ) {
@@ -288,9 +292,11 @@ private fun Page(
                 if (tabs.isNotEmpty()) {
                     ToolButton("Side panel", R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
                 }
-                if (doc.pdf != null) ToolButton("Search in PDF", R.drawable.ic_text_search, searching) { searching = !searching }
+                if (doc.pdf != null || LocalReadings.current != null) {
+                    ToolButton("Search in ${doc.type.label}", R.drawable.ic_text_search, searching) { searching = !searching }
+                }
                 if (doc.type == DocType.Canvas) ToolButton("Add notebook", R.drawable.ic_book_plus, choosing) { choosing = true }
-                PaperTool(editor, doc.type, desk, onDesk)
+                PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage)
             }
             if (tools.tool == Tool.Ask) view?.let {
                 AskTray(it, onSend = { action, picture ->
@@ -301,10 +307,10 @@ private fun Page(
                 }, Modifier.align(tools.edge.place).padding(tools.edge.clear).padding(16.dp))
             }
             view?.let { SelectionMenu(editor, tools, it) }
-            if (searching && doc.pdf != null) view?.let {
+            if (searching) view?.let {
                 val pdfs = LocalPdfs.current
                 val top = tools.edge.clearTop.dp + 12.dp
-                PdfSearchBar(remember(doc.pdf) { pdfs.text(doc.pdf) }, editor, it, Modifier.align(Alignment.TopCenter).padding(top = top)) { searching = false }
+                PageSearchBar(doc, remember(doc.pdf) { doc.pdf?.let(pdfs::text) }, editor, it, Modifier.align(Alignment.TopCenter).padding(top = top)) { searching = false }
             }
             val low = Modifier.align(Alignment.BottomCenter).padding(bottom = tools.edge.clearBottom.dp)
             if (pdf.missing) Hint("This PDF is still on its way to this tablet.", low) else SnapshotHint(taken, low)
