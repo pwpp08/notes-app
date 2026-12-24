@@ -24,21 +24,89 @@ fun cardsFromText(text: String): List<NewCard> {
 /** A piece of a line in a PDF, in points from the top left of its page. */
 class PrintedText(val page: Int, val left: Float, val top: Float, val right: Float, val height: Float, val bold: Boolean, val text: String)
 
+/** Cards of a deck printed by Gizmo, and the fronts of those that it printed without an answer. */
+class GizmoPrint(val cards: List<NewCard>, val unanswered: List<String>)
+
+/**
+ * Gizmo prints a box for each card, with a small "Front" and "Back" above the two sides. The words
+ * to type in follow the back once more, after an empty line. Cards of other kinds are one text
+ * without labels: "term - meaning", or a question whose answer is not printed. Null when [all] is
+ * no such print.
+ */
+fun cardsFromGizmo(all: List<PrintedText>): GizmoPrint? {
+    val printed = rowsOf(all)
+    fun List<PrintedText>.isWord() = size == 1 && this[0].text.let { it == "Front" || it == "Back" }
+    val usual = printed.filter { !it.isWord() }.map { it[0].height }.sorted().run { getOrNull(size / 2) } ?: return null
+    fun label(row: List<PrintedText>) = if (row.isWord() && row[0].height < 0.9f * usual) row[0].text else null
+    if (printed.none { label(it) == "Front" } || printed.none { label(it) == "Back" }) return null
+    // Above the cards of every page stands the name of the deck, a little smaller than they are.
+    val rows = printed.withoutEdges().withoutEdges { label(it) == null && it[0].height < 0.97f * usual }
+    val margin = rows.maxOf { it.last().right }
+
+    val cards = ArrayList<NewCard>()
+    val unanswered = ArrayList<String>()
+    val front = ArrayList<List<PrintedText>>()
+    val back = ArrayList<List<PrintedText>>()
+    var side = front
+    var labelled = false
+    fun done() {
+        val asked = paragraphs(front, margin).joinToString("\n\n")
+        val answer = withoutTyped(paragraphs(back, margin)).joinToString("\n\n")
+        val made = if (labelled) card(asked, answer) else asked.split(" - ", limit = 2).takeIf { it.size == 2 }?.let { (term, meaning) -> card(term, meaning) }
+        if (made != null) cards += made else if (asked.isNotBlank()) unanswered += asked
+        front.clear()
+        back.clear()
+        side = front
+        labelled = false
+    }
+    for ((i, row) in rows.withIndex()) {
+        val before = rows.getOrNull(i - 1)
+        // Two empty lines within a card are 4.4 letters high, and the way to the next box is 4.6.
+        val apart = before == null || before[0].page != row[0].page || row[0].top - before[0].top > 4.5f * usual
+        when (label(row)) {
+            "Front" -> {
+                done()
+                labelled = true
+            }
+            "Back" -> side = back
+            else -> {
+                if (apart) done()
+                side += row
+            }
+        }
+    }
+    done()
+    return GizmoPrint(cards, unanswered)
+}
+
+/** The text of [rows], cut at empty lines. Lines that only ended at the [margin] go on. */
+private fun paragraphs(rows: List<List<PrintedText>>, margin: Float): List<String> {
+    val found = ArrayList<StringBuilder>()
+    rows.forEachIndexed { i, row ->
+        val text = row.joinToString(" ") { it.text }
+        val before = rows.getOrNull(i - 1)
+        if (before == null || row[0].top - before[0].top > 2.4f * row[0].height) {
+            found += StringBuilder(text)
+            return@forEachIndexed
+        }
+        val first = row[0].run { (right - left) * this.text.substringBefore(' ').length / this.text.length }
+        found.last().append(if (before.last().right + first + 0.2f * row[0].height > margin) ' ' else '\n').append(text)
+    }
+    return found.map { it.toString() }
+}
+
+/** Leaves out the last paragraph of a back when it only repeats words from before it. */
+private fun withoutTyped(back: List<String>): List<String> {
+    fun plain(text: String) = text.filter { it.isLetterOrDigit() }
+    val before = plain(back.dropLast(1).joinToString(""))
+    return if (back.size > 1 && back.last().lines().all { plain(it) in before }) back.dropLast(1) else back
+}
+
 /** Makes cards of a printed deck: with labels, in two columns, or below each other. [width] is that of the page. */
 fun cardsFromPrint(all: List<PrintedText>, width: Float): List<NewCard> {
-    var pieces = withoutRepeats(all).sortedWith(compareBy({ it.page }, { it.top }, { it.left }))
-    if (pieces.isEmpty()) return emptyList()
-    // Pieces side by side make one row.
-    val rows = ArrayList<MutableList<PrintedText>>()
-    for (p in pieces) {
-        val row = rows.lastOrNull()
-        if (row != null && row[0].page == p.page && p.top - row[0].top < 0.5f * p.height) row += p else rows += mutableListOf(p)
-    }
-    for (row in rows) row.sortBy { it.left }
-    val ends = rows.groupBy { it[0].page }.values.flatMap { listOf(it.first(), it.last()) }
-    rows.removeAll { row -> ends.any { it === row } && isEdge(row.joinToString(" ") { it.text }) }
+    val rows = rowsOf(withoutRepeats(all)).withoutEdges()
     if (rows.isEmpty()) return emptyList()
-    pieces = rows.flatten()
+    val pieces = rows.flatten()
     labelled(rows.map { row -> row.joinToString(" ") { it.text } })?.let { return it }
 
     // Rows with a wide gap above them begin something new.
@@ -67,6 +135,17 @@ fun cardsFromPrint(all: List<PrintedText>, width: Float): List<NewCard> {
     })
 }
 
+/** Pieces side by side make one row. */
+private fun rowsOf(pieces: List<PrintedText>): List<List<PrintedText>> {
+    val rows = ArrayList<MutableList<PrintedText>>()
+    for (p in pieces.sortedWith(compareBy({ it.page }, { it.top }, { it.left }))) {
+        val row = rows.lastOrNull()
+        if (row != null && row[0].page == p.page && p.top - row[0].top < 0.5f * p.height) row += p else rows += mutableListOf(p)
+    }
+    for (row in rows) row.sortBy { it.left }
+    return rows
+}
+
 /** Leaves out what stands in the same place on most pages, such as a title. */
 private fun withoutRepeats(all: List<PrintedText>): List<PrintedText> {
     val pages = all.map { it.page }.distinct().size
@@ -79,7 +158,10 @@ private val printDate = Regex("^\\d{1,4}[./-]\\s?\\d{1,2}[./-]\\s?\\d{1,4}\\.?,?
 private val printAddress = Regex("(?:(?:https?|file):?//\\S*|about:?blank)?\\s*(?:\\d+\\s*/\\s*\\d+)?")
 
 /** Whether a line is what the browser prints on the edge of a page: date and title, or address and page number. Some lose their colons. */
-private fun isEdge(line: String) = printDate.containsMatchIn(line) || printAddress.matches(line.trim())
+private fun isEdge(row: List<PrintedText>) = row.joinToString(" ") { it.text }.trim().let { printDate.containsMatchIn(it) || printAddress.matches(it) }
+
+private fun List<List<PrintedText>>.withoutEdges(isEdge: (List<PrintedText>) -> Boolean = ::isEdge): List<List<PrintedText>> =
+    groupBy { it[0].page }.values.flatMap { page -> page.filterIndexed { i, row -> i != 0 && i != page.lastIndex || !isEdge(row) } }
 
 private val frontLabel = Regex("^(?:q|question|front|term)\\s*\\d*\\s*[:.)]\\s*", RegexOption.IGNORE_CASE)
 private val backLabel = Regex("^(?:a|answer|back|definition)\\s*\\d*\\s*[:.)]\\s*", RegexOption.IGNORE_CASE)

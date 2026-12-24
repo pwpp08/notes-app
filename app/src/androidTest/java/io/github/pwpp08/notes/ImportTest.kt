@@ -14,6 +14,7 @@ import androidx.compose.ui.test.swipe
 import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.pwpp08.notes.cards.CheckCardsDialog
 import io.github.pwpp08.notes.cards.findCards
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.StrokeKind
@@ -21,6 +22,7 @@ import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.samsung.Box
 import io.github.pwpp08.notes.samsung.MadeUpNote
 import io.github.pwpp08.notes.samsung.importFiles
+import io.github.pwpp08.notes.ui.theme.NotesTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -109,6 +111,27 @@ class ImportTest : TabletTest() {
                 found.cards.map { it.front to it.back.replace('\n', ' ') },
             )
         }
+    }
+
+    @Test fun aGizmoDeckIsReadAndShown() {
+        val found = runBlocking { findCards(context, Uri.fromFile(asset("deck-gizmo.pdf"))) }
+        assertEquals("Organs", found.name)
+        assertEquals(
+            listOf(
+                "What does the heart do?" to "- pumps blood through the body\n- beats", "hollow muscle" to "heart",
+                "Which organ takes in air, and which other organ, just below it, helps it to do so whenever somebody breathes?" to "lungs and diaphragm",
+                "The liver is a bone" to "False",
+            ),
+            found.cards.map { it.front to it.back },
+        )
+        assertEquals(listOf("Which organ cleans the blood?"), found.unanswered)
+        store()
+        compose.setContent { NotesTheme(dark = false) { CheckCardsDialog(cards, found, {}, {}) } }
+        await("New deck: Organs")
+        shot("import-gizmo-print")
+        tap("Add 4 cards")
+        val study = runBlocking { cards.study.first { it?.decks?.size == 1 }!! }
+        assertEquals("Organs" to 4, study.decks.single().run { name to study.cardsIn(id).size })
     }
 
     @Test fun pastedCardsAreCheckedAndAdded() {
