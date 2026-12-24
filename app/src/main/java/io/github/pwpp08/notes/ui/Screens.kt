@@ -360,7 +360,7 @@ private fun Search(library: Library, actions: Actions) =
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
         Gap(height = 24.dp)
-        Field("Name", text, "Search names and handwriting", Modifier.focusRequester(focus)) { text = it }
+        Field("Search for", text, "Search names and handwriting", Modifier.focusRequester(focus)) { text = it }
         Gap(height = 12.dp)
         val found = remember(library, text) { library.search(text) }
         for (item in found) ItemRow(item, library.where(item), { actions.open(item.place()) })

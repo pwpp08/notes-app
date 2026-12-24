@@ -411,7 +411,11 @@ class PageView(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) scroller.forceFinished(true)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            scroller.forceFinished(true)
+            // On a screen that scrolls, a stroke that starts downwards would be taken for scrolling.
+            parent?.requestDisallowInterceptTouchEvent(true)
+        }
         val index = event.actionIndex
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> when {

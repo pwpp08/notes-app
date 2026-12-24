@@ -76,10 +76,9 @@ fun WritingTest(readings: Readings, fingerWrites: Boolean, onDone: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Txt("Handwriting test", Modifier.padding(top = 24.dp), NotesType.pageTitle)
         Txt(
             "Copy each sentence the way you normally write. This shows how well your handwriting is read, and search learns which of your letters get mixed up. Your writing stays on this tablet.",
-            Modifier.widthIn(max = 720.dp), color = colors.ink2, maxLines = 4,
+            Modifier.padding(top = 24.dp).widthIn(max = 720.dp), color = colors.ink2, maxLines = 4,
         )
         Box(Modifier.widthIn(max = 360.dp)) { Choices(Language.entries, language, { language = it }) { Txt(it.label) } }
         key(language) { Sentences(language, readings, fingerWrites, onDone) }
@@ -125,7 +124,7 @@ private fun Sentences(language: Language, readings: Readings, fingerWrites: Bool
         }
         AndroidView(
             factory = { pad },
-            Modifier.fillMaxWidth().height(340.dp).clip(NotesShapes.panel).border(1.dp, colors.line, NotesShapes.panel).background(colors.desk),
+            Modifier.fillMaxWidth().height(320.dp).clip(NotesShapes.panel).border(1.dp, colors.line, NotesShapes.panel).background(colors.desk),
         ) {
             it.inkColor = ink
             it.colors = paper

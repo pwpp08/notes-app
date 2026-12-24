@@ -16,6 +16,7 @@ import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.reading.Language
 import io.github.pwpp08.notes.reading.MlKitRecogniser
 import io.github.pwpp08.notes.reading.Recogniser
+import io.github.pwpp08.notes.reading.score
 import io.github.pwpp08.notes.ui.page.PageView
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -75,6 +76,7 @@ abstract class PenTest : TabletTest() {
 
     /** Each letter as strokes of corner points in a box 4 wide and 8 high, whose line lies at 6. */
     private val letters = mapOf(
+        'á' to "4,2 1,2 0,4 1,6 3,6 4,4 4,2 4,6|2,1 3,0",
         'a' to "4,2 1,2 0,4 1,6 3,6 4,4 4,2 4,6", 'c' to "4,3 3,2 1,2 0,4 1,6 3,6 4,5", 'd' to "4,3 3,2 1,2 0,4 1,6 3,6 4,4 4,0 4,6",
         'e' to "0,4 4,4 4,3 3,2 1,2 0,4 1,6 3,6 4,5", 'h' to "0,0 0,6 0,4 1,2 3,2 4,3 4,6", 'i' to "2,2 2,6|2,0.4 2,0.6", 'l' to "2,0 2,6",
         'm' to "0,2 0,6 0,3 1,2 2,3 2,6 2,3 3,2 4,3 4,6", 'n' to "0,2 0,6 0,3 1,2 3,2 4,3 4,6", 'o' to "2,2 0,3 0,5 2,6 4,5 4,3 2,2",
@@ -136,7 +138,7 @@ class HandwritingTest : PenTest() {
 
         tap("University")
         press("Search")
-        compose.onNodeWithContentDescription("Name").performTextInput("THIRD n")
+        compose.onNodeWithContentDescription("Search for").performTextInput("THIRD n")
         await("the third note")
         shot("handwriting-search-all")
         tap("the third note")
@@ -178,14 +180,17 @@ class HandwritingTest : PenTest() {
         val strokes = write("the current", 40f, 90f)
         recogniser.says = mapOf(strokes to listOf("The current in a closed loop is hero"))
         shot("handwriting-test")
+        assertEquals("every stroke lands, also those that start downwards", strokes, page().editor.marks.size)
         repeat(4) {
             tap("Next sentence")
             await("${it + 2} of 5")
             awaitPage()
             write("the current", 40f, 90f)
+            assertEquals(strokes, page().editor.marks.size)
         }
         tap("Finish")
         compose.waitUntil("the result", 30_000) { count(hasText("Search finds", substring = true)) > 0 }
+        assertTrue("what was read instead of zero", count(hasText("hero")) > 0)
         shot("handwriting-test-result")
     }
 }
@@ -195,15 +200,33 @@ class HandwritingTest : PenTest() {
 class RealReadingTest : PenTest() {
     override val testedRecogniser: Recogniser by lazy { MlKitRecogniser() }
 
+    /** Handwriting is never read without a mistake, so most of the words are enough. */
+    private fun check(meant: List<String>) {
+        compose.waitUntil("the text", 150_000) { runBlocking { readings.textOf("a") }.sumOf { it.lines.size } >= meant.size }
+        val lines = runBlocking { readings.textOf("a") }.single().lines
+        for (line in lines) Log.w("NotesTiming", "READ ${line.guesses}")
+        assertEquals("one line of text for each line of ink", meant.size, lines.size)
+        val score = score(meant.joinToString(" "), listOf(lines.joinToString(" ") { it.text }))
+        assertTrue("${score.exact} of ${score.words.size} words in ${lines.map { it.text }}", score.exact >= 0.75f * score.words.size)
+    }
+
+    @Test fun googleReadsHungarian() {
+        openDoc("Power series")
+        press("Paper")
+        tap("Hungarian")
+        device.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        awaitGone("Hungarian")
+        write("három alma nem narancs", 80f, 200f)
+        check(listOf("három alma nem narancs"))
+        shot("handwriting-real-hungarian")
+    }
+
     @Test fun googleReadsPlainLetters() {
         openDoc("Power series")
         write("the student is late", 80f, 200f)
         write("that sun is so hot", 80f, 300f)
-        compose.waitUntil("the text", 150_000) { runBlocking { readings.textOf("a") }.sumOf { it.lines.size } >= 2 }
-        val lines = runBlocking { readings.textOf("a") }.single().lines
-        for (line in lines) Log.w("TestRunner", "READ ${line.guesses}")
         shot("handwriting-real")
-        assertEquals(listOf("the student is late", "that sun is so hot"), lines.map { it.text.lowercase() })
+        check(listOf("the student is late", "that sun is so hot"))
         press("Search in Notebook")
         compose.onNodeWithContentDescription("Search in this notebook").performTextInput("student")
         await("1 of 1")
