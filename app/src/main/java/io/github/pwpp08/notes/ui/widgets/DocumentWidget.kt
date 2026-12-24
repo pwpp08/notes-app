@@ -112,7 +112,7 @@ fun DocumentWidget(widgets: DocWidgets, row: WidgetRow) {
     DisposableEffect(open) { onDispose { open?.close() } }
     when {
         file == null -> Notice("Choose a PDF or picture to read beside your notes.", problem, "Choose a file", pick)
-        late -> Notice("This file is not on this tablet yet.", problem, "Choose another file", pick)
+        late -> Notice("This file is not on this device yet.", problem, "Choose another file", pick)
         sheets?.isFailure == true -> Notice("This file cannot be shown. It may be locked or damaged.", problem, "Choose another file", pick)
         open != null -> Pages(open, row.page ?: 0) { page -> widgets.change(row.id) { it.copy(page = page) } }
     }

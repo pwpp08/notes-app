@@ -142,7 +142,7 @@ class Tutor(
             val uri = known?.uri ?: run {
                 onReading(file.name)
                 val bytes = File(folder, file.id)
-                if (!bytes.exists()) throw TutorProblem("\u201C${file.name}\u201D is not on this tablet yet.")
+                if (!bytes.exists()) throw TutorProblem("\u201C${file.name}\u201D is not on this device yet.")
                 server.upload(bytes, file.mimeType).also { dao.putUpload(LocalUpload(file.id, it.uri, it.expiresAt)) }.uri
             }
             all.put(JSONObject().put("uri", uri).put("mimeType", file.mimeType).put("name", file.name))

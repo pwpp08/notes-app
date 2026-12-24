@@ -138,7 +138,7 @@ private fun Recording.label() = name ?: DateUtils.formatDateTime(
 private fun Recording.detail(voice: Voice) = when {
     length != null -> clock(length)
     id == voice.live?.recording?.id -> "Recording now"
-    else -> "Not saved yet, or still on its way to this tablet"
+    else -> "Not saved yet, or still on its way to this device"
 }
 
 @Composable

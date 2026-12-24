@@ -54,10 +54,13 @@ import kotlin.math.round
 fun opening(type: DocType, left: Viewport?, leaf: Leaf?, width: Float, dp: Float, top: Float, paper: Float = SHEET_WIDTH): Viewport {
     if (left != null) return left
     if (type == DocType.Canvas) return Viewport(dp, 0f, 0f)
-    val scale = minOf(1.25f * dp, (width - 160 * dp) / paper)
+    val scale = minOf(1.25f * dp, (width - besidePaper(width, dp)) / paper)
     val down = if (leaf == null || leaf.index == 0) 0f else 24 * dp - leaf.top * scale
     return Viewport(scale, (width - SHEET_WIDTH * scale) / 2, top + down)
 }
+
+/** What is left free beside a sheet that is shown whole. A phone has little to spare. */
+private fun besidePaper(width: Float, dp: Float) = if (width < 600 * dp) 16 * dp else 160 * dp
 
 /**
  * Shows a document and turns pen and finger into ink, erasing, selecting and moving about.
@@ -130,6 +133,12 @@ class PageView(
     /** Where to open: as it was left, or else at this page. Set before the view is laid out. */
     var start: Viewport? = null
     var startPage: String? = null
+
+    /** Whether [start] had the whole width of the paper in view, which may take another zoom on a turned screen. */
+    var startWhole = false
+
+    /** Whether the whole width of the paper is in view, and no more. */
+    val whole get() = type.paged && abs(viewport.scale / fit() - 1) < 0.01f
 
     /** A quick tap with one finger, in the measure of the document, when nothing is selected. */
     var onTap: (Float, Float) -> Unit = { _, _ -> }
@@ -280,6 +289,7 @@ class PageView(
         if (oldw == 0) {
             paperWidth = stack?.run { right - left } ?: SHEET_WIDTH
             viewport = opening(type, start, editor.leaves.find { it.page.id == startPage }, w.toFloat(), dp, clearTop, paperWidth)
+            if (start != null && startWhole) viewport = viewport.moved(0f, 0f, fit() / viewport.scale, 0f, 0f, zoomLimits)
         }
         look(viewport)
         if (oldw == 0) startAt?.let {
@@ -291,7 +301,7 @@ class PageView(
     /** Pages with margins added or taken away are shown whole again, if they were before. */
     private var paperWidth = SHEET_WIDTH
 
-    private fun fit() = minOf(1.25f * dp, (width - 160 * dp) / paperWidth).coerceIn(zoomLimits)
+    private fun fit() = minOf(1.25f * dp, (width - besidePaper(width.toFloat(), dp)) / paperWidth).coerceIn(zoomLimits)
 
     private fun refit() {
         val now = stack?.run { right - left } ?: return
@@ -305,9 +315,12 @@ class PageView(
         }
     }
 
+    private fun Viewport.kept(pages: Bounds) =
+        keeping(pages, width.toFloat(), height.toFloat(), 24 * dp, sides = minOf(24 * dp, besidePaper(width.toFloat(), dp) / 2))
+
     private fun look(next: Viewport) {
         val pages = stack
-        viewport = if (pages != null) next.keeping(pages, width.toFloat(), height.toFloat(), 24 * dp) else next
+        viewport = if (pages != null) next.kept(pages) else next
         trim(lastLeaf)
         redraw()
     }
@@ -390,7 +403,7 @@ class PageView(
 
     private fun glideTo(goal: Viewport) {
         val from = viewport
-        val to = stack?.let { goal.keeping(it, width.toFloat(), height.toFloat(), 24 * dp) } ?: goal
+        val to = stack?.let { goal.kept(it) } ?: goal
         scroller.forceFinished(true)
         scroller.startScroll(from.x.toInt(), from.y.toInt(), (to.x - from.x).toInt(), (to.y - from.y).toInt(), 350)
         postOnAnimation(glide)
@@ -483,7 +496,13 @@ class PageView(
     private fun works(event: MotionEvent, index: Int): Boolean {
         if (event.getToolType(index).isPen()) return true
         if (event.pointerCount > 1 || SPen.isNear) return false
-        return tools.fingerWrites || tools.tool == Tool.Snapshot || holdAt(event.getX(index), event.getY(index)) != null
+        val x = event.getX(index)
+        val y = event.getY(index)
+        if (holdAt(x, y) != null) return true
+        if (tools.moving || !tools.fingerWrites && tools.tool != Tool.Snapshot) return false
+        // Beside the paper there is nothing to write on, so a finger moves the page there.
+        val writes = tools.tool == Tool.Pen || tools.tool == Tool.Highlighter
+        return !type.paged || !writes || viewport.toPageY(y).let { editor.leafNear(it).bounds.contains(viewport.toPageX(x), it) }
     }
 
     private fun startJob(event: MotionEvent, index: Int) {
@@ -717,6 +736,9 @@ class PageView(
         private var x = 0f
         private var y = 0f
         private var spread = 0f
+
+        /** How much was zoomed in all since the first finger came down. */
+        private var zoomed = 1f
         private var travelled = 0f
         private var speed: VelocityTracker? = null
         private var finger = -1
@@ -751,6 +773,7 @@ class PageView(
                 most = 0
                 moved = false
                 travelled = 0f
+                zoomed = 1f
                 since = event.eventTime
                 speed?.recycle()
                 speed = VelocityTracker.obtain()
@@ -782,6 +805,7 @@ class PageView(
             if (!moved && travelled < slop) return
             moved = true
             val zoom = if (count > 1 && spread0 > 1) spread / spread0 else 1f
+            zoomed *= zoom
             val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)
             look(asked)
             // What the page would not follow counts as pulling.
@@ -802,11 +826,13 @@ class PageView(
                 goTo(editor.leaves.lastIndex)
                 return
             }
-            // After a pinch the last finger's speed means nothing.
-            if (moved && most == 1 && hypot(vx, vy) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) fling(vx, vy)
+            // After a pinch the last finger's speed means nothing. Two fingers that only moved the page may let it glide,
+            // since they are the way to scroll while one of them writes.
+            val slides = most == 1 || most == 2 && tools.fingerWrites && abs(zoomed - 1) < 0.08f
+            if (moved && slides && hypot(vx, vy) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) fling(vx, vy)
             if (moved || event.eventTime - since > 350) return
             when (most) {
-                1 -> if (tools.tool == Tool.Lasso) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
+                1 -> if (tools.holds(Tool.Lasso)) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
                 2 -> if (tools.choices.twoFingersUndo) editor.undo()
                 3 -> if (tools.choices.threeFingersRedo) editor.redo()
             }

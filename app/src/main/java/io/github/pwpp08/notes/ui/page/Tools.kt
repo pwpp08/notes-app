@@ -31,8 +31,15 @@ val highlighterColors = listOf(0x66FFD60A, 0x6634C759, 0x660088FF, 0x66FF2D55, 0
 val penSizes = listOf(1.5f, 2.5f, 4f, 6f, 9f)
 val highlighterSizes = listOf(12f, 18f, 26f)
 
-/** The pens on the toolbar. Changing a pen changes its preset, and presets last between days. */
-class Tools(private val settings: SharedPreferences) {
+/**
+ * The pens on the toolbar. Changing a pen changes its preset, and presets last between days.
+ * On a [phone] the finger is the pen, so it writes until the hand on the toolbar is chosen.
+ */
+class Tools(private val settings: SharedPreferences, val phone: Boolean = false) {
+    // What suits a phone does not suit a tablet, so in a backup they keep out of each other's way.
+    private val fingerKey = if (phone) "phoneFingerWrites" else "fingerWrites"
+    private val edgeKey = if (phone) "phoneToolbar" else "toolbar"
+
     /** What was chosen on the Settings screen. */
     val choices = Settings(settings)
 
@@ -57,9 +64,21 @@ class Tools(private val settings: SharedPreferences) {
     var highlighter by mutableStateOf(settings.getInt("highlighter", 0).coerceIn(highlighters.indices))
         private set
 
-    /** Off by default, so a resting hand never leaves a mark. For tablets without a pen. */
-    var fingerWrites by mutableStateOf(settings.getBoolean("fingerWrites", false))
+    /** Off by default on a tablet, so a resting hand never leaves a mark. */
+    var fingerWrites by mutableStateOf(settings.getBoolean(fingerKey, phone))
         private set
+
+    /** Whether the hand is chosen, so that one finger moves the page whatever tool was in use. Only on a phone. */
+    val moving get() = phone && !fingerWrites
+
+    /** Whether this tool is the one a finger or pen works with now. */
+    fun holds(which: Tool) = tool == which && !moving
+
+    /** Takes up a tool, and on a phone puts the hand away. */
+    fun take(next: Tool) {
+        tool = next
+        if (moving) letFingerWrite(true)
+    }
 
     /** Whether the tutor also gets the pages around what was circled. */
     var tellAround by mutableStateOf(settings.getBoolean("tellAround", true))
@@ -92,12 +111,15 @@ class Tools(private val settings: SharedPreferences) {
     var goal by mutableStateOf<Goal?>(null)
 
     /** The same in every document, and remembered. */
-    var edge by mutableStateOf(Edge.entries.find { it.name == settings.getString("toolbar", null) } ?: Edge.Right)
-        private set
+    val edge get() = docked ?: if (phone && !sideways) Edge.Bottom else Edge.Right
+    private var docked by mutableStateOf(Edge.entries.find { it.name == settings.getString(edgeKey, null) })
+
+    /** Whether the window is wider than high. Until an edge is chosen, a phone has its toolbar along the short side. */
+    var sideways by mutableStateOf(false)
 
     fun dock(to: Edge) {
-        edge = to
-        settings.edit { putString("toolbar", to.name) }
+        docked = to
+        settings.edit { putString(edgeKey, to.name) }
     }
 
     /** What the toolbar covers of the open page, in pixels from the page's corner. Empty when there is none. */
@@ -109,8 +131,12 @@ class Tools(private val settings: SharedPreferences) {
     /** The page a document was left at, to show it there on its card. Null for its first page. */
     fun lastPage(doc: String): String? = settings.getString("page:$doc", null)
 
-    fun leave(doc: String, at: Viewport, page: String?) {
+    /** Documents that were left with the whole width of the page in view, to open so again when the screen was turned. */
+    val wholes = mutableSetOf<String>()
+
+    fun leave(doc: String, at: Viewport, page: String?, whole: Boolean = false) {
         places[doc] = at
+        if (whole) wholes += doc else wholes -= doc
         if (page != lastPage(doc)) settings.edit { putString("page:$doc", page) }
     }
 
@@ -142,12 +168,12 @@ class Tools(private val settings: SharedPreferences) {
     }
 
     /** All that is chosen once for the whole app, for a backup. */
-    fun chosen(): Map<String, String> = choices.save() + mapOf("fingerWrites" to "$fingerWrites", "toolbar" to edge.name)
+    fun chosen(): Map<String, String> = choices.save() + mapOf(fingerKey to "$fingerWrites", edgeKey to edge.name)
 
     fun restore(from: Map<String, String>) {
         choices.restore(from)
-        from["fingerWrites"]?.toBooleanStrictOrNull()?.let(::letFingerWrite)
-        from["toolbar"]?.let { name -> Edge.entries.find { it.name == name } }?.let(::dock)
+        from[fingerKey]?.toBooleanStrictOrNull()?.let(::letFingerWrite)
+        from[edgeKey]?.let { name -> Edge.entries.find { it.name == name } }?.let(::dock)
     }
 
     private fun save() = settings.edit {
@@ -155,7 +181,7 @@ class Tools(private val settings: SharedPreferences) {
         putString("highlighters", write(highlighters))
         putInt("pen", pen)
         putInt("highlighter", highlighter)
-        putBoolean("fingerWrites", fingerWrites)
+        putBoolean(fingerKey, fingerWrites)
     }
 
     private fun write(presets: List<Preset>) = presets.joinToString(";") { "${it.color},${it.size}" }

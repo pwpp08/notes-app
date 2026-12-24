@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.ui.IconButton
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.page.tray
@@ -110,13 +112,13 @@ private fun Recording(live: Voice.Live, voice: Voice) {
 }
 
 @Composable
-private fun Playing(player: Player, recording: Recording) {
+private fun RowScope.Playing(player: Player, recording: Recording) {
     val length = maxOf(1, recording.length ?: 1)
     IconButton(if (player.playing) R.drawable.ic_pause else R.drawable.ic_play, if (player.playing) "Pause" else "Play", { if (player.playing) player.pause() else player.play() })
     IconButton(R.drawable.ic_rotate_ccw, "Back 10 seconds", { player.seek(player.position - 10_000) })
     Txt(clock(player.position), Modifier.padding(start = 4.dp).widthIn(min = 44.dp), NotesType.caption)
-    Slider(player, length, Modifier.width(190.dp).height(48.dp))
-    Txt(clock(length), Modifier.widthIn(min = 44.dp), NotesType.caption, colors.ink3)
+    Slider(player, length, Modifier.weight(1f, fill = false).width(190.dp).height(48.dp))
+    if (!LocalRoom.current.phone) Txt(clock(length), Modifier.widthIn(min = 44.dp), NotesType.caption, colors.ink3)
     Box(
         Modifier.size(56.dp, 48.dp).clickable(role = Role.Button, onClickLabel = "Change speed", onClick = player::faster),
         contentAlignment = Alignment.Center,

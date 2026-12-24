@@ -10,11 +10,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -59,6 +61,7 @@ import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.LocalGoTo
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.NotesDialog
 import io.github.pwpp08.notes.ui.Place
 import io.github.pwpp08.notes.ui.Txt
@@ -72,7 +75,13 @@ private const val MAX_FILES = 10
 
 /** The chat beside a page. It fills the room it is given and draws no frame. */
 @Composable
-fun TutorPanel(doc: Doc, tutor: Tutor, modifier: Modifier = Modifier) = Column(modifier) {
+fun TutorPanel(doc: Doc, tutor: Tutor, modifier: Modifier = Modifier) = BoxWithConstraints(modifier) {
+    // Beside the page of a phone on its side, the conversation needs all the height there is.
+    Chat(doc, tutor, low = LocalRoom.current.phone && maxHeight < 280.dp)
+}
+
+@Composable
+private fun Chat(doc: Doc, tutor: Tutor, low: Boolean) = Column(Modifier.fillMaxSize()) {
     val talk = remember(tutor, doc.id) { tutor.chat(doc.id) }
     val chat by talk.current.collectAsState()
     val messages by remember(talk) { talk.messages }.collectAsState(emptyList())
@@ -108,9 +117,9 @@ fun TutorPanel(doc: Doc, tutor: Tutor, modifier: Modifier = Modifier) = Column(m
             else -> Hello("Circle something", "Pick the tutor tool, draw a ring around a step and choose Next, Find, Explain or Check. Or ask below.") {}
         }
     }
-    AutoCardsLine(doc) { showing = "cards" }
+    if (!low) AutoCardsLine(doc) { showing = "cards" }
     Input(busy = live != null, onSend = talk::ask, onStop = talk::stop, onAdd = { showing = "files" })
-    Txt(
+    if (!low) Txt(
         "AI can make mistakes. It sees the open page.",
         Modifier.fillMaxWidth().padding(top = 8.dp),
         NotesType.caption.copy(textAlign = TextAlign.Center), colors.ink3, maxLines = 2,
@@ -188,7 +197,7 @@ private fun Header(
 
 @Composable
 private fun Hello(title: String, text: String, more: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
+    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = if (LocalRoom.current.phone) 8.dp else 48.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {

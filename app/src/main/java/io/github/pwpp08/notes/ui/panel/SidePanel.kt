@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -22,12 +23,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.ui.IconButton
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.page.ToolButton
 import io.github.pwpp08.notes.ui.stopTaps
@@ -38,6 +41,9 @@ class SidePanelState(open: String? = null, last: String? = null) {
     /** The open tab's id, or null while the panel is closed. */
     var open by mutableStateOf(open)
         private set
+
+    /** On an upright phone, whether the panel takes the whole height and not just the lower part. */
+    var tall by mutableStateOf(false)
 
     private var last by mutableStateOf(last ?: open)
 
@@ -80,12 +86,41 @@ class PanelTab(
     val content: @Composable () -> Unit,
 )
 
-/** The panel on the left of a page. It takes no room at all while it is closed. */
+/** A page with the panel on its left, or below it on an upright phone. */
 @Composable
-fun SidePanel(state: SidePanelState, tabs: List<PanelTab>) {
+fun WithSidePanel(state: SidePanelState, tabs: List<PanelTab>, page: @Composable () -> Unit) {
+    val room = LocalRoom.current
+    if (!room.phone || !room.upright) {
+        Row(Modifier.fillMaxSize()) {
+            SidePanel(state, tabs, if (room.phone) Modifier.padding(start = 8.dp, top = 4.dp, bottom = 8.dp) else Modifier.padding(start = 16.dp, top = 12.dp, bottom = 16.dp))
+            Box(Modifier.weight(1f)) { page() }
+        }
+        return
+    }
+    Layout(listOf(page, { SidePanel(state, tabs, Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp), below = true) })) { (under, panel), limits ->
+        val all = limits.maxHeight
+        val height = when {
+            panel.isEmpty() -> 0
+            state.tall -> all
+            // The keyboard may leave less than the panel needs, and then it lies over the page.
+            else -> maxOf(all * 3 / 5, 400.dp.roundToPx()).coerceAtMost(all)
+        }
+        val rest = maxOf(all - height, minOf(all, 200.dp.roundToPx()))
+        val placed = under.map { it.measure(Constraints.fixed(limits.maxWidth, rest)) }
+        val low = panel.map { it.measure(Constraints.fixed(limits.maxWidth, height)) }
+        layout(limits.maxWidth, all) {
+            placed.forEach { it.place(0, 0) }
+            low.forEach { it.place(0, all - height) }
+        }
+    }
+}
+
+/** The panel itself. It takes no room at all while it is closed. */
+@Composable
+private fun SidePanel(state: SidePanelState, tabs: List<PanelTab>, modifier: Modifier, below: Boolean = false) {
     val tab = state.current(tabs) ?: return
     Column(
-        Modifier.padding(start = 16.dp, top = 12.dp, bottom = 16.dp).atMost(tab.width).fillMaxHeight()
+        modifier.then(if (below) Modifier.fillMaxWidth() else Modifier.atMost(tab.width)).fillMaxHeight()
             .shadow(8.dp, NotesShapes.panel).background(colors.glass)
             .stopTaps()
             .padding(10.dp),
@@ -93,6 +128,10 @@ fun SidePanel(state: SidePanelState, tabs: List<PanelTab>) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(R.drawable.ic_panel_left_close, "Close side panel", state::close)
+            if (below) IconButton(
+                if (state.tall) R.drawable.ic_minimize_2 else R.drawable.ic_maximize_2,
+                if (state.tall) "Make side panel smaller" else "Make side panel larger", { state.tall = !state.tall },
+            )
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 Row(Modifier.clip(NotesShapes.control).background(colors.surface).horizontalScroll(rememberScrollState())) {
                     for (t in tabs) ToolButton(t.label, t.icon, t === tab, tint = t.tint ?: colors.ink) { state.show(t.id) }

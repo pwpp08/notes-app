@@ -4,22 +4,34 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,10 +43,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -162,8 +177,13 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
     val choices = tools.choices
     NotesTheme(dark, choices.darkness, choices.whitePaper) {
         SystemBars(dark)
-        Box(Modifier.fillMaxSize().background(colors.page)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(colors.page)) {
+            val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+            val turn = LocalLayoutDirection.current
+            val room = Room.of(maxWidth, maxHeight, sides.calculateLeftPadding(turn) + sides.calculateRightPadding(turn))
+            SideEffect { tools.sideways = !room.upright }
             CompositionLocalProvider(
+                LocalRoom provides room,
                 LocalPictures provides store.pictures, LocalPdfs provides store.pdfs, LocalCards provides cards, LocalTutor provides tutor,
                 LocalVoice provides voice,
                 LocalReadings provides readings,
@@ -355,30 +375,38 @@ private fun LoadedApp(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 1000.dp
+        val phone = LocalRoom.current.phone
+        var drawer by rememberSaveable { mutableStateOf(false) }
         // Writing needs the room, so the sidebar starts folded away inside a document.
         var expanded by rememberSaveable(wide, hereDoc != null) { mutableStateOf(wide && hereDoc == null) }
+        /** The sidebar. [leave] runs first whenever something in it is chosen. */
+        @Composable
+        fun Side(open: Boolean, onToggle: () -> Unit, leave: () -> Unit) = Sidebar(
+            library = library,
+            place = place,
+            currentSpaceId = hereSpace.takeIf { place.startsWith("space:") || place.startsWith("folder:") },
+            expanded = open,
+            onToggle = onToggle,
+            onJump = { leave(); jump(it) },
+            onNewDocument = { leave(); actions.newDocument(DocType.Canvas) },
+            onNewSpace = { leave(); ask = Ask.NewSpace },
+            onYou = { leave(); actions.open(Place.SETTINGS) },
+        )
         // The sidebar's color runs under the status bar; its content does not.
         Row(Modifier.fillMaxSize()) {
-            Sidebar(
-                library = library,
-                place = place,
-                currentSpaceId = hereSpace.takeIf { place.startsWith("space:") || place.startsWith("folder:") },
-                expanded = expanded,
-                onToggle = { expanded = !expanded },
-                onJump = ::jump,
-                onNewDocument = { actions.newDocument(DocType.Canvas) },
-                onNewSpace = { ask = Ask.NewSpace },
-                onYou = { actions.open(Place.SETTINGS) },
-            )
-            Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
+            if (!phone) {
+                Side(expanded, { expanded = !expanded }) {}
+                Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
+            }
             Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding()) {
                 val from = trail.dropLast(1).lastOrNull()?.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }
                 CompositionLocalProvider(LocalGoTo provides actions::open, LocalGoToSource provides goToSource) {
-                    Screen(library, place, from, actions, settings, { readings?.let { WritingTest(it, tools.fingerWrites) { go(trail.dropLast(1)) } } }) { doc -> page(doc, actions) { notice = Notice(it) } }
+                    Screen(library, place, from, actions, { drawer = true }.takeIf { phone }, settings, { readings?.let { WritingTest(it, tools.fingerWrites) { go(trail.dropLast(1)) } } }) { doc -> page(doc, actions) { notice = Notice(it) } }
                 }
                 notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter)) { notice = null } }
             }
         }
+        if (phone) Drawer(drawer, { drawer = false }) { Side(true, { drawer = false }) { drawer = false } }
     }
 
     val close = { ask = null }
@@ -426,6 +454,22 @@ private fun LoadedApp(
     }
 }
 
+/** Slides in from the left over everything else. A tap beside it or Back closes it. */
+@Composable
+private fun Drawer(open: Boolean, onClose: () -> Unit, content: @Composable () -> Unit) {
+    BackHandler(open, onClose)
+    AnimatedVisibility(open, enter = fadeIn(), exit = fadeOut()) {
+        Box(
+            Modifier.fillMaxSize().background(colors.scrim.copy(alpha = .4f))
+                .pointerInput(Unit) { detectTapGestures { onClose() } }
+                .semantics { contentDescription = "Beside the menu" },
+        )
+    }
+    AnimatedVisibility(open, enter = slideInHorizontally { -it }, exit = slideOutHorizontally { -it }) {
+        Box(Modifier.stopTaps()) { content() }
+    }
+}
+
 @Composable
 private fun NoticeBar(notice: Notice, modifier: Modifier, onDone: () -> Unit) {
     LaunchedEffect(notice) {
@@ -440,7 +484,7 @@ private fun NoticeBar(notice: Notice, modifier: Modifier, onDone: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Txt(notice.text, Modifier.weight(1f, fill = false), color = colors.onAction)
+        Txt(notice.text, Modifier.weight(1f, fill = false).padding(vertical = 8.dp), color = colors.onAction, maxLines = 3)
         notice.undo?.let { undo ->
             Box(
                 Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) {

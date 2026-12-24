@@ -8,8 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -79,11 +81,12 @@ import io.github.pwpp08.notes.reading.PageSearchBar
 import io.github.pwpp08.notes.ui.AddToCanvasDialog
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.LocalGoToSource
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.Toggle
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.panel.PanelTab
-import io.github.pwpp08.notes.ui.panel.SidePanel
+import io.github.pwpp08.notes.ui.panel.WithSidePanel
 import io.github.pwpp08.notes.ui.panel.rememberSidePanel
 import io.github.pwpp08.notes.ui.theme.LocalNotesColors
 import io.github.pwpp08.notes.ui.theme.NotesColors
@@ -148,7 +151,7 @@ fun PageScreen(
     val desk = if (doc.type.paged) doc.desk ?: Desk.Plain else Desk.Plain
     // The trays take on the desk's color.
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk)) {
-        Box(Modifier.fillMaxSize().padding(top = 12.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.desk)) {
+        Box(Modifier.fillMaxSize().padding(top = if (LocalRoom.current.phone) 4.dp else 12.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.desk)) {
             val open = editor
             if (open != null) Page(doc, open, library, store, widgets, tools, ink, desk, onNotice, onDesk, onLanguage, onOpen, onNew)
             else tools.arriving?.takeIf { it.doc.id == doc.id }?.let { Grown(it, tools) }
@@ -238,7 +241,7 @@ private fun Page(
     fun leave(open: PageView?) {
         if (open == null || open.width == 0) return
         val page = open.current.takeIf { doc.type != DocType.Canvas && it > 0 }
-        tools.leave(doc.id, open.viewport, page?.let { editor.leaves[it].page.id })
+        tools.leave(doc.id, open.viewport, page?.let { editor.leaves[it].page.id }, open.whole)
     }
     DisposableEffect(view) {
         val open = view
@@ -260,19 +263,20 @@ private fun Page(
         // Android may end the app from here on without a word.
         leave(view)
     }
-    Row(Modifier.fillMaxSize()) {
-        SidePanel(side, tabs)
-        Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+    WithSidePanel(side, tabs) {
+        Box(Modifier.fillMaxSize().clipToBounds()) {
             key(editor) {
                 AndroidView(
                     factory = {
                         PageView(it, editor, tools, doc.type).also { made ->
                             made.start = tools.places[doc.id]
+                            made.startWhole = doc.id in tools.wholes
                             made.startPage = tools.lastPage(doc.id)
                             view = made
                         }
                     },
-                    modifier = Modifier.fillMaxSize(),
+                    // Android would take a line that starts at the edge of the screen for going back.
+                    modifier = Modifier.fillMaxSize().then(if (tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
                     update = {
                         it.inkColor = ink
                         it.colors = paper
@@ -305,9 +309,9 @@ private fun Page(
                 onPaste = { if (pictures.copied) pictures.paste() else view?.paste() },
                 first = { widgets?.let { WidgetTools(it) } },
             ) {
-                ToolButton("Ask the tutor", R.drawable.ic_sparkles, tools.tool == Tool.Ask) {
+                ToolButton("Ask the tutor", R.drawable.ic_sparkles, tools.holds(Tool.Ask)) {
                     editor.deselect()
-                    tools.tool = Tool.Ask
+                    tools.take(Tool.Ask)
                 }
                 ToolButton("Record", R.drawable.ic_mic, live != null, tint = if (live != null) colors.red else colors.ink) {
                     if (live == null) record() else side.show("recordings")
@@ -340,7 +344,7 @@ private fun Page(
             }
             val low = Modifier.align(Alignment.BottomCenter).padding(bottom = tools.edge.clearBottom.dp)
             VoiceBar(listening, low.padding(16.dp))
-            if (pdf.missing) Hint("This PDF is still on its way to this tablet.", low) else SnapshotHint(taken, low)
+            if (pdf.missing) Hint("This PDF is still on its way to this device.", low) else SnapshotHint(taken, low)
             LassoCardMaker(doc.name)
             growing?.let { card ->
                 Grow(card, tools) {
@@ -388,7 +392,7 @@ private fun Hint(text: String, modifier: Modifier) = Box(
     modifier.padding(24.dp).heightIn(min = 48.dp).background(colors.action, NotesShapes.control)
         .semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 16.dp),
     contentAlignment = Alignment.Center,
-) { Txt(text, color = colors.onAction) }
+) { Txt(text, Modifier.padding(vertical = 8.dp), color = colors.onAction, maxLines = 2) }
 
 @Composable
 internal fun Modifier.tray() = shadow(8.dp, NotesShapes.toolbar).background(colors.glass).padding(5.dp)
@@ -417,7 +421,7 @@ internal fun ToolButton(
 @Composable
 internal fun PenTool(label: String, icon: Int, tool: Tool, kind: StrokeKind, tools: Tools, onPick: (Tool) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
-    val on = tools.tool == tool
+    val on = tools.holds(tool)
     ToolButton(label, icon, on, tint = tools.current(kind).color.shown()) { if (on) open = true else onPick(tool) }
     if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
         PenMenu(label, kind, tools)
@@ -498,11 +502,13 @@ private fun ColorDot(color: Int, on: Boolean, modifier: Modifier = Modifier, onC
 
 /** What can be done with what is selected, above it or below it when there is no room. */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageView) {
     val selection = editor.selection ?: return
     if (view.busy) return
     val box = view.viewport.toScreen(selection.bounds)
-    Row(
+    // In two lines where one is too wide for the screen.
+    FlowRow(
         Modifier.align(Alignment.TopStart).layout { measurable, limits ->
             val menu = measurable.measure(limits.copy(minWidth = 0, minHeight = 0))
             layout(limits.maxWidth, limits.maxHeight) {
@@ -514,7 +520,6 @@ private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageV
                 )
             }
         }.tray().clip(NotesShapes.control).background(colors.surface),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selection.hasInk) for (color in penColors) ColorDot(color, false, Modifier.width(40.dp)) { editor.recolor(color) }
         val goToSource = LocalGoToSource.current

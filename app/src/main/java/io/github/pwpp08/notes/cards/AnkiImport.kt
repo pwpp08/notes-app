@@ -127,7 +127,7 @@ suspend fun CardStore.exportAnki(context: Context, deck: Deck, to: Uri) = withCo
 
 private suspend fun <T> inWorkFolder(context: Context, block: suspend (File) -> T): T {
     val work = File(context.cacheDir, "anki-${newId()}").apply { mkdirs() }
-    fun problem(e: Exception) = AnkiProblem("The Anki file could not be read or written. It may be damaged, or the tablet may be full.", e)
+    fun problem(e: Exception) = AnkiProblem("The Anki file could not be read or written. It may be damaged, or the device may be full.", e)
     return try {
         block(work)
     } catch (e: AnkiProblem) {

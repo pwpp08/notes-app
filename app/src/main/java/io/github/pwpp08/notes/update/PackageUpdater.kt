@@ -98,9 +98,9 @@ class UpdateReceiver : BroadcastReceiver() {
         fun problem(status: Int): String? = when (status) {
             PackageInstaller.STATUS_FAILURE_ABORTED -> null
             PackageInstaller.STATUS_FAILURE_BLOCKED ->
-                "The tablet blocked the update. On a Samsung, turn off Auto Blocker in Settings, under Security and privacy, and try again."
+                "Android blocked the update. On a Samsung, turn off Auto Blocker in Settings, under Security and privacy, and try again."
             PackageInstaller.STATUS_FAILURE_STORAGE -> "There is not enough free space for the update."
-            PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "This update does not fit the version on this tablet."
+            PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "This update does not fit the version on this device."
             else -> "The update could not be installed. Try again."
         }
     }

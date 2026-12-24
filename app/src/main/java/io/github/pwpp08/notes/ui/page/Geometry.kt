@@ -41,13 +41,13 @@ data class Viewport(val scale: Float, val x: Float, val y: Float) {
         return Viewport(next, atX + dx - (atX - x) * real, atY + dy - (atY - y) * real)
     }
 
-    /** Keeps some of [page] in view, so it cannot be lost off the edge. */
-    fun keeping(page: Bounds, width: Float, height: Float, margin: Float): Viewport {
+    /** Keeps some of [page] in view, so it cannot be lost off the edge. [sides] is the margin left and right of it. */
+    fun keeping(page: Bounds, width: Float, height: Float, margin: Float, sides: Float = margin): Viewport {
         val s = toScreen(page)
-        fun fit(start: Float, end: Float, space: Float) =
+        fun fit(start: Float, end: Float, space: Float, margin: Float) =
             if (end - start + 2 * margin <= space) (space - (end - start)) / 2 - start
             else (margin - start).coerceAtMost(0f) + (space - margin - end).coerceAtLeast(0f)
-        return copy(x = x + fit(s.left, s.right, width), y = y + if (s.bottom - s.top + 2 * margin <= height) margin - s.top else fit(s.top, s.bottom, height))
+        return copy(x = x + fit(s.left, s.right, width, sides), y = y + if (s.bottom - s.top + 2 * margin <= height) margin - s.top else fit(s.top, s.bottom, height, margin))
     }
 }
 

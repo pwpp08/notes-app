@@ -38,6 +38,7 @@ import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Choices
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
+import io.github.pwpp08.notes.ui.gutter
 import io.github.pwpp08.notes.ui.page.PageEditor
 import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.SHEET_WIDTH
@@ -73,12 +74,12 @@ private const val PAD = 230f
 fun WritingTest(readings: Readings, fingerWrites: Boolean, onDone: () -> Unit) {
     var language by remember { mutableStateOf(Language.default) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Txt(
-            "Copy each sentence the way you normally write. This shows how well your handwriting is read, and search learns which of your letters get mixed up. Your writing stays on this tablet.",
-            Modifier.padding(top = 24.dp).widthIn(max = 720.dp), color = colors.ink2, maxLines = 4,
+            "Copy each sentence the way you normally write. This shows how well your handwriting is read, and search learns which of your letters get mixed up. Your writing stays on this device.",
+            Modifier.padding(top = 24.dp).widthIn(max = 720.dp), color = colors.ink2, maxLines = 8,
         )
         Box(Modifier.widthIn(max = 360.dp)) { Choices(Language.entries, language, { language = it }) { Txt(it.label) } }
         key(language) { Sentences(language, readings, fingerWrites, onDone) }

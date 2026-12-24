@@ -48,12 +48,16 @@ import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Field
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.MenuButton
 import io.github.pwpp08.notes.ui.MenuItem
 import io.github.pwpp08.notes.ui.NotesDialog
+import io.github.pwpp08.notes.ui.TitleRow
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.WideButton
+import io.github.pwpp08.notes.ui.cardWidth
 import io.github.pwpp08.notes.ui.colors
+import io.github.pwpp08.notes.ui.gutter
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import kotlinx.coroutines.launch
@@ -101,9 +105,8 @@ fun TutorsScreen(tutor: Tutor) {
 private fun AllTutors(teachers: List<Teacher>, onOpen: (Teacher) -> Unit, onNew: () -> Unit) {
     var learned by rememberSaveable { mutableStateOf(false) }
     if (learned) LearnedDialog(LocalAutoCards.current.learning) { learned = false }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp)) {
-        Row(Modifier.padding(top = 30.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Txt("AI Tutors", Modifier.weight(1f).semantics { heading() }, NotesType.pageTitle)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter)) {
+        TitleRow({ Txt("AI Tutors", Modifier.semantics { heading() }, NotesType.pageTitle) }) {
             Button("What it learned", { learned = true }, icon = R.drawable.ic_lightbulb)
             Box(Modifier.width(8.dp))
             Button("New tutor", onNew, icon = R.drawable.ic_plus, primary = true)
@@ -116,13 +119,13 @@ private fun AllTutors(teachers: List<Teacher>, onOpen: (Teacher) -> Unit, onNew:
         ) {
             // The plain one has nothing to look at or change.
             for (t in teachers.filter { it.id != null }) Column(
-                Modifier.width(280.dp).heightIn(min = 188.dp).clip(NotesShapes.doc).background(colors.surface).border(1.dp, colors.line, NotesShapes.doc)
+                Modifier.width(cardWidth()).heightIn(min = 188.dp).clip(NotesShapes.doc).background(colors.surface).border(1.dp, colors.line, NotesShapes.doc)
                     .clickable(role = Role.Button) { onOpen(t) }.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Face(t.face, 56)
                 Txt(t.name, Modifier.padding(top = 8.dp), NotesType.cardTitle)
-                Txt(t.about, color = colors.ink3, maxLines = 2)
+                Txt(t.about, color = colors.ink3, maxLines = if (LocalRoom.current.phone) 3 else 2)
                 if (t.readyMade) Txt("Ready-made", style = NotesType.caption, color = colors.ink3)
             }
         }
@@ -147,7 +150,7 @@ private fun Builder(tutor: Tutor, teacher: Teacher, onClose: () -> Unit, onCopy:
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf<BlockKind?>(null) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (LocalRoom.current.phone) 16.dp else 32.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Button("All tutors", onClose) }
             if (own) {

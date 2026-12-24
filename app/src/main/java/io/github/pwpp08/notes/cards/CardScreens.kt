@@ -62,11 +62,15 @@ import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Field
 import io.github.pwpp08.notes.ui.Gap
 import io.github.pwpp08.notes.ui.Icon
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.MenuButton
 import io.github.pwpp08.notes.ui.MenuItem
 import io.github.pwpp08.notes.ui.NameDialog
+import io.github.pwpp08.notes.ui.TitleRow
 import io.github.pwpp08.notes.ui.Txt
+import io.github.pwpp08.notes.ui.cardWidth
 import io.github.pwpp08.notes.ui.colors
+import io.github.pwpp08.notes.ui.gutter
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import kotlinx.coroutines.delay
@@ -137,7 +141,7 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 720.dp
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter)) {
             Row(Modifier.padding(top = 30.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt("Flashcards", Modifier.weight(1f).semantics { heading() }, NotesType.pageTitle)
                 if (wide) DeckButtons()
@@ -211,7 +215,7 @@ internal fun Line() = Box(Modifier.fillMaxWidth().height(1.dp).background(colors
 
 @Composable
 private fun Panel(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
-    modifier.background(colors.surface, NotesShapes.card).border(1.dp, colors.line, NotesShapes.card).padding(24.dp),
+    modifier.background(colors.surface, NotesShapes.card).border(1.dp, colors.line, NotesShapes.card).padding(if (LocalRoom.current.phone) 16.dp else 24.dp),
     content = content,
 )
 
@@ -342,7 +346,7 @@ private val dayName = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
 
 @Composable
 private fun DeckCard(study: Study, deck: Deck, now: Long, onClick: () -> Unit) = Row(
-    Modifier.width(280.dp).clip(NotesShapes.card).background(colors.card).border(1.dp, colors.line, NotesShapes.card)
+    Modifier.width(cardWidth(least = 280.dp)).clip(NotesShapes.card).background(colors.card).border(1.dp, colors.line, NotesShapes.card)
         .clickable(role = Role.Button, onClick = onClick).padding(16.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -370,16 +374,17 @@ private fun DeckScreen(store: CardStore, study: Study, deck: Deck, onOpen: (Stri
     var search by rememberSaveable { mutableStateOf("") }
     val anki = rememberAnki(store)
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 40.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = gutter)) {
         item {
-            Row(Modifier.padding(top = 30.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+            TitleRow({
+                Column {
                     Txt(deck.name, Modifier.semantics { heading() }, NotesType.pageTitle)
                     Txt(
                         "${counted(cards.size, "card")} \u2022 ${left.due} due \u2022 ${left.new} new today",
                         style = NotesType.caption, color = colors.ink3,
                     )
                 }
+            }) {
                 Button("Add card", { adding = true }, icon = R.drawable.ic_plus, primary = left.total == 0)
                 Gap(width = 8.dp)
                 if (left.total > 0) {

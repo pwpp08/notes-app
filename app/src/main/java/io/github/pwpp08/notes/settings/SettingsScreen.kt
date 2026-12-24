@@ -39,6 +39,7 @@ import io.github.pwpp08.notes.ui.Choices
 import io.github.pwpp08.notes.ui.Field
 import io.github.pwpp08.notes.ui.Gap
 import io.github.pwpp08.notes.ui.Icon
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.Slider
 import io.github.pwpp08.notes.ui.Toggle
 import io.github.pwpp08.notes.ui.Txt
@@ -65,7 +66,7 @@ fun SettingsScreen(
 ) = Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
     val settings = tools.choices
     Column(
-        Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 24.dp).padding(top = 24.dp, bottom = 48.dp),
+        Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = if (LocalRoom.current.phone) 16.dp else 24.dp).padding(top = 24.dp, bottom = 48.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Group("You") {
@@ -141,7 +142,7 @@ private fun videoText(settings: Settings): String {
 
 @Composable
 private fun Group(title: String, content: @Composable () -> Unit) = Column(
-    Modifier.fillMaxWidth().background(colors.surface, NotesShapes.card).border(1.dp, colors.line, NotesShapes.card).padding(20.dp),
+    Modifier.fillMaxWidth().background(colors.surface, NotesShapes.card).border(1.dp, colors.line, NotesShapes.card).padding(if (LocalRoom.current.phone) 16.dp else 20.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
     Txt(title, Modifier.semantics { heading() }, NotesType.cardTitle)

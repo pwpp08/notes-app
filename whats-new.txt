@@ -1,3 +1,4 @@
+Works on phones: write with one finger, move the page with two.
 Notes that you write while recording: tap a word to hear that moment.
 Search finds your handwriting, and scribbling over a word deletes it.
 Import from Samsung Notes and Gizmo.

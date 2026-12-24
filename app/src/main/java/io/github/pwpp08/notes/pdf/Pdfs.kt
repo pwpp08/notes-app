@@ -164,7 +164,7 @@ class Pdfs(private val context: Context, private val folder: File, private val s
     /** Writes a document as a PDF to [to]. Throws [PdfRefused] when that fails. */
     suspend fun export(doc: Doc, contents: InkStore.Contents, margins: Boolean, to: Uri) = withContext(Dispatchers.IO) {
         val source = doc.pdf?.let(::file)
-        if (source?.exists() == false) throw PdfRefused("This PDF is still on its way to this tablet.")
+        if (source?.exists() == false) throw PdfRefused("This PDF is still on its way to this device.")
         // Finished here first, so that a failure never leaves half a file where it was to go.
         val done = File(context.cacheDir, "${newId()}.pdf")
         try {
@@ -177,7 +177,7 @@ class Pdfs(private val context: Context, private val folder: File, private val s
             throw PdfRefused("\u201C${doc.name}\u201D could not be exported.")
         } catch (e: OutOfMemoryError) {
             Log.w("Pdfs", "Not exported", e)
-            throw PdfRefused("\u201C${doc.name}\u201D is too large to export on this tablet.")
+            throw PdfRefused("\u201C${doc.name}\u201D is too large to export on this device.")
         } finally {
             done.delete()
         }

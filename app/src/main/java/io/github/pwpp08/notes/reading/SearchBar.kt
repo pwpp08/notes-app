@@ -36,6 +36,7 @@ import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.pdf.PdfText
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
+import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.page.Bounds
@@ -126,7 +127,7 @@ fun PageSearchBar(doc: Doc, print: PdfText?, editor: PageEditor, view: PageView,
     val hurdle = readings.hurdle(Language.of(doc.language) ?: Language.default)
     val hint = if (doc.type == DocType.Pdf) "Search in this PDF" else "Search in this ${doc.type.label.lowercase()}"
     Row(
-        modifier.tray().width(480.dp).height(48.dp).clip(NotesShapes.control).background(colors.surface)
+        modifier.padding(horizontal = if (LocalRoom.current.phone) 8.dp else 0.dp).tray().width(480.dp).height(48.dp).clip(NotesShapes.control).background(colors.surface)
             .stopTaps(),
         verticalAlignment = Alignment.CenterVertically,
     ) {

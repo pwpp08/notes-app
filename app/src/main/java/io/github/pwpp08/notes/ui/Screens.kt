@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -46,6 +47,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.ai.LocalTutor
@@ -72,14 +74,14 @@ import io.github.pwpp08.notes.ui.theme.NotesType
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 
-/** [from] is the document this one was opened from, if it was. */
+/** [from] is the document this one was opened from, if it was. [onMenu] opens the sidebar where there is no room to show it. */
 @Composable
-fun Screen(library: Library, place: String, from: Doc?, actions: Actions, settings: @Composable () -> Unit, writingTest: @Composable () -> Unit, page: @Composable (Doc) -> Unit) {
+fun Screen(library: Library, place: String, from: Doc?, actions: Actions, onMenu: (() -> Unit)?, settings: @Composable () -> Unit, writingTest: @Composable () -> Unit, page: @Composable (Doc) -> Unit) {
     val folder = library.folder(place.removePrefix("folder:"))
     val space = library.space(folder?.spaceId ?: place.removePrefix("space:"))
     val doc = library.doc(place.removePrefix("doc:"))
     Column(Modifier.fillMaxSize()) {
-        TopBar(library, place, space, folder, doc, from, actions)
+        TopBar(library, place, space, folder, doc, from, actions, onMenu)
         when {
             place == Place.HOME -> Home(library, actions)
             place == Place.RECENTS -> Recents(library, actions)
@@ -107,8 +109,9 @@ private fun TopBar(
     doc: Doc?,
     from: Doc?,
     actions: Actions,
+    onMenu: (() -> Unit)?,
 ) = Row(
-    Modifier.fillMaxWidth().padding(start = 32.dp, end = 26.dp, top = 12.dp),
+    if (onMenu != null) Modifier.fillMaxWidth().padding(horizontal = 4.dp) else Modifier.fillMaxWidth().padding(start = 32.dp, end = 26.dp, top = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     val crumbs = buildList<Crumb> {
@@ -137,13 +140,17 @@ private fun TopBar(
         }
         if (doc != null) add(Crumb(doc.name, place) { Icon(doc.type.icon(), tint = doc.type.tint()) })
     }
-    if (doc != null && from != null) {
+    if (onMenu != null) IconButton(R.drawable.ic_menu, "Open sidebar", onMenu)
+    if (doc != null && from != null && onMenu != null) IconButton(R.drawable.ic_arrow_left, "Back to ${from.name}", { actions.open(Place.doc(from.id)) })
+    else if (doc != null && from != null) {
         Button("Back to ${from.name}", { actions.open(Place.doc(from.id)) }, Modifier.widthIn(max = 280.dp), R.drawable.ic_arrow_left)
         Gap(width = 8.dp)
     }
     // Deep folders scroll sideways, starting at the end so the current place is always in view.
+    val along = rememberScrollState(Int.MAX_VALUE)
+    LaunchedEffect(place, along.maxValue) { along.scrollTo(along.maxValue) }
     Row(
-        Modifier.weight(1f).horizontalScroll(rememberScrollState(Int.MAX_VALUE)),
+        Modifier.weight(1f).horizontalScroll(along),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         crumbs.forEachIndexed { i, crumb ->
@@ -171,18 +178,19 @@ private class Crumb(val name: String, val to: String, val picture: @Composable (
 
 @Composable
 private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 40.dp)) {
+    val phone = LocalRoom.current.phone
     Column(
-        Modifier.fillMaxWidth().padding(top = 48.dp, bottom = 48.dp),
+        Modifier.fillMaxWidth().padding(vertical = if (phone) 28.dp else 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(R.drawable.ic_sparkles, size = 36.dp)
         Txt(
             greeting(LocalTime.now().hour, library.userName),
-            Modifier.padding(top = 18.dp, start = 40.dp, end = 40.dp).semantics { heading() },
-            NotesType.greeting,
+            Modifier.padding(top = 18.dp, start = gutter, end = gutter).semantics { heading() },
+            NotesType.greeting.copy(textAlign = TextAlign.Center), maxLines = 2,
         )
     }
-    Row(Modifier.padding(horizontal = 40.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.padding(horizontal = gutter), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val card = Modifier.weight(1f)
         NewCard("New Canvas", R.drawable.ic_square_pen, colors.blue, card) { actions.newDocument(DocType.Canvas) }
         NewCard("New Notebook", R.drawable.ic_notebook_pen, colors.green, card) { actions.newDocument(DocType.Notebook) }
@@ -191,7 +199,7 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
         }
     }
     Row(
-        Modifier.fillMaxWidth().padding(start = 40.dp, end = 40.dp, top = 40.dp).heightIn(min = 48.dp),
+        Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = if (phone) 24.dp else 40.dp).heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -202,7 +210,7 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
             contentAlignment = Alignment.Center,
         ) { Txt("View all", style = NotesType.caption, color = colors.ink3) }
     }
-    Box(Modifier.padding(horizontal = 40.dp).fillMaxWidth().height(1.dp).background(colors.line))
+    Box(Modifier.padding(horizontal = gutter).fillMaxWidth().height(1.dp).background(colors.line))
     if (library.docs.isEmpty()) {
         Txt(
             "Documents you open will show up here.",
@@ -211,10 +219,10 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
         )
     } else {
         Row(
-            Modifier.padding(top = 20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 40.dp),
+            Modifier.padding(top = 20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = gutter),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            for (doc in library.recents.take(12)) DocCard(doc, library, actions)
+            for (doc in library.recents.take(12)) DocCard(doc, library, actions, if (phone) 200.dp else 280.dp)
         }
     }
 }
@@ -229,7 +237,16 @@ internal fun greeting(hour: Int, name: String): String {
 }
 
 @Composable
-private fun NewCard(name: String, icon: Int, tint: Color, modifier: Modifier, onClick: () -> Unit) = Row(
+private fun NewCard(name: String, icon: Int, tint: Color, modifier: Modifier, onClick: () -> Unit) = if (LocalRoom.current.phone) Column(
+    modifier.height(100.dp).clip(NotesShapes.card).background(colors.card)
+        .border(1.dp, colors.line, NotesShapes.card)
+        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    Icon(icon, tint = tint)
+    Txt(name, style = NotesType.caption)
+} else Row(
     modifier.height(100.dp).clip(NotesShapes.card).background(colors.card)
         .border(1.dp, colors.line, NotesShapes.card)
         .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
@@ -241,10 +258,10 @@ private fun NewCard(name: String, icon: Int, tint: Color, modifier: Modifier, on
 }
 
 @Composable
-private fun DocCard(doc: Doc, library: Library, actions: Actions) = MenuButton(
+private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = cardWidth()) = MenuButton(
     { openMenu ->
         Column(
-            Modifier.width(280.dp).clip(NotesShapes.doc).background(colors.card)
+            Modifier.width(width).clip(NotesShapes.doc).background(colors.card)
                 .border(1.dp, colors.line, NotesShapes.doc)
                 .combinedClickable(
                     role = Role.Button,
@@ -260,7 +277,8 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions) = MenuButton(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(doc.type.icon(), tint = doc.type.tint())
+                // A phone's cards are too narrow for it.
+                if (!LocalRoom.current.phone) Icon(doc.type.icon(), tint = doc.type.tint())
                 Column(Modifier.weight(1f)) {
                     Txt(doc.name)
                     Txt(
@@ -282,8 +300,8 @@ private fun Thumbnail(doc: Doc) = Box(
 ) {
     when (doc.type) {
         DocType.Canvas -> Box(Modifier.fillMaxSize().dots(colors.dot))
-        DocType.Notebook -> Box(Modifier.width(168.dp).fillMaxHeight().background(colors.paper).squares(colors.grid))
-        DocType.Pdf -> FirstPage(doc.pdf, Modifier.width(168.dp).fillMaxHeight().clipToBounds())
+        DocType.Notebook -> Box(Modifier.width(if (LocalRoom.current.phone) 116.dp else 168.dp).fillMaxHeight().background(colors.paper).squares(colors.grid))
+        DocType.Pdf -> FirstPage(doc.pdf, Modifier.width(if (LocalRoom.current.phone) 116.dp else 168.dp).fillMaxHeight().clipToBounds())
     }
 }
 
@@ -344,7 +362,7 @@ internal fun DocType.tint(colors: NotesColors) = when (this) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Recents(library: Library, actions: Actions) =
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter)) {
         PageTitle("Recents")
         FlowRow(
             Modifier.padding(bottom = 40.dp),
@@ -357,7 +375,7 @@ private fun Recents(library: Library, actions: Actions) =
 
 @Composable
 private fun Search(library: Library, actions: Actions) =
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter)) {
         var text by rememberSaveable { mutableStateOf("") }
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
@@ -408,7 +426,7 @@ private fun WrittenRow(hit: Written, library: Library, onClick: () -> Unit) = Ro
 
 @Composable
 private fun Trash(library: Library, actions: Actions) =
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { PageTitle("Trash") }
             if (library.trash.isNotEmpty()) {
@@ -478,7 +496,7 @@ private fun Contents(
     space: Space,
     folder: Folder?,
     actions: Actions,
-) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp)) {
+) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter)) {
     val folders = library.foldersIn(space.id, folder?.id)
     val docs = library.docsIn(space.id, folder?.id).sortedByDescending { it.editedAt }
     // As in the original, the filters appear once there is more than folders to filter.
@@ -491,6 +509,7 @@ private fun Contents(
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
             for ((i, t) in shownTabs.withIndex()) TabLabel(t, t === tab) { chosen = i }
         }
+        if (LocalRoom.current.phone) Gap(width = 8.dp)
         MenuButton(
             { open -> Button("New", open, icon = R.drawable.ic_plus, primary = true) },
             listOf(
@@ -522,8 +541,8 @@ private fun Contents(
     }
     if (shownFolders.isNotEmpty()) {
         FlowRow(
-            Modifier.padding(top = 40.dp),
-            horizontalArrangement = Arrangement.spacedBy(40.dp),
+            Modifier.padding(top = if (LocalRoom.current.phone) 20.dp else 40.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (LocalRoom.current.phone) 12.dp else 40.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             for (f in shownFolders) FolderTile(f, library, actions)
@@ -531,7 +550,7 @@ private fun Contents(
     }
     if (shownDocs.isNotEmpty()) {
         FlowRow(
-            Modifier.padding(vertical = 40.dp),
+            Modifier.padding(vertical = if (LocalRoom.current.phone) 20.dp else 40.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -544,7 +563,7 @@ private fun Contents(
 private fun FolderTile(folder: Folder, library: Library, actions: Actions) = MenuButton(
     { openMenu ->
         Column(
-            Modifier.width(200.dp).clip(NotesShapes.card)
+            Modifier.width(cardWidth(200.dp)).clip(NotesShapes.card)
                 .combinedClickable(
                     role = Role.Button,
                     onLongClickLabel = "More",
@@ -555,7 +574,7 @@ private fun FolderTile(folder: Folder, library: Library, actions: Actions) = Men
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val count = library.itemCount(folder)
-            FolderPicture(folder.color.color())
+            FolderPicture(folder.color.color(), if (LocalRoom.current.phone) Modifier.size(136.dp, 99.dp) else Modifier)
             Txt(folder.name, Modifier.padding(top = 14.dp))
             Txt(if (count == 1) "1 item" else "$count items", style = NotesType.caption, color = colors.ink3)
         }
