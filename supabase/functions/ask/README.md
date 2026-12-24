@@ -26,4 +26,4 @@ If one model is over its limit or busy, the other one answers. A question that g
 
 Google's terms allow the free tier in the EU only for the developer's own testing. Turn on billing for the key before friends use the app. Users must be 18 or older.
 
-Not yet run against the real API. Check each action, `find` above all, when the key is in place.
+All actions have been tried against the real API on the free tier. `find` with real web search has not, since that needs billing.
