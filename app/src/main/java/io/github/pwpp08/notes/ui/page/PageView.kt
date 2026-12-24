@@ -188,11 +188,11 @@ class PageView(
     }
 
     /** Whether a page can be added at the end, by a tap on the empty one there or by pulling past it. */
-    private val grows get() = type.paged && tools.out
+    var grows = true
 
     /** The place of the next page, shown with a plus in it. In the measure of the document. */
     val nextPage: Bounds?
-        get() = if (!grows) null else editor.leaves.last().bounds.run {
+        get() = if (!type.paged || !grows || !tools.out) null else editor.leaves.last().bounds.run {
             val by = bottom - top + SHEET_GAP
             copy(top = top + by, bottom = bottom + by)
         }
@@ -861,7 +861,7 @@ class PageView(
             val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)
             look(asked)
             // What the page would not follow counts as pulling.
-            if (grows) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
+            if (nextPage != null) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
         }
 
         fun up(event: MotionEvent, canceled: Boolean) {
