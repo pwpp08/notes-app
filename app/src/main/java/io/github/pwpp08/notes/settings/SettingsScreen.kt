@@ -1,0 +1,177 @@
+package io.github.pwpp08.notes.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.data.Library
+import io.github.pwpp08.notes.data.Paper
+import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.ui.Button
+import io.github.pwpp08.notes.ui.Choices
+import io.github.pwpp08.notes.ui.Field
+import io.github.pwpp08.notes.ui.Gap
+import io.github.pwpp08.notes.ui.Icon
+import io.github.pwpp08.notes.ui.Slider
+import io.github.pwpp08.notes.ui.Toggle
+import io.github.pwpp08.notes.ui.Txt
+import io.github.pwpp08.notes.ui.colors
+import io.github.pwpp08.notes.ui.page.Edge
+import io.github.pwpp08.notes.ui.page.Tools
+import io.github.pwpp08.notes.ui.theme.LocalNotesColors
+import io.github.pwpp08.notes.ui.theme.NotesShapes
+import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.ui.theme.darkColors
+import io.github.pwpp08.notes.ui.theme.onWhitePaper
+
+/** Everything that can be chosen once for the whole app. Each choice works at once. */
+@Composable
+fun SettingsScreen(
+    library: Library,
+    tools: Tools,
+    onYou: (String, ThemeChoice) -> Unit,
+    onAccount: () -> Unit,
+    onBackup: (() -> Unit)?,
+    onWritingTest: (() -> Unit)? = null,
+) = Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+    val settings = tools.choices
+    Column(
+        Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 24.dp).padding(top = 24.dp, bottom = 48.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        Group("You") {
+            var name by rememberSaveable { mutableStateOf(library.userName) }
+            Field("Your name", name, "Shown in the greeting") {
+                name = it
+                onYou(it, library.theme)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button("Account", onAccount)
+                if (onBackup != null) Button("Backup and sync", onBackup)
+            }
+        }
+        Group("Look") {
+            Pick("Theme", ThemeChoice.entries, library.theme, { it.label }) { onYou(library.userName, it) }
+            Label("How dark the dark theme is")
+            Slider("How dark the dark theme is", settings.darkness) {
+                // The design's own dark theme is easy to find again.
+                settings.darkness = if (it in 0.46f..0.54f) 0.5f else it
+            }
+            Row {
+                Txt("Soft gray", Modifier.weight(1f), NotesType.caption, colors.ink3)
+                Txt("Pure black", style = NotesType.caption, color = colors.ink3)
+            }
+            Preview(settings)
+            Toggle("White paper in the dark theme", settings.whitePaper, "Pages stay white with dark ink") { settings.whitePaper = it }
+        }
+        Group("Pen and gestures") {
+            Toggle("Scribble to delete", settings.scribbleDeletes, "Scribble over a word with the pen to remove it") { settings.scribbleDeletes = it }
+            Toggle("Write with a finger", tools.fingerWrites, "Off, a finger moves the page", tools::letFingerWrite)
+            Toggle("Tap with two fingers to undo", settings.twoFingersUndo) { settings.twoFingersUndo = it }
+            Toggle("Tap with three fingers to redo", settings.threeFingersRedo) { settings.threeFingersRedo = it }
+            Pick("While the button on the pen is held", PenButton.entries, settings.penButton, { it.label }) { settings.penButton = it }
+            Pick("Pressing harder makes new lines thicker", Pressure.entries, settings.pressure, { it.label }) { settings.pressure = it }
+        }
+        if (onWritingTest != null) Group("Handwriting") {
+            Txt("Copy a few sentences to see how well your handwriting is read. Search learns from it too.", color = colors.ink2, maxLines = 3)
+            Row { Button("Handwriting test", onWritingTest) }
+        }
+        Group("Pages") {
+            Pick("Paper of new notebooks", Paper.entries, settings.paper, { it.label }) { settings.paper = it }
+            Pick("Toolbar", Edge.entries, tools.edge, { it.name }, tools::dock)
+        }
+        Group("Videos") {
+            Pick("Open YouTube videos in", VideoApp.entries, settings.videoApp, { it.label }) { settings.videoApp = it }
+            Txt(videoText(settings), style = NotesType.caption, color = colors.ink3, maxLines = 3)
+            Toggle("Open beside my notes", settings.videoBeside, "Asks Android for a split screen") { settings.videoBeside = it }
+        }
+    }
+}
+
+/** Says what will really happen, which depends on what is installed. */
+@Composable
+private fun videoText(settings: Settings): String {
+    val context = LocalContext.current
+    // Someone may leave to install an app and come back.
+    var visits by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { visits++ }
+    val app = remember(visits, settings.videoApp) { Videos.appFor(context, settings) }
+    return when {
+        settings.videoApp == VideoApp.Notes -> "Videos play in the YouTube widget."
+        app == Videos.MORPHE -> "Videos open in Morphe."
+        app == Videos.YOUTUBE && settings.videoApp == VideoApp.Automatic -> "Videos open in YouTube. Once Morphe is installed, they open there."
+        app == Videos.YOUTUBE -> "Videos open in YouTube."
+        settings.videoApp == VideoApp.Automatic -> "Neither Morphe nor YouTube is installed, so videos play in the YouTube widget."
+        else -> "${settings.videoApp.label} is not installed, so videos play in the YouTube widget."
+    }
+}
+
+@Composable
+private fun Group(title: String, content: @Composable () -> Unit) = Column(
+    Modifier.fillMaxWidth().background(colors.surface, NotesShapes.card).border(1.dp, colors.line, NotesShapes.card).padding(20.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    Txt(title, Modifier.semantics { heading() }, NotesType.cardTitle)
+    content()
+}
+
+@Composable
+private fun Label(text: String) = Txt(text, style = NotesType.caption, color = colors.ink3, maxLines = 2)
+
+@Composable
+private fun <T> Pick(label: String, options: List<T>, chosen: T, name: (T) -> String, onChoose: (T) -> Unit) {
+    Label(label)
+    Choices(options, chosen, onChoose) { Txt(name(it)) }
+}
+
+/** The dark theme in small, to judge it by while the app is light. */
+@Composable
+private fun Preview(settings: Settings) {
+    val look = darkColors(settings.darkness).let { if (settings.whitePaper) it.onWhitePaper() else it }
+    CompositionLocalProvider(LocalNotesColors provides look) {
+        Row(
+            Modifier.fillMaxWidth().height(112.dp).background(colors.desk, NotesShapes.control).border(1.dp, colors.line, NotesShapes.control).padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                Modifier.background(colors.glass, NotesShapes.toolbar).padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(R.drawable.ic_pencil)
+                Icon(R.drawable.ic_eraser, tint = colors.ink3)
+            }
+            Column(Modifier.weight(1f).height(88.dp).background(colors.paper, NotesShapes.button).padding(12.dp)) {
+                Txt("Your notes", color = colors.pageInk)
+                Gap(height = 8.dp)
+                Box(Modifier.width(120.dp).height(3.dp).background(colors.blue, NotesShapes.key))
+            }
+        }
+    }
+}

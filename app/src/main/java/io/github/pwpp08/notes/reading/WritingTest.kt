@@ -112,7 +112,7 @@ private fun Sentences(language: Language, readings: Readings, fingerWrites: Bool
     Txt(all[at], style = NotesType.greeting, maxLines = 3)
     key(at, tries) {
         val context = LocalContext.current
-        val ink = colors.ink.toArgb()
+        val ink = colors.pageInk.toArgb()
         val look = colors
         val paper = remember(look) { paperOf(look, DocType.Notebook) }
         val pad = remember {

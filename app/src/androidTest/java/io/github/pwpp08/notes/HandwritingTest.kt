@@ -8,6 +8,9 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -116,7 +119,7 @@ class HandwritingTest : PenTest() {
         press("Undo")
         awaitStrokes("b", all)
 
-        compose.runOnUiThread { tools.letScribbleDelete(false) }
+        compose.runOnUiThread { tools.choices.scribbleDeletes = false }
         scribble(94f, 198f, 212f, 228f)
         awaitStrokes("b", all + 1)
     }
@@ -174,7 +177,8 @@ class HandwritingTest : PenTest() {
         show(sample())
         
         tap("Jo Smith")
-        tap("Handwriting test")
+        compose.waitUntil("the settings", 30_000) { count(hasText("Handwriting test")) > 0 }
+        compose.onNodeWithText("Handwriting test").performScrollTo().performClick()
         await("1 of 5")
         awaitPage()
         val strokes = write("the current", 40f, 90f)

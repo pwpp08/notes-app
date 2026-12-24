@@ -89,11 +89,11 @@ class LibraryStore(
         dao.save(Rows(folders = listOf(Folder(newId(), spaceId, parentId, name, color, createdAt = now()))))
     }
 
-    suspend fun addDoc(name: String, type: DocType, spaceId: String, folderId: String?, way: Orientation = Orientation.Portrait): Doc {
+    suspend fun addDoc(name: String, type: DocType, spaceId: String, folderId: String?, way: Orientation = Orientation.Portrait, paper: Paper? = null): Doc {
         val doc = Doc(newId(), spaceId, folderId, name, type, createdAt = now())
         // A document without pages gets an upright one when it is first opened.
-        if (way == Orientation.Portrait) dao.save(Rows(docs = listOf(doc)))
-        else dao.save(doc, listOf(Page(newId(), doc.id, 0, now()).lying(way)))
+        if (way == Orientation.Portrait && paper == null) dao.save(Rows(docs = listOf(doc)))
+        else dao.save(doc, listOf(Page(newId(), doc.id, 0, now(), paper = paper).lying(way)))
         library.first { it?.doc(doc.id) != null }
         return doc
     }
@@ -105,6 +105,13 @@ class LibraryStore(
             Page(newId(), doc.id, i, now(), width = size.width * pdf.scale, height = size.height * pdf.scale, pdfPage = i)
         }
         dao.save(doc, pages)
+        library.first { it?.doc(doc.id) != null }
+        return doc
+    }
+
+    /** Saves a document that was put together elsewhere, with everything on its pages. */
+    suspend fun addWhole(doc: Doc, pages: List<Page>, strokes: List<StrokeRow>, items: List<PlacedItem>): Doc {
+        dao.save(doc, pages, strokes, items)
         library.first { it?.doc(doc.id) != null }
         return doc
     }

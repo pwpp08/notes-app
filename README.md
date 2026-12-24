@@ -17,6 +17,8 @@ Step 6: widgets that float over a page or dock in the side panel: timer, to-do, 
 
 Step 7: flashcards in `cards/`. Daily review, streak, activity grid, decks, Anki import and export, and cards from circled ink. Only decks, cards and one row per grade are saved; `Study` works out due dates, the streak and today's queue from those rows with `Fsrs`, so reviews from two tablets add up. `CardStore` is the only way in and out, and `ReviewPane` is the review itself, at any size. `cards/fsrs.csv` in the test resources was made with py-fsrs, and the two `.apkg` files with Anki 26.11.
 
+Settings, in `settings/`: how dark the dark theme is, white paper, gestures, the pen's button and pressure, and the app that plays YouTube videos. Notes hands a video to Morphe or YouTube when one is installed; it brings neither along.
+
 The library is a Room database. `data/Library.kt` holds the rules for what is where, `data/LibraryStore.kt` is the only way in and out. Ink goes through `data/InkStore.kt`, which writes changes in the order they were made. Any change to the tables needs a new version number and a migration; the layouts so far are in `app/schemas`.
 
 `ui/page/PageView.kt` turns pen and finger into ink with Android's Ink library. A line being written lives in a separate fast layer and moves to the page a moment later, so everything that leaves a page calls `Tools.finishWriting()` first. Strokes are saved as what the pen did, plus where they were moved to. Finished ink is kept as pictures of small cells (`InkCache.kt`), so moving about costs the same however much is drawn. Ink is a preview version (1.1.0-alpha14) because 1.0.0 crashes when a page closes right after writing; move to 1.1.0 once it is final.
@@ -35,7 +37,7 @@ Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language
 
 - `Lines.kt` sorts strokes into lines and finds the place of each word; the recogniser returns only text. `Readings` reads a page once the pen has rested, only the lines that changed, and answers searches. `textOf` and `settled` are for whoever needs the text of notes.
 - What was read is in `reading.db`, apart from the notes: it can be made again and is neither synced nor backed up.
-- `Scribble.kt` decides whether a stroke crosses out what lies under it. The switch is `Tools.scribbleDeletes`.
+- `Scribble.kt` decides whether a stroke crosses out what lies under it. The switch is `Settings.scribbleDeletes`.
 - The recogniser cannot be trained. The handwriting test (`WritingTest.kt`) measures it, and teaches search which letters get mixed up.
 
 ## Build
@@ -53,3 +55,9 @@ In the app, everything is in the `ai` package. `Tutor` keeps the conversations, 
 ## Sync server
 
 `supabase/migrations/*_sync.sql` holds rows without knowing the app's tables, so new tables need no change there. `supabase/functions/delete-account` removes a person with all their files. `supabase/tests/run.sh` tests the database part on a local Postgres and then runs the app's own sync tests against it.
+
+## Bringing things in
+
+- `samsung/`: "Import file" takes PDFs and Samsung Notes files (`.sdocx`), told apart by their content. `SamsungNote.read` reads the undocumented format without any Android classes, `sheets` cuts long pages where the pages of a PDF end, and `SamsungImport` saves the result as one document. Ink, shapes, pictures, PDF pages and paper stay what they are; typed text becomes a picture, since pages have no text of their own. Whatever is not understood is counted and reported.
+- `cards/CardLists.kt` makes cards of a printed deck, a table or plain text, and `GizmoImport.kt` shows them for checking before they are saved. Gizmo itself only offers printing. The layouts handled are guesses until a real print has been tried.
+- The `deck-*.pdf` files of the tests were printed with Chromium and are not from Gizmo. `ThisIsTheTitle_251009_042302.sdocx` comes from github.com/bxff/samsung-notes-format (MIT License, Copyright (c) 2025 bxff). `MadeUpNote` writes further test notes the way the reader understands them.

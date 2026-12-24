@@ -10,6 +10,10 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.util.Log
 import android.util.LruCache
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.Paper
@@ -92,6 +96,27 @@ class Pdfs(private val context: Context, private val folder: File, private val s
     /** The words of a PDF. Reading them goes on when the document is closed, so it is done once. */
     fun text(name: String): PdfText = lastText?.takeIf { it.first == name }?.second
         ?: PdfText(context, file(name), File(context.cacheDir, "pdf-text/$name"), scope).also { lastText = name to it }
+
+    /** The print on some pages as it reads, capitals and all, or null when there is none or it cannot be had. */
+    suspend fun print(name: String, pages: IntRange): String? = withContext(Dispatchers.IO) {
+        val file = file(name).takeIf { it.exists() } ?: return@withContext null
+        try {
+            PDFBoxResourceLoader.init(context)
+            PDDocument.load(file, MemoryUsageSetting.setupTempFileOnly().setTempDir(context.cacheDir)).use { pdf ->
+                pages.filter { it in 0 until pdf.numberOfPages }.mapNotNull { page ->
+                    // Counted from 1 here.
+                    val words = PDFTextStripper().apply { startPage = page + 1; endPage = page + 1 }.getText(pdf).trim()
+                    if (words.isEmpty()) null else "Page ${page + 1}:\n$words"
+                }.joinToString("\n\n").ifEmpty { null }
+            }
+        } catch (e: Exception) {
+            Log.w("Pdfs", "The print could not be read", e)
+            null
+        } catch (e: OutOfMemoryError) {
+            Log.w("Pdfs", "Too large to read the print", e)
+            null
+        }
+    }
 
     /** The first page, small, for the cards on Home. */
     suspend fun picture(name: String): Bitmap? = withContext(Dispatchers.IO) {

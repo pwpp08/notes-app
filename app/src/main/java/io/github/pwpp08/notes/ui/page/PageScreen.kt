@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.ui.page
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,6 +54,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.ai.Around
 import io.github.pwpp08.notes.ai.AskTray
 import io.github.pwpp08.notes.ai.LocalTutor
 import io.github.pwpp08.notes.ai.TutorPanel
@@ -69,6 +71,7 @@ import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.pdf.LocalPdfs
+import io.github.pwpp08.notes.pdf.Pdfs
 import io.github.pwpp08.notes.pdf.pdfOf
 import io.github.pwpp08.notes.reading.Language
 import io.github.pwpp08.notes.reading.LocalReadings
@@ -76,6 +79,7 @@ import io.github.pwpp08.notes.reading.PageSearchBar
 import io.github.pwpp08.notes.ui.AddToCanvasDialog
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.LocalGoToSource
+import io.github.pwpp08.notes.ui.Toggle
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.panel.PanelTab
@@ -88,11 +92,14 @@ import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.ui.widgets.WidgetLayer
 import io.github.pwpp08.notes.ui.widgets.WidgetTools
 import io.github.pwpp08.notes.ui.widgets.rememberWidgets
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** An open document: the page, with the tools floating along one edge. */
 @Composable
@@ -108,7 +115,7 @@ fun PageScreen(
     onOpen: (Doc) -> Unit,
     onNew: suspend (DocType) -> Doc,
 ) = key(doc.id) { // One document can lead straight to another, and nothing of the first may stay.
-    val ink = colors.ink.toArgb()
+    val ink = colors.pageInk.toArgb()
     val before = remember { store.arrived.value }
     val editor by produceState<PageEditor?>(null) {
         val open = store.open(doc.id)
@@ -130,10 +137,13 @@ fun PageScreen(
             } while (!open.takeOver(now.pages, now.strokes, now.items, seen))
         }
     }
+    // Imported notes come with ink that was never written here.
+    val readings = LocalReadings.current
+    LaunchedEffect(readings) { readings?.look(doc.id) }
     val desk = if (doc.type.paged) doc.desk ?: Desk.Plain else Desk.Plain
     // The trays take on the desk's color.
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk)) {
-        Box(Modifier.fillMaxSize().padding(top = 12.dp).background(if (doc.type == DocType.Canvas) colors.page else colors.desk)) {
+        Box(Modifier.fillMaxSize().padding(top = 12.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.desk)) {
             val open = editor
             if (open != null) Page(doc, open, library, store, widgets, tools, ink, desk, onNotice, onDesk, onLanguage, onOpen, onNew)
             else tools.arriving?.takeIf { it.doc.id == doc.id }?.let { Grown(it, tools) }
@@ -149,7 +159,7 @@ internal fun NotesColors.on(desk: Desk) = when (desk) {
 
 internal fun paperOf(colors: NotesColors, type: DocType) = PaperColors(
     desk = colors.desk.toArgb(),
-    paper = (if (type == DocType.Canvas) colors.page else colors.paper).toArgb(),
+    paper = (if (type == DocType.Canvas) colors.canvas else colors.paper).toArgb(),
     line = colors.grid.toArgb(), dot = colors.dot.toArgb(), accent = colors.blue.toArgb(), handle = colors.surface.toArgb(),
     label = colors.surface.toArgb(), onLabel = colors.ink3.toArgb(),
 )
@@ -299,8 +309,10 @@ private fun Page(
                 PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage)
             }
             if (tools.tool == Tool.Ask) view?.let {
-                AskTray(it, onSend = { action, picture ->
-                    talk.ask(action, picture)
+                val pdfs = LocalPdfs.current
+                AskTray(it, tools, onSend = { action, picture, ring ->
+                    val whole = tools.tellAround
+                    talk.ask(action, picture) { if (whole) aroundOf(ring, it, doc, library, pdfs) else null }
                     side.show("tutor")
                     // Back to writing, and the page is free of the menu while the answer comes.
                     tools.tool = Tool.Pen
@@ -325,6 +337,23 @@ private fun Page(
         }
     }
     if (choosing) AddToCanvasDialog(library, doc, { choosing = false }, { place { onNew(DocType.Notebook) } }) { place { it } }
+}
+
+/** What the tutor gets besides the circled part. Leaves out whatever cannot be had, or takes too long. */
+private suspend fun aroundOf(ring: Loop, view: PageView, doc: Doc, library: Library, pdfs: Pdfs): Around {
+    val pages = try {
+        withContext(Dispatchers.Main) { view.picturesAround(ring).map { it.webp() } }
+    } catch (e: IllegalStateException) {
+        // The document was closed in the meantime, and its PDF with it.
+        Log.w("PageScreen", "Asked without the page", e)
+        emptyList()
+    }
+    val middle = ring.bounds?.let { view.editor.leafNear(it.centerY) }?.page?.pdfPage
+    val print = if (doc.pdf == null || middle == null) null else withTimeoutOrNull(4_000) {
+        // Reading a large PDF cannot be broken off, so it goes on by itself when it takes too long.
+        CoroutineScope(Dispatchers.IO).async { pdfs.print(doc.pdf, middle - 1..middle + 1) }.await()
+    }
+    return Around(pages, "${library.where(doc.spaceId, doc.folderId)} / ${doc.name}", print)
 }
 
 /** Says for a moment that the snapshot was taken, since nothing on the page changes. */
@@ -431,18 +460,7 @@ private fun PenMenu(label: String, kind: StrokeKind, tools: Tools) = Column(
             ) { Box(Modifier.size((size * if (kind == StrokeKind.Pen) 2 else 1).dp).background(colors.ink, CircleShape)) }
         }
     }
-    Row(
-        Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button)
-            .clickable(role = Role.Switch) { tools.letFingerWrite(!tools.fingerWrites) }
-            .semantics { selected = tools.fingerWrites },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Txt("Write with a finger", Modifier.weight(1f))
-        Box(
-            Modifier.size(52.dp, 32.dp).background(if (tools.fingerWrites) colors.toggle else colors.key, CircleShape).padding(2.dp),
-            contentAlignment = if (tools.fingerWrites) Alignment.CenterEnd else Alignment.CenterStart,
-        ) { Box(Modifier.size(28.dp).background(Color.White, CircleShape)) }
-    }
+    Toggle("Write with a finger", tools.fingerWrites, onChange = tools::letFingerWrite)
 }
 
 private val colorNames = mapOf(

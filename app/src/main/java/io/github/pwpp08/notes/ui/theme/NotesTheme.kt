@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -57,6 +58,9 @@ data class NotesColors(
     val skyPanel: Color,
     val amberDesk: Color,
     val amberPanel: Color,
+    /** The paper of a canvas and the ink on any paper, which can differ from the app around them. */
+    val canvas: Color = page,
+    val pageInk: Color = ink,
 )
 
 val LightNotesColors = NotesColors(
@@ -180,9 +184,17 @@ object NotesSpace {
 val LocalNotesColors = staticCompositionLocalOf { LightNotesColors }
 
 @Composable
-fun NotesTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun NotesTheme(
+    dark: Boolean = isSystemInDarkTheme(),
+    darkness: Float = 0.5f,
+    whitePaper: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val colors = remember(dark, darkness, whitePaper) {
+        if (!dark) LightNotesColors else darkColors(darkness).let { if (whitePaper) it.onWhitePaper() else it }
+    }
     CompositionLocalProvider(
-        LocalNotesColors provides if (dark) DarkNotesColors else LightNotesColors,
+        LocalNotesColors provides colors,
         content = content,
     )
 }

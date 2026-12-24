@@ -15,7 +15,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.pwpp08.notes.ai.Account
+import io.github.pwpp08.notes.ai.AutoCards
 import io.github.pwpp08.notes.ai.Backend
+import io.github.pwpp08.notes.ai.Learning
 import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.cards.CardStore
 import io.github.pwpp08.notes.data.Doc
@@ -114,7 +116,8 @@ class LeavingTest {
         val screen = ActivityScenario.launch(ComponentActivity::class.java)
         val account = Account(Backend("https://nowhere.invalid", "key"), File(files.root, "session.json"), scope)
         val tutor = Tutor(db.tutors(), FakeTutorServer(), account, File(files.root, "context"), scope)
-        screen.onActivity { it.setContent { NotesApp(store, ink, widgets, cards, tools, tutor) } }
+        val autoCards = AutoCards(db.learning(), tutor, Learning(db.learning(), cards, scope), cards, ink, store.library, scope, { _, _, _ -> emptyList() })
+        screen.onActivity { it.setContent { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards) } }
         fun page(): Pair<Int, Int>? {
             var at: Pair<Int, Int>? = null
             screen.onActivity { activity ->

@@ -35,7 +35,17 @@ import java.io.File
 val LocalTutor = staticCompositionLocalOf<Tutor> { error("No tutor") }
 
 /** A flashcard the tutor made, both sides in Markdown with LaTeX between $ signs. */
-data class MadeCard(val front: String, val back: String)
+data class MadeCard(val front: String, val back: String, val kind: CardKind? = null)
+
+/** What goes along with something that was circled. */
+class Around(
+    /** Pictures of whole pages. The last one has the ring on it. */
+    val pages: List<ByteArray> = emptyList(),
+    /** Where the document is, such as "University / Maths / Power series". */
+    val where: String? = null,
+    /** The print around it, in a PDF. */
+    val text: String? = null,
+)
 
 /** Everything to do with tutors: who there are, what is said, and which files they read. */
 class Tutor(
@@ -45,7 +55,12 @@ class Tutor(
     private val folder: File,
     private val scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
+    /** For whatever else belongs to a document. Called once it is deleted for good. */
+    private val onForget: suspend (List<String>) -> Unit = {},
 ) {
+    /** What is known about how the person studies, for every question. */
+    var learner: suspend () -> String? = { null }
+
     val teachers: StateFlow<List<Teacher>> = combine(dao.tutors(), dao.blocks(), Teacher::all)
         .stateIn(scope, SharingStarted.Eagerly, Teacher.readyMade)
     val files: StateFlow<List<ContextFile>> = dao.files().stateIn(scope, SharingStarted.Eagerly, emptyList())
@@ -110,10 +125,13 @@ class Tutor(
     private suspend fun dropFilesOf(ownerId: String) = dao.filesOf(listOf(ownerId)).forEach { dropFile(it) }
 
     /** For documents that were deleted for good. */
-    suspend fun forget(docIds: List<String>) = docIds.forEach { id ->
-        chats.remove(id)?.stop()
-        dropFilesOf(id)
-        dao.dropAllOf(id)
+    suspend fun forget(docIds: List<String>) {
+        for (id in docIds) {
+            chats.remove(id)?.stop()
+            dropFilesOf(id)
+            dao.dropAllOf(id)
+        }
+        onForget(docIds)
     }
 
     private suspend fun ready(files: List<ContextFile>, onReading: (String) -> Unit): JSONArray {
@@ -134,21 +152,28 @@ class Tutor(
 
     // Asking
 
-    /** Makes flashcards from a picture, a text or files. Counts as one question. */
-    suspend fun makeCards(picture: ByteArray?, text: String?, files: List<ContextFile> = emptyList()): List<MadeCard> {
+    /**
+     * Makes flashcards from pictures, a text or files, and none that ask what is in [avoid].
+     * Counts as one question. Empty when there is nothing in it for a card.
+     */
+    suspend fun makeCards(
+        picture: ByteArray? = null, text: String? = null, files: List<ContextFile> = emptyList(),
+        pages: List<ByteArray> = emptyList(), avoid: List<String> = emptyList(),
+    ): List<MadeCard> {
         val question = JSONObject().put("action", "cards").put("files", ready(files) {})
         picture?.let { question.put("image", image(it)) }
         // Long notes are material to read, not a question.
         text?.let { question.put("context", it.take(60_000)) }
+        if (pages.isNotEmpty()) question.put("pages", JSONArray(pages.map(::image)))
+        if (avoid.isNotEmpty()) question.put("avoid", JSONArray(avoid))
+        learner()?.let { question.put("learner", it) }
         val answer = StringBuilder()
         server.ask(question).collect { if (it is Piece.Words) answer.append(it.text) }
-        val cards = try {
-            JSONArray(answer.toString()).objects().map { MadeCard(it.getString("front").trim(), it.getString("back").trim()) }
+        return try {
+            JSONArray(answer.toString()).objects().map { MadeCard(it.getString("front").trim(), it.getString("back").trim(), CardKind.of(it.optString("kind"))) }
         } catch (e: JSONException) {
             throw TutorProblem("The cards came back incomplete. Try again with less material.", cause = e)
         }.filter { it.front.isNotEmpty() && it.back.isNotEmpty() }
-        if (cards.isEmpty()) throw TutorProblem("There was nothing here to make cards from.")
-        return cards
     }
 
     /** An answer on its way. */
@@ -197,8 +222,11 @@ class Tutor(
             current.value?.let { scope.launch { dao.putChat(it.copy(tutorId = teacher.id, changedAt = now())) } }
         }
 
-        /** Asks about something that was circled. */
-        fun ask(action: Action, picture: ByteArray) = start { say(action, action.ask, picture) }
+        /** What went along with the last question, in case it is asked again. */
+        private var along: Pair<String, Around>? = null
+
+        /** Asks about something that was circled. [around] is gathered while the question already shows. */
+        fun ask(action: Action, picture: ByteArray, around: suspend () -> Around? = { null }) = start { say(action, action.ask, picture, around) }
 
         /** Asks a typed question. The tutor also sees the open page. */
         fun ask(text: String) = start { say(null, text.trim(), null) }
@@ -231,7 +259,7 @@ class Tutor(
             }
         }
 
-        private suspend fun say(action: Action?, text: String, picture: ByteArray?) {
+        private suspend fun say(action: Action?, text: String, picture: ByteArray?, around: suspend () -> Around? = { null }) {
             val chat = current.value?.copy(changedAt = now())
                 ?: Chat(newId(), docId, nextTeacher, title = (action?.let { "${it.label}: circled notes" } ?: text).take(80), createdAt = now())
             val before = dao.messagesNow(chat.id)
@@ -241,6 +269,8 @@ class Tutor(
             dao.putChat(chat)
             dao.putMessage(message)
             chosen.value = chat.id
+            live = Live()
+            along = around()?.let { message.id to it }
             answer(chat, before, message)
         }
 
@@ -297,6 +327,12 @@ class Tutor(
             return JSONObject().put("action", message.action?.name?.lowercase() ?: "chat").put("history", history).put("files", files).apply {
                 if (message.action == null) put("text", message.text)
                 if (picture != null) put("image", image(picture))
+                along?.takeIf { it.first == message.id }?.second?.let { around ->
+                    if (around.pages.isNotEmpty()) put("pages", JSONArray(around.pages.map(::image)))
+                    around.where?.let { put("where", it.take(500)) }
+                    around.text?.let { put("context", it.take(60_000)) }
+                }
+                learner()?.let { put("learner", it) }
                 if (teacher.blocks.isNotEmpty()) put("tutor", JSONObject().put("name", teacher.name).put("blocks", JSONArray(teacher.blocks.map {
                     JSONObject().put("title", it.title).put("text", it.text)
                 })))

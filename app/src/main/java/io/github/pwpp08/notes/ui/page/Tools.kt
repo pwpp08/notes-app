@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.core.content.edit
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.settings.Settings
 
 enum class Tool { Pen, Highlighter, Eraser, Lasso, Ask, Snapshot }
 
@@ -32,6 +33,9 @@ val highlighterSizes = listOf(12f, 18f, 26f)
 
 /** The pens on the toolbar. Changing a pen changes its preset, and presets last between days. */
 class Tools(private val settings: SharedPreferences) {
+    /** What was chosen on the Settings screen. */
+    val choices = Settings(settings)
+
     /** Set by the open page. */
     var writing: (() -> Unit)? = null
 
@@ -57,13 +61,13 @@ class Tools(private val settings: SharedPreferences) {
     var fingerWrites by mutableStateOf(settings.getBoolean("fingerWrites", false))
         private set
 
-    /** Scribbling over ink with the pen deletes it. */
-    var scribbleDeletes by mutableStateOf(settings.getBoolean("scribbleDeletes", true))
+    /** Whether the tutor also gets the pages around what was circled. */
+    var tellAround by mutableStateOf(settings.getBoolean("tellAround", true))
         private set
 
-    fun letScribbleDelete(on: Boolean) {
-        scribbleDeletes = on
-        settings.edit { putBoolean("scribbleDeletes", on) }
+    fun tellAround(on: Boolean) {
+        tellAround = on
+        settings.edit { putBoolean("tellAround", on) }
     }
 
     /** Copied ink and items, kept while the app is open so they can go to another page. */
@@ -135,6 +139,15 @@ class Tools(private val settings: SharedPreferences) {
     fun letFingerWrite(on: Boolean) {
         fingerWrites = on
         save()
+    }
+
+    /** All that is chosen once for the whole app, for a backup. */
+    fun chosen(): Map<String, String> = choices.save() + mapOf("fingerWrites" to "$fingerWrites", "toolbar" to edge.name)
+
+    fun restore(from: Map<String, String>) {
+        choices.restore(from)
+        from["fingerWrites"]?.toBooleanStrictOrNull()?.let(::letFingerWrite)
+        from["toolbar"]?.let { name -> Edge.entries.find { it.name == name } }?.let(::dock)
     }
 
     private fun save() = settings.edit {

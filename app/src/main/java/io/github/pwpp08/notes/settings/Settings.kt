@@ -1,0 +1,80 @@
+package io.github.pwpp08.notes.settings
+
+import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.core.content.edit
+import io.github.pwpp08.notes.data.Paper
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
+
+/** What the pen does while its button is held. */
+enum class PenButton(val label: String) { Erase("Erase"), Select("Select"), Highlight("Highlight"), Write("Nothing") }
+
+/** How much harder pressing thickens a line, as a share of what the pen does by itself. */
+enum class Pressure(val label: String, val share: Float) { Off("Off", 0f), Light("Light", 0.5f), Normal("Normal", 1f), Strong("Strong", 1.6f) }
+
+/** Which app plays a video that is tapped. */
+enum class VideoApp(val label: String) { Automatic("Automatic"), Morphe("Morphe"), YouTube("YouTube"), Notes("In Notes") }
+
+/**
+ * What the person has chosen on the Settings screen. Screens that read a choice are drawn again
+ * when it changes. A new choice takes one line here and a row in SettingsScreen; it is then
+ * remembered and goes along in backups.
+ */
+class Settings(private val saved: SharedPreferences) {
+    private val all = mutableListOf<Choice<*>>()
+
+    /** From 0, a soft gray, to 1, pure black. The design's own dark theme is in the middle. */
+    var darkness by choice("darkness", 0.5f) { it.toFloatOrNull()?.takeIf { level -> level in 0f..1f } }
+
+    /** Keeps the paper white, with dark ink, while the app around it is dark. */
+    var whitePaper by switch("whitePaper", false)
+
+    var scribbleDeletes by switch("scribbleDeletes", true)
+    var twoFingersUndo by switch("twoFingersUndo", true)
+    var threeFingersRedo by switch("threeFingersRedo", true)
+    var penButton by choice("penButton", PenButton.Erase) { name -> PenButton.entries.find { it.name == name } }
+    var pressure by choice("pressure", Pressure.Normal) { name -> Pressure.entries.find { it.name == name } }
+
+    /** The paper a new notebook starts with. */
+    var paper by choice("newPaper", Paper.Grid) { name -> Paper.entries.find { it.name == name } }
+
+    var videoApp by choice("videoApp", VideoApp.Automatic) { name -> VideoApp.entries.find { it.name == name } }
+
+    /** Whether another app's video is asked to open next to the notes instead of over them. */
+    var videoBeside by switch("videoBeside", true)
+
+    /** Every choice as text, for a backup. */
+    fun save(): Map<String, String> = all.associate { it.key to it.text }
+
+    /** Takes over the choices of a backup. What it does not know stays as it is. */
+    fun restore(from: Map<String, String>) {
+        for (choice in all) from[choice.key]?.let(choice::take)
+    }
+
+    private fun switch(key: String, usual: Boolean) = choice(key, usual) { it.toBooleanStrictOrNull() }
+
+    private fun <T : Any> choice(key: String, usual: T, read: (String) -> T?) = Choice(key, usual, read).also { all += it }
+
+    private inner class Choice<T : Any>(val key: String, usual: T, private val read: (String) -> T?) : ReadWriteProperty<Any?, T> {
+        private var value by mutableStateOf(saved.all[key]?.toString()?.let(read) ?: usual)
+        val text get() = value.let { if (it is Enum<*>) it.name else it.toString() }
+
+        fun take(text: String) {
+            put(read(text) ?: return)
+        }
+
+        private fun put(next: T) {
+            value = next
+            saved.edit { if (next is Boolean) putBoolean(key, next) else putString(key, text) }
+        }
+
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = value
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) = put(value)
+    }
+}
+
+val LocalSettings = staticCompositionLocalOf<Settings> { error("No settings") }

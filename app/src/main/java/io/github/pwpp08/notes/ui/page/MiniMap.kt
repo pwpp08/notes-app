@@ -90,7 +90,7 @@ fun MiniMap(editor: PageEditor, view: PageView, modifier: Modifier) {
     }
     val frame = colors.blue
     Canvas(
-        modifier.graphicsLayer { alpha = strength }.tray().clip(NotesShapes.control).background(colors.page).size(208.dp, 136.dp)
+        modifier.graphicsLayer { alpha = strength }.tray().clip(NotesShapes.control).background(colors.canvas).size(208.dp, 136.dp)
             .semantics { contentDescription = "Map" }
             .pointerInput(view) {
                 awaitEachGesture {

@@ -74,7 +74,7 @@ import java.time.LocalTime
 
 /** [from] is the document this one was opened from, if it was. */
 @Composable
-fun Screen(library: Library, place: String, from: Doc?, actions: Actions, writingTest: @Composable () -> Unit, page: @Composable (Doc) -> Unit) {
+fun Screen(library: Library, place: String, from: Doc?, actions: Actions, settings: @Composable () -> Unit, writingTest: @Composable () -> Unit, page: @Composable (Doc) -> Unit) {
     val folder = library.folder(place.removePrefix("folder:"))
     val space = library.space(folder?.spaceId ?: place.removePrefix("space:"))
     val doc = library.doc(place.removePrefix("doc:"))
@@ -86,6 +86,7 @@ fun Screen(library: Library, place: String, from: Doc?, actions: Actions, writin
             place == Place.SEARCH -> Search(library, actions)
             place == Place.TRASH -> Trash(library, actions)
             place == Place.WRITING_TEST -> writingTest()
+            place == Place.SETTINGS -> settings()
             place == Place.TUTORS ->
                 TutorsScreen(LocalTutor.current)
             CardPlace.holds(place) -> CardsScreen(place, actions::open)
@@ -118,6 +119,7 @@ private fun TopBar(
             Place.SEARCH -> add(Crumb("Search", place) { Icon(R.drawable.ic_search) })
             Place.WRITING_TEST -> add(Crumb("Handwriting test", place) { Icon(R.drawable.ic_pencil) })
             Place.TRASH -> add(Crumb("Trash", place) { Icon(R.drawable.ic_trash_2) })
+            Place.SETTINGS -> add(Crumb("Settings", place) { Icon(R.drawable.ic_sliders_horizontal) })
             Place.TUTORS -> add(Crumb("AI Tutors", place) { Icon(R.drawable.ic_git_branch) })
         }
         if (CardPlace.holds(place)) {
@@ -184,8 +186,8 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
         val card = Modifier.weight(1f)
         NewCard("New Canvas", R.drawable.ic_square_pen, colors.blue, card) { actions.newDocument(DocType.Canvas) }
         NewCard("New Notebook", R.drawable.ic_notebook_pen, colors.green, card) { actions.newDocument(DocType.Notebook) }
-        NewCard("Import PDF", R.drawable.ic_book_open, colors.orange, card) {
-            actions.importPdf()
+        NewCard("Import file", R.drawable.ic_book_open, colors.orange, card) {
+            actions.importFiles()
         }
     }
     Row(
@@ -275,7 +277,7 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions) = MenuButton(
 
 @Composable
 private fun Thumbnail(doc: Doc) = Box(
-    Modifier.fillMaxWidth().height(140.dp).background(if (doc.type == DocType.Canvas) colors.page else colors.thumb),
+    Modifier.fillMaxWidth().height(140.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.thumb),
     contentAlignment = Alignment.Center,
 ) {
     when (doc.type) {
@@ -495,7 +497,7 @@ private fun Contents(
                 MenuItem("Folder", R.drawable.ic_folder, colors.ink) { actions.ask(Ask.NewFolder(space.id, folder?.id)) },
                 MenuItem("Canvas", R.drawable.ic_square_pen, colors.blue) { actions.newDocument(DocType.Canvas) },
                 MenuItem("Notebook", R.drawable.ic_notebook_pen, colors.green) { actions.newDocument(DocType.Notebook) },
-                MenuItem("PDF", R.drawable.ic_book_open, colors.orange) { actions.importPdf() },
+                MenuItem("Import file", R.drawable.ic_book_open, colors.orange) { actions.importFiles() },
             ),
         )
         Gap(width = 8.dp)

@@ -161,3 +161,29 @@ test("find goes on without search when the key has none", async () => {
     assert.match(second.contents[0].parts[1].text, /youtube\.com\/results/);
   }
 });
+
+test("the pages around a ring go before it, and say which is which", () => {
+  const page = { mimeType: "image/webp", data: "cGFnZQ==" };
+  const parts = buildRequest({ action: "explain", image, pages: [page, page], where: "Uni / Maths" }).contents[0].parts as any[];
+  const at = parts.map((p) => p.inlineData?.data ?? "text");
+  assert.deepEqual(at, ["text", "text", page.data, page.data, "text", image.data, "text"]);
+  assert.match(parts[0].text, /Uni \/ Maths/);
+  assert.equal(typeof readAsk({ action: "explain", pages: [page] }), "string", "pages alone are no question");
+});
+
+test("cards can be made from pages, without repeating what there is", () => {
+  const page = { mimeType: "image/webp", data: "cGFnZQ==" };
+  const ask = readAsk({ action: "cards", pages: [page], avoid: ["What is a limit?"] });
+  assert.ok(typeof ask !== "string");
+  assert.match(JSON.stringify(buildRequest(ask)), /- What is a limit\?/);
+  assert.equal(typeof readAsk({ action: "cards", pages: Array(5).fill(page) }), "string");
+  assert.equal(typeof readAsk({ action: "cards", pages: "abc" }), "string");
+  assert.equal(typeof readAsk({ action: "cards", pages: [page], avoid: [3] }), "string");
+});
+
+test("what is known about a student is passed on with any tutor", () => {
+  const says = (more: object) => buildRequest({ action: "next", image, ...more }).systemInstruction.parts[0].text;
+  assert.match(says({ learner: "Prefers short answers." }), /Prefers short answers/);
+  assert.match(says({ learner: "Prefers short answers.", tutor: { name: "Ada", blocks: [] } }), /Be Ada[^]*Prefers short answers/);
+  assert.doesNotMatch(says({ learner: " " }), /known about/);
+});

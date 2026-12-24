@@ -98,10 +98,14 @@ fun TutorsScreen(tutor: Tutor) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AllTutors(teachers: List<Teacher>, onOpen: (Teacher) -> Unit, onNew: () -> Unit) =
+private fun AllTutors(teachers: List<Teacher>, onOpen: (Teacher) -> Unit, onNew: () -> Unit) {
+    var learned by rememberSaveable { mutableStateOf(false) }
+    if (learned) LearnedDialog(LocalAutoCards.current.learning) { learned = false }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 40.dp)) {
         Row(Modifier.padding(top = 30.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Txt("AI Tutors", Modifier.weight(1f).semantics { heading() }, NotesType.pageTitle)
+            Button("What it learned", { learned = true }, icon = R.drawable.ic_lightbulb)
+            Box(Modifier.width(8.dp))
             Button("New tutor", onNew, icon = R.drawable.ic_plus, primary = true)
         }
         Txt("Choose one in the chat beside a page, or build your own.", Modifier.padding(bottom = 24.dp), color = colors.ink3, maxLines = 2)
@@ -123,6 +127,7 @@ private fun AllTutors(teachers: List<Teacher>, onOpen: (Teacher) -> Unit, onNew:
             }
         }
     }
+}
 
 @Composable
 private fun Face(face: String, size: Int) = Box(
