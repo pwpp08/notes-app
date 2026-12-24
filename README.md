@@ -42,7 +42,7 @@ Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language
 
 ## On a phone
 
-`ui/Room.kt` says what the window has room for. Below 600dp on its short side the sidebar is a drawer, the side panel lies below the page (beside it when the phone is on its side), and cards share the width. `Tools.phone` goes by the device instead: the finger writes, two fingers move the page, and a hand on the toolbar lets one finger move it. `PhoneTest` runs on a virtual phone and is skipped on a tablet.
+`ui/Room.kt` says what the window has room for. Below 600dp on its short side the sidebar is a drawer, folders are one column, and a document fills the screen. It opens for reading, with the buttons of `PhoneTray` in the corner: widgets, writing, and the side panel (`PhonePanel`), which slides over the page. `Tools.phone` goes by the device instead: while writing, one finger writes, two move the page, and a hand on the toolbar lets one finger move it. `PhoneTest` runs on a virtual phone and is skipped on a tablet.
 
 ## Build
 
