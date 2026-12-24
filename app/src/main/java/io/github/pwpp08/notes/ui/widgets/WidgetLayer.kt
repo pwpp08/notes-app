@@ -43,6 +43,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -93,7 +94,12 @@ fun WidgetTools(host: WidgetHost) = Along {
 @Composable
 private fun AddWidget(host: WidgetHost) = Box {
     var open by remember { mutableStateOf(false) }
-    ToolButton("Add widget", R.drawable.ic_grid_2x2_plus, open) { open = true }
+    val focus = LocalFocusManager.current
+    ToolButton("Add widget", R.drawable.ic_grid_2x2_plus, open) {
+        // Or the keyboard would come back over the new widget once the menu closes.
+        focus.clearFocus()
+        open = true
+    }
     if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
         Column(
             Modifier.padding(8.dp).tray().width(292.dp).clip(NotesShapes.control).background(colors.surface)

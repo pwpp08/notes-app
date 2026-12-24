@@ -101,8 +101,9 @@ class WidgetsTest : TabletTest() {
         press("Start timer")
         shot("widgets-typing")
         add("Calculator")
-        // The keyboard makes room when it goes, and nothing may move under the pen.
-        compose.runOnUiThread { compose.activity.window.insetsController!!.hide(WindowInsets.Type.ime()) }
+        compose.waitUntil("the keyboard to go", 30_000) {
+            compose.runOnUiThread { !compose.activity.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.ime()) }
+        }
         SystemClock.sleep(2000)
 
         val screen = compose.activity.window.decorView
