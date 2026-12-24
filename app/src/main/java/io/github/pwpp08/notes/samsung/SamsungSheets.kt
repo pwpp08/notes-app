@@ -30,10 +30,10 @@ fun SamsungPage.sheets(printed: (SamsungPrint) -> Boolean): List<SamsungSheet> {
 
     val papers = prints.filter { printed(it) && it.at.width > 0 && it.at.height > 0 }.sortedBy { it.at.top }
     if (papers.isEmpty()) {
-        // A page without an end is saved far longer than what is on it.
+        // A page without an end is saved far longer than what is on it. Pages twice as tall as wide are of that size.
         val used = things.maxOfOrNull { it.bottom } ?: 0.0
         val usual = width * LONG
-        val long = if (height > 1.6 * width) (used + 0.1 * width).coerceIn(usual, maxOf(usual, height.toDouble())) else height.toDouble()
+        val long = if (height > 2.5 * width) (used + 0.1 * width).coerceIn(usual, maxOf(usual, height.toDouble())) else height.toDouble()
         return listOf(sheet(Box(0.0, 0.0, width.toDouble(), long), null, things))
     }
 
