@@ -6,7 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -107,6 +110,15 @@ class SettingsTest : TabletTest() {
     private fun web(view: View): WebView? = view as? WebView
         ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { web(group.getChildAt(it)) } }
 
+    /** Answers for YouTube, which changes its address without loading a page. The rest is the widget's own. */
+    private class StandIn(private val own: WebViewClient) : WebViewClient() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
+            WebResourceResponse("text/html", "utf-8", "<title>stand-in</title><h1>Results</h1>".byteInputStream())
+
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = own.shouldOverrideUrlLoading(view, request)
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = own.doUpdateVisitedHistory(view, url, isReload)
+    }
+
     @Test fun aTappedVideoOpensInMorpheBesideTheNotes() {
         Videos.installed = { _, app -> app == Videos.MORPHE }
         InstrumentationRegistry.getInstrumentation().addMonitor(watch)
@@ -115,13 +127,12 @@ class SettingsTest : TabletTest() {
         press("Add widget")
         tap("YouTube")
         compose.waitUntil("the web view", 30_000) { compose.runOnUiThread { web(compose.activity.window.decorView) != null } }
-        // Stands in for YouTube, which changes its address without loading a page.
-        val page = "<title>stand-in</title><h1>Results</h1>"
         fun title() = compose.runOnUiThread { web(compose.activity.window.decorView)!!.title }
         compose.runOnUiThread {
             web(compose.activity.window.decorView)!!.run {
                 stopLoading()
-                loadDataWithBaseURL("https://m.youtube.com/results?search_query=x", page, "text/html", "utf-8", "https://m.youtube.com/results?search_query=x")
+                webViewClient = StandIn(webViewClient)
+                loadUrl("https://m.youtube.com/results?search_query=x")
             }
         }
         compose.waitUntil("the stand-in", 30_000) { title() == "stand-in" }

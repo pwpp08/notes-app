@@ -170,7 +170,7 @@ private fun You(name: String, expanded: Boolean, on: Boolean, onClick: () -> Uni
             Txt(shown)
             Txt("Settings", style = NotesType.caption, color = colors.ink3)
         }
-        Icon(R.drawable.ic_chevrons_up_down, tint = colors.ink3, size = 16.dp)
+        Icon(R.drawable.ic_sliders_horizontal, tint = colors.ink3, size = 16.dp)
     }
 }
 
