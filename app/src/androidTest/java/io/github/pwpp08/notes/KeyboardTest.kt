@@ -3,6 +3,8 @@ package io.github.pwpp08.notes
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
@@ -44,6 +46,19 @@ class KeyboardTest {
         }
     }
 
+    private fun touch(name: String) {
+        await(name) { named(name) }
+        SystemClock.sleep(1_000) // It may still be on its way to its place.
+        val at = Rect().also { named(name)!!.getBoundsInScreen(it) }
+        val down = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at.exactCenterX(), at.exactCenterY(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            device.injectInputEvent(event, true)
+            event.recycle()
+        }
+    }
+
     private fun shot(name: String) {
         SystemClock.sleep(1500)
         val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
@@ -54,15 +69,12 @@ class KeyboardTest {
         ActivityScenario.launch(MainActivity::class.java).use { app ->
             tap("New Notebook")
             tap("Create")
-            shot("keyboard-before")
-            // A tap is lost when what it was meant for is just being drawn anew.
-            var tries = 0
-            await("the tutor") {
-                if (named("Ask anything") == null) (named("Tutor") ?: named("Side panel"))?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                shot("keyboard-tap-${++tries}")
-                named("Ask anything")
-            }
-            tap("Ask anything")
+            // From here on with a finger. After the change of size a click through the accessibility service does nothing.
+            touch("Side panel")
+            await("the panel") { named("Tutor") }
+            touch("Tutor")
+            shot("keyboard-tutor")
+            touch("Ask anything")
             await("the keyboard") {
                 var up = false
                 app.onActivity { up = it.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.ime()) }
