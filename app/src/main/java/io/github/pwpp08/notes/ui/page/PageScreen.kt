@@ -43,9 +43,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -56,6 +59,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Popup
@@ -309,7 +314,9 @@ private fun Page(
     // Beside the panel the toolbar would only be in the way.
     val reading = phone && (!tools.out || side.current(tabs) != null)
     WithSidePanel(side, tabs, tools.panel) {
-        Box(if (phone) Modifier.fillMaxSize().safeDrawingPadding() else Modifier.fillMaxSize().clipToBounds()) {
+        // Nor does it end at a panel below it, which can leave some of it in sight beside itself.
+        val under = tools.panel.under
+        Box(if (phone) Modifier.fillMaxSize().safeDrawingPadding() else Modifier.fillMaxSize().clip(remember(under) { Over(under) })) {
             key(editor) {
                 AndroidView(
                     factory = {
@@ -321,7 +328,7 @@ private fun Page(
                         }
                     },
                     // Android would take a line that starts at the edge of the screen for going back.
-                    modifier = Modifier.fillMaxSize().reaching(low).then(if (tools.out && tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
+                    modifier = Modifier.fillMaxSize().reaching(low + under).then(if (tools.out && tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
                     update = {
                         it.inkColor = ink
                         it.colors = paper
@@ -333,7 +340,7 @@ private fun Page(
                             }
                         }
                         val dp = it.resources.displayMetrics.density
-                        it.keepClear(tools.clearTop * dp, tools.clearBottom * dp + bar)
+                        it.keepClear(tools.clearTop * dp, tools.clearBottom * dp + bar + under)
                         it.moment = listening.voice::moment
                         // Ink lies on top of cards and pictures.
                         it.onTap = { x, y -> if (!listening.jump(x, y, 12 * dp / it.viewport.scale)) editor.itemAt(x, y)?.let(::openCard) }
@@ -408,6 +415,11 @@ private fun Page(
         }
     }
     if (choosing) AddToCanvasDialog(library, doc, { choosing = false }, { place { onNew(DocType.Notebook) } }) { place { it } }
+}
+
+/** All of something, and [more] pixels below it. */
+private class Over(val more: Int) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rectangle(Rect(0f, 0f, size.width, size.height + more))
 }
 
 /** As high as there is room, and [more] pixels past that at the bottom. */

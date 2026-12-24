@@ -278,36 +278,48 @@ class CanvasTest : TabletTest() {
         assertTrue("${sheet()}", whole())
         press("Side panel")
         press("Tutor")
-        compose.waitUntil("room for the panel", 30_000) { if (below) page.height < high else page.width < before }
+        // Below an upright page the panel lies over its end; beside it, the page gets narrower.
+        fun place(name: String = "Resize side panel") = compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
+        compose.waitUntil("room for the panel", 30_000) { if (below) count(hasContentDescription("Resize side panel")) == 1 else page.width < before }
         settle()
         shot("page-beside-panel")
-        if (below) {
-            assertEquals("the notes keep their size", scale, page.viewport.scale, 0.01f)
-            assertTrue("the page keeps the larger part", page.height > high / 2)
-        }
         assertTrue("${sheet()} of ${page.width}", whole())
-        // Dragged towards the page the panel grows, and it stays as large as it was left.
-        fun room() = if (below) page.height else page.width
-        val small = room()
+        if (below) assertEquals("the notes keep their size", scale, page.viewport.scale, 0.01f)
+
+        // Dragged by its edge it changes its size, and stays as large as it was left.
         val by = 120 * page.resources.displayMetrics.density
-        fun resize(far: Float) = compose.onNodeWithContentDescription("Resize side panel").performTouchInput {
-            down(center)
-            repeat(20) { moveBy(if (below) Offset(0f, -far / 20) else Offset(far / 20, 0f), 16) }
-            up()
+        fun resize(name: String, x: Float, y: Float) {
+            compose.onNodeWithContentDescription(name).performTouchInput {
+                down(center)
+                repeat(20) { moveBy(Offset(x / 20, y / 20), 16) }
+                up()
+            }
+            settle()
         }
-        resize(by)
-        settle()
+        fun size() = if (below) -place().top else place().right
+        val small = size()
+        resize("Resize side panel", if (below) 0f else by, if (below) -by else 0f)
         shot("panel-larger")
-        assertEquals(small - by, room().toFloat(), by / 5)
-        val left = room()
+        assertEquals(small + by, size(), by / 5)
+        if (below) {
+            val right = place("Resize side panel sideways").right
+            resize("Resize side panel sideways", -2 * by, 0f)
+            shot("panel-narrower")
+            assertEquals(right - 2 * by, place("Resize side panel sideways").right, by / 5)
+            resize("Resize side panel both ways", by, by)
+            assertEquals(right - by, place("Resize side panel sideways").right, by / 3)
+            assertEquals(small, size(), by / 3)
+        }
+        val left = size()
         press("Close side panel")
-        compose.waitUntil("the panel to close", 30_000) { room() > left }
+        compose.waitUntil("the panel to close", 30_000) { count(hasContentDescription("Resize side panel")) == 0 }
         press("Side panel")
-        compose.waitUntil("the same size", 30_000) { room() == left }
-        resize(-20 * by)
+        compose.waitUntil("the panel again", 30_000) { count(hasContentDescription("Resize side panel")) == 1 }
         settle()
+        assertEquals("the same size", left, size(), 2f)
+        resize("Resize side panel", if (below) 0f else -20 * by, if (below) 20 * by else 0f)
         shot("panel-smallest")
-        assertTrue("small, but still there", room() > small && count(hasContentDescription("Close side panel")) == 1)
+        assertTrue("small, but still there", size() < left && count(hasContentDescription("Close side panel")) == 1)
         press("Close side panel")
         compose.waitUntil("all the room again", 30_000) { page.width == before && page.height == high }
         assertEquals(scale, page.viewport.scale, 0.01f)
