@@ -1,0 +1,54 @@
+#!/bin/bash
+# Lets one build of the app replace itself with the next on a virtual tablet, the way a person would.
+# A web server on this machine stands in for the public page. Usage: check-update.sh <old.apk> <new.apk> <new build number>
+set -euo pipefail
+old=$1 new=$2 build=$3 app=io.github.pwpp08.notes.test
+page=$(mktemp -d)
+mkdir -p "$page/latest/download" "$page/download/build-$build" shots
+cp "$new" "$page/download/build-$build/notes.apk"
+"$(dirname "$0")/describe-update.sh" "$new" "$build" > "$page/latest/download/version.json"
+python3 -m http.server 8000 --directory "$page" &
+trap 'kill %1' EXIT
+
+version() { adb shell dumpsys package $app | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2; }
+shot() { adb exec-out screencap -p > "shots/$1.png"; }
+# Taps the middle of whatever shows this text.
+tap() {
+  for _ in $(seq 60); do
+    adb shell uiautomator dump /sdcard/screen.xml >/dev/null 2>&1 || true
+    at=$(adb shell cat /sdcard/screen.xml 2>/dev/null | tr '>' '\n' | grep -m1 "text=\"$1\"" | grep -o 'bounds="[^"]*"' | tr -c '0-9\n' ' ' || true)
+    if [ -n "$at" ]; then
+      read -r a b c d <<< "$at"
+      shot "$2"
+      adb shell input tap $(((a + c) / 2)) $(((b + d) / 2))
+      return
+    fi
+    sleep 2
+  done
+  shot "no-$2"
+  echo "::error::\"$1\" never showed"
+  adb logcat -d -s Updates AndroidRuntime | tail -40
+  return 1
+}
+
+adb install -r "$old"
+echo "Installed build $(version)"
+adb shell am start -W -n $app/io.github.pwpp08.notes.MainActivity
+tap "Open the setting" 1-asks-for-the-setting
+tap "Allow from this source" 2-the-setting
+sleep 2
+# Turning it on can end the app, so come back to it either way.
+adb shell input keyevent BACK
+sleep 3
+[ "$(version)" = "$build" ] || { adb shell am start -W -n $app/io.github.pwpp08.notes.MainActivity; tap "Update now" 3-update-now || [ "$(version)" = "$build" ]; }
+for _ in $(seq 30); do [ "$(version)" = "$build" ] && break; sleep 2; done
+shot 4-after
+adb logcat -d -s Updates PackageInstallerSession | tail -20
+[ "$(version)" = "$build" ] || { echo "::error::Still on build $(version)"; exit 1; }
+sleep 5
+left=$(adb shell run-as $app ls cache/updates | tr -d '\r')
+[ -z "$left" ] || { echo "::error::Left behind: $left"; exit 1; }
+adb shell am start -W -n $app/io.github.pwpp08.notes.MainActivity
+sleep 5
+shot 5-new-version
+echo "Build $build replaced the old one and the install file is gone."

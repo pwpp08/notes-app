@@ -218,7 +218,15 @@ fun NameDialog(title: String, start: String, button: String, onClose: () -> Unit
 }
 
 @Composable
-fun YouDialog(library: Library, onClose: () -> Unit, onChange: (String, ThemeChoice) -> Unit, onAccount: () -> Unit, onBackup: (() -> Unit)? = null) =
+fun YouDialog(
+    library: Library,
+    onClose: () -> Unit,
+    onChange: (String, ThemeChoice) -> Unit,
+    onAccount: () -> Unit,
+    onBackup: (() -> Unit)? = null,
+    version: String? = null,
+    onUpdate: () -> Unit = {},
+) =
     NotesDialog("Name and theme", onClose) {
         var name by rememberSaveable { mutableStateOf(library.userName) }
         Field("Your name", name, "Shown in the greeting") {
@@ -229,6 +237,10 @@ fun YouDialog(library: Library, onClose: () -> Unit, onChange: (String, ThemeCho
         Choices(ThemeChoice.entries, library.theme, { onChange(name, it) }) { Txt(it.label) }
         WideButton("Account", onAccount)
         if (onBackup != null) WideButton("Backup and sync", onBackup)
+        if (version != null) {
+            WideButton("Check for updates", onUpdate)
+            Txt("Version $version", style = NotesType.caption, color = colors.ink3)
+        }
     }
 
 @Composable

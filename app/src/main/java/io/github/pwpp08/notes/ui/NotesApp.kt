@@ -64,6 +64,8 @@ import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesTheme
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.update.UpdateDialog
+import io.github.pwpp08.notes.update.Updates
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -98,6 +100,7 @@ sealed interface Ask {
     data object You : Ask
     data object Account : Ask
     data object Backup : Ask
+    data object Update : Ask
     data class NotYet(val title: String, val text: String) : Ask
 }
 
@@ -123,7 +126,7 @@ val LocalGoToSource = staticCompositionLocalOf<(PlacedItem) -> Unit> { {} }
 private class Notice(val text: String, val stays: Boolean = false, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, backups: Backups? = null) {
+fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, backups: Backups? = null, updates: Updates? = null) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -138,7 +141,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
             CompositionLocalProvider(
                 LocalPictures provides store.pictures, LocalPdfs provides store.pdfs, LocalCards provides cards, LocalTutor provides tutor,
             ) {
-                if (library != null) LoadedApp(store, library, ink, backups, tools) { doc, actions, onNotice ->
+                if (library != null) LoadedApp(store, library, ink, backups, updates, tools) { doc, actions, onNotice ->
                     PageScreen(
                         doc, library, ink, widgets, tools, onNotice,
                         onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
@@ -157,6 +160,7 @@ private fun LoadedApp(
     library: Library,
     ink: InkStore,
     backups: Backups?,
+    updates: Updates?,
     tools: Tools,
     page: @Composable (Doc, Actions, onNotice: (String) -> Unit) -> Unit,
 ) {
@@ -183,6 +187,12 @@ private fun LoadedApp(
     LaunchedEffect(restores) {
         if (restores > seenRestores) jump(Place.HOME)
         seenRestores = restores
+    }
+
+    // A new version comes up on Home only, never while the person writes or studies.
+    val offered = updates?.state?.collectAsState()?.value?.offer == true
+    LaunchedEffect(offered, place, ask) {
+        if (offered && place == Place.HOME && ask == null) ask = Ask.Update
     }
 
     BackHandler(trail.size > 1) { go(trail.dropLast(1)) }
@@ -347,9 +357,18 @@ private fun LoadedApp(
             close()
             scope.launch { store.deleteForever(a.items) }
         }
-        Ask.You -> YouDialog(library, close, store::setYou, { ask = Ask.Account }, backups?.let { { ask = Ask.Backup } })
+        Ask.You -> YouDialog(library, close, store::setYou, { ask = Ask.Account }, backups?.let { { ask = Ask.Backup } }, updates?.currentName) {
+            updates?.look(asked = true)
+            ask = Ask.Update
+        }
         Ask.Account -> AccountDialog(LocalTutor.current, close)
         Ask.Backup -> backups?.let { BackupDialog(it, close) { ask = Ask.Account } }
+        Ask.Update -> updates?.let {
+            UpdateDialog(it) {
+                it.later()
+                close()
+            }
+        }
         is Ask.NotYet -> NotYetDialog(a, close)
     }
 }

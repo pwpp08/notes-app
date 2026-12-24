@@ -1,0 +1,1 @@
+The app now updates itself. It fetches a new version over Wi-Fi, asks you here, and deletes the install file afterwards.
