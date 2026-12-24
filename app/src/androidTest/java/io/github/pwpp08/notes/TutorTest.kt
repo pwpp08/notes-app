@@ -173,8 +173,8 @@ class TutorTest : TabletTest() {
         signIn()
         openPage()
         for (i in 0 until 5) writeEquation(i * 80f)
-        press("Side panel")
-        press("Tutor")
+        press("Paper")
+        shot("notebook-flashcards")
         tap("Flashcards from these notes")
         assertTrue("nothing is sent before it is switched on", tutorServer.asked.isEmpty())
         tap("Make flashcards automatically")
@@ -199,6 +199,7 @@ class TutorTest : TabletTest() {
         assertEquals(2, tutorServer.asked.size)
         assertEquals(2, tutorServer.asked.last().getJSONArray("avoid").length())
         press("Close")
+        press("Paper")
         await("2 new flashcards")
     }
 

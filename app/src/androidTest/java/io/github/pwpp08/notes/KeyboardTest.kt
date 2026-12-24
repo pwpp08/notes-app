@@ -2,6 +2,7 @@ package io.github.pwpp08.notes
 
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -36,7 +37,11 @@ class KeyboardTest {
         throw AssertionError("waited too long for $what; there is ${nodes(device.rootInActiveWindow).mapNotNull { it.text ?: it.contentDescription }}")
     }
 
-    private fun named(name: String) = nodes(device.rootInActiveWindow).lastOrNull { "${it.text}" == name || "${it.contentDescription}" == name }
+    private fun named(name: String): AccessibilityNodeInfo? {
+        // What this process remembers of the window goes stale after the change of size.
+        if (Build.VERSION.SDK_INT >= 34) device.clearCache()
+        return nodes(device.rootInActiveWindow).lastOrNull { "${it.text}" == name || "${it.contentDescription}" == name }
+    }
 
     private fun tap(name: String) {
         await(name) {

@@ -68,7 +68,10 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.ai.AutoCardsDialog
+import io.github.pwpp08.notes.ai.AutoCardsLine
 import io.github.pwpp08.notes.data.Desk
+import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.Paper
@@ -288,14 +291,16 @@ private class PageMove(private val editor: PageEditor, private val list: LazyLis
     }
 }
 
-/** Chooses the paper, the desk around it, what language the handwriting is in, and for a PDF the margins. */
+/** Chooses the paper, the desk around it, what language the handwriting is in, whether flashcards are made from it, and for a PDF the margins. */
 @Composable
 fun PaperTool(
     editor: PageEditor, type: DocType, desk: Desk, onDesk: (Desk) -> Unit, language: Language, onLanguage: (Language) -> Unit,
-    penButton: PenButton?, onPenButton: (PenButton?) -> Unit, tools: Tools,
+    penButton: PenButton?, onPenButton: (PenButton?) -> Unit, tools: Tools, doc: Doc,
 ) = Box {
     var open by remember { mutableStateOf(false) }
     var button by remember { mutableStateOf(false) }
+    var cards by remember { mutableStateOf(false) }
+    if (cards) AutoCardsDialog(doc) { cards = false }
     ToolButton("Paper", R.drawable.ic_sliders_horizontal, open) {
         button = false
         open = true
@@ -356,6 +361,10 @@ fun PaperTool(
             if (LocalReadings.current != null) {
                 Txt("Handwriting is in", style = NotesType.caption, color = colors.ink3)
                 Choices(Language.entries, language, onLanguage) { Txt(it.label) }
+            }
+            AutoCardsLine(doc) {
+                open = false
+                cards = true
             }
             if (!LocalRoom.current.viewer) PenButtonRow(penButton, tools) { button = true }
         }
