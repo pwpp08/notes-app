@@ -17,6 +17,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -32,6 +33,8 @@ import io.github.pwpp08.notes.cards.NewCard
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.data.WidgetColor
+import io.github.pwpp08.notes.data.WidgetKind
 import io.github.pwpp08.notes.pdf.Format
 import io.github.pwpp08.notes.pdf.PictureExport
 import io.github.pwpp08.notes.ui.page.Edge
@@ -55,7 +58,13 @@ import kotlin.math.sin
 /** The app on a phone without a pen. Skipped on a tablet. */
 @RunWith(AndroidJUnit4::class)
 class PhoneTest : TabletTest() {
-    @Before fun onlyOnAPhone() = assumeTrue(tools.phone)
+    @Before fun onlyOnAPhone() {
+        assumeTrue(tools.phone)
+        edgeToEdge()
+    }
+
+    /** As the app itself does it. */
+    private fun edgeToEdge() = compose.runOnUiThread { compose.activity.enableEdgeToEdge() }
 
     private fun find(view: View): PageView? = when (view) {
         is PageView -> view
@@ -101,8 +110,9 @@ class PhoneTest : TabletTest() {
         write("b", "Liver\njaundice", 700f, 760f)
     }
 
-    private fun openDoc(name: String, theme: ThemeChoice = ThemeChoice.Light, write: Boolean = false) {
+    private fun openDoc(name: String, theme: ThemeChoice = ThemeChoice.Light, write: Boolean = false, before: suspend () -> Unit = {}) {
         show(sample(), theme)
+        runBlocking { before() }
         if (!write) fill()
         // Out of sight on a phone's one column.
         compose.onNodeWithText(name).performScrollTo()
@@ -169,6 +179,7 @@ class PhoneTest : TabletTest() {
         shot("phone-folder")
         compose.onNodeWithText("Mind map").performScrollTo()
         shot("phone-folder-below")
+        compose.onNodeWithText("New").performScrollTo()
         tap("New")
         shot("phone-menu")
         tap("Notebook")
@@ -347,16 +358,26 @@ class PhoneTest : TabletTest() {
         tap("Timer")
         compose.waitUntil("the timer", 30_000) { count(hasContentDescription("Timer widget")) > 0 }
         shot("phone-timer")
-        tap("Start")
-        await("Pause")
         press("Hide Timer")
         assertEquals(0, count(hasContentDescription("Timer widget")))
+    }
+
+    @Test fun theTimerWithAllItsNumbers() {
+        openDoc("Mind map") {
+            widgets.open("b").add(WidgetKind.Timer, WidgetColor.Green, 12f, 200f, 310f, 440f)
+            SystemClock.sleep(1_000)
+        }
+        await("focus")
+        shot("phone-timer-large")
+        tap("Start")
+        await("Pause")
     }
 
     @Test fun onItsSide() {
         // Before anything is shown, since turning starts the test's activity anew.
         compose.runOnUiThread { compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
         compose.waitUntil("the screen to turn", 30_000) { compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
+        edgeToEdge()
         openDoc("Power series", write = true)
         assertEquals(Edge.Right, tools.edge)
         finger(wave(0f))

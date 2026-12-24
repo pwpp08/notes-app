@@ -77,7 +77,7 @@ private const val MAX_FILES = 10
 @Composable
 fun TutorPanel(doc: Doc, tutor: Tutor, modifier: Modifier = Modifier) = BoxWithConstraints(modifier) {
     // Beside the page of a phone on its side, the conversation needs all the height there is.
-    Chat(doc, tutor, low = LocalRoom.current.phone && maxHeight < 280.dp)
+    Chat(doc, tutor, low = LocalRoom.current.phone && maxHeight < 320.dp)
 }
 
 @Composable

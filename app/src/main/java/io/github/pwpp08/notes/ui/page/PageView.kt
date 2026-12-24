@@ -289,6 +289,8 @@ class PageView(
         if (oldw == 0) {
             paperWidth = stack?.run { right - left } ?: SHEET_WIDTH
             viewport = opening(type, start, editor.leaves.find { it.page.id == startPage }, w.toFloat(), dp, clearTop, paperWidth)
+            // A small screen shows but a corner of what was drawn on a tablet, so it begins with an overview.
+            if (start == null && type == DocType.Canvas && tools.small) overview()?.let { viewport = it }
             if (start != null && startWhole) viewport = viewport.moved(0f, 0f, fit() / viewport.scale, 0f, 0f, zoomLimits)
         }
         look(viewport)
@@ -296,6 +298,13 @@ class PageView(
             startAt = null
             show(it, glide = false)
         }
+    }
+
+    /** All that is on a canvas, as long as it can still be read. */
+    private fun overview(): Viewport? {
+        val all = (editor.marks.mapNotNull { it.reach } + editor.items.map(editor::reachOf)).reduceOrNull(Bounds::plus)?.grown(40f) ?: return null
+        val scale = minOf(width / (all.right - all.left), height / (all.bottom - all.top)).coerceIn(0.4f * dp, dp)
+        return Viewport(scale, width / 2f - all.centerX * scale, height / 2f - all.centerY * scale)
     }
 
     /** Pages with margins added or taken away are shown whole again, if they were before. */

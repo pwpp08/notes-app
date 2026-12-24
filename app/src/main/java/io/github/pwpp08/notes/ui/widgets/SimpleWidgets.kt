@@ -68,7 +68,13 @@ import kotlinx.coroutines.delay
 private val lengths = listOf(15, 25, 50)
 
 @Composable
-fun TimerWidget(widgets: DocWidgets, row: WidgetRow) = Column(
+fun TimerWidget(widgets: DocWidgets, row: WidgetRow) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    // On a phone it is large enough for everything to have a name.
+    TimerFace(widgets, row, phone = LocalRoom.current.phone && maxWidth >= 270.dp && maxHeight >= 330.dp)
+}
+
+@Composable
+private fun TimerFace(widgets: DocWidgets, row: WidgetRow, phone: Boolean) = Column(
     Modifier.fillMaxSize(),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
@@ -84,7 +90,6 @@ fun TimerWidget(widgets: DocWidgets, row: WidgetRow) = Column(
     val left = timer.left(now)
     val color = if (timer.resting) colors.green else row.color.color()
     val soft = if (timer.resting) colors.greenSoft else row.color.soft()
-    val phone = LocalRoom.current.phone
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(
             Modifier.size(minOf(maxWidth, maxHeight, 320.dp).let { if (phone) minOf(it, maxWidth * .72f) else it }).clip(CircleShape)

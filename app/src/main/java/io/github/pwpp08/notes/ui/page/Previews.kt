@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -67,8 +68,9 @@ fun DocPicture(doc: Doc, library: Library, modifier: Modifier = Modifier) = BoxW
     val density = LocalDensity.current
     val (width, height) = with(density) { maxWidth.toPx().roundToInt() to maxHeight.toPx().roundToInt() }
     if (width == 0 || height == 0) return@BoxWithConstraints
-    val picture by produceState(previews.last(doc, look, width, height), doc, look, width, height) {
+    // Or the state would go on showing another document until this one is read.
+    val picture by key(doc.id) { produceState(previews.last(doc, look, width, height), doc, look, width, height) {
         value = previews.make(context, library, pdfs, doc, look, width, height)
-    }
+    } }
     picture?.let { Image(it.asImageBitmap(), null) }
 }

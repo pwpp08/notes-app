@@ -215,6 +215,10 @@ private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste:
     }
     // On a phone only the start of the toolbar is in view, so what writing needs comes first.
     val phone = LocalRoom.current.phone
+
+    @Composable
+    fun Snapshot() = ToolButton("Snapshot", R.drawable.ic_scan, tools.holds(Tool.Snapshot)) { pick(Tool.Snapshot) }
+
     if (!phone) Group(first)
     Group {
         if (tools.phone) ToolButton("Move the page", R.drawable.ic_hand, tools.moving) {
@@ -225,7 +229,7 @@ private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste:
         PenTool("Highlighter", R.drawable.ic_highlighter, Tool.Highlighter, StrokeKind.Highlighter, tools, ::pick)
         ToolButton("Eraser", R.drawable.ic_eraser, tools.holds(Tool.Eraser)) { pick(Tool.Eraser) }
         ToolButton("Lasso", R.drawable.ic_lasso, tools.holds(Tool.Lasso)) { pick(Tool.Lasso) }
-        ToolButton("Snapshot", R.drawable.ic_scan, tools.holds(Tool.Snapshot)) { pick(Tool.Snapshot) }
+        if (!phone) Snapshot()
     }
     if (canPaste) Group {
         ToolButton("Paste", R.drawable.ic_clipboard_paste, false, onClick = onPaste)
@@ -234,7 +238,10 @@ private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste:
         ToolButton("Undo", R.drawable.ic_undo_2, false, enabled = editor.history.canUndo) { editor.undo() }
         ToolButton("Redo", R.drawable.ic_redo_2, false, enabled = editor.history.canRedo) { editor.redo() }
     }
-    if (phone) Group(first)
+    if (phone) Group {
+        Snapshot()
+        first()
+    }
     Group(more)
 }
 
