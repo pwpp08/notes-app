@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.data.WidgetKind
 import io.github.pwpp08.notes.data.WidgetRow
-import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
@@ -69,8 +68,7 @@ internal fun WidgetEdges(host: WidgetHost, room: PaddingValues) = BoxWithConstra
     val left = room.calculateStartPadding(way) == 0.dp
     val right = room.calculateEndPadding(way) == 0.dp
     val top = room.calculateTopPadding() + 24.dp
-    // A phone has buttons in its lower right corner.
-    val bottom = room.calculateBottomPadding() + if (LocalRoom.current.phone) 280.dp else 24.dp
+    val bottom = room.calculateBottomPadding() + 24.dp
     val height = maxOf(maxHeight - top - bottom, 120.dp)
     if (left) Tabs(host, true, top + 80.dp, height - 80.dp)
     if (right) Tabs(host, false, top + 80.dp, height - 80.dp)

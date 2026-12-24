@@ -296,7 +296,7 @@ private fun Page(
                 )
             }
             // Beside the toolbar, which stays in reach whatever is open.
-            widgets?.let { WidgetLayer(it, tools.edge.clear) }
+            widgets?.let { WidgetLayer(it, tools.edge.clear, windows = !tools.phone) }
             view?.let { CardButtons(editor, it, ::openCard) }
             if (doc.type == DocType.Canvas) view?.let {
                 // In a corner that the toolbar leaves free.

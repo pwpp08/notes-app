@@ -100,6 +100,9 @@ class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
     /** The room for floating widgets in dp, set by the layer that draws them. */
     var area = 800f to 600f
 
+    /** Whether widgets can be put away at the sides and made mini, which is for the tablet only. */
+    var windows = true
+
     /** On a phone a widget takes most of the width, and leaves the buttons on the right free. */
     var phone = false
 

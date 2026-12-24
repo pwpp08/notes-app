@@ -8,14 +8,13 @@ import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Widgets on a phone, which behave like its floating windows. Skipped on a tablet. */
+/** Widgets on a phone, which are simpler than on a tablet. Skipped on a tablet. */
 @RunWith(AndroidJUnit4::class)
 class PhoneWidgetsTest : TabletTest() {
     @Before fun onlyOnAPhone() = assumeTrue(tools.phone)
@@ -25,37 +24,26 @@ class PhoneWidgetsTest : TabletTest() {
 
     private fun saved() = runBlocking { widgets.open("b").rows }
 
-    @Test fun widgetsGoToTheSidesAndShrink() {
+    @Test fun widgetsStayPlain() {
         show(sample())
         tap("Mind map")
-        press("All widgets")
-        awaitNode("Open Calculator")
-        shot("phone-widget-strip")
-        press("Open Calculator")
-        awaitNode("Calculator widget")
-        shot("phone-widget-new")
+        press("Add widget")
+        tap("Calculator")
+        awaitNode("Resize Calculator")
+        shot("phone-widget")
         val row = saved().single()
         assertEquals(12f, row.x)
         assertTrue(row.width <= 360f)
 
+        // The tablet's floating windows are not for the phone.
+        assertEquals(0, count(hasContentDescription("All widgets")))
         val density = compose.activity.resources.displayMetrics.density
-        val header = compose.onNodeWithContentDescription("Calculator options")
-        header.performTouchInput { down(center); repeat(20) { moveBy(Offset(10 * density, 0f), 16) } }
-        shot("phone-widget-going-away")
-        header.performTouchInput { up() }
-        awaitNode("Bring back Calculator")
-        assertFalse(saved().single().shown)
-        shot("phone-widget-tab")
-        compose.waitUntil("the tab to slide away", 30_000) { count(hasContentDescription("Widgets put away")) > 0 }
-        press("Widgets put away")
-        press("Bring back Calculator")
-
-        awaitNode("Resize Calculator from the left")
-        compose.onNodeWithContentDescription("Resize Calculator from the left")
-            .performTouchInput { swipe(center, center + Offset(200 * density, -330 * density), 400) }
-        awaitNode("Enlarge Calculator")
-        shot("phone-widget-mini")
-        press("Enlarge Calculator")
-        awaitNode("Resize Calculator")
+        compose.onNodeWithContentDescription("Calculator options").performTouchInput { swipe(center, center + Offset(200 * density, 0f), 400) }
+        compose.waitUntil("the move to be saved", 30_000) { saved().single().x > 12f }
+        assertTrue("still on the page", saved().single().shown)
+        compose.onNodeWithContentDescription("Resize Calculator").performTouchInput { swipe(center, center + Offset(-200 * density, -330 * density), 400) }
+        compose.waitUntil("the size to be saved", 30_000) { saved().single().width < row.width }
+        assertEquals("no smaller than it works", 260f, saved().single().width, .5f)
+        assertEquals(0, count(hasContentDescription("Enlarge Calculator")))
     }
 }
