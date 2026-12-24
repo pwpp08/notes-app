@@ -128,7 +128,7 @@ object Synced {
     val together = mapOf(
         "strokes" to listOf(listOf("place_a", "place_b", "place_c", "place_d", "place_e", "place_f"), listOf("recording", "recordedAt")),
         "recordings" to listOf(listOf("file", "length")),
-        "items" to listOf(listOf("x", "y", "width", "height", "turn")),
+        "items" to listOf(listOf("x", "y", "width", "height", "turn", "crop")),
         "widgets" to listOf(listOf("x", "y", "width", "height"), listOf("file", "title"), listOf("turn", "startedAt", "spent")),
     )
 

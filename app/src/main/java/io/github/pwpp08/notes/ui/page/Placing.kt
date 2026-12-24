@@ -85,6 +85,9 @@ sealed interface Hold {
 
     /** A corner. The opposite one, at this point of the document, stays where it is. */
     data class Corner(val anchorX: Float, val anchorY: Float) : Hold
+
+    /** An edge of a picture being cropped, or two of them at a corner: -1 for left or top, 1 for right or bottom. */
+    data class Edge(val x: Int, val y: Int) : Hold
 }
 
 /** The box around a selection in pixels, before it is turned around its middle, and its handles. */

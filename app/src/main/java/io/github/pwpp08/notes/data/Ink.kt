@@ -112,6 +112,8 @@ data class PlacedItem(
     val turn: Float = 0f,
     /** A picture's file name in filesDir/images. Files are never rewritten. */
     val image: String? = null,
+    /** The part of the picture that shows, "left,top,right,bottom" as shares of it. Null for all of it. */
+    val crop: String? = null,
     /** The document shown here, whatever its type. It lives on elsewhere when this is deleted. */
     val shownDoc: String? = null,
     /** Where a snapshot came from, to go back to: a document, a page of it, and "left,top,right,bottom" there. */

@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withMatrix
+import androidx.core.graphics.withRotation
 import androidx.core.graphics.withSave
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -263,6 +264,7 @@ class PageView(
     /** A picture has been read from its file. */
     private fun arrived(image: String) {
         for (i in editor.items) if (i.image == image || editor.faces[i.shownDoc]?.items.orEmpty().any { it.image == image }) cache.touch(editor.reachOf(i))
+        if (cropping) over.invalidate()
     }
 
     private fun redraw() {
@@ -420,7 +422,7 @@ class PageView(
 
     // Pen and finger
 
-    private enum class Job { Ink, Erase, Lasso, Circle, Snap, Move, Scale, Rotate }
+    private enum class Job { Ink, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Crop }
 
     private var job: Job? = null
     private var pointer = -1
@@ -429,6 +431,10 @@ class PageView(
     private var startX = 0f
     private var startY = 0f
     private var live = Affine()
+
+    /** The edges held while a picture is cropped, and what will be left of it. */
+    private var edge = Hold.Edge(0, 0)
+    private var cut: Bounds? = null
 
     /** The point that stays where it is while a corner is dragged. */
     private var anchor = Hold.Corner(0f, 0f)
@@ -531,10 +537,11 @@ class PageView(
             }
             else -> tools.tool
         }
-        val held = if (tool == Tool.Eraser || tool == Tool.Snapshot) null else holdAt(x, y)
+        val held = if (!cropping && (tool == Tool.Eraser || tool == Tool.Snapshot)) null else holdAt(x, y)
         letGo = held == null && editor.selection != null
         if (held == null) editor.deselect()
         if (held is Hold.Corner) anchor = held
+        if (held is Hold.Edge) edge = held
         job = if (held != null) held.job() else when (tool) {
             Tool.Pen, Tool.Highlighter -> {
                 if (type.paged && !leaf.bounds.contains(px, py)) return
@@ -573,6 +580,11 @@ class PageView(
                 loop += py
             }
             Job.Snap -> Unit
+            // The picture itself stays as it is until the end. What changes is drawn over it.
+            Job.Crop -> {
+                busy = true
+                cut = editor.selection?.frame
+            }
             else -> {
                 busy = true
                 cache.lift(editor.selection?.ids.orEmpty())
@@ -618,6 +630,11 @@ class PageView(
                 val by = (hypot(x - ax, y - ay) / hypot(startX - ax, startY - ay).coerceAtLeast(1f)).coerceIn(least, 10f)
                 live = Affine.scale(by, anchor.anchorX, anchor.anchorY)
             }
+            Job.Crop -> if (selection != null) editor.items.find { it.id in selection.ids }?.let { item ->
+                val (dx, dy) = CropBox(selection, viewport, dp).along(x - startX, y - startY)
+                val v = viewport.scale
+                cut = selection.frame.cropped(item.wholeOf(selection.frame), edge, dx / v, dy / v, least = 32 * dp / v)
+            }
             Job.Rotate -> if (selection != null && box != null) {
                 val s = viewport.toScreen(box)
                 val turn = atan2(y - s.centerY, x - s.centerX) - atan2(startY - s.centerY, startX - s.centerX)
@@ -637,6 +654,8 @@ class PageView(
 
     private fun endJob(event: MotionEvent, keep: Boolean) {
         val change = live
+        val part = cut
+        cut = null
         val still = keep && travelled < slop
         // A slow, small drag is a careful nudge.
         val tapped = still && event.eventTime - since < 350
@@ -671,6 +690,7 @@ class PageView(
             // A tap on a picture may be meant for something small lying on top of it.
             Job.Move -> if (tapped && editor.selection?.hasInk == false) tap(startX, startY) else if (keep && change != Affine()) editor.place(change)
             Job.Scale, Job.Rotate -> if (keep && !tapped && change != Affine()) editor.place(change)
+            Job.Crop -> if (keep && !tapped && part != null) editor.crop(part)
             null -> Unit
         }
         job = null
@@ -718,12 +738,17 @@ class PageView(
     }
 
     /** The part of the selection's box a touch at this point takes hold of, or null when it misses. */
-    private fun holdAt(x: Float, y: Float) = editor.selection?.let { SelectionBox(it, viewport, dp).holdAt(x, y) }
+    private fun holdAt(x: Float, y: Float) = editor.selection?.let {
+        if (cropping) CropBox(it, viewport, dp).holdAt(x, y) else SelectionBox(it, viewport, dp).holdAt(x, y)
+    }
+
+    private val cropping get() = editor.selection != null && editor.cropping
 
     private fun Hold.job() = when (this) {
         Hold.Middle -> Job.Move
         Hold.Knob -> Job.Rotate
         is Hold.Corner -> Job.Scale
+        is Hold.Edge -> Job.Crop
     }
 
     /** One finger drags the page, two also zoom. A quick tap with two undoes, with three redoes. Resting on an item picks it up. */
@@ -983,6 +1008,44 @@ class PageView(
             postInvalidateOnAnimation()
         }
 
+        private val cutOff = ImagePainter(Pictures.of(context)) { invalidate() }
+
+        /** The parts of a picture that are cut off, faintly, and the edges to drag. */
+        private fun drawCrop(canvas: Canvas, selection: Selection, v: Viewport) {
+            val item = editor.items.find { it.id in selection.ids } ?: return
+            val old = v.toScreen(selection.frame)
+            val new = v.toScreen(cut ?: selection.frame)
+            val whole = v.toScreen(item.wholeOf(selection.frame))
+            canvas.withRotation(Math.toDegrees(selection.turn.toDouble()).toFloat(), old.centerX, old.centerY) {
+                withSave {
+                    clipOutRect(old.left, old.top, old.right, old.bottom)
+                    cutOff.drawWhole(this, item, whole, v, alpha = 0x59)
+                    clipRect(new.left, new.top, new.right, new.bottom)
+                    cutOff.drawWhole(this, item, whole, v, alpha = 0xFF)
+                }
+                withSave {
+                    clipOutRect(new.left, new.top, new.right, new.bottom)
+                    fill.color = ColorUtils.setAlphaComponent(colors.paper, 0xA6)
+                    drawRect(old.left, old.top, old.right, old.bottom, fill)
+                }
+                line.color = colors.accent
+                drawRect(new.left, new.top, new.right, new.bottom, line)
+                line.strokeWidth = 4 * dp
+                line.strokeCap = Paint.Cap.ROUND
+                // Each corner has an angle and each side a bar, shorter on a small picture.
+                val x = minOf(18 * dp, (new.right - new.left) / 4)
+                val y = minOf(18 * dp, (new.bottom - new.top) / 4)
+                for (cx in listOf(new.left, new.right)) for (cy in listOf(new.top, new.bottom)) {
+                    drawLine(cx, cy, if (cx == new.left) cx + x else cx - x, cy, line)
+                    drawLine(cx, cy, cx, if (cy == new.top) cy + y else cy - y, line)
+                }
+                for (cy in listOf(new.top, new.bottom)) drawLine(new.centerX - x / 2, cy, new.centerX + x / 2, cy, line)
+                for (cx in listOf(new.left, new.right)) drawLine(cx, new.centerY - y / 2, cx, new.centerY + y / 2, line)
+                line.strokeWidth = 1.5f * dp
+                line.strokeCap = Paint.Cap.BUTT
+            }
+        }
+
         private val dashes = DashPathEffect(floatArrayOf(6 * dp, 5 * dp), 0f)
 
         override fun onDraw(canvas: Canvas) {
@@ -1011,6 +1074,11 @@ class PageView(
             }
             val selection = editor.selection ?: return
             val v = viewport
+            if (cropping) {
+                // While it is moved as a whole there is nothing to cut.
+                if (job != Job.Move) drawCrop(canvas, selection, v)
+                return
+            }
             val frame = SelectionBox(selection, v, dp)
             val s = frame.box
             // The live change happens on the page; the box is drawn in pixels.
