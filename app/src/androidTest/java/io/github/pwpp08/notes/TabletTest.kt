@@ -8,6 +8,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.snapshots.Snapshot
@@ -168,7 +169,10 @@ abstract class TabletTest {
             db.close()
         }
         open.clear()
-        if (turned) run("wm set-ignore-orientation-request true")
+        if (turned) {
+            device.setRotation(UiAutomation.ROTATION_FREEZE_0)
+            run("wm set-ignore-orientation-request true")
+        }
         turned = false
         reading?.close()
         reading = null
@@ -231,9 +235,17 @@ abstract class TabletTest {
     protected fun turnUpright() {
         turned = true
         run("wm set-ignore-orientation-request false")
-        compose.runOnUiThread { compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
-        compose.waitUntil("the screen to turn", 30_000) {
-            compose.activity.resources.configuration.run { orientation == Configuration.ORIENTATION_PORTRAIT && screenWidthDp >= 600 }
+        device.setRotation(UiAutomation.ROTATION_FREEZE_90)
+        // Turning starts the activity anew, and the new one has to ask again or the tablet turns back.
+        var asked: ComponentActivity? = null
+        var since = 0L
+        compose.waitUntil("the screen to turn and stay so", 40_000) {
+            val now = compose.activity
+            val upright = now.resources.configuration.run { orientation == Configuration.ORIENTATION_PORTRAIT && screenWidthDp >= 600 }
+            if (now !== asked) compose.runOnUiThread { now.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+            if (now !== asked || !upright) since = SystemClock.uptimeMillis()
+            asked = now
+            SystemClock.uptimeMillis() - since > 3_000
         }
     }
 
