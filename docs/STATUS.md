@@ -23,15 +23,9 @@ Added since, at the owner's wish: recordings tied to handwriting, reading and se
 
 The newest version that people were given is build 223, database version 11.
 
-## Being joined
+## Database versions
 
-On the branch `next`, not yet on `main`. Delete this section once it is.
-
-- Upright side panel that can be resized (pull request 13), pen button for each notebook (14), PDFs attached to a notebook (15), clean shapes (16), and scribbling across long lines and shapes.
-- Database version 13: 12 brought the table `attachments`, 13 the column `docs.penButton`.
-- Their pull requests say what was tested on each branch. The full run of all of them together is still to come.
-
-**The next free database version is 14.** Whoever takes it writes here which branch has it.
+12 brought the table `attachments`, 13 the column `docs.penButton`. **The next free database version is 14.** Whoever takes it writes here which branch has it.
 
 ## Never tried
 

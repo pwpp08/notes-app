@@ -253,7 +253,10 @@ class InkTest : TabletTest() {
             arrayOf(600f to 200f, 755f to 208f),
             arrayOf(600f to 330f, 750f to 310f, 725f to 292f, 749f to 312f, 732f to 337f),
         )
-        for (corners in shapes) {
+        // An upright tablet has room for the last two only below the others.
+        val upright = page().height > page().width
+        for (at in shapes) {
+            val corners = if (upright && at[0].first == 600f) Array(at.size) { at[it].first - 500 to at[it].second + 450 } else at
             pen(wobbly(*corners))
             penAndHold(wobbly(*corners.map { (x, y) -> x + 220f to y }.toTypedArray()))
         }
