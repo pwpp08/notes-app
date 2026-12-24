@@ -182,12 +182,12 @@ private class PageMove(private val editor: PageEditor, private val list: LazyLis
 
     /** Makes room where the dragged page's middle is now. */
     private fun settle() {
-        val me = shown().find { it.key == held } ?: return
-        val middle = me.offset + offset + me.size / 2
-        val over = shown().find { it.key != held && middle.toInt() in it.offset..it.offset + it.size } ?: return
-        // Only once past the other's middle, or pages of different height would jump back and forth.
-        val past = if (over.index > to) middle > over.offset + over.size / 2 else middle < over.offset + over.size / 2
-        if (!past) return
+        // Until the list has caught up with the last change, places in it mean nothing.
+        val me = shown().find { it.key == held && it.index == to } ?: return
+        val top = me.offset + offset
+        // As soon as its edge is past the middle of the next one.
+        val over = shown().lastOrNull { it.index > to && it.offset + it.size / 2 < top + me.size }
+            ?: shown().firstOrNull { it.index < to && it.offset + it.size / 2 > top } ?: return
         // The page stays under the finger while its place in the list changes.
         offset += if (over.index > to) me.offset - (over.offset + over.size - me.size) else me.offset - over.offset
         to = over.index
