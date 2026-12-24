@@ -77,7 +77,7 @@ import io.github.pwpp08.notes.pdf.pdfOf
 import io.github.pwpp08.notes.ui.AddToCanvasDialog
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.LocalGoToSource
-import io.github.pwpp08.notes.ui.SwitchMark
+import io.github.pwpp08.notes.ui.Toggle
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.panel.PanelTab
@@ -112,7 +112,7 @@ fun PageScreen(
     onOpen: (Doc) -> Unit,
     onNew: suspend (DocType) -> Doc,
 ) = key(doc.id) { // One document can lead straight to another, and nothing of the first may stay.
-    val ink = colors.ink.toArgb()
+    val ink = colors.pageInk.toArgb()
     val before = remember { store.arrived.value }
     val editor by produceState<PageEditor?>(null) {
         val open = store.open(doc.id)
@@ -137,7 +137,7 @@ fun PageScreen(
     val desk = if (doc.type.paged) doc.desk ?: Desk.Plain else Desk.Plain
     // The trays take on the desk's color.
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk)) {
-        Box(Modifier.fillMaxSize().padding(top = 12.dp).background(if (doc.type == DocType.Canvas) colors.page else colors.desk)) {
+        Box(Modifier.fillMaxSize().padding(top = 12.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.desk)) {
             val open = editor
             if (open != null) Page(doc, open, library, store, widgets, tools, ink, desk, onNotice, onDesk, onOpen, onNew)
             else tools.arriving?.takeIf { it.doc.id == doc.id }?.let { Grown(it, tools) }
@@ -153,7 +153,7 @@ internal fun NotesColors.on(desk: Desk) = when (desk) {
 
 internal fun paperOf(colors: NotesColors, type: DocType) = PaperColors(
     desk = colors.desk.toArgb(),
-    paper = (if (type == DocType.Canvas) colors.page else colors.paper).toArgb(),
+    paper = (if (type == DocType.Canvas) colors.canvas else colors.paper).toArgb(),
     line = colors.grid.toArgb(), dot = colors.dot.toArgb(), accent = colors.blue.toArgb(), handle = colors.surface.toArgb(),
     label = colors.surface.toArgb(), onLabel = colors.ink3.toArgb(),
 )
@@ -451,15 +451,7 @@ private fun PenMenu(label: String, kind: StrokeKind, tools: Tools) = Column(
             ) { Box(Modifier.size((size * if (kind == StrokeKind.Pen) 2 else 1).dp).background(colors.ink, CircleShape)) }
         }
     }
-    Row(
-        Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button)
-            .clickable(role = Role.Switch) { tools.letFingerWrite(!tools.fingerWrites) }
-            .semantics { selected = tools.fingerWrites },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Txt("Write with a finger", Modifier.weight(1f))
-        SwitchMark(tools.fingerWrites)
-    }
+    Toggle("Write with a finger", tools.fingerWrites, onChange = tools::letFingerWrite)
 }
 
 private val colorNames = mapOf(

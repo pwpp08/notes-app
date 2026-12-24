@@ -38,7 +38,7 @@ import io.github.pwpp08.notes.ui.Field
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.NotesDialog
-import io.github.pwpp08.notes.ui.SwitchRow
+import io.github.pwpp08.notes.ui.Toggle
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.WideButton
 import io.github.pwpp08.notes.ui.colors
@@ -83,7 +83,7 @@ fun AutoCardsDialog(doc: Doc, onClose: () -> Unit) = NotesDialog("Flashcards fro
     var making by remember { mutableStateOf(false) }
     var said by remember { mutableStateOf<String?>(null) }
 
-    SwitchRow("Make flashcards automatically", rows.any { it.id == doc.id && it.wanted }) { on -> scope.launch { auto.switch(doc.id, on) } }
+    Toggle("Make flashcards automatically", rows.any { it.id == doc.id && it.wanted }) { on -> scope.launch { auto.switch(doc.id, on) } }
     Txt(
         "Once you have written enough and stop for two minutes, the pages with new writing go to the tutor. At most once a day for each document and ${AutoCards.A_MONTH} times a month. You choose which cards to keep.",
         style = NotesType.caption, color = colors.ink3, maxLines = 6,
@@ -151,7 +151,7 @@ fun LearnedDialog(learning: Learning, onClose: () -> Unit) = NotesDialog("What y
     var text by remember { mutableStateOf("") }
     var erasing by remember { mutableStateOf(false) }
 
-    SwitchRow("Use this in answers and flashcards", learned.on) { on -> scope.launch { learning.switch(on) } }
+    Toggle("Use this in answers and flashcards", learned.on) { on -> scope.launch { learning.switch(on) } }
     Txt(
         "Worked out from what you ask, which flashcards you keep and which you forget. The tutor gets only the sentences below, with each question.",
         style = NotesType.caption, color = colors.ink3, maxLines = 5,

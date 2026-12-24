@@ -133,7 +133,7 @@ class Faces(
     private val colors: NotesColors,
     private val pdfs: Pdfs,
 ) {
-    private val ink = colors.ink.toArgb()
+    private val ink = colors.pageInk.toArgb()
 
     private fun icon(doc: Doc) = ResourcesCompat.getDrawable(context.resources, doc.type.icon(), context.theme)?.mutate()
         ?.apply { setTint(doc.type.tint(colors).toArgb()) }
