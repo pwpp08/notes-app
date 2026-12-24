@@ -2,6 +2,7 @@ Hold the tablet standing up: the side panel sits below your notes, and you can d
 Attach PDFs to a notebook and switch between your notes and the book with one tap. Hold a tab for a quick look.
 Every notebook can have its own choice for the button on the pen: tap Paper on the toolbar. New ones are your three pens, Snapshot, Ask tutor, Move page and Undo.
 Press the button on the pen twice above the page to change tools: choose what for in Settings.
+Keep the pen still after drawing a circle, line, rectangle, triangle, star or arrow, and it becomes a clean shape.
 Tap the empty page with the plus under your last page to add one.
 Crop a picture right after adding it, or later with Crop.
 On a phone: read your notes full screen, study your flashcards, and export a note as PDF, PNG or JPEG. Writing stays on the tablet.
