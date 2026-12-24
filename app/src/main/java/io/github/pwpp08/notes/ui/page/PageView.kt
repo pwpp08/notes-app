@@ -445,7 +445,7 @@ class PageView(
 
     // Pen and finger
 
-    private enum class Job { Ink, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Crop, Grow }
+    private enum class Job { Ink, Shape, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Crop, Grow }
 
     private var job: Job? = null
     private var pointer = -1
@@ -475,8 +475,30 @@ class PageView(
     private val loop = ArrayList<Float>()
 
     private var strokeId: InProgressStrokeId? = null
-    private class Pending(val kind: StrokeKind, val preset: Preset, val pageId: String, val x: Float, val y: Float, val moment: Moment?)
+    private class Pending(val kind: StrokeKind, val preset: Preset, val pageId: String, val x: Float, val y: Float, val moment: Moment?) {
+        var formed: Formed? = null
+    }
     private val pending = mutableMapOf<InProgressStrokeId, Pending>()
+    /** Waits for the pen to rest at the end of a drawing. */
+    private val rest = Rest(this, dp) { shapeUp(it) }
+
+    /** The drawing that has become a clean shape while the pen is still down. */
+    private var formed: Formed? = null
+
+    /** [mark] is missing until what the hand drew has left the wet layer, so that the two change places in one frame. */
+    private inner class Formed(val from: Pending, val begun: Shape, val pen: Spot) {
+        var shape = begun
+        var drawn: Stroke? = null
+        var moving = false
+        var mark: Mark? = null
+            private set
+
+        fun form() {
+            mark = drawn?.let { editor.markOf(shape.inputs(it.inputs), from.kind, from.preset, from.pageId, from.x, from.y, from.moment) }
+            over.invalidate()
+        }
+    }
+
     private val predictor = MotionEventPredictor.newInstance(this)
 
     override fun onInterceptTouchEvent(event: MotionEvent) = true
@@ -597,6 +619,7 @@ class PageView(
                 }
                 strokeId = wet.startStroke(event.pressed(tools.choices.pressure.share), pointer, brush(kind, preset.color, preset.size, inkColor), toPage)
                     .also { pending[it] = Pending(kind, preset, leaf.page.id, left, top, moment()) }
+                if (tools.choices.holdShapes) rest.start(event, index)
             }
             Job.Erase -> rubTo(x, y)
             Job.Lasso, Job.Circle -> {
@@ -630,6 +653,11 @@ class PageView(
             val share = tools.choices.pressure.share
             strokeId?.let { wet.addToStroke(event.pressed(share), pointer, it, guess?.pressed(share)) }
             guess?.recycle()
+            rest.move(event, index)
+            return
+        }
+        if (job == Job.Shape) {
+            pullShape(event.getX(index), event.getY(index))
             return
         }
         // Between frames the pen reports several points; none may be skipped.
@@ -689,7 +717,19 @@ class PageView(
         busy = false
         cache.drop()
         under?.drop()
+        rest.stop()
         when (job) {
+            Job.Shape -> formed?.let {
+                formed = null
+                if (!keep) return@let
+                if (it.drawn == null) {
+                    finishWriting()
+                    it.form()
+                }
+                val drawn = it.drawn ?: return@let
+                val clean = it.mark ?: return@let
+                it.from.run { editor.addShape(editor.markOf(drawn.inputs, kind, preset, pageId, x, y, moment, drawn), clean) }
+            }
             Job.Ink -> strokeId?.let {
                 if (keep && !(still && letGo)) wet.finishStroke(event.pressed(tools.choices.pressure.share), pointer, it) else {
                     wet.cancelStroke(it, event)
@@ -725,6 +765,47 @@ class PageView(
         redraw()
     }
 
+    /** The pen rests: if what it drew looks like a shape, that shape takes its place. */
+    private fun shapeUp(last: MotionEvent) {
+        val id = strokeId ?: return
+        val from = pending[id] ?: return
+        val leaf = editor.leaf(from.pageId) ?: return
+        // In the measure of the stroke itself, as when it is saved.
+        val v = viewport
+        val points = rest.path.let { p ->
+            FloatArray(p.size) {
+                val (shift, start) = if (it % 2 == 0) v.x to leaf.left + from.x else v.y to leaf.top + from.y
+                ((p[it] - shift) / v.scale.toDouble() - start).toFloat()
+            }
+        }
+        val shape = shapeOf(points, 24 * dp / v.scale) ?: return
+        val made = Formed(from, shape, Spot(points[points.size - 2], points[points.size - 1]))
+        from.formed = made
+        formed = made
+        job = Job.Shape
+        strokeId = null
+        lastX = rest.path[rest.path.size - 2]
+        lastY = rest.path[rest.path.size - 1]
+        wet.finishStroke(last.pressed(tools.choices.pressure.share), pointer, id)
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    }
+
+    /** Until the pen is lifted it can still make the shape larger or smaller, or move the end of a line. */
+    private fun pullShape(x: Float, y: Float) {
+        val now = formed ?: return
+        if (!now.moving) {
+            // A pen that only trembles changes nothing.
+            if (hypot(x - lastX, y - lastY) < slop) return
+            now.moving = true
+            lastX = x
+            lastY = y
+            return
+        }
+        val to = now.pen + Spot((x - lastX) / viewport.scale, (y - lastY) / viewport.scale)
+        now.shape = now.begun.pulled(now.pen, to)
+        now.form()
+    }
+
     /** The area marked so far, cut off at the edge of the page it was started on. Null while it is too small. */
     private fun snapped(): Pair<Leaf, Bounds>? {
         val leaf = editor.leafNear(viewport.toPageY(startY))
@@ -748,6 +829,11 @@ class PageView(
     override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {
         for ((id, stroke) in strokes) {
             val from = pending.remove(id) ?: continue
+            from.formed?.let {
+                it.drawn = stroke
+                it.form()
+                continue
+            }
             editor.add(stroke, from.kind, from.preset, from.pageId, from.x, from.y, from.moment)
             if (from.kind == StrokeKind.Pen && tools.choices.scribbleDeletes) editor.deleteScribbled()
         }
@@ -974,6 +1060,7 @@ class PageView(
             strokeWidth = 1.5f * dp
         }
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val painter = Painter(dp)
 
         /** A ring that closes as the notebook is pulled further, with a plus inside. */
         private fun drawPull(canvas: Canvas) {
@@ -1083,6 +1170,13 @@ class PageView(
                 fill.color = ColorUtils.setAlphaComponent(colors.accent, 0x22)
                 canvas.drawRect(s.left, s.top, s.right, s.bottom, fill)
                 canvas.drawRect(s.left, s.top, s.right, s.bottom, line)
+            }
+            formed?.let { now ->
+                val mark = now.mark ?: return@let
+                canvas.withSave {
+                    if (type.paged) editor.paperOf(now.from.pageId)?.let(viewport::toScreen)?.let { clipRect(it.left, it.top, it.right, it.bottom) }
+                    painter.stroke(this, mark, mark.at, viewport)
+                }
             }
             if (pull > 0) drawPull(canvas)
             if (job == Job.Circle) drawRing(canvas, loop, viewport, closed = false)

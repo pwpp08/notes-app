@@ -28,6 +28,12 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 - Ink and items are saved in the measure of their own page, from `Leaf.left` and `Leaf.top`. `Mark` and `boundsOf(item)` give the measure of the whole document. `PageView.viewport` turns that into pixels.
 - `editor.version` goes up with every change; read it to draw again.
 
+## Clean shapes
+
+- A stroke whose pen rests becomes a `Job.Shape` in `PageView` and is saved with `editor.addShape`, in two steps, so that one undo brings back what the hand drew. It never reaches `deleteScribbled`.
+- `shapeOf` turns down whatever goes to and fro as often as a scribble (`PASSES`).
+- A new shape is a branch in `shapeOf` that returns a `Shape`. `Shape.inputs` draws it as the pen would, with a short wait at each corner, because Ink rounds corners off otherwise.
+
 ## Things on a page
 
 `PlacedItem` in `data/Ink.kt` is one row for anything placed on a page: a picture or another document (`shownDoc`, any type). `addItem`, `changeItem` and `removeItem` on the editor can be undone.

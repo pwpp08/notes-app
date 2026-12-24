@@ -33,6 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 private typealias Point = Pair<Float, Float>
@@ -102,6 +103,21 @@ class InkTest : TabletTest() {
             send(MotionEvent.ACTION_MOVE, listOf(p), pen, down, buttons, 0.3f + 0.6f * i / path.size)
         }
         send(if (cancel) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, path.takeLast(1), pen, down, buttons)
+        compose.waitForIdle()
+    }
+
+    /** Draws, then keeps the pen where it is until [held] has run. */
+    private fun penAndHold(points: List<Point>, held: (down: Long) -> Unit = {}): Unit = points.map { it.onScreen() }.let { path ->
+        val down = SystemClock.uptimeMillis()
+        val pen = MotionEvent.TOOL_TYPE_STYLUS
+        send(MotionEvent.ACTION_DOWN, path.take(1), pen, down)
+        for (p in path.drop(1)) {
+            SystemClock.sleep(8)
+            send(MotionEvent.ACTION_MOVE, listOf(p), pen, down)
+        }
+        SystemClock.sleep(1200)
+        held(down)
+        send(MotionEvent.ACTION_UP, path.takeLast(1), pen, down)
         compose.waitForIdle()
     }
 
@@ -195,6 +211,77 @@ class InkTest : TabletTest() {
             0.5f + 0.45f * sin(it * 50f)
         }
         shot("page-pressure")
+    }
+
+    /** A ring as a hand draws it: neither round nor closed. */
+    private fun wobblyRing(x: Float, y: Float, radius: Float) = List(75) {
+        val far = radius * (1 + 0.05f * sin(it * 0.25f) + 0.03f * cos(it * 0.43f))
+        x + far * cos(it * 0.08f - 1.4f) to y + 0.93f * far * sin(it * 0.08f - 1.4f)
+    }
+
+    private fun wobbly(vararg corners: Point) = corners.toList().zipWithNext().flatMap { (a, b) ->
+        line(a.first, a.second, b.first, b.second, 24).dropLast(1).mapIndexed { i, (x, y) -> x + 3 * sin(i * 0.5f) to y + 3 * cos(i * 0.4f) }
+    }
+
+    @Test fun holdingThePenMakesACleanShape() {
+        openDoc("Mind map")
+        pen(wobblyRing(180f, 220f, 80f))
+        awaitStrokes("b", 1)
+        penAndHold(wobblyRing(400f, 220f, 80f)) { shot("shape-held") }
+        awaitStrokes("b", 2)
+        val circle = Mark.of(strokes("b").last(), Color.BLACK).bounds!!
+        assertEquals("round", circle.right - circle.left, circle.bottom - circle.top, 0.5f)
+        assertEquals(400f, circle.centerX, 5f)
+
+        press("Undo")
+        awaitStrokes("b", 2)
+        val drawn = Mark.of(strokes("b").last(), Color.BLACK).bounds!!
+        assertTrue("undoing brings the drawing back", drawn.right - drawn.left - (drawn.bottom - drawn.top) > 2f)
+        press("Redo")
+        compose.waitUntil("the circle again", 30_000) {
+            strokes("b").size == 2 && Mark.of(strokes("b").last(), Color.BLACK).bounds!!.let { it.right - it.left - (it.bottom - it.top) } in -0.5f..0.5f
+        }
+
+        // The rest is for the picture: each drawing as it was, and what it becomes.
+        val shapes = listOf(
+            arrayOf(100f to 350f, 250f to 354f, 247f to 440f, 98f to 436f, 101f to 352f),
+            arrayOf(180f to 480f, 255f to 590f, 98f to 594f, 178f to 484f),
+            arrayOf(100f to 640f, 255f to 648f),
+            arrayOf(100f to 720f, 250f to 700f, 225f to 682f, 249f to 702f, 232f to 727f),
+        )
+        for (corners in shapes) {
+            pen(wobbly(*corners))
+            penAndHold(wobbly(*corners.map { (x, y) -> x + 220f to y }.toTypedArray()))
+        }
+        awaitStrokes("b", 10)
+        shot("shape-all")
+        val box = Mark.of(strokes("b")[3], Color.BLACK)
+        val path = box.path
+        assertTrue("four sharp corners", box.bounds!!.let { b ->
+            listOf(b.left to b.top, b.right to b.top, b.left to b.bottom, b.right to b.bottom).all { (x, y) ->
+                path.indices.step(2).any { hypot(path[it] - x, path[it + 1] - y) < 3f }
+            }
+        })
+    }
+
+    @Test fun aHeldPenPullsTheShapeAndTheSettingTurnsItOff() {
+        openDoc("Mind map")
+        val path = line(100f, 200f, 300f, 206f)
+        penAndHold(path) { down ->
+            // From here on the pen moves the end of the line. The test lifts it where it was, at the old end.
+            for (p in line(300f, 206f, 400f, 300f)) send(MotionEvent.ACTION_MOVE, listOf(p.onScreen()), MotionEvent.TOOL_TYPE_STYLUS, down)
+            compose.waitForIdle()
+            shot("shape-pulled")
+        }
+        awaitStrokes("b", 1)
+        val pulled = Mark.of(strokes("b").single(), Color.BLACK).bounds!!
+        assertTrue("the end followed the pen: $pulled", pulled.right > 370f && pulled.bottom > 270f)
+
+        compose.runOnUiThread { tools.choices.holdShapes = false }
+        penAndHold(wobblyRing(400f, 500f, 80f))
+        awaitStrokes("b", 2)
+        val ring = Mark.of(strokes("b").last(), Color.BLACK).bounds!!
+        assertTrue("still as drawn", ring.right - ring.left - (ring.bottom - ring.top) > 2f)
     }
 
     @Test fun aCanceledStrokeLeavesNothing() {

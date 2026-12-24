@@ -34,6 +34,9 @@ class Settings(private val saved: SharedPreferences) {
     var whitePaper by switch("whitePaper", false)
 
     var scribbleDeletes by switch("scribbleDeletes", true)
+
+    /** Whether a drawing becomes a clean shape when the pen rests at its end. */
+    var holdShapes by switch("holdShapes", true)
     var twoFingersUndo by switch("twoFingersUndo", true)
     var threeFingersRedo by switch("threeFingersRedo", true)
     var penButton by choice("penButton", PenButton.Erase) { name -> PenButton.entries.find { it.name == name } }
