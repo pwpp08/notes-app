@@ -3,9 +3,11 @@ package io.github.pwpp08.notes
 import android.app.Application
 import android.app.UiAutomation
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.snapshots.Snapshot
@@ -166,7 +168,7 @@ abstract class TabletTest {
             db.close()
         }
         open.clear()
-        if (turned) device.setRotation(UiAutomation.ROTATION_FREEZE_0)
+        if (turned) run("wm set-ignore-orientation-request true")
         turned = false
         reading?.close()
         reading = null
@@ -225,20 +227,17 @@ abstract class TabletTest {
     /** For tests of updating. */
     protected open fun updates(store: LibraryStore): Updates? = null
 
-    /**
-     * Turns the tablet itself. An app that only asks for it gets a narrow window in the middle of a tablet that
-     * still lies. Asked of [device], since a second connection would turn it back as it takes over.
-     */
+    /** Holds the tablet upright. Left to itself it would lie on and give the app a narrow window in the middle. */
     protected fun turnUpright() {
         turned = true
-        device.setRotation(UiAutomation.ROTATION_FREEZE_90)
+        run("wm set-ignore-orientation-request false")
+        compose.runOnUiThread { compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
         compose.waitUntil("the screen to turn", 30_000) {
             compose.activity.resources.configuration.run { orientation == Configuration.ORIENTATION_PORTRAIT && screenWidthDp >= 600 }
         }
-        // The turn makes the activity anew, and what is shown too early goes with the old one.
-        device.waitForIdle(1_500, 20_000)
-        compose.waitUntil("the turned screen", 30_000) { compose.activity.run { !isDestroyed && !isChangingConfigurations && hasWindowFocus() } }
     }
+
+    private fun run(command: String) = ParcelFileDescriptor.AutoCloseInputStream(device.executeShellCommand(command)).use { it.readBytes() }
 
     protected fun count(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().size
 
