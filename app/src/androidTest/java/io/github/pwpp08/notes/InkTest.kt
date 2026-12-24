@@ -246,8 +246,8 @@ class InkTest : TabletTest() {
         val shapes = listOf(
             arrayOf(100f to 350f, 250f to 354f, 247f to 440f, 98f to 436f, 101f to 352f),
             arrayOf(180f to 480f, 255f to 590f, 98f to 594f, 178f to 484f),
-            arrayOf(100f to 640f, 255f to 648f),
-            arrayOf(100f to 720f, 250f to 700f, 225f to 682f, 249f to 702f, 232f to 727f),
+            arrayOf(600f to 200f, 755f to 208f),
+            arrayOf(600f to 330f, 750f to 310f, 725f to 292f, 749f to 312f, 732f to 337f),
         )
         for (corners in shapes) {
             pen(wobbly(*corners))
