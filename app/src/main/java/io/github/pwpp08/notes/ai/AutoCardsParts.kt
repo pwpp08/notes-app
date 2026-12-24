@@ -83,7 +83,7 @@ fun AutoCardsDialog(doc: Doc, onClose: () -> Unit) = NotesDialog("Flashcards fro
     var making by remember { mutableStateOf(false) }
     var said by remember { mutableStateOf<String?>(null) }
 
-    SwitchRow("Make flashcards by themselves", rows.any { it.id == doc.id && it.wanted }) { on -> scope.launch { auto.switch(doc.id, on) } }
+    SwitchRow("Make flashcards automatically", rows.any { it.id == doc.id && it.wanted }) { on -> scope.launch { auto.switch(doc.id, on) } }
     Txt(
         "Once you have written enough and stop for two minutes, the pages with new writing go to the tutor. At most once a day for each document and ${AutoCards.A_MONTH} times a month. You choose which cards to keep.",
         style = NotesType.caption, color = colors.ink3, maxLines = 6,
@@ -99,7 +99,7 @@ fun AutoCardsDialog(doc: Doc, onClose: () -> Unit) = NotesDialog("Flashcards fro
             for (card in waiting) key(card.id) { Waiting(card, onKeep = { keep(listOf(it)) }, onDrop = { scope.launch { auto.learning.drop(listOf(card)) } }) }
         }
         DeckPicker(decks, doc.name, deckId) { deckId = it }
-        WideButton(if (waiting.size == 1) "Keep 1 card" else "Keep all ${waiting.size} cards", { keep(waiting) })
+        WideButton(if (waiting.size == 1) "Keep 1 card" else "Keep ${waiting.size} cards", { keep(waiting) })
     }
     said?.let { Txt(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink2, maxLines = 4) }
     if (making) Txt("Reading your notes\u2026", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink3)
@@ -175,11 +175,12 @@ fun LearnedDialog(learning: Learning, onClose: () -> Unit) = NotesDialog("What y
         editing = null
         text = ""
     }, text.isNotBlank())
-    if (erasing) {
+    Button("Erase everything", { erasing = true }, icon = R.drawable.ic_trash_2)
+    if (erasing) NotesDialog("Erase everything?", { erasing = false }) {
         Txt("This forgets everything here, your own sentences too. Flashcards and conversations stay.", color = colors.ink2, maxLines = 4)
         WideButton("Erase", {
             erasing = false
             scope.launch { learning.erase() }
         })
-    } else Button("Erase everything", { erasing = true }, icon = R.drawable.ic_trash_2)
+    }
 }

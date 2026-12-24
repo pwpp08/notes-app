@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -175,8 +176,8 @@ class TutorTest : TabletTest() {
         press("Tutor")
         tap("Flashcards from these notes")
         assertTrue("nothing is sent before it is switched on", tutorServer.asked.isEmpty())
-        tap("Make flashcards by themselves")
-        await("Keep all 2 cards")
+        tap("Make flashcards automatically")
+        await("Keep 2 cards")
         shot("tutor-suggested")
         val asked = tutorServer.asked.single()
         assertEquals("cards", asked.getString("action"))
@@ -193,7 +194,7 @@ class TutorTest : TabletTest() {
 
         // By itself only once a day, but always when asked, and then without what there was.
         tap("Make some now")
-        await("Keep all 2 cards")
+        await("Keep 2 cards")
         assertEquals(2, tutorServer.asked.size)
         assertEquals(2, tutorServer.asked.last().getJSONArray("avoid").length())
         press("Close")
@@ -205,9 +206,9 @@ class TutorTest : TabletTest() {
         show(sample())
         tap("AI Tutors")
         tap("What it learned")
-        compose.onNode(hasSetTextAction() and hasContentDescription("Tell your tutor something")).performTextInput("I have an exam in May")
+        compose.onNode(hasSetTextAction() and hasContentDescription("Tell your tutor something")).performTextInput("I study in the evening")
         tap("Save")
-        await("I have an exam in May")
+        await("I study in the evening")
         shot("tutor-learned")
         val chat = tutor.chat("a")
         fun ask(): JSONObject {
@@ -216,13 +217,13 @@ class TutorTest : TabletTest() {
             compose.waitUntil("the question to arrive", 30_000) { tutorServer.asked.size > before }
             return tutorServer.asked.last()
         }
-        assertEquals("- I have an exam in May", ask().getString("learner"))
+        assertEquals("- I study in the evening", ask().getString("learner"))
         tap("Use this in answers and flashcards")
         compose.waitUntil("it to be off", 30_000) { !autoCards.learning.learned.value.on }
         assertFalse(ask().has("learner"))
-        tap("Erase everything")
+        compose.onNodeWithText("Erase everything").performScrollTo().performClick()
         tap("Erase")
-        awaitGone("I have an exam in May")
+        awaitGone("I study in the evening")
     }
 
     @Test fun anAnswerBecomesFlashcards() {
