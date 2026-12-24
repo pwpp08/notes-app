@@ -33,7 +33,7 @@ private typealias Spot = Pair<Float, Float>
 
 /** Documents shown on a canvas, opening them from there, and the toolbar on each edge. */
 @RunWith(AndroidJUnit4::class)
-class CardTest : TabletTest() {
+class PlacedDocTest : TabletTest() {
     private fun find(view: View): PageView? = when (view) {
         is PageView -> view
         is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
