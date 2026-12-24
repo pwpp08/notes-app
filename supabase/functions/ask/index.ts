@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { userOf } from "../_shared/user.ts";
 import { handle } from "./handler.ts";
 
 const env = (name: string) => Deno.env.get(name);
@@ -9,12 +10,7 @@ Deno.serve((request) =>
   handle(request, {
     key: env("GEMINI_API_KEY"),
     fetch,
-    async userOf(request) {
-      const token = request.headers.get("authorization")?.replace(/^Bearer /i, "");
-      if (!token) return null;
-      const { data } = await admin.auth.getUser(token);
-      return data.user?.id ?? null;
-    },
+    userOf: userOf(admin),
     async takeOne(userId) {
       const { data, error } = await admin.rpc("take_ai_question", { p_user: userId, p_limit: monthlyLimit });
       if (error) throw error;

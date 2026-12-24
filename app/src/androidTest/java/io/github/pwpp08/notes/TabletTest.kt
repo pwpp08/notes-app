@@ -45,6 +45,7 @@ import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.ui.NotesApp
 import io.github.pwpp08.notes.ui.page.Tools
+import io.github.pwpp08.notes.voice.Voice
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
@@ -106,6 +107,7 @@ abstract class TabletTest {
     protected lateinit var ink: InkStore
     protected lateinit var tutor: Tutor
     protected val tutorServer = FakeTutorServer()
+    protected lateinit var voice: Voice
     protected lateinit var database: NotesDatabase
     protected lateinit var widgets: WidgetStore
     protected lateinit var cards: CardStore
@@ -123,6 +125,7 @@ abstract class TabletTest {
         val tutor = Tutor(db.tutors(), tutorServer, account, File(files.root, "context"), scope)
         this.tutor = tutor
         widgets = WidgetStore(db.widgets(), File(files.root, "widgets"), scope)
+        voice = voice(db, scope)
         cards = CardStore(db.cards(), File(files.root, "card-pictures"), scope)
         return LibraryStore(
             context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
@@ -176,10 +179,14 @@ abstract class TabletTest {
         val store = store()
         store.setYou(if (rows == null) "" else "Jo Smith", theme)
         val backups = backups(store)
-        compose.setContent { NotesApp(store, ink, widgets, cards, tools, tutor, backups) }
+        compose.setContent { NotesApp(store, ink, widgets, cards, tools, tutor, voice, backups) }
         await("Recents")
         return store
     }
+
+    /** For tests of recording, which bring their own sound. */
+    protected open fun voice(db: NotesDatabase, scope: CoroutineScope) =
+        Voice(db.voice(), File(files.root, "recordings"), File(files.root, "recording"), scope, { error("Nothing to write it out") })
 
     /** For tests of backup and sync. */
     protected open fun backups(store: LibraryStore): Backups? = null

@@ -33,6 +33,7 @@ import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.voice.Moment
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.stream.Collectors
@@ -302,10 +303,10 @@ class PageEditor(
     }
 
     /** Takes a finished stroke, drawn from the point [x], [y] of the page it is on. */
-    fun add(stroke: Stroke, kind: StrokeKind, preset: Preset, pageId: String, x: Float = 0f, y: Float = 0f) {
+    fun add(stroke: Stroke, kind: StrokeKind, preset: Preset, pageId: String, x: Float = 0f, y: Float = 0f, moment: Moment? = null) {
         if (stroke.inputs.isEmpty()) return
         val bytes = ByteArrayOutputStream().also { stroke.inputs.encode(it) }.toByteArray()
-        val row = StrokeRow(newId(), pageId, ++topZ, kind, preset.color, preset.size, Affine.move(x, y), bytes, now())
+        val row = StrokeRow(newId(), pageId, ++topZ, kind, preset.color, preset.size, Affine.move(x, y), bytes, now(), moment?.recording, moment?.at)
         // The stroke just drawn is reused, so the first redraw costs nothing.
         val mark = leafOf[pageId].let { Mark(row, Trace(stroke.inputs), ink, it?.left ?: 0f, it?.top ?: 0f, stroke) }
         commit(InkChange(added = listOf(row)), mapOf(row.id to mark))

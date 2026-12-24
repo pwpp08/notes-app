@@ -18,6 +18,9 @@ import io.github.pwpp08.notes.sync.edits
 import io.github.pwpp08.notes.sync.onScreen
 import io.github.pwpp08.notes.sync.syncWith
 import io.github.pwpp08.notes.ui.page.Tools
+import io.github.pwpp08.notes.voice.GeminiTranscriber
+import io.github.pwpp08.notes.voice.Voice
+import io.github.pwpp08.notes.voice.VoiceService
 import kotlinx.coroutines.MainScope
 import java.io.File
 
@@ -33,6 +36,12 @@ class NotesApplication : Application() {
     val tools by lazy { Tools(settings) }
     val account by lazy { Account(Backend.Real, File(noBackupFilesDir, "session.json"), scope) }
     val tutor by lazy { Tutor(database.tutors(), SupabaseTutorServer(account), account, File(filesDir, "context"), scope) }
+    val voice by lazy {
+        Voice(
+            database.voice(), File(filesDir, "recordings"), File(noBackupFilesDir, "recording"), scope, GeminiTranscriber(account),
+            stayAwake = { VoiceService.run(this, it) },
+        )
+    }
     val store by lazy {
         LibraryStore(
             context = this,

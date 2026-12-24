@@ -75,9 +75,12 @@ class StrokeRow(
     /** Position, pressure, tilt and time of every point, in Jetpack Ink's own compact format. */
     val inputs: ByteArray,
     val changedAt: Long,
+    /** What was being recorded when the pen went down, and how far into it, in milliseconds. Copies keep both. */
+    val recording: String? = null,
+    val recordedAt: Long? = null,
 ) {
     fun copy(id: String = this.id, pageId: String = this.pageId, z: Long = this.z, color: Int = this.color, place: Affine = this.place, changedAt: Long) =
-        StrokeRow(id, pageId, z, kind, color, size, place, inputs, changedAt)
+        StrokeRow(id, pageId, z, kind, color, size, place, inputs, changedAt, recording, recordedAt)
 
     companion object {
         const val AUTO = 0

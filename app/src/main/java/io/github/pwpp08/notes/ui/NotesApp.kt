@@ -64,6 +64,8 @@ import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesTheme
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.voice.LocalVoice
+import io.github.pwpp08.notes.voice.Voice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -123,7 +125,7 @@ val LocalGoToSource = staticCompositionLocalOf<(PlacedItem) -> Unit> { {} }
 private class Notice(val text: String, val stays: Boolean = false, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, backups: Backups? = null) {
+fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, voice: Voice, backups: Backups? = null) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -137,6 +139,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
         Box(Modifier.fillMaxSize().background(colors.page)) {
             CompositionLocalProvider(
                 LocalPictures provides store.pictures, LocalPdfs provides store.pdfs, LocalCards provides cards, LocalTutor provides tutor,
+                LocalVoice provides voice,
             ) {
                 if (library != null) LoadedApp(store, library, ink, backups, tools) { doc, actions, onNotice ->
                     PageScreen(

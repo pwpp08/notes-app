@@ -86,6 +86,11 @@ import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.ui.widgets.WidgetLayer
 import io.github.pwpp08.notes.ui.widgets.WidgetTools
 import io.github.pwpp08.notes.ui.widgets.rememberWidgets
+import io.github.pwpp08.notes.voice.LocalVoice
+import io.github.pwpp08.notes.voice.RecordingsPanel
+import io.github.pwpp08.notes.voice.VoiceBar
+import io.github.pwpp08.notes.voice.rememberListening
+import io.github.pwpp08.notes.voice.rememberRecord
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
@@ -172,11 +177,15 @@ private fun Page(
     val tutor = LocalTutor.current
     val side = rememberSidePanel()
     val widgets = rememberWidgets(doc.id, widgetStore, side)
+    val listening = rememberListening(editor, view, onNotice)
+    val record = rememberRecord(doc.id, onNotice)
+    val live = LocalVoice.current.live
     val tabs = buildList {
         if (doc.type.paged) view?.let {
             add(PanelTab("pages", "Pages", R.drawable.ic_gallery_vertical_end, width = 232.dp) { PagesPanel(editor, it, paper) })
         }
         add(PanelTab("tutor", "Tutor", R.drawable.ic_graduation_cap) { TutorPanel(doc, tutor, Modifier.fillMaxSize()) })
+        add(PanelTab("recordings", "Recordings", R.drawable.ic_audio_lines) { RecordingsPanel(doc.id, listening, record) })
         widgets?.let { addAll(it.tabs()) }
     }
     val pictures = rememberPictureTools(view, tools, onNotice)
@@ -262,7 +271,9 @@ private fun Page(
                         }
                         val dp = it.resources.displayMetrics.density
                         it.keepClear(tools.edge.clearTop * dp, tools.edge.clearBottom * dp)
-                        it.onTap = { x, y -> editor.itemAt(x, y)?.let(::openCard) }
+                        it.moment = listening.voice::moment
+                        // Ink lies on top of cards and pictures.
+                        it.onTap = { x, y -> if (!listening.jump(x, y, 12 * dp / it.viewport.scale)) editor.itemAt(x, y)?.let(::openCard) }
                     },
                 )
             }
@@ -283,6 +294,9 @@ private fun Page(
                 ToolButton("Ask the tutor", R.drawable.ic_sparkles, tools.tool == Tool.Ask) {
                     editor.deselect()
                     tools.tool = Tool.Ask
+                }
+                ToolButton("Record", R.drawable.ic_mic, live != null, tint = if (live != null) colors.red else colors.ink) {
+                    if (live == null) record() else side.show("recordings")
                 }
                 ToolButton("Image", R.drawable.ic_image, false, onClick = pictures.choose)
                 if (tabs.isNotEmpty()) {
@@ -307,6 +321,7 @@ private fun Page(
                 PdfSearchBar(remember(doc.pdf) { pdfs.text(doc.pdf) }, editor, it, Modifier.align(Alignment.TopCenter).padding(top = top)) { searching = false }
             }
             val low = Modifier.align(Alignment.BottomCenter).padding(bottom = tools.edge.clearBottom.dp)
+            VoiceBar(listening, low.padding(16.dp))
             if (pdf.missing) Hint("This PDF is still on its way to this tablet.", low) else SnapshotHint(taken, low)
             LassoCardMaker(doc.name)
             growing?.let { card ->

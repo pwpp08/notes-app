@@ -1,0 +1,119 @@
+// Run with: node --test supabase/functions/transcribe/transcribe.test.ts
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { secondsOf } from "./aac.ts";
+import { handle, type Job, MODEL, type Server, wordsOf } from "./handler.ts";
+
+/** Frames of 1024 samples at 44100 a second, as the app writes them. */
+function sound(frames: number, size = 100) {
+  const all = new Uint8Array(frames * size);
+  for (let i = 0; i < frames; i++) all.set([0xff, 0xf1, 0x50, 0x40 | (size >> 11), (size >> 3) & 0xff, ((size & 7) << 5) | 0x1f, 0xfc], i * size);
+  return all;
+}
+
+const said = {
+  status: "completed",
+  steps: [{ content: [{ text: "Szia world", annotations: [
+    { type: "word_info", text: "Szia", end_offset: "0.400s" },
+    { type: "word_info", text: "world", start_offset: "1.5s", end_offset: "2s" },
+  ] }] }],
+};
+
+function server(answers: Record<string, unknown> = {}, more: Partial<Server> = {}) {
+  const calls: { method: string; url: string; init: RequestInit }[] = [];
+  const jobs = new Map<string, Job>();
+  const count = { taken: 0, givenBack: 0 };
+  const s: Server = {
+    key: "test-key",
+    userOf: async () => "otto",
+    take: async (_, n) => ((count.taken += n), true),
+    giveBack: async (_, n) => void (count.givenBack += n),
+    keepJob: async (id, job) => void jobs.set(id, job),
+    job: async (id) => jobs.get(id) ?? null,
+    dropJob: async (id) => jobs.delete(id),
+    fetch: (async (url: string, init: RequestInit = {}) => {
+      const method = init.method ?? "GET";
+      calls.push({ method, url, init });
+      if (method === "DELETE") return new Response("{}");
+      if (url.endsWith("/upload/v1beta/files")) return new Response("{}", { headers: { "x-goog-upload-url": "https://up.test/1" } });
+      if (url === "https://up.test/1") return Response.json({ file: { name: "files/f1", uri: "https://generativelanguage.googleapis.com/v1beta/files/f1", state: "ACTIVE" } });
+      const answer = answers[method] ?? { id: "interactions/job1", status: "in_progress" };
+      return answer instanceof Response ? answer : Response.json(answer);
+    }) as typeof fetch,
+    ...more,
+  };
+  return { s, calls, jobs, count };
+}
+
+const post = (body: BodyInit = sound(100)) => new Request("https://x.test", { method: "POST", body });
+const get = (id: string) => new Request(`https://x.test?id=${id}`);
+
+test("the length is counted from the frames", () => {
+  assert.ok(Math.abs(secondsOf(sound(441))! - (441 * 1024) / 44100) < 1e-6);
+  for (const bad of [new Uint8Array(0), new Uint8Array(50), sound(3).slice(0, 250), new TextEncoder().encode("not a recording")]) assert.equal(secondsOf(bad), null);
+});
+
+test("a recording is uploaded and started, and its words come with the second call", async () => {
+  const { s, calls, jobs, count } = server({ GET: said });
+  const started = await handle(post(), s);
+  assert.equal(started.status, 202);
+  assert.deepEqual(await started.json(), { id: "job1" });
+  const body = JSON.parse(calls[2].init.body as string);
+  assert.equal(body.model, MODEL);
+  assert.equal(body.background, true);
+  assert.equal(body.input[0].uri, "https://generativelanguage.googleapis.com/v1beta/files/f1");
+  assert.ok(calls.every((c) => !c.url.includes("test-key") && new Headers(c.init.headers).get("x-goog-api-key") === "test-key"));
+
+  const done = await handle(get("job1"), s);
+  assert.deepEqual(await done.json(), { words: [[0, 400, "Szia"], [1500, 2000, "world"]] });
+  assert.deepEqual(count, { taken: 3, givenBack: 0 });
+  assert.equal(jobs.size, 0);
+  assert.deepEqual(calls.filter((c) => c.method === "DELETE").map((c) => c.url.split("/v1beta/")[1]), ["interactions/job1", "files/f1"]);
+});
+
+test("nobody can fetch another person's text", async () => {
+  const { s, jobs, calls } = server({ GET: said });
+  jobs.set("job1", { user: "someone else", seconds: 3, file: "files/f1" });
+  for (const id of ["job1", "unknown", "../files/f1", ""]) assert.equal((await handle(get(id), s)).status, 410);
+  assert.equal(calls.length, 0);
+  assert.equal((await handle(get("job1"), { ...s, userOf: async () => null })).status, 401);
+});
+
+test("while Google works, or can't be reached for a moment, the app is told to wait", async () => {
+  for (const GET of [{ status: "in_progress" }, new Response("", { status: 500 })]) {
+    const { s, jobs, count } = server({ GET });
+    jobs.set("job1", { user: "otto", seconds: 3, file: "files/f1" });
+    assert.equal((await handle(get("job1"), s)).status, 202);
+    assert.equal(jobs.size, 1);
+    assert.equal(count.givenBack, 0);
+  }
+});
+
+test("minutes are given back once when nothing comes of it", async () => {
+  const errors = console.error;
+  console.error = () => {};
+  const refused = server({ POST: new Response("quota", { status: 429 }) });
+  assert.equal((await handle(post(), refused.s)).status, 503);
+  assert.deepEqual(refused.count, { taken: 3, givenBack: 3 });
+
+  const failed = server({ GET: { status: "failed", errors: ["RESOURCE_EXHAUSTED"] } });
+  failed.jobs.set("job1", { user: "otto", seconds: 3, file: "files/f1" });
+  assert.equal((await handle(get("job1"), failed.s)).status, 503);
+  assert.equal((await handle(get("job1"), failed.s)).status, 410);
+  assert.equal(failed.count.givenBack, 3);
+  console.error = errors;
+});
+
+test("what is not a recording, or no longer fits the month, never reaches Google", async () => {
+  const { s, calls, count } = server();
+  assert.equal((await handle(post("hello there"), s)).status, 400);
+  assert.equal((await handle(post(sound(120_000, 8)), s)).status, 413);
+  assert.equal(count.taken, 0);
+  assert.equal((await handle(post(), { ...s, take: async () => false })).status, 429);
+  assert.equal(calls.length, 0);
+});
+
+test("silence gives no words, but text without times is not passed off as silence", () => {
+  assert.deepEqual(wordsOf({ steps: [] }), []);
+  assert.equal(wordsOf({ steps: [{ content: [{ text: "Hello" }] }] }), null);
+});

@@ -114,7 +114,7 @@ class LeavingTest {
         val screen = ActivityScenario.launch(ComponentActivity::class.java)
         val account = Account(Backend("https://nowhere.invalid", "key"), File(files.root, "session.json"), scope)
         val tutor = Tutor(db.tutors(), FakeTutorServer(), account, File(files.root, "context"), scope)
-        screen.onActivity { it.setContent { NotesApp(store, ink, widgets, cards, tools, tutor) } }
+        screen.onActivity { it.setContent { NotesApp(store, ink, widgets, cards, tools, tutor, voice) } }
         fun page(): Pair<Int, Int>? {
             var at: Pair<Int, Int>? = null
             screen.onActivity { activity ->
