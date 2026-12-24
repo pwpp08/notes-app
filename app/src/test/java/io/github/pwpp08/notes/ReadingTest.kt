@@ -160,6 +160,58 @@ class ReadingTest {
         assertTrue(scribbledOut(word.points.map { it + 0.3f }.toFloatArray(), listOf(word)).isEmpty())
     }
 
+    private fun line(id: String, vararg points: Float) = Scrap(id, 0, points)
+
+    /** What is left out of [ink] by this scribble. */
+    private fun gone(drawn: FloatArray, vararg ink: Scrap) = scribbledOut(drawn, ink.toList()).map { it.id }.toSet()
+
+    @Test fun aScribbleAcrossALongLineTakesAllOfIt() {
+        val clean = line("line", 0f, 200f, 600f, 200f)
+        val byHand = Scrap("line", 0, FloatArray(400) { i -> if (i % 2 == 0) i * 1.5f else 200f + 2 * sin(i / 30f) })
+        val slanted = line("line", 200f, 100f, 400f, 300f)
+        for (ink in listOf(clean, byHand, slanted)) {
+            assertEquals("up and down", setOf("line"), gone(hatch(Bounds(280f, 185f, 330f, 215f), 7), ink))
+        }
+        assertEquals("from side to side", setOf("line"), gone(zigzag(Bounds(285f, 180f, 315f, 220f), 7), line("line", 300f, 0f, 300f, 500f)))
+        assertEquals("a line that is all under it", setOf("line"), gone(hatch(Bounds(280f, 185f, 330f, 215f), 7), line("line", 285f, 200f, 325f, 200f)))
+    }
+
+    @Test fun aScribbleAcrossOneSideTakesTheShape() {
+        val box = line("box", 100f, 100f, 400f, 100f, 400f, 300f, 100f, 300f, 100f, 100f)
+        val round = Scrap("round", 0, letter("round", 100f, 100f, 200f, 200f).points)
+        assertEquals(setOf("box"), gone(hatch(Bounds(220f, 85f, 270f, 115f), 7), box))
+        assertEquals(setOf("round"), gone(hatch(Bounds(175f, 85f, 225f, 115f), 7), round))
+        assertEquals("only the one", setOf("box"), gone(hatch(Bounds(220f, 85f, 270f, 115f), 7), box, line("far", 100f, 130f, 400f, 130f)))
+    }
+
+    @Test fun shadingAndWavesKeepTheirLines() {
+        val box = line("box", 100f, 100f, 200f, 100f, 200f, 180f, 100f, 180f, 100f, 100f)
+        assertEquals("inside", emptySet<String>(), gone(hatch(Bounds(103f, 103f, 197f, 177f), 20), box))
+        assertEquals("a little over the edge", emptySet<String>(), gone(hatch(Bounds(103f, 94f, 197f, 186f), 20), box))
+        val floor = line("floor", 0f, 180f, 400f, 180f)
+        val roof = line("roof", 0f, 100f, 400f, 100f)
+        assertEquals("filled up to its edges, over a line in it", emptySet<String>(), gone(hatch(Bounds(100f, 102f, 200f, 178f), 15), floor, roof, line("middle", 0f, 140f, 400f, 140f)))
+        val wave = FloatArray(400) { i -> if (i % 2 == 0) 50f + i else 200f + 30 * sin(i / 400f * 12 * PI).toFloat() }
+        assertTrue(passes(wave) >= 5)
+        for (end in listOf(460f, 600f, 1500f)) assertEquals("a wave on its axis", emptySet<String>(), gone(wave, line("axis", 40f, 200f, end, 200f)))
+    }
+
+    @Test fun aLineMadeBolderStays() {
+        val over = FloatArray(6 * 22) { i ->
+            val t = (i / 2 % 11) / 10f
+            if (i % 2 == 0) 100f + 100 * (if (i / 22 % 2 == 0) t else 1 - t) else 200f + if (i / 22 % 2 == 0) 0.6f - t else t - 0.5f
+        }
+        assertEquals(emptySet<String>(), gone(over, line("line", 0f, 200f, 600f, 200f)))
+    }
+
+    @Test fun aWordGoesWithoutTheLineItStandsOn() {
+        val word = write("a", "gone", 40f, 100f)
+        val over = hatch(Bounds(36f, 96f, 90f, 118f), 9)
+        for (y in listOf(107f, 115f)) {
+            assertEquals(setOf("a0", "a1", "a2", "a3"), gone(over, *word.toTypedArray(), line("line", 0f, y, 600f, y)))
+        }
+    }
+
     @Test fun passesAreCounted() {
         assertEquals(1, passes(floatArrayOf(0f, 0f, 5f, 0f, 10f, 0f)))
         assertEquals(7, passes(zigzag(Bounds(0f, 0f, 100f, 20f), 6)))

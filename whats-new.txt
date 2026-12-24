@@ -4,7 +4,7 @@ Crop a picture right after adding it, or later with Crop.
 On a phone: read your notes full screen, study your flashcards, and export a note as PDF, PNG or JPEG. Writing stays on the tablet.
 Widgets move and shrink like floating windows on the tablet.
 Notes that you write while recording: tap a word to hear that moment.
-Search finds your handwriting, and scribbling over a word deletes it.
+Search finds your handwriting, and scribbling over a word, a line or a shape deletes it.
 Import from Samsung Notes and Gizmo.
 A tutor that sees the whole page and makes flashcards.
 A settings screen, with a slider for the dark theme.
