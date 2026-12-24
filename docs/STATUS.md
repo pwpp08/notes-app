@@ -21,7 +21,7 @@ The ten steps the app was planned in. Each is described in the [README](../READM
 
 Added since, at the owner's wish: recordings tied to handwriting, reading and searching handwriting, scribble to delete, import from Samsung Notes and Gizmo, updates inside the app, settings, the phone version, cropping, and widgets like floating windows.
 
-The newest version that people were given is build 294, database version 13.
+The first release is 1.0, database version 13. The [public page](https://github.com/pwpp08/notes-updates/releases) shows the newest build.
 
 ## Database versions
 

@@ -3,5 +3,7 @@
 # and with the build number behind it from then on, such as 1.0 and later 1.0.312. Usage: version-name.sh <build number>
 set -euo pipefail
 name=$(cat "$(dirname "$0")/../version.txt")
-if gh api "repos/pwpp08/notes-updates/releases?per_page=100" --jq '.[].name' | grep -qxF "Notes $name"; then name="$name.$1"; fi
+# On its own line, so that a build stops when GitHub does not answer.
+there=$(gh api "repos/pwpp08/notes-updates/releases?per_page=100" --jq '.[].name')
+if grep -qxF "Notes $name" <<< "$there"; then name="$name.$1"; fi
 echo "$name"
