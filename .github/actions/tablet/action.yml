@@ -1,0 +1,26 @@
+name: Virtual tablet
+description: Gets Java, Gradle and a virtual tablet ready. Needs ANDROID_AVD_HOME.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 21
+    - uses: gradle/actions/setup-gradle@v4
+    - name: Let the virtual tablet use the processor directly
+      shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Fetch the virtual tablet
+      shell: bash
+      run: |
+        mkdir -p "$ANDROID_AVD_HOME"
+        # The machine is nearly full, and nothing here is written in C or C#.
+        sudo rm -rf "$ANDROID_HOME/ndk" /usr/share/dotnet
+        (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator platform-tools "system-images;android-36;google_apis;x86_64" > /dev/null
+        echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tablet -k "system-images;android-36;google_apis;x86_64" -d pixel_tablet
+        echo disk.dataPartition.size=3G >> "$ANDROID_AVD_HOME/tablet.avd/config.ini"
+        df -h /home

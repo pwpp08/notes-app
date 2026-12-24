@@ -11,6 +11,7 @@ import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.backup.Backups
 import io.github.pwpp08.notes.cards.CardStore
 import io.github.pwpp08.notes.data.InkStore
+import io.github.pwpp08.notes.data.Leftovers
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.NotesDatabase
 import io.github.pwpp08.notes.data.OldLibraryFile
@@ -30,6 +31,7 @@ import io.github.pwpp08.notes.voice.GeminiTranscriber
 import io.github.pwpp08.notes.voice.Voice
 import io.github.pwpp08.notes.voice.VoiceService
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import java.io.File
 
 class NotesApplication : Application() {
@@ -77,5 +79,6 @@ class NotesApplication : Application() {
         readings.start()
         sync.start(scope, onScreen(), database.edits())
         autoCards.start()
+        scope.launch { Leftovers(RoomTables(database), filesDir, File(noBackupFilesDir, "unused.json")).clear() }
     }
 }

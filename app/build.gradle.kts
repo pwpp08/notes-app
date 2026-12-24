@@ -28,12 +28,19 @@ android {
 
     signingConfigs {
         // Test builds only. A fixed key lets a new build replace the old one without losing notes.
-        // The key for friends is made in step 10 and must never be committed.
         getByName("debug") {
             storeFile = file("test-builds.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+        }
+        // What friends install. The key lies in the repository, locked with a password that only
+        // GitHub's secret SIGNING_PASSWORD and its owner know. Losing it ends all updates.
+        create("friends") {
+            storeFile = file("friends.keystore")
+            storePassword = System.getenv("SIGNING_PASSWORD")
+            keyAlias = "notes"
+            keyPassword = System.getenv("SIGNING_PASSWORD")
         }
     }
 
@@ -41,7 +48,19 @@ android {
         debug {
             applicationIdSuffix = ".test"
         }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "keep.pro")
+            val trial = providers.gradleProperty("trial").isPresent
+            signingConfig = signingConfigs.getByName(if (trial) "debug" else "friends")
+            // Phones and tablets have ARM processors. A trial also runs on GitHub's virtual tablet.
+            ndk.abiFilters += listOfNotNull("arm64-v8a", "armeabi-v7a", "x86_64".takeIf { trial })
+        }
     }
+
+    // Tables for encryption that no PDF uses.
+    packaging.resources.excludes += "org/bouncycastle/pqc/**"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

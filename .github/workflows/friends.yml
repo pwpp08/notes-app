@@ -1,0 +1,50 @@
+name: Friends version check
+
+# The version for friends has its unused code cut away, which the ordinary tests do not see. Run it when a library changes.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: [app/keep.pro, app/build.gradle.kts, gradle/libs.versions.toml, .github/check-friends.sh, .github/workflows/friends.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/tablet
+      - name: Run the plain tests and build it
+        run: |
+          ./gradlew testDebugUnitTest assembleRelease -Ptrial -PbuildNumber=99999
+          ls -l app/build/outputs/apk/release
+      - name: Use it
+        timeout-minutes: 20
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          .github/start-tablet.sh
+          .github/check-friends.sh app/build/outputs/apk/release/app-release.apk app/src/androidTest/assets/linear-algebra.pdf
+      - name: Show the screenshots on their own branch
+        if: always()
+        run: |
+          cd shots
+          git init -q -b shots-friends
+          git add .
+          git -c user.name=build -c user.email=build@localhost commit -qm "The version for friends"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots-friends
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: friends-check
+          path: |
+            shots
+            logcat.txt
