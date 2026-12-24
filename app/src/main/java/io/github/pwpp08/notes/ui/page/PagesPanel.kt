@@ -55,6 +55,7 @@ import androidx.compose.ui.window.PopupProperties
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Desk
 import io.github.pwpp08.notes.data.DocType
+import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.pdf.Margin
 import io.github.pwpp08.notes.pdf.PdfPages
@@ -62,6 +63,7 @@ import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.MenuButton
 import io.github.pwpp08.notes.ui.MenuItem
+import io.github.pwpp08.notes.ui.Sheet
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
@@ -250,6 +252,13 @@ fun PaperTool(editor: PageEditor, type: DocType, desk: Desk, onDesk: (Desk) -> U
             if (plain != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (paper in Paper.entries) Choice(paper.label, paper == chosen, Modifier.weight(1f), { editor.setPaper(paper) }) {
                     Print(paper)
+                }
+            }
+            if (type == DocType.Notebook && plain != null) {
+                val lies = plain.page.orientation
+                Txt("Pages", style = NotesType.caption, color = colors.ink3)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (way in Orientation.entries) Choice(way.label, way == lies, Modifier.weight(1f), { editor.setOrientation(way) }) { Sheet(way) }
                 }
             }
             if (type.paged) {

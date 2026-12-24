@@ -17,7 +17,9 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.ui.page.orientation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -69,12 +71,15 @@ class AppTest : TabletTest() {
         tap("My Space")
         tap("Electronics 1")
         await("University / Year 1 / Electronics 1")
+        tap("Landscape")
         shot("create-dialog")
         tap("Create")
         compose.waitUntil("the page to open", 30_000) { count(hasContentDescription("Eraser")) > 0 }
 
         val library = store().ready()
         assertEquals("University / Year 1 / Electronics 1", library.where(library.docs.single { it.name == "Untitled Notebook" }))
+        val page = runBlocking { ink.open(library.docs.single { it.name == "Untitled Notebook" }.id).pages.single() }
+        assertEquals(Orientation.Landscape, page.orientation)
     }
 
     @Test fun foldersNestAndPin() {

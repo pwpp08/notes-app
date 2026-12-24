@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.core.content.edit
 import io.github.pwpp08.notes.pdf.ImportedPdf
 import io.github.pwpp08.notes.pdf.Pdfs
+import io.github.pwpp08.notes.ui.page.lying
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,9 +89,11 @@ class LibraryStore(
         dao.save(Rows(folders = listOf(Folder(newId(), spaceId, parentId, name, color, createdAt = now()))))
     }
 
-    suspend fun addDoc(name: String, type: DocType, spaceId: String, folderId: String?): Doc {
+    suspend fun addDoc(name: String, type: DocType, spaceId: String, folderId: String?, way: Orientation = Orientation.Portrait): Doc {
         val doc = Doc(newId(), spaceId, folderId, name, type, createdAt = now())
-        dao.save(Rows(docs = listOf(doc)))
+        // A document without pages gets an upright one when it is first opened.
+        if (way == Orientation.Portrait) dao.save(Rows(docs = listOf(doc)))
+        else dao.save(doc, listOf(Page(newId(), doc.id, 0, now()).lying(way)))
         library.first { it?.doc(doc.id) != null }
         return doc
     }

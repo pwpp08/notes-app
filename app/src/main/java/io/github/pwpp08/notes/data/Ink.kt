@@ -29,6 +29,9 @@ data class Page(
 
 enum class Paper(val label: String) { Grid("Squared"), Lines("Lined"), Dots("Dotted"), Blank("Blank") }
 
+/** Which way round an ordinary sheet lies. */
+enum class Orientation(val label: String) { Portrait("Portrait"), Landscape("Landscape") }
+
 enum class StrokeKind { Pen, Highlighter }
 
 /** Moves a point: x' = a·x + b·y + c and y' = d·x + e·y + f. */
