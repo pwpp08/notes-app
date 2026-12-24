@@ -1,0 +1,31 @@
+name: Make the signing key
+
+# Once only. The key proves to Android that an update comes from us, so it can never be replaced.
+# It is made here and saved in the repository, locked with the secret SIGNING_PASSWORD.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Make it
+        env:
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          key=app/friends.keystore
+          [ ! -e "$key" ] || { echo "::error::There is a key already. A new one would end all updates."; exit 1; }
+          [ "${#SIGNING_PASSWORD}" -ge 20 ] || { echo "::error::Set the secret SIGNING_PASSWORD first, with 20 characters or more."; exit 1; }
+          keytool -genkeypair -keystore "$key" -storetype PKCS12 -storepass:env SIGNING_PASSWORD -alias notes \
+            -keyalg RSA -keysize 4096 -validity 18250 -dname "CN=Notes"
+          keytool -list -v -keystore "$key" -storepass:env SIGNING_PASSWORD | grep "SHA256:"
+          git add "$key"
+          git -c user.name=build -c user.email=build@localhost commit -qm "Add the signing key, locked with its password [skip ci]"
+          git push -q
