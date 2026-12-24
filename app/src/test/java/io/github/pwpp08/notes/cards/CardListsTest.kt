@@ -53,10 +53,10 @@ class CardListsTest {
     /** PdfBox loses the colon of the time that Chrome prints. */
     @Test fun aSinglePageLosesItsEdgesToo() {
         val print = listOf(
-            at(1, 20f, 10f, "12/24/26, 1218 PM"), at(1, 320f, 10f, "Anatomy"), at(1, 40f, 100f, "Heart"), at(1, 320f, 100f, "Pumps blood"),
-            at(1, 40f, 150f, "Lung"), at(1, 320f, 150f, "Takes in air"), at(1, 20f, 820f, "about:blank"), at(1, 560f, 820f, "1/1"),
+            at(1, 20f, 10f, "12/24/26,"), at(1, 80f, 10f, "1218 PM"), at(1, 320f, 10f, "Anatomy"), at(1, 40f, 100f, "Heart"), at(1, 320f, 100f, "Pumps blood"),
+            at(1, 40f, 150f, "Lung"), at(1, 320f, 150f, "Takes in air"), at(1, 40f, 200f, "Half"), at(1, 320f, 200f, "1/2"), at(1, 20f, 820f, "about:blank"), at(1, 560f, 820f, "1/1"),
         )
-        assertEquals(two, cardsFromPrint(print, 595f).map { it.front to it.back })
+        assertEquals(two + ("Half" to "1/2"), cardsFromPrint(print, 595f).map { it.front to it.back })
     }
 
     @Test fun readsFrontsAboveBacks() {

@@ -1,7 +1,5 @@
 package io.github.pwpp08.notes.cards
 
-import kotlin.math.abs
-
 /**
  * Makes cards of a list from elsewhere: a table with commas, semicolons or tabs between front
  * and back, lines that say which side they are, or paragraphs.
@@ -28,7 +26,7 @@ class PrintedText(val page: Int, val left: Float, val top: Float, val right: Flo
 
 /** Makes cards of a printed deck: with labels, in two columns, or below each other. [width] is that of the page. */
 fun cardsFromPrint(all: List<PrintedText>, width: Float): List<NewCard> {
-    val pieces = withoutEdges(all).sortedWith(compareBy({ it.page }, { it.top }, { it.left }))
+    var pieces = withoutRepeats(all).sortedWith(compareBy({ it.page }, { it.top }, { it.left }))
     if (pieces.isEmpty()) return emptyList()
     // Pieces side by side make one row.
     val rows = ArrayList<MutableList<PrintedText>>()
@@ -37,6 +35,10 @@ fun cardsFromPrint(all: List<PrintedText>, width: Float): List<NewCard> {
         if (row != null && row[0].page == p.page && p.top - row[0].top < 0.5f * p.height) row += p else rows += mutableListOf(p)
     }
     for (row in rows) row.sortBy { it.left }
+    val ends = rows.groupBy { it[0].page }.values.flatMap { listOf(it.first(), it.last()) }
+    rows.removeAll { row -> ends.any { it === row } && isEdge(row.joinToString(" ") { it.text }) }
+    if (rows.isEmpty()) return emptyList()
+    pieces = rows.flatten()
     labelled(rows.map { row -> row.joinToString(" ") { it.text } })?.let { return it }
 
     // Rows with a wide gap above them begin something new.
@@ -65,17 +67,19 @@ fun cardsFromPrint(all: List<PrintedText>, width: Float): List<NewCard> {
     })
 }
 
-/** Leaves out what the browser prints on the edge of every page: the date, the title, the address and the page number. */
-private fun withoutEdges(all: List<PrintedText>): List<PrintedText> {
+/** Leaves out what stands in the same place on most pages, such as a title. */
+private fun withoutRepeats(all: List<PrintedText>): List<PrintedText> {
     val pages = all.map { it.page }.distinct().size
     fun sign(p: PrintedText) = Math.round(p.top / 4) to p.text.replace(Regex("\\d+"), "#")
     val repeated = all.groupBy(::sign).filterValues { same -> same.map { it.page }.distinct().size.let { it > 1 && it >= 0.6 * pages } }.keys
-    val address = Regex("https?://\\S+|\\d+\\s*/\\s*\\d+")
-    val date = Regex("\\d{1,4}[./-]\\s?\\d{1,2}[./-]\\s?\\d{1,4}\\.?,? .*\\d{1,2}[:.]?\\d{2}.*")
-    val edges = all.filter { address.matches(it.text.trim()) || date.matches(it.text.trim()) }
-    // The title of the web page stands beside the date.
-    return all.filter { p -> sign(p) !in repeated && edges.none { it.page == p.page && abs(it.top - p.top) < 0.5f * p.height } }
+    return all.filter { sign(it) !in repeated }
 }
+
+private val printDate = Regex("^\\d{1,4}[./-]\\s?\\d{1,2}[./-]\\s?\\d{1,4}\\.?,? .*\\d{1,2}[:.]?\\d{2}")
+private val printAddress = Regex("(?:(?:https?|file):?//\\S*|about:?blank)?\\s*(?:\\d+\\s*/\\s*\\d+)?")
+
+/** Whether a line is what the browser prints on the edge of a page: date and title, or address and page number. Some lose their colons. */
+private fun isEdge(line: String) = printDate.containsMatchIn(line) || printAddress.matches(line.trim())
 
 private val frontLabel = Regex("^(?:q|question|front|term)\\s*\\d*\\s*[:.)]\\s*", RegexOption.IGNORE_CASE)
 private val backLabel = Regex("^(?:a|answer|back|definition)\\s*\\d*\\s*[:.)]\\s*", RegexOption.IGNORE_CASE)
