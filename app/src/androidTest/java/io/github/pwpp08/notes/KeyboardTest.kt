@@ -72,6 +72,9 @@ class KeyboardTest {
 
     @Test fun theLineBeingTypedIsRightAboveTheKeyboard() {
         ActivityScenario.launch(MainActivity::class.java).use { app ->
+            // Somebody new is welcomed first.
+            await("the welcome or Home") { named("Start") ?: named("New Notebook") }
+            if (named("Start") != null) tap("Start")
             tap("New Notebook")
             tap("Create")
             // From here on with a finger. After the change of size a click through the accessibility service does nothing.

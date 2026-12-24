@@ -52,6 +52,7 @@ class FirstStartTest : TabletTest() {
         awaitGone("On this device")
         compose.onNodeWithContentDescription("Your name").performScrollTo()
         compose.onNodeWithContentDescription("Your name").performTextInput("Jo Smith")
+        Thread.sleep(1_500) // The keyboard comes up and pushes everything on, or the tap would miss.
         compose.onNodeWithText("Start").performScrollTo()
         tap("Start")
         await("Recents")
