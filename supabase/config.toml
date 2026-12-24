@@ -10,3 +10,6 @@ verify_jwt = false
 # From the backup and sync work. It checks the sign-in token itself, too.
 [functions.delete-account]
 verify_jwt = false
+
+[functions.transcribe]
+verify_jwt = false

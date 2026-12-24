@@ -63,6 +63,9 @@ import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.pdf.ExportDialog
 import io.github.pwpp08.notes.pdf.LocalPdfs
 import io.github.pwpp08.notes.pdf.PdfRefused
+import io.github.pwpp08.notes.reading.LocalReadings
+import io.github.pwpp08.notes.reading.Readings
+import io.github.pwpp08.notes.reading.WritingTest
 import io.github.pwpp08.notes.samsung.importFiles
 import io.github.pwpp08.notes.settings.LocalSettings
 import io.github.pwpp08.notes.settings.Settings
@@ -74,6 +77,8 @@ import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesTheme
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.voice.LocalVoice
+import io.github.pwpp08.notes.voice.Voice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -85,6 +90,7 @@ object Place {
     const val RECENTS = "recents"
     const val SEARCH = "search"
     const val TRASH = "trash"
+    const val WRITING_TEST = "writing-test"
     const val SETTINGS = "settings"
     fun space(id: String) = "space:$id"
     fun folder(id: String) = "folder:$id"
@@ -117,6 +123,7 @@ val LocalGoTo = staticCompositionLocalOf<(String) -> Unit> { {} }
 /** What the screens can set in motion. */
 interface Actions {
     fun open(place: String)
+    fun show(goal: Goal)
     fun newDocument(type: DocType)
     /** PDFs and Samsung notes. */
     fun importFiles()
@@ -137,7 +144,7 @@ private fun Settings.paperFor(type: DocType) = paper.takeIf { type == DocType.No
 private class Notice(val text: String, val stays: Boolean = false, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, backups: Backups? = null) {
+fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice, backups: Backups? = null, readings: Readings? = null) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -155,6 +162,8 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
         Box(Modifier.fillMaxSize().background(colors.page)) {
             CompositionLocalProvider(
                 LocalPictures provides store.pictures, LocalPdfs provides store.pdfs, LocalCards provides cards, LocalTutor provides tutor,
+                LocalVoice provides voice,
+                LocalReadings provides readings,
                 LocalAutoCards provides autoCards,
                 LocalSettings provides choices, LocalUriHandler provides links,
             ) {
@@ -162,6 +171,12 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
                     PageScreen(
                         doc, library, ink, widgets, tools, onNotice,
                         onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
+                        onLanguage = { language ->
+                            scope.launch {
+                                store.setLanguage(doc, language.tag)
+                                readings?.look(doc.id)
+                            }
+                        },
                         onOpen = { actions.open(Place.doc(it.id)) },
                         onNew = { type -> store.addDoc(library.untitled(type), type, doc.spaceId, doc.folderId, paper = choices.paperFor(type)) },
                     )
@@ -181,6 +196,7 @@ private fun LoadedApp(
     page: @Composable (Doc, Actions, onNotice: (String) -> Unit) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val readings = LocalReadings.current
     var trail by rememberSaveable { mutableStateOf(arrayListOf(Place.HOME)) }
     var ask by remember { mutableStateOf<Ask?>(null) }
     var notice by remember { mutableStateOf<Notice?>(null) }
@@ -267,6 +283,11 @@ private fun LoadedApp(
             go(if (seen >= 0) trail.take(seen + 1) else trail + place)
         }
 
+        override fun show(goal: Goal) {
+            tools.goal = goal
+            open(Place.doc(goal.docId))
+        }
+
         override fun newDocument(type: DocType) {
             ask = Ask.NewDocument(type, hereSpace, hereFolder?.id)
         }
@@ -304,7 +325,7 @@ private fun LoadedApp(
     }
 
     val settings = @Composable {
-        SettingsScreen(library, tools, store::setYou, onAccount = { ask = Ask.Account }, onBackup = backups?.let { { ask = Ask.Backup } })
+        SettingsScreen(library, tools, store::setYou, onAccount = { ask = Ask.Account }, onBackup = backups?.let { { ask = Ask.Backup } }, onWritingTest = readings?.let { { actions.open(Place.WRITING_TEST) } })
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -328,7 +349,7 @@ private fun LoadedApp(
             Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding()) {
                 val from = trail.dropLast(1).lastOrNull()?.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }
                 CompositionLocalProvider(LocalGoTo provides actions::open, LocalGoToSource provides goToSource) {
-                    Screen(library, place, from, actions, settings) { doc -> page(doc, actions) { notice = Notice(it) } }
+                    Screen(library, place, from, actions, settings, { readings?.let { WritingTest(it, tools.fingerWrites) { go(trail.dropLast(1)) } } }) { doc -> page(doc, actions) { notice = Notice(it) } }
                 }
                 notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter)) { notice = null } }
             }

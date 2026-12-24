@@ -40,6 +40,7 @@ import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.pdf.PdfPages
 import io.github.pwpp08.notes.settings.PenButton
+import io.github.pwpp08.notes.voice.Moment
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -133,6 +134,17 @@ class PageView(
     /** A quick tap with one finger, in the measure of the document, when nothing is selected. */
     var onTap: (Float, Float) -> Unit = { _, _ -> }
 
+    /** The point in a recording that ink written now belongs to. */
+    var moment: () -> Moment? = { null }
+
+    /** What was written at the moment that is being played, in the measure of the document. */
+    var heard: Bounds? = null
+        set(value) {
+            if (value == field) return
+            field = value
+            over.invalidate()
+        }
+
     private var clearTop = 0f
     private var clearBottom = 0f
 
@@ -164,6 +176,9 @@ class PageView(
         circled = null
         over.invalidate()
     }
+
+    /** Whether pulling past the end adds a page. */
+    var grows = true
 
     /** How far a notebook is pulled up past its end, from 0 to 1. Letting go at 1 adds a page. */
     var pull by mutableFloatStateOf(0f)
@@ -415,7 +430,7 @@ class PageView(
     private val loop = ArrayList<Float>()
 
     private var strokeId: InProgressStrokeId? = null
-    private class Pending(val kind: StrokeKind, val preset: Preset, val pageId: String, val x: Float, val y: Float)
+    private class Pending(val kind: StrokeKind, val preset: Preset, val pageId: String, val x: Float, val y: Float, val moment: Moment?)
     private val pending = mutableMapOf<InProgressStrokeId, Pending>()
     private val predictor = MotionEventPredictor.newInstance(this)
 
@@ -423,7 +438,11 @@ class PageView(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) scroller.forceFinished(true)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            scroller.forceFinished(true)
+            // On a screen that scrolls, a stroke that starts downwards would be taken for scrolling.
+            parent?.requestDisallowInterceptTouchEvent(true)
+        }
         val index = event.actionIndex
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> when {
@@ -525,7 +544,7 @@ class PageView(
                     postTranslate((-viewport.x / zoom - leaf.left - left).toFloat(), (-viewport.y / zoom - leaf.top - top).toFloat())
                 }
                 strokeId = wet.startStroke(event.pressed(tools.choices.pressure.share), pointer, brush(kind, preset.color, preset.size, inkColor), toPage)
-                    .also { pending[it] = Pending(kind, preset, leaf.page.id, left, top) }
+                    .also { pending[it] = Pending(kind, preset, leaf.page.id, left, top, moment()) }
             }
             Job.Erase -> rubTo(x, y)
             Job.Lasso, Job.Circle -> {
@@ -663,7 +682,8 @@ class PageView(
     override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {
         for ((id, stroke) in strokes) {
             val from = pending.remove(id) ?: continue
-            editor.add(stroke, from.kind, from.preset, from.pageId, from.x, from.y)
+            editor.add(stroke, from.kind, from.preset, from.pageId, from.x, from.y, from.moment)
+            if (from.kind == StrokeKind.Pen && tools.choices.scribbleDeletes) editor.deleteScribbled()
         }
         wet.removeFinishedStrokes(strokes.keys)
     }
@@ -765,7 +785,7 @@ class PageView(
             val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)
             look(asked)
             // What the page would not follow counts as pulling.
-            if (type.paged) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
+            if (type.paged && grows) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
         }
 
         fun up(event: MotionEvent, canceled: Boolean) {
@@ -919,6 +939,11 @@ class PageView(
                     if (s.bottom < 0 || s.top > height) continue
                     canvas.drawRoundRect(s.left, s.top, s.right, s.bottom, 3 * dp, 3 * dp, fill)
                 }
+            }
+            heard?.let {
+                val s = viewport.toScreen(it).grown(5 * dp)
+                fill.color = ColorUtils.setAlphaComponent(colors.accent, 0x2E)
+                canvas.drawRoundRect(s.left, s.top, s.right, s.bottom, 8 * dp, 8 * dp, fill)
             }
             val area = lit ?: return
             val left = 1 - (SystemClock.uptimeMillis() - litAt) / 1800f

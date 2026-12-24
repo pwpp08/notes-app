@@ -59,6 +59,7 @@ fun SettingsScreen(
     onYou: (String, ThemeChoice) -> Unit,
     onAccount: () -> Unit,
     onBackup: (() -> Unit)?,
+    onWritingTest: (() -> Unit)? = null,
 ) = Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
     val settings = tools.choices
     Column(
@@ -97,6 +98,10 @@ fun SettingsScreen(
             Toggle("Tap with three fingers to redo", settings.threeFingersRedo) { settings.threeFingersRedo = it }
             Pick("While the button on the pen is held", PenButton.entries, settings.penButton, { it.label }) { settings.penButton = it }
             Pick("Pressing harder makes new lines thicker", Pressure.entries, settings.pressure, { it.label }) { settings.pressure = it }
+        }
+        if (onWritingTest != null) Group("Handwriting") {
+            Txt("Copy a few sentences to see how well your handwriting is read. Search learns from it too.", color = colors.ink2, maxLines = 3)
+            Row { Button("Handwriting test", onWritingTest) }
         }
         Group("Pages") {
             Pick("Paper of new notebooks", Paper.entries, settings.paper, { it.label }) { settings.paper = it }

@@ -71,6 +71,8 @@ data class Doc(
     val desk: Desk? = null,
     /** An imported PDF's file name in filesDir/pdfs. */
     val pdf: String? = null,
+    /** What its handwriting is read as, "en" or "hu". Null means the tablet's own language. */
+    val language: String? = null,
 ) : Item
 
 /** A set of rows to save or delete together. */
