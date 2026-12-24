@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -106,7 +107,7 @@ class Voice(
             dao.put(recording)
             var failed = false
             try {
-                withContext(Dispatchers.IO) { take.run() }
+                runInterruptible(Dispatchers.IO) { take.run() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

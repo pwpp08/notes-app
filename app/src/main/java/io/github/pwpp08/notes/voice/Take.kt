@@ -7,6 +7,7 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaRecorder
+import android.os.SystemClock
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -17,7 +18,7 @@ interface Sound {
     val rate: Int
     fun start()
 
-    /** Waits for [into] to be filled. Gives how many samples came. */
+    /** Waits for sound and puts it in [into]. Gives how many samples came. */
     fun read(into: ShortArray): Int
     fun stop()
     fun close()
@@ -40,7 +41,17 @@ class Mic : Sound {
         if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) throw IOException("The microphone is in use")
     }
 
-    override fun read(into: ShortArray) = record.read(into, 0, into.size).also { if (it <= 0) throw IOException("The microphone stopped: $it") }
+    /** Never waits without end: a microphone that gives nothing would otherwise keep the recording from being stopped. */
+    override fun read(into: ShortArray): Int {
+        val end = SystemClock.elapsedRealtime() + 3_000
+        while (true) {
+            val count = record.read(into, 0, into.size, AudioRecord.READ_NON_BLOCKING)
+            if (count > 0) return count
+            if (count < 0) throw IOException("The microphone stopped: $count")
+            if (SystemClock.elapsedRealtime() > end) throw IOException("The microphone gives no sound")
+            Thread.sleep(10)
+        }
+    }
 
     override fun stop() {
         if (record.state == AudioRecord.STATE_INITIALIZED) record.stop()
