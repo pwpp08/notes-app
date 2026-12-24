@@ -9,7 +9,7 @@ import androidx.core.content.edit
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 
-enum class Tool { Pen, Highlighter, Eraser, Lasso, Snapshot }
+enum class Tool { Pen, Highlighter, Eraser, Lasso, Ask, Snapshot }
 
 /** Where the toolbar can be. */
 enum class Edge(val label: String) {

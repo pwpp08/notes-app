@@ -1,0 +1,309 @@
+package io.github.pwpp08.notes.ai
+
+import android.content.Context
+import android.net.Uri
+import android.util.Base64
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import io.github.pwpp08.notes.data.newId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.File
+
+/** The tutors, for whichever screen needs one. */
+val LocalTutor = staticCompositionLocalOf<Tutor> { error("No tutor") }
+
+/** A flashcard the tutor made, both sides in Markdown with LaTeX between $ signs. */
+data class MadeCard(val front: String, val back: String)
+
+/** Everything to do with tutors: who there are, what is said, and which files they read. */
+class Tutor(
+    private val dao: TutorDao,
+    private val server: TutorServer,
+    val account: Account,
+    private val folder: File,
+    private val scope: CoroutineScope,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    val teachers: StateFlow<List<Teacher>> = combine(dao.tutors(), dao.blocks(), Teacher::all)
+        .stateIn(scope, SharingStarted.Eagerly, Teacher.readyMade)
+    val files: StateFlow<List<ContextFile>> = dao.files().stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    fun teacher(id: String?) = teachers.value.find { it.id == id } ?: Teacher.Plain
+
+    private val chats = mutableMapOf<String, DocChat>()
+
+    /** The conversation beside a document. It goes on when the panel, or the document, is closed. */
+    fun chat(docId: String): DocChat = chats.getOrPut(docId) { DocChat(docId) }
+
+    suspend fun usage(): Usage = server.usage()
+
+    // Building tutors
+
+    /** A new tutor, or a copy of [from] to change. */
+    suspend fun build(from: Teacher? = null): String {
+        val id = newId()
+        dao.putTutor(TutorRow(id, from?.name ?: "New tutor", from?.face ?: "\uD83E\uDDE0", now()))
+        val blocks = from?.blocks ?: listOf(
+            TutorBlock("", id, BlockKind.Personality, "Personality", "Warm, patient and calm", 0, now()),
+            TutorBlock("", id, BlockKind.Outcome, "Learning goals", "", 1, now()),
+        )
+        dao.putBlocks(blocks.map { it.copy(id = newId(), tutorId = id, createdAt = now(), changedAt = now()) })
+        teachers.first { all -> all.any { it.id == id } }
+        return id
+    }
+
+    suspend fun rename(teacher: Teacher, name: String, face: String) {
+        val old = dao.tutors().first().find { it.id == teacher.id } ?: return
+        dao.putTutor(old.copy(name = name, face = face, changedAt = now()))
+    }
+
+    suspend fun putBlock(block: TutorBlock) = dao.putBlocks(listOf(block.copy(changedAt = now())))
+
+    suspend fun addBlock(teacher: Teacher, kind: BlockKind, title: String, text: String) = dao.putBlocks(
+        listOf(TutorBlock(newId(), teacher.id!!, kind, title, text, (teacher.blocks.maxOfOrNull { it.position } ?: -1) + 1, now())),
+    )
+
+    suspend fun dropBlock(block: TutorBlock) = dao.dropBlock(block.id)
+
+    suspend fun delete(teacher: Teacher) {
+        val id = teacher.id ?: return
+        dropFilesOf(id)
+        dao.dropBlocksOf(id)
+        dao.dropTutor(id)
+    }
+
+    // Files
+
+    suspend fun addFile(context: Context, from: Uri, ownerId: String) {
+        val file = withContext(Dispatchers.IO) { copyIn(context, from, folder, ownerId, now()) }
+        dao.putFile(file)
+    }
+
+    suspend fun dropFile(file: ContextFile) {
+        dao.dropFile(file.id)
+        dao.dropUpload(file.id)
+        withContext(Dispatchers.IO) { File(folder, file.id).delete() }
+    }
+
+    private suspend fun dropFilesOf(ownerId: String) = dao.filesOf(listOf(ownerId)).forEach { dropFile(it) }
+
+    /** For documents that were deleted for good. */
+    suspend fun forget(docIds: List<String>) = docIds.forEach { id ->
+        chats.remove(id)?.stop()
+        dropFilesOf(id)
+        dao.dropAllOf(id)
+    }
+
+    private suspend fun ready(files: List<ContextFile>, onReading: (String) -> Unit): JSONArray {
+        val all = JSONArray()
+        for (file in files) {
+            // An hour to spare, so a file never disappears under a question.
+            val known = dao.upload(file.id)?.takeIf { it.expiresAt > now() + 3_600_000 }
+            val uri = known?.uri ?: run {
+                onReading(file.name)
+                val bytes = File(folder, file.id)
+                if (!bytes.exists()) throw TutorProblem("\u201C${file.name}\u201D is not on this tablet yet.")
+                server.upload(bytes, file.mimeType).also { dao.putUpload(LocalUpload(file.id, it.uri, it.expiresAt)) }.uri
+            }
+            all.put(JSONObject().put("uri", uri).put("mimeType", file.mimeType).put("name", file.name))
+        }
+        return all
+    }
+
+    // Asking
+
+    /** Makes flashcards from a picture, a text or files. Counts as one question. */
+    suspend fun makeCards(picture: ByteArray?, text: String?, files: List<ContextFile> = emptyList()): List<MadeCard> {
+        val question = JSONObject().put("action", "cards").put("files", ready(files) {})
+        picture?.let { question.put("image", image(it)) }
+        // Long notes are material to read, not a question.
+        text?.let { question.put("context", it.take(60_000)) }
+        val answer = StringBuilder()
+        server.ask(question).collect { if (it is Piece.Words) answer.append(it.text) }
+        val cards = try {
+            JSONArray(answer.toString()).objects().map { MadeCard(it.getString("front").trim(), it.getString("back").trim()) }
+        } catch (e: JSONException) {
+            throw TutorProblem("The cards came back incomplete. Try again with less material.", cause = e)
+        }.filter { it.front.isNotEmpty() && it.back.isNotEmpty() }
+        if (cards.isEmpty()) throw TutorProblem("There was nothing here to make cards from.")
+        return cards
+    }
+
+    /** An answer on its way. */
+    data class Live(val text: String = "", val reading: String? = null, val thoughtMs: Long? = null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    inner class DocChat(private val docId: String) {
+        val chats: StateFlow<List<Chat>> = dao.chats(docId).stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+        /** Null for the newest, empty for a new one that has no words yet. */
+        private val chosen = MutableStateFlow<String?>(null)
+
+        val current: StateFlow<Chat?> = combine(chats, chosen) { all, id -> if (id == null) all.firstOrNull() else all.find { it.id == id } }
+            .stateIn(scope, SharingStarted.Eagerly, null)
+
+        val messages: Flow<List<ChatMessage>> = current.flatMapLatest { chat -> chat?.let { dao.messages(it.id) } ?: flowOf(emptyList()) }
+
+        /** Who teaches in the next new chat. */
+        private var nextTeacher by mutableStateOf<String?>(null)
+        fun teacherId(chat: Chat?) = if (chat == null) nextTeacher else chat.tutorId
+
+        var live by mutableStateOf<Live?>(null)
+            private set
+        var problem by mutableStateOf<TutorProblem?>(null)
+
+        /** Draws what is on the screen now. Set by the open page. */
+        var see: (suspend () -> ByteArray?)? = null
+
+        private var job: Job? = null
+
+        fun newChat() = open("")
+
+        fun open(id: String) {
+            stop()
+            problem = null
+            chosen.value = id
+        }
+
+        fun delete(chat: Chat) {
+            if (current.value?.id == chat.id) newChat()
+            scope.launch { dao.dropChat(chat.id) }
+        }
+
+        fun choose(teacher: Teacher) {
+            nextTeacher = teacher.id
+            current.value?.let { scope.launch { dao.putChat(it.copy(tutorId = teacher.id, changedAt = now())) } }
+        }
+
+        /** Asks about something that was circled. */
+        fun ask(action: Action, picture: ByteArray) = start { say(action, action.ask, picture) }
+
+        /** Asks a typed question. The tutor also sees the open page. */
+        fun ask(text: String) = start { say(null, text.trim(), null) }
+
+        /** Asks the last question again. */
+        fun retry() = start {
+            val chat = current.value ?: return@start
+            val all = dao.messagesNow(chat.id)
+            val last = all.lastOrNull { it.mine } ?: return@start
+            all.filter { !it.mine && it.createdAt >= last.createdAt }.forEach { dao.dropMessage(it.id) }
+            answer(chat, all.filter { it.createdAt < last.createdAt }, last)
+        }
+
+        fun stop() {
+            job?.cancel()
+        }
+
+        private fun start(block: suspend () -> Unit) {
+            val before = job
+            problem = null
+            job = scope.launch {
+                before?.cancelAndJoin()
+                try {
+                    block()
+                } catch (e: TutorProblem) {
+                    problem = e
+                } finally {
+                    live = null
+                }
+            }
+        }
+
+        private suspend fun say(action: Action?, text: String, picture: ByteArray?) {
+            val chat = current.value?.copy(changedAt = now())
+                ?: Chat(newId(), docId, nextTeacher, title = (action?.let { "${it.label}: circled notes" } ?: text).take(80), createdAt = now())
+            val before = dao.messagesNow(chat.id)
+            // Never at the same moment as the one before, so the order is always clear.
+            val at = maxOf(now(), (before.lastOrNull()?.createdAt ?: 0) + 1)
+            val message = ChatMessage(newId(), chat.id, mine = true, action, text, picture, createdAt = at)
+            dao.putChat(chat)
+            dao.putMessage(message)
+            chosen.value = chat.id
+            answer(chat, before, message)
+        }
+
+        private suspend fun answer(chat: Chat, before: List<ChatMessage>, message: ChatMessage) {
+            val since = now()
+            live = Live()
+            val teacher = teacher(chat.tutorId)
+            val words = StringBuilder()
+            var sources: Piece.Sources? = null
+            var thought: Long? = null
+            suspend fun keep() {
+                if (words.isBlank()) return
+                val links = sources?.pages.orEmpty().joinToString("\n") { "- [${it.title.replace(Regex("[\\[\\]]"), "")}](${it.url})" }
+                val text = words.toString().trim() + if (links.isEmpty()) "" else "\n\n**Sources**\n\n$links"
+                dao.putMessage(
+                    ChatMessage(newId(), chat.id, mine = false, text = text, thoughtMs = thought, searchHtml = sources?.html, createdAt = maxOf(now(), message.createdAt + 1)),
+                )
+            }
+            try {
+                val files = ready(dao.filesOf(listOfNotNull(docId, teacher.id))) { live = Live(reading = it) }
+                live = Live()
+                server.ask(question(before, message, teacher, files)).collect { piece ->
+                    when (piece) {
+                        is Piece.Words -> {
+                            if (thought == null) thought = now() - since
+                            words.append(piece.text)
+                        }
+                        is Piece.Sources -> if (piece.pages.isNotEmpty() || piece.html != null) sources = piece
+                        is Piece.CutOff -> words.append("\n\n*").append(piece.why).append("*")
+                    }
+                    live = Live(words.toString(), thoughtMs = thought)
+                }
+                keep()
+            } catch (e: CancellationException) {
+                withContext(NonCancellable) { keep() }
+                throw e
+            } catch (e: TutorProblem) {
+                keep()
+                throw e
+            }
+        }
+
+        private suspend fun question(before: List<ChatMessage>, message: ChatMessage, teacher: Teacher, files: JSONArray): JSONObject {
+            val picture = message.picture ?: if (message.action == null) withContext(Dispatchers.Main) { see?.invoke() } else null
+            // The last few are enough to follow the thread, and the last two pictures.
+            val recent = before.takeLast(12).dropWhile { !it.mine }
+            val pictured = recent.filter { it.picture != null }.takeLast(2)
+            val history = JSONArray(recent.map { m ->
+                val said = m.action?.let { "I circled this. ${m.text}" } ?: m.text
+                JSONObject().put("role", if (m.mine) "user" else "model").put("text", said).apply {
+                    if (m in pictured) put("image", image(m.picture!!))
+                }
+            })
+            return JSONObject().put("action", message.action?.name?.lowercase() ?: "chat").put("history", history).put("files", files).apply {
+                if (message.action == null) put("text", message.text)
+                if (picture != null) put("image", image(picture))
+                if (teacher.blocks.isNotEmpty()) put("tutor", JSONObject().put("name", teacher.name).put("blocks", JSONArray(teacher.blocks.map {
+                    JSONObject().put("title", it.title).put("text", it.text)
+                })))
+            }
+        }
+    }
+
+    private fun image(webp: ByteArray) =
+        JSONObject().put("mimeType", "image/webp").put("data", Base64.encodeToString(webp, Base64.NO_WRAP))
+}

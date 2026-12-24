@@ -2,6 +2,7 @@ package io.github.pwpp08.notes.ui.page
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Matrix
@@ -146,6 +147,22 @@ class PageView(
     /** True while a selection is being dragged, when its menu would be in the way. */
     var busy by mutableStateOf(false)
         private set
+
+    /** What was circled for the tutor, drawn on the page until it is replaced or cleared. */
+    var circled by mutableStateOf<Loop?>(null)
+        private set
+
+    /** The ring around it, in the color of what will be asked. */
+    var ringColor = 0
+        set(value) {
+            field = value
+            over.invalidate()
+        }
+
+    fun clearCircled() {
+        circled = null
+        over.invalidate()
+    }
 
     /** How far a notebook is pulled up past its end, from 0 to 1. Letting go at 1 adds a page. */
     var pull by mutableFloatStateOf(0f)
@@ -360,7 +377,7 @@ class PageView(
 
     // Pen and finger
 
-    private enum class Job { Ink, Erase, Lasso, Snap, Move, Scale, Rotate }
+    private enum class Job { Ink, Erase, Lasso, Circle, Snap, Move, Scale, Rotate }
 
     private var job: Job? = null
     private var pointer = -1
@@ -463,6 +480,7 @@ class PageView(
             }
             Tool.Eraser -> Job.Erase
             Tool.Lasso -> Job.Lasso
+            Tool.Ask -> Job.Circle
             Tool.Snapshot -> Job.Snap
         }
         when (job) {
@@ -486,7 +504,8 @@ class PageView(
                     .also { pending[it] = Pending(kind, preset, leaf.page.id, left, top) }
             }
             Job.Erase -> rubTo(x, y)
-            Job.Lasso -> {
+            Job.Lasso, Job.Circle -> {
+                if (job == Job.Circle) circled = null
                 loop.clear()
                 loop += px
                 loop += py
@@ -523,7 +542,7 @@ class PageView(
         val box = selection?.bounds
         when (job) {
             Job.Erase -> rubTo(x, y)
-            Job.Lasso -> {
+            Job.Lasso, Job.Circle -> {
                 loop += viewport.toPageX(x)
                 loop += viewport.toPageY(y)
             }
@@ -573,6 +592,12 @@ class PageView(
             Job.Erase -> editor.finishRubbing(keep)
             Job.Lasso -> {
                 if (still) tap(startX, startY) else if (keep) editor.select(Loop(loop.toFloatArray()))
+                loop.clear()
+            }
+            Job.Circle -> {
+                // A tap or a slip of the pen circles nothing.
+                val ring = Loop(loop.toFloatArray())
+                if (keep) circled = ring.takeIf { r -> r.bounds?.let { minOf(it.right - it.left, it.bottom - it.top) * viewport.scale > 24 * dp } == true }
                 loop.clear()
             }
             Job.Snap -> if (keep) {
@@ -750,6 +775,26 @@ class PageView(
 
     fun paste() = middle.let { (x, y) -> editor.paste(tools.clipboard, x, y) }
 
+    // For the tutor
+
+    /** The circled part of the page with its ring and a little around it, or null when nothing is circled. */
+    suspend fun circledPicture(): Bitmap? {
+        val ring = circled ?: return null
+        val box = ring.bounds ?: return null
+        val area = box.grown(24f + 0.08f * maxOf(box.right - box.left, box.bottom - box.top))
+        return pictureOf(this, area, most = SEEN_MOST).also {
+            val scale = it.width / (area.right - area.left)
+            over.drawRing(Canvas(it), ring.points.asList(), Viewport(scale, -area.left * scale, -area.top * scale), closed = true, width = 10f)
+        }
+    }
+
+    /** What is on the screen now, without tools and panels. */
+    suspend fun seenPicture(): Bitmap? {
+        if (width == 0 || height == 0) return null
+        finishWriting()
+        return pictureOf(this, viewport.seen(width, height), most = SEEN_MOST)
+    }
+
     // Drawing
 
     private val eraserRadius get() = 9 * dp
@@ -802,6 +847,25 @@ class PageView(
             line.strokeWidth = 1.5f * dp
         }
 
+        /** The thick ring for the tutor, rounded like a marker's. */
+        fun drawRing(canvas: Canvas, points: List<Float>, v: Viewport, closed: Boolean, width: Float = 7 * dp) {
+            if (points.size < 4) return
+            line.color = ringColor
+            line.strokeWidth = width
+            line.strokeCap = Paint.Cap.ROUND
+            line.strokeJoin = Paint.Join.ROUND
+            canvas.drawPath(
+                Path().apply {
+                    moveTo(points[0] * v.scale + v.x, points[1] * v.scale + v.y)
+                    for (i in 2 until points.size step 2) lineTo(points[i] * v.scale + v.x, points[i + 1] * v.scale + v.y)
+                    if (closed) close()
+                },
+                line,
+            )
+            line.color = colors.accent
+            line.strokeWidth = 1.5f * dp
+        }
+
         private fun drawFinds(canvas: Canvas) {
             for ((i, boxes) in finds.withIndex()) {
                 fill.color = if (i == currentFind) FOUND_NOW else FOUND
@@ -835,6 +899,8 @@ class PageView(
                 canvas.drawRect(s.left, s.top, s.right, s.bottom, line)
             }
             if (pull > 0) drawPull(canvas)
+            if (job == Job.Circle) drawRing(canvas, loop, viewport, closed = false)
+            circled?.let { drawRing(canvas, it.points.asList(), viewport, closed = true) }
             if (job == Job.Erase) canvas.drawCircle(lastX, lastY, eraserRadius, line)
             if (job == Job.Lasso && loop.size >= 4) {
                 line.pathEffect = dashes
@@ -874,6 +940,9 @@ class PageView(
         }
     }
 }
+
+/** Pixels on the longer side of a picture for the tutor: enough to read handwriting, little to send. */
+private const val SEEN_MOST = 1536f
 
 private const val FOUND = 0x59FFCC00
 private val FOUND_NOW = 0x99FF8D28.toInt()

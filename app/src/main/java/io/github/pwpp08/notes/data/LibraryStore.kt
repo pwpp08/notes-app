@@ -33,6 +33,8 @@ class LibraryStore(
     val pictures: File,
     scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
+    /** For whatever else belongs to a document. Called once it is deleted for good. */
+    private val onDeleted: suspend (List<Doc>) -> Unit = {},
 ) {
     val pdfs = Pdfs(context, File(pictures.parentFile, "pdfs"), scope)
 
@@ -126,6 +128,7 @@ class LibraryStore(
         val library = current()
         val rows = items.fold(Rows()) { all, item -> all + library.deleted(item) }
         dao.delete(rows)
+        onDeleted(rows.docs)
         withContext(Dispatchers.IO) {
             for (space in rows.spaces) space.picture?.let { File(pictures, it).delete() }
         }

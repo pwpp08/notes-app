@@ -52,7 +52,7 @@ data class Viewport(val scale: Float, val x: Float, val y: Float) {
 }
 
 /** A closed loop drawn by hand, as x and y in turn. */
-class Loop(private val points: FloatArray) {
+class Loop(val points: FloatArray) {
     val bounds: Bounds? = if (points.size < 6) null else {
         val xs = points.filterIndexed { i, _ -> i % 2 == 0 }
         val ys = points.filterIndexed { i, _ -> i % 2 == 1 }

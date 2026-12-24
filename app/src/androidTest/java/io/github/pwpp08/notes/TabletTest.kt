@@ -18,6 +18,9 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.pwpp08.notes.ai.Account
+import io.github.pwpp08.notes.ai.Backend
+import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.backup.Backups
 import io.github.pwpp08.notes.cards.CardStore
 import io.github.pwpp08.notes.data.Doc
@@ -61,6 +64,8 @@ abstract class TabletTest {
     protected val databaseFile by lazy { File(files.root, "notes.db") }
     protected val tools = Tools(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE).apply { edit().clear().commit() })
     protected lateinit var ink: InkStore
+    protected lateinit var tutor: Tutor
+    protected val tutorServer = FakeTutorServer()
     protected lateinit var database: NotesDatabase
     protected lateinit var widgets: WidgetStore
     protected lateinit var cards: CardStore
@@ -74,11 +79,15 @@ abstract class TabletTest {
         open += db to scope
         database = db
         ink = InkStore(db.ink(), scope)
+        val account = Account(Backend("https://nowhere.invalid", "key"), File(files.root, "session.json"), scope)
+        val tutor = Tutor(db.tutors(), tutorServer, account, File(files.root, "context"), scope)
+        this.tutor = tutor
         widgets = WidgetStore(db.widgets(), File(files.root, "widgets"), scope)
         cards = CardStore(db.cards(), File(files.root, "card-pictures"), scope)
         return LibraryStore(
             context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
             OldLibraryFile(oldFile), File(files.root, "pictures"), scope,
+            onDeleted = { docs -> tutor.forget(docs.map { it.id }) },
         )
     }
 
@@ -127,7 +136,7 @@ abstract class TabletTest {
         val store = store()
         store.setYou(if (rows == null) "" else "Jo Smith", theme)
         val backups = backups(store)
-        compose.setContent { NotesApp(store, ink, widgets, cards, tools, backups) }
+        compose.setContent { NotesApp(store, ink, widgets, cards, tools, tutor, backups) }
         await("Recents")
         return store
     }

@@ -11,6 +11,13 @@ import androidx.room3.RoomDatabase
 import androidx.room3.Transaction
 import androidx.room3.Upsert
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import io.github.pwpp08.notes.ai.Chat
+import io.github.pwpp08.notes.ai.ChatMessage
+import io.github.pwpp08.notes.ai.ContextFile
+import io.github.pwpp08.notes.ai.LocalUpload
+import io.github.pwpp08.notes.ai.TutorBlock
+import io.github.pwpp08.notes.ai.TutorDao
+import io.github.pwpp08.notes.ai.TutorRow
 import io.github.pwpp08.notes.cards.Card
 import io.github.pwpp08.notes.cards.CardDao
 import io.github.pwpp08.notes.cards.Deck
@@ -22,15 +29,18 @@ import kotlinx.coroutines.flow.Flow
     entities = [
         Space::class, Folder::class, Doc::class, Page::class, StrokeRow::class, PlacedItem::class,
         WidgetRow::class, Todo::class, Deck::class, Card::class, Review::class,
+        TutorRow::class, TutorBlock::class, Chat::class, ChatMessage::class, ContextFile::class, LocalUpload::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 abstract class NotesDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
     abstract fun ink(): InkDao
+    abstract fun tutors(): TutorDao
     abstract fun widgets(): WidgetDao
     abstract fun cards(): CardDao
 

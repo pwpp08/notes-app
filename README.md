@@ -21,7 +21,9 @@ The library is a Room database. `data/Library.kt` holds the rules for what is wh
 
 `ui/page/PageView.kt` turns pen and finger into ink with Android's Ink library. A line being written lives in a separate fast layer and moves to the page a moment later, so everything that leaves a page calls `Tools.finishWriting()` first. Strokes are saved as what the pen did, plus where they were moved to. Finished ink is kept as pictures of small cells (`InkCache.kt`), so moving about costs the same however much is drawn. Ink is a preview version (1.1.0-alpha14) because 1.0.0 crashes when a page closes right after writing; move to 1.1.0 once it is final.
 
-Step 9: backup to one file and restore, and sync between tablets. `sync/ChangeLog.kt` notes when every row and column last changed, with triggers, for every table that has a text `id`. `sync/RowState.kt` merges two versions of a row, `sync/Changes.kt` works them into the database, `sync/Repair.kt` puts right what clashes afterwards, and `sync/Sync.kt` decides when. `backup/Backup.kt` describes the backup file. Sync stays off until `NotesApplication.session` is filled in.
+Step 8: circle something and ask for the next step, videos, an explanation or a check; a chat beside the page; own tutors and course files; accounts with a monthly limit.
+
+Step 9: backup to one file and restore, and sync between tablets. `sync/ChangeLog.kt` notes when every row and column last changed, with triggers, for every table that has a text `id`. `sync/RowState.kt` merges two versions of a row, `sync/Changes.kt` works them into the database, `sync/Repair.kt` puts right what clashes afterwards, and `sync/Sync.kt` decides when. `backup/Backup.kt` describes the backup file. It starts once somebody signs in.
 
 Step 5, in `pdf/`: PDFs are documents of type `Pdf` whose pages point at the pages of one file (`Page.pdfPage`). The file is kept as it came; ink, margins and page order live in the database.
 
@@ -37,7 +39,9 @@ Step 5, in `pdf/`: PDFs are documents of type `Pdf` whose pages point at the pag
 
 ## AI
 
-`supabase/functions/ask` calls Gemini. The API key is a secret on the server, never in this repository or in the app. See its README.
+`supabase/functions/ask` calls Gemini. The API key is a secret on the server, never in this repository or in the app. See its README. `supabase/functions/join` makes an account for whoever has an invite code; codes are rows in the `invites` table.
+
+In the app, everything is in the `ai` package. `Tutor` keeps the conversations, the tutors and their files, and goes on answering when the panel or the page is closed. `TutorServer` is the way to the server; tests put a stand-in there. `Account` holds the sign-in, in a file that Android never backs up. `RichText` shows Markdown with equations, also outside the chat.
 
 ## Sync server
 

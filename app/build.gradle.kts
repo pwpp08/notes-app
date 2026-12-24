@@ -91,6 +91,8 @@ dependencies {
     implementation(libs.ink.storage)
     implementation(libs.ink.strokes)
     implementation(libs.motion.prediction)
+    implementation(libs.latex.renderer)
+    implementation(libs.latex.fonts)
     implementation(libs.pdfbox.android)
     // Anki packs its decks with Zstandard. Android needs the @aar, tests on this computer the plain one.
     implementation(variantOf(libs.zstd) { artifactType("aar") })
@@ -100,6 +102,7 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    // Android has this built in, but its copy for tests on a computer is empty.
     testImplementation(libs.json)
     testImplementation(libs.sqlite.bundled)
     testImplementation(libs.zstd)

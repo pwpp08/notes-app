@@ -53,6 +53,10 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.ai.AskTray
+import io.github.pwpp08.notes.ai.LocalTutor
+import io.github.pwpp08.notes.ai.TutorPanel
+import io.github.pwpp08.notes.ai.webp
 import io.github.pwpp08.notes.cards.FlashcardTool
 import io.github.pwpp08.notes.cards.LassoCardMaker
 import io.github.pwpp08.notes.data.Desk
@@ -163,12 +167,14 @@ private fun Page(
     var view by remember(editor) { mutableStateOf<PageView?>(null) }
     val look = colors
     val paper = remember(look, doc.type) { paperOf(look, doc.type) }
+    val tutor = LocalTutor.current
     val side = rememberSidePanel()
     val widgets = rememberWidgets(doc.id, widgetStore, side)
     val tabs = buildList {
         if (doc.type.paged) view?.let {
             add(PanelTab("pages", "Pages", R.drawable.ic_gallery_vertical_end, width = 232.dp) { PagesPanel(editor, it, paper) })
         }
+        add(PanelTab("tutor", "Tutor", R.drawable.ic_graduation_cap) { TutorPanel(doc, tutor, Modifier.fillMaxSize()) })
         widgets?.let { addAll(it.tabs()) }
     }
     val pictures = rememberPictureTools(view, tools, onNotice)
@@ -218,6 +224,12 @@ private fun Page(
             leave(open)
         }
     }
+    val talk = remember(tutor, doc.id) { tutor.chat(doc.id) }
+    DisposableEffect(talk, view) {
+        val see = view?.let { v -> suspend { v.seenPicture()?.webp() } }
+        talk.see = see
+        onDispose { if (talk.see === see) talk.see = null }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         tools.finishWriting()
         // Android may end the app from here on without a word.
@@ -266,6 +278,10 @@ private fun Page(
                 onPaste = { if (pictures.copied) pictures.paste() else view?.paste() },
                 first = { widgets?.let { WidgetTools(it) } },
             ) {
+                ToolButton("Ask the tutor", R.drawable.ic_sparkles, tools.tool == Tool.Ask) {
+                    editor.deselect()
+                    tools.tool = Tool.Ask
+                }
                 ToolButton("Image", R.drawable.ic_image, false, onClick = pictures.choose)
                 if (tabs.isNotEmpty()) {
                     ToolButton("Side panel", R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
@@ -273,6 +289,14 @@ private fun Page(
                 if (doc.pdf != null) ToolButton("Search in PDF", R.drawable.ic_text_search, searching) { searching = !searching }
                 if (doc.type == DocType.Canvas) ToolButton("Add notebook", R.drawable.ic_book_plus, choosing) { choosing = true }
                 PaperTool(editor, doc.type, desk, onDesk)
+            }
+            if (tools.tool == Tool.Ask) view?.let {
+                AskTray(it, onSend = { action, picture ->
+                    talk.ask(action, picture)
+                    side.show("tutor")
+                    // Back to writing, and the page is free of the menu while the answer comes.
+                    tools.tool = Tool.Pen
+                }, Modifier.align(tools.edge.place).padding(tools.edge.clear).padding(16.dp))
             }
             view?.let { SelectionMenu(editor, tools, it) }
             if (searching && doc.pdf != null) view?.let {

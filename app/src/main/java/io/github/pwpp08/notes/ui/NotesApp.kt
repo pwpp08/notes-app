@@ -36,6 +36,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.pwpp08.notes.ai.AccountDialog
+import io.github.pwpp08.notes.ai.LocalTutor
+import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.backup.BackupDialog
 import io.github.pwpp08.notes.backup.Backups
 import io.github.pwpp08.notes.cards.CardPlace
@@ -93,9 +96,13 @@ sealed interface Ask {
     data class Export(val doc: Doc) : Ask
     data class DeleteForever(val items: List<Item>) : Ask
     data object You : Ask
+    data object Account : Ask
     data object Backup : Ask
     data class NotYet(val title: String, val text: String) : Ask
 }
+
+/** Opens another [Place], for what is too deep down to be handed [Actions]. */
+val LocalGoTo = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 /** What the screens can set in motion. */
 interface Actions {
@@ -116,7 +123,7 @@ val LocalGoToSource = staticCompositionLocalOf<(PlacedItem) -> Unit> { {} }
 private class Notice(val text: String, val stays: Boolean = false, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, backups: Backups? = null) {
+fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, backups: Backups? = null) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -128,7 +135,9 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
     NotesTheme(dark) {
         SystemBars(dark)
         Box(Modifier.fillMaxSize().background(colors.page)) {
-            CompositionLocalProvider(LocalPictures provides store.pictures, LocalPdfs provides store.pdfs, LocalCards provides cards) {
+            CompositionLocalProvider(
+                LocalPictures provides store.pictures, LocalPdfs provides store.pdfs, LocalCards provides cards, LocalTutor provides tutor,
+            ) {
                 if (library != null) LoadedApp(store, library, ink, backups, tools) { doc, actions, onNotice ->
                     PageScreen(
                         doc, library, ink, widgets, tools, onNotice,
@@ -297,7 +306,7 @@ private fun LoadedApp(
             Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
             Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding()) {
                 val from = trail.dropLast(1).lastOrNull()?.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }
-                CompositionLocalProvider(LocalGoToSource provides goToSource) {
+                CompositionLocalProvider(LocalGoTo provides actions::open, LocalGoToSource provides goToSource) {
                     Screen(library, place, from, actions) { doc -> page(doc, actions) { notice = Notice(it) } }
                 }
                 notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter)) { notice = null } }
@@ -338,8 +347,9 @@ private fun LoadedApp(
             close()
             scope.launch { store.deleteForever(a.items) }
         }
-        Ask.You -> YouDialog(library, close, store::setYou, backups?.let { { ask = Ask.Backup } })
-        Ask.Backup -> backups?.let { BackupDialog(it, close) }
+        Ask.You -> YouDialog(library, close, store::setYou, { ask = Ask.Account }, backups?.let { { ask = Ask.Backup } })
+        Ask.Account -> AccountDialog(LocalTutor.current, close)
+        Ask.Backup -> backups?.let { BackupDialog(it, close) { ask = Ask.Account } }
         is Ask.NotYet -> NotYetDialog(a, close)
     }
 }

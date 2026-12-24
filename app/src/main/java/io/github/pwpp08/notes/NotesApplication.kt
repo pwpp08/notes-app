@@ -1,6 +1,11 @@
 package io.github.pwpp08.notes
 
 import android.app.Application
+import io.github.pwpp08.notes.ai.Account
+import io.github.pwpp08.notes.ai.AccountSession
+import io.github.pwpp08.notes.ai.Backend
+import io.github.pwpp08.notes.ai.SupabaseTutorServer
+import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.backup.Backups
 import io.github.pwpp08.notes.cards.CardStore
 import io.github.pwpp08.notes.data.InkStore
@@ -9,7 +14,6 @@ import io.github.pwpp08.notes.data.NotesDatabase
 import io.github.pwpp08.notes.data.OldLibraryFile
 import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.sync.RoomTables
-import io.github.pwpp08.notes.sync.Session
 import io.github.pwpp08.notes.sync.edits
 import io.github.pwpp08.notes.sync.onScreen
 import io.github.pwpp08.notes.sync.syncWith
@@ -27,6 +31,8 @@ class NotesApplication : Application() {
     val widgets by lazy { WidgetStore(database.widgets(), File(filesDir, "widgets"), scope) }
     val cards by lazy { CardStore(database.cards(), File(filesDir, "card-pictures"), scope) }
     val tools by lazy { Tools(settings) }
+    val account by lazy { Account(Backend.Real, File(noBackupFilesDir, "session.json"), scope) }
+    val tutor by lazy { Tutor(database.tutors(), SupabaseTutorServer(account), account, File(filesDir, "context"), scope) }
     val store by lazy {
         LibraryStore(
             context = this,
@@ -35,16 +41,15 @@ class NotesApplication : Application() {
             oldFile = OldLibraryFile(File(filesDir, "library.json")),
             pictures = File(filesDir, "pictures"),
             scope = scope,
+            onDeleted = { docs -> tutor.forget(docs.map { it.id }) },
         )
     }
 
-    /** Filled in once there are accounts to sign in to. Everything else about syncing is ready. */
-    private val session: Session? = null
-    private val sync by lazy { session?.let { syncWith(it, database, ink, filesDir) } }
+    private val sync by lazy { syncWith(AccountSession(account), database, ink, filesDir) }
     val backups by lazy { Backups(this, RoomTables(database), filesDir, store, ink, settings, scope, sync) }
 
     override fun onCreate() {
         super.onCreate()
-        sync?.start(scope, onScreen(), database.edits())
+        sync.start(scope, onScreen(), database.edits())
     }
 }

@@ -14,6 +14,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.pwpp08.notes.ai.Account
+import io.github.pwpp08.notes.ai.Backend
+import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.cards.CardStore
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
@@ -109,7 +112,9 @@ class LeavingTest {
         val tools = Tools(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE).apply { edit().clear().commit() })
 
         val screen = ActivityScenario.launch(ComponentActivity::class.java)
-        screen.onActivity { it.setContent { NotesApp(store, ink, widgets, cards, tools) } }
+        val account = Account(Backend("https://nowhere.invalid", "key"), File(files.root, "session.json"), scope)
+        val tutor = Tutor(db.tutors(), FakeTutorServer(), account, File(files.root, "context"), scope)
+        screen.onActivity { it.setContent { NotesApp(store, ink, widgets, cards, tools, tutor) } }
         fun page(): Pair<Int, Int>? {
             var at: Pair<Int, Int>? = null
             screen.onActivity { activity ->

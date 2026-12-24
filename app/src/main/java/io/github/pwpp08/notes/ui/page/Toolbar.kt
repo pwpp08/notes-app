@@ -59,7 +59,7 @@ import io.github.pwpp08.notes.ui.theme.NotesShapes
 /** The edge the toolbar is on, for whatever is inside it. */
 internal val LocalEdge = compositionLocalOf { Edge.Right }
 
-private val Edge.place
+internal val Edge.place
     get() = when (this) {
         Edge.Left -> Alignment.CenterStart
         Edge.Right -> Alignment.CenterEnd

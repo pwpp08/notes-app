@@ -37,36 +37,46 @@ private const val MOST = 2400f
  * taken in.
  */
 suspend fun snapshot(view: PageView, leaf: Leaf, area: Bounds, docId: String, pdf: PdfPages?): Copied {
+    val stored = ImageFiles(view.context).add(pictureOf(view, area, leaves = listOf(leaf), pdf = pdf))
+    val source = area.run { listOf(left - leaf.left, top - leaf.top, right - leaf.left, bottom - leaf.top) }
+    val item = PlacedItem(
+        newId(), leaf.page.id, 0, ItemKind.Image, area.left, area.top, area.right - area.left, area.bottom - area.top, image = stored.name,
+        sourceDoc = docId, sourcePage = leaf.page.id, sourceArea = source.joinToString(","), createdAt = System.currentTimeMillis(),
+    )
+    return Copied(items = listOf(item))
+}
+
+/** What there is in [area] on [leaves], dark on white, no more than [most] pixels on a side. */
+suspend fun pictureOf(
+    view: PageView, area: Bounds, most: Float = MOST, pdf: PdfPages? = view.pdf,
+    leaves: List<Leaf> = view.editor.leaves.filter { !view.type.paged || it.bounds.touches(area) },
+): Bitmap {
     val editor = view.editor
     val wide = area.right - area.left
     val high = area.bottom - area.top
-    val scale = minOf(DETAIL, MOST / maxOf(wide, high))
+    val scale = minOf(DETAIL, most / maxOf(wide, high))
     val v = Viewport(scale, -area.left * scale, -area.top * scale)
-    val marks = editor.marksIn(area).filter { it.row.pageId == leaf.page.id }.map { Mark.of(it.row, Color.BLACK, it.left, it.top) }
-    val items = editor.itemsIn(area).filter { it.pageId == leaf.page.id }
+    val ids = leaves.mapTo(HashSet()) { it.page.id }
+    val marks = editor.marksIn(area).filter { it.row.pageId in ids }.map { Mark.of(it.row, Color.BLACK, it.left, it.top) }
+    val items = editor.itemsIn(area).filter { it.pageId in ids }
     val faces = editor.faces
     val pictures = Pictures.of(view.context)
     for (i in items) i.image?.let { pictures.awaited(it, maxOf(i.width, i.height) * scale) }
-    val print = leaf.page.pdfPage?.let { page -> pdf?.let { printOf(it, page, leaf, area, scale) } }
-    val bitmap = withContext(Dispatchers.Default) {
+    val prints = leaves.map { leaf -> leaf.page.pdfPage?.let { page -> pdf?.let { printOf(it, page, leaf, area, scale) } } }
+    return withContext(Dispatchers.Default) {
         val bitmap = Bitmap.createBitmap((wide * scale).roundToInt().coerceAtLeast(1), (high * scale).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.WHITE)
         val painter = Painter(1f, ImagePainter(pictures) {})
         val colors = paperOf(LightNotesColors, view.type)
-        if (view.type.paged) painter.page(canvas, leaf, items, marks, v, colors, faces, print) else {
-            painter.placed(canvas, leaf, items, v, colors, faces)
-            for (m in marks) painter.stroke(canvas, m, m.at, v)
+        for ((leaf, print) in leaves zip prints) {
+            if (view.type.paged) painter.page(canvas, leaf, items, marks, v, colors, faces, print) else {
+                painter.placed(canvas, leaf, items, v, colors, faces)
+                for (m in marks) painter.stroke(canvas, m, m.at, v)
+            }
         }
         bitmap
     }
-    val stored = ImageFiles(view.context).add(bitmap)
-    val source = area.run { listOf(left - leaf.left, top - leaf.top, right - leaf.left, bottom - leaf.top) }
-    val item = PlacedItem(
-        newId(), leaf.page.id, 0, ItemKind.Image, area.left, area.top, wide, high, image = stored.name,
-        sourceDoc = docId, sourcePage = leaf.page.id, sourceArea = source.joinToString(","), createdAt = System.currentTimeMillis(),
-    )
-    return Copied(items = listOf(item))
 }
 
 private suspend fun printOf(pdf: PdfPages, page: Int, leaf: Leaf, area: Bounds, scale: Float): Backdrop? {
