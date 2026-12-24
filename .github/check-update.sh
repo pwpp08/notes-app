@@ -55,9 +55,17 @@ for _ in $(seq 30); do [ "$(version)" = "$build" ] && break; sleep 2; done
 shot 4-after
 adb logcat -d -s Updates PackageInstallerSession | tail -20
 [ "$(version)" = "$build" ] || { echo "::error::Still on build $(version)"; exit 1; }
-sleep 5
-left=$(adb shell run-as $app ls cache/updates | tr -d '\r')
-[ -z "$left" ] || { echo "::error::Left behind: $left"; exit 1; }
+# The new version hears that it was installed and deletes the file, without being opened.
+start=$SECONDS
+while left=$(adb shell run-as $app ls cache/updates | tr -d '\r'); [ -n "$left" ]; do
+  if ((SECONDS - start > 120)); then
+    echo "::error::Left behind: $left"
+    adb shell dumpsys activity broadcasts history | grep -m3 -A6 "MY_PACKAGE_REPLACED" || true
+    exit 1
+  fi
+  sleep 2
+done
+echo "The file was gone after $((SECONDS - start)) s"
 adb shell am start -W -n $app/io.github.pwpp08.notes.MainActivity
 sleep 5
 shot 5-new-version
