@@ -25,6 +25,7 @@ import io.github.pwpp08.notes.samsung.importFiles
 import io.github.pwpp08.notes.ui.theme.NotesTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -74,7 +75,9 @@ class ImportTest : TabletTest() {
                 picture("photo.png", Box(200.0, 300.0, 500.0, 500.0))
                 text("A text box", Box(550.0, 300.0, 900.0, 400.0))
                 unknown()
-            }.writeTo(File(files.root, "Lecture.sdocx"))
+            }
+            .page(1000, 1414)
+            .writeTo(File(files.root, "Lecture.sdocx"))
         val store = show(sample())
         val bad = File(files.root, "bad.txt").apply { writeText("no note") }
         val done = runBlocking { store.importFiles(context, listOf(Uri.fromFile(file), Uri.fromFile(bad)), "uni", "ma") }
@@ -82,6 +85,8 @@ class ImportTest : TabletTest() {
         assertEquals(true, done.summary()!!.startsWith("1 of 2 files imported."))
         assertEquals(DocType.Pdf, doc.type)
         val saved = runBlocking { ink.read(doc.id) }
+        // The empty page at the end stays behind.
+        assertEquals(2, saved.pages.size)
         val (first, second) = saved.pages
         assertEquals(listOf(0, null), listOf(first.pdfPage, second.pdfPage))
         assertEquals(listOf(StrokeKind.Pen, StrokeKind.Highlighter), saved.strokes.filter { it.pageId == first.id }.map { it.kind })
@@ -130,7 +135,8 @@ class ImportTest : TabletTest() {
         await("New deck: Organs")
         shot("import-gizmo-print")
         tap("Add 4 cards")
-        val study = runBlocking { cards.study.first { it?.decks?.size == 1 }!! }
+        // The deck is saved a moment before its cards.
+        val study = runBlocking { withTimeout(30_000) { cards.study.first { s -> s?.decks?.any { s.cardsIn(it.id).isNotEmpty() } == true }!! } }
         assertEquals("Organs" to 4, study.decks.single().run { name to study.cardsIn(id).size })
     }
 

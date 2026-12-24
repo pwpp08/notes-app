@@ -95,7 +95,8 @@ private class SamsungImport(private val context: Context, private val store: Lib
                 newId(), spaceId, folderId, note.title.ifEmpty { name }.take(200).replace('\n', ' '),
                 if (pdf == null) DocType.Notebook else DocType.Pdf, createdAt = now, pdf = pdf?.file,
             )
-            for (page in note.pages) {
+            // Samsung Notes keeps an empty page at the end, ready to write on.
+            for (page in note.pages.dropLastWhile { it.isEmpty }.ifEmpty { note.pages.take(1) }) {
                 fun printed(p: SamsungPrint) = pdf != null && p.file == main && p.page in 0..last
                 val others = page.prints.filter { !printed(it) && it.file != main }
                 for (sheet in page.sheets(::printed)) {
@@ -168,8 +169,8 @@ private class SamsungImport(private val context: Context, private val store: Lib
             lastTime = time
         }
         val color = if (!s.marker && isPlainInk(s.color, sheet.dark)) StrokeRow.AUTO else s.color
-        // Samsung's pens are about half as thick on the page as their number says.
-        val thick = s.size * scale * if (s.pressure == null) 1f else 0.55f
+        // With the pressure curve of the pens here, this comes closest to how thick Samsung draws the same note.
+        val thick = s.size * scale * if (s.pressure == null) 1f else 0.41f
         strokes += StrokeRow(
             newId(), page.id, strokes.size + 1L, if (s.marker) StrokeKind.Highlighter else StrokeKind.Pen, color, thick.coerceIn(0.5f, 200f),
             Affine(), ByteArrayOutputStream().also { batch.encode(it) }.toByteArray(), now,

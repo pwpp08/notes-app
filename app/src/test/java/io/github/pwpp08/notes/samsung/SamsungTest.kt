@@ -70,6 +70,12 @@ class SamsungTest {
         assertEquals(1, page.sheets { false }.size)
     }
 
+    @Test fun aTallPageKeepsItsSize() {
+        val (first, second) = MadeUpNote("Tall").page(1440, 2880) { ink(line(100.0), 0xFF000000.toInt(), 8f) }.page(1440, 2880).read().pages
+        assertEquals(2880.0, first.sheets { false }.single().area.height, 0.01)
+        assertEquals(listOf(false, true), listOf(first.isEmpty, second.isEmpty))
+    }
+
     @Test fun refusesWhatIsNotANote() {
         val file = files.newFile()
         file.writeText("PK but no zip")

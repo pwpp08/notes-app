@@ -40,7 +40,9 @@ class SamsungPage(
     val strokes: List<SamsungStroke>,
     val pictures: List<SamsungPicture>,
     val texts: List<SamsungText>,
-)
+) {
+    val isEmpty get() = prints.isEmpty() && strokes.isEmpty() && pictures.isEmpty() && texts.isEmpty()
+}
 
 enum class SamsungPaper { Lines, Grid, Dots }
 
