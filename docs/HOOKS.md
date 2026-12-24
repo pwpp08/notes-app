@@ -1,14 +1,14 @@
 # Where to hook in
 
-For anyone adding a feature on a branch. `main` always builds; the page editor and the shared model belong to step 4.
+For anyone adding a feature on a branch. `main` always builds. Start with [AGENTS.md](../AGENTS.md) if you are new here, and add to this page whatever the next one has to know.
 
 ## Database
 
 - The model lives in `data/Library.kt` (spaces, folders, docs) and `data/Ink.kt` (pages, strokes, placed items).
 - Ids come from `newId()`. New columns are nullable or have a default. Links between rows are plain ids without foreign keys, one fact per column, because step 9 merges column by column.
-- A new table of your own: add the entity and a DAO, raise `version` by one and add an `AutoMigration`. Two branches will pick the same number; whoever merges second renumbers. The build publishes the new layout as `<n>.json`; check it in under `app/schemas`. Prefix tables that can be rebuilt or stay on the tablet with `local_`.
+- A new table of your own: add the entity and a DAO, raise `version` by one and add an `AutoMigration`. Two branches will pick the same number; whoever merges second renumbers. The build publishes the new layout as `<n>.json`; check it in under `app/schemas`. After a run on a branch it lies on `shots-<your-branch>`, and a build on your own machine writes it there by itself. Prefix tables that can be rebuilt or stay on the tablet with `local_`.
 - Deleting removes children by their parent's id. Never "whatever has no parent".
-- Files go in a named folder under `filesDir`, are named by `newId()` and are never rewritten.
+- Files go in a named folder under `filesDir`, are named by `newId()` and are never rewritten. There are `images`, `pdfs`, `pictures` (of spaces), `card-pictures`, `widgets`, `context` (of tutors) and `recordings`. What belongs to one device, such as the sign-in, goes in `noBackupFilesDir`; what can be made again goes in `cacheDir`.
 
 ## Backup and sync
 
@@ -27,6 +27,7 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 - `Leaf` is a page in the layout. Pages can differ in size (`Page.width`, `height`, `margin`); the pages of one document share a middle line.
 - Ink and items are saved in the measure of their own page, from `Leaf.left` and `Leaf.top`. `Mark` and `boundsOf(item)` give the measure of the whole document. `PageView.viewport` turns that into pixels.
 - `editor.version` goes up with every change; read it to draw again.
+- The empty page with a plus below the last one is not a page yet. `PageView.nextPage` is its place.
 
 ## Clean shapes
 
