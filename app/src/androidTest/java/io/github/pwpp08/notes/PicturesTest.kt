@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.ImageFiles
+import io.github.pwpp08.notes.data.InkChange
 import io.github.pwpp08.notes.data.ItemKind
 import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StoredImage
@@ -33,6 +34,7 @@ import io.github.pwpp08.notes.ui.page.SnapshotSource
 import io.github.pwpp08.notes.ui.page.placeImage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -204,6 +206,26 @@ class PicturesTest : TabletTest() {
         shot("image-placed")
         store()
         assertEquals(smaller.copy(changedAt = 0), items("b").single().copy(changedAt = 0))
+    }
+
+    /** Sync brings the row first and the file after it. */
+    @Test fun aPictureShowsByItselfOnceItsFileArrives() {
+        show(sample())
+        val kept = runBlocking { ImageFiles(context).add(landscape()) }
+        val file = File(ImageFiles.folder(context), kept.name)
+        val away = File(files.root, "away").apply { writeBytes(file.readBytes()) }
+        file.delete()
+        val item = runBlocking {
+            val page = ink.open("b").pages.single()
+            PlacedItem("late", page.id, 1, ItemKind.Image, 100f, 100f, 400f, 300f, image = kept.name, createdAt = 1)
+                .also { ink.save("b", InkChange(itemsAdded = listOf(it))) }
+        }
+        openDoc("Mind map")
+        SystemClock.sleep(4000)
+        val b = box(item)
+        assertFalse(near(colorAt(b.centerX to b.bottom - 20), grass))
+        away.copyTo(file)
+        awaitColor("the picture", b.centerX to b.bottom - 20, grass)
     }
 
     @Test fun thePenWritesOverAPictureAndTheLassoTakesBoth() {

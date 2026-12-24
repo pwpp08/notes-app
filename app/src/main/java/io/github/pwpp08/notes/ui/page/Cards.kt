@@ -54,6 +54,7 @@ import io.github.pwpp08.notes.ui.icon
 import io.github.pwpp08.notes.ui.theme.NotesColors
 import io.github.pwpp08.notes.ui.tint
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onSubscription
@@ -180,7 +181,7 @@ fun rememberFaces(editor: PageEditor, library: Library, store: InkStore, tools: 
         library.rows.docs.filter { it.id in shown }.associate { it.id to listOf(it.name, it.type, it.desk, library.doc(it.id) != null) }
     }
     LaunchedEffect(editor, faces, shown, known) {
-        val again = store.arrived.transform { shown.forEach { emit(it) } }
+        val again = store.arrived.drop(1).transform { shown.forEach { emit(it) } }
         merge(store.saved.onSubscription { shown.forEach { emit(it) } }.filter { it in shown }, again)
             .collect { editor.refresh(editor.faces + (it to faces.load(it))) }
     }

@@ -14,6 +14,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -83,6 +87,12 @@ interface WidgetDao {
     @Query("SELECT * FROM todos WHERE widgetId IN (SELECT id FROM widgets WHERE docId = :docId) ORDER BY position, id")
     suspend fun todos(docId: String): List<Todo>
 
+    @Query("SELECT * FROM widgets WHERE id = :id")
+    suspend fun widget(id: String): WidgetRow?
+
+    @Query("SELECT * FROM todos WHERE id = :id")
+    suspend fun todo(id: String): Todo?
+
     @Query("SELECT file FROM widgets WHERE file IS NOT NULL")
     suspend fun files(): List<String>
 
@@ -124,12 +134,28 @@ class WidgetStore(
         queue.trySend { dao.change() }
     }
 
+    private val _arrived = MutableStateFlow(0)
+
+    /** Goes up when widgets or to-dos came in from another tablet or a backup, as [InkStore.arrived] does for ink. */
+    val arrived: StateFlow<Int> = _arrived.asStateFlow()
+
+    fun changedElsewhere() = _arrived.update { it + 1 }
+
     /** The document's widgets, once everything changed so far is on disk. */
     suspend fun open(docId: String): DocWidgets {
+        val (rows, todos) = read(docId)
+        return DocWidgets(docId, rows, todos, this)
+    }
+
+    internal suspend fun read(docId: String): Pair<List<WidgetRow>, List<Todo>> {
+        finishWriting()
+        return dao.widgets(docId) to dao.todos(docId)
+    }
+
+    suspend fun finishWriting() {
         val done = CompletableDeferred<Unit>()
         queue.trySend { done.complete(Unit) }
         done.await()
-        return DocWidgets(docId, dao.widgets(docId), dao.todos(docId), this)
     }
 
     /** Keeps a copy of a chosen file and gives its new name. */
@@ -147,12 +173,35 @@ class WidgetStore(
     }
 }
 
-/** The widgets of the open document. Changes show at once and are saved right behind. */
+/**
+ * The widgets of the open document. Changes show at once and are saved right behind. A change is
+ * made once more to the row on disk, which another tablet may have altered a moment ago.
+ */
 class DocWidgets(private val docId: String, rows: List<WidgetRow>, todos: List<Todo>, private val store: WidgetStore) {
     var rows by mutableStateOf(rows)
         private set
     var todos by mutableStateOf(todos)
         private set
+
+    /** How many changes were made here. */
+    private var changes = 0
+
+    private fun write(change: suspend WidgetDao.() -> Unit) {
+        changes++
+        store.write(change)
+    }
+
+    /** Takes over what came from elsewhere, and reads again when something was changed here meanwhile. */
+    suspend fun reload() {
+        do {
+            val seen = changes
+            val (newRows, newTodos) = store.read(docId)
+            if (seen == changes) {
+                rows = newRows
+                todos = newTodos
+            }
+        } while (seen != changes)
+    }
 
     val files get() = store.files
     fun now() = store.now()
@@ -162,37 +211,41 @@ class DocWidgets(private val docId: String, rows: List<WidgetRow>, todos: List<T
     fun add(kind: WidgetKind, color: WidgetColor, x: Float, y: Float, width: Float, height: Float): WidgetRow {
         val row = WidgetRow(newId(), docId, kind, color, x, y, width, height, z = topZ() + 1, createdAt = now())
         rows = rows + row
-        store.write { put(row) }
+        write { put(row) }
         return row
     }
 
+    /** [how] may only look at the row it is given, because it runs a second time while saving. */
     fun change(id: String, how: (WidgetRow) -> WidgetRow) {
         val old = get(id) ?: return
         val new = how(old)
         if (new == old) return
-        val stamped = new.copy(changedAt = now())
-        rows = rows.map { if (it.id == id) stamped else it }
-        store.write { put(stamped) }
+        val at = now()
+        rows = rows.map { if (it.id == id) new.copy(changedAt = at) else it }
+        write { widget(id)?.let { put(how(it).copy(changedAt = at)) } }
     }
 
-    fun toFront(id: String) = change(id) { if (it.z == topZ()) it else it.copy(z = topZ() + 1) }
+    fun toFront(id: String) {
+        val top = topZ()
+        if (get(id)?.z != top) change(id) { it.copy(z = top + 1) }
+    }
 
     fun remove(id: String) {
         val row = get(id) ?: return
         rows = rows - row
         todos = todos.filter { it.widgetId != id }
-        store.write {
+        write {
             drop(row)
             dropTodosOf(id)
         }
-        row.file?.let { name -> store.write { withContext(Dispatchers.IO) { File(files, name).delete() } } }
+        row.file?.let { name -> write { withContext(Dispatchers.IO) { File(files, name).delete() } } }
     }
 
     suspend fun open(id: String, name: String?, source: InputStream) {
         val old = get(id)?.file
         val file = store.keep(source)
         change(id) { it.copy(file = file, title = name, page = 0) }
-        if (old != null) store.write { withContext(Dispatchers.IO) { File(files, old).delete() } }
+        if (old != null) write { withContext(Dispatchers.IO) { File(files, old).delete() } }
     }
 
     // To-do
@@ -202,18 +255,18 @@ class DocWidgets(private val docId: String, rows: List<WidgetRow>, todos: List<T
     fun addTodo(widgetId: String): Todo {
         val row = Todo(newId(), widgetId, (todosOf(widgetId).maxOfOrNull { it.position } ?: 0) + 1, "", createdAt = now())
         todos = todos + row
-        store.write { put(row) }
+        write { put(row) }
         return row
     }
 
-    fun change(todo: Todo) {
-        val stamped = todo.copy(changedAt = now())
-        todos = todos.map { if (it.id == todo.id) stamped else it }
-        store.write { put(stamped) }
+    fun change(todo: Todo, how: (Todo) -> Todo) {
+        val at = now()
+        todos = todos.map { if (it.id == todo.id) how(it).copy(changedAt = at) else it }
+        write { todo(todo.id)?.let { put(how(it).copy(changedAt = at)) } }
     }
 
     fun remove(todo: Todo) {
         todos = todos.filter { it.id != todo.id }
-        store.write { drop(todo) }
+        write { drop(todo) }
     }
 }

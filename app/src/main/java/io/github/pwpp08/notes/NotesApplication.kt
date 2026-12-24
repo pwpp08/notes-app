@@ -45,8 +45,8 @@ class NotesApplication : Application() {
         )
     }
 
-    private val sync by lazy { syncWith(AccountSession(account), database, ink, filesDir) }
-    val backups by lazy { Backups(this, RoomTables(database), filesDir, store, ink, settings, scope, sync) }
+    private val sync by lazy { syncWith(AccountSession(account), database, ink, widgets, filesDir) }
+    val backups by lazy { Backups(this, RoomTables(database), filesDir, store, ink, widgets, settings, scope, sync) }
 
     override fun onCreate() {
         super.onCreate()

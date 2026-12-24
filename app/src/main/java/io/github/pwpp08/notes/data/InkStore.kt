@@ -5,8 +5,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -49,14 +52,15 @@ class InkStore(
         return Contents(pages, dao.strokesOn(page.id), dao.itemsOn(page.id))
     }
 
-    private val _arrived = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val _arrived = MutableStateFlow(0)
 
-    /** Pages, ink or items came in from another tablet or a backup, so an open document has to look again. */
-    val arrived: SharedFlow<Unit> = _arrived.asSharedFlow()
+    /**
+     * Goes up when pages, ink or items came in from another tablet or a backup. An open document
+     * has to look again whenever this is not what it was before the document was read.
+     */
+    val arrived: StateFlow<Int> = _arrived.asStateFlow()
 
-    fun changedElsewhere() {
-        _arrived.tryEmit(Unit)
-    }
+    fun changedElsewhere() = _arrived.update { it + 1 }
 
     /** What is saved now, without adding a page when there is none. */
     suspend fun read(docId: String): Contents {

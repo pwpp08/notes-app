@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
+import io.github.pwpp08.notes.data.awaitHere
 import io.github.pwpp08.notes.ui.Choices
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
@@ -85,7 +86,14 @@ fun pdfOf(doc: Doc): PdfOf {
 @Composable
 fun FirstPage(name: String?, modifier: Modifier = Modifier) {
     val pdfs = LocalPdfs.current
-    val picture by produceState<Bitmap?>(null, name) { value = name?.let { pdfs.picture(it) } }
+    val picture by produceState<Bitmap?>(null, name) {
+        value = name?.let {
+            pdfs.picture(it) ?: run {
+                pdfs.file(it).awaitHere()
+                pdfs.picture(it)
+            }
+        }
+    }
     val night = colors.paper.luminance() < 0.5f
     Box(modifier.background(colors.paper)) {
         picture?.let {
