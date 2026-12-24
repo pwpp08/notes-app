@@ -205,6 +205,7 @@ private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste:
         PenTool("Highlighter", R.drawable.ic_highlighter, Tool.Highlighter, StrokeKind.Highlighter, tools, ::pick)
         ToolButton("Eraser", R.drawable.ic_eraser, tools.tool == Tool.Eraser) { pick(Tool.Eraser) }
         ToolButton("Lasso", R.drawable.ic_lasso, tools.tool == Tool.Lasso) { pick(Tool.Lasso) }
+        ToolButton("Snapshot", R.drawable.ic_scan, tools.tool == Tool.Snapshot) { pick(Tool.Snapshot) }
     }
     if (canPaste) Group {
         ToolButton("Paste", R.drawable.ic_clipboard_paste, false, onClick = onPaste)
