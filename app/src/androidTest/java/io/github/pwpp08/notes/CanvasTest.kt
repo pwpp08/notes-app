@@ -11,6 +11,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -285,6 +286,28 @@ class CanvasTest : TabletTest() {
             assertTrue("the page keeps the larger part", page.height > high / 2)
         }
         assertTrue("${sheet()} of ${page.width}", whole())
+        // Dragged towards the page the panel grows, and it stays as large as it was left.
+        fun room() = if (below) page.height else page.width
+        val small = room()
+        val by = 120 * page.resources.displayMetrics.density
+        fun resize(far: Float) = compose.onNodeWithContentDescription("Resize side panel").performTouchInput {
+            down(center)
+            repeat(20) { moveBy(if (below) Offset(0f, -far / 20) else Offset(far / 20, 0f), 16) }
+            up()
+        }
+        resize(by)
+        settle()
+        shot("panel-larger")
+        assertEquals(small - by, room().toFloat(), by / 5)
+        val left = room()
+        press("Close side panel")
+        compose.waitUntil("the panel to close", 30_000) { room() > left }
+        press("Side panel")
+        compose.waitUntil("the same size", 30_000) { room() == left }
+        resize(-20 * by)
+        settle()
+        shot("panel-smallest")
+        assertTrue("small, but still there", room() > small && count(hasContentDescription("Close side panel")) == 1)
         press("Close side panel")
         compose.waitUntil("all the room again", 30_000) { page.width == before && page.height == high }
         assertEquals(scale, page.viewport.scale, 0.01f)

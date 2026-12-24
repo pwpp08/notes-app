@@ -308,7 +308,7 @@ private fun Page(
     val bar = if (phone) WindowInsets.navigationBars.getBottom(LocalDensity.current) else 0
     // Beside the panel the toolbar would only be in the way.
     val reading = phone && (!tools.out || side.current(tabs) != null)
-    WithSidePanel(side, tabs) {
+    WithSidePanel(side, tabs, tools.panel) {
         Box(if (phone) Modifier.fillMaxSize().safeDrawingPadding() else Modifier.fillMaxSize().clipToBounds()) {
             key(editor) {
                 AndroidView(

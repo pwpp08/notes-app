@@ -9,6 +9,7 @@ import androidx.core.content.edit
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.settings.Settings
+import io.github.pwpp08.notes.ui.panel.PanelSize
 
 enum class Tool { Pen, Highlighter, Eraser, Lasso, Ask, Snapshot }
 
@@ -42,6 +43,8 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
 
     /** What was chosen on the Settings screen. */
     val choices = Settings(settings)
+
+    val panel = PanelSize(settings)
 
     /** Set by the open page. */
     var writing: (() -> Unit)? = null
