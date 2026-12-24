@@ -175,7 +175,7 @@ class TutorTest : TabletTest() {
         for (i in 0 until 5) writeEquation(i * 80f)
         press("Paper")
         shot("notebook-flashcards")
-        tap("Flashcards from these notes")
+        tap("Automatic flashcards")
         assertTrue("nothing is sent before it is switched on", tutorServer.asked.isEmpty())
         tap("Make flashcards automatically")
         await("Keep 2 cards")
