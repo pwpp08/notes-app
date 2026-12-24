@@ -201,7 +201,7 @@ private fun Hello(title: String, text: String, more: @Composable ColumnScope.() 
     verticalArrangement = Arrangement.spacedBy(8.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    Icon(R.drawable.ic_graduation_cap, size = 32.dp, tint = colors.ink2)
+    if (!LocalRoom.current.phone) Icon(R.drawable.ic_graduation_cap, size = 32.dp, tint = colors.ink2)
     Txt(title, Modifier.padding(top = 4.dp), NotesType.cardTitle)
     Txt(text, style = NotesType.body.copy(textAlign = TextAlign.Center), color = colors.ink3, maxLines = 6)
     more()
