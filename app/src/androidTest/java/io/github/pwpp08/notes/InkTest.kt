@@ -434,6 +434,16 @@ class InkTest : TabletTest() {
         compose.waitUntil("one step back", 30_000) { pages().single().orientation == Orientation.Landscape && right() == wide }
     }
 
+    @Test fun thePanelOpensAndClosesRightAfterWriting() {
+        openDoc("Power series")
+        repeat(10) {
+            pen(line(150f, 200f + it * 30, 500f, 200f + it * 30))
+            press("Side panel")
+        }
+        awaitStrokes("a", 10)
+        assertEquals("ink stays where the pen was", 200f, Mark.of(strokes("a").first(), Color.BLACK).bounds!!.centerY, 4f)
+    }
+
     private fun handwriting(theme: ThemeChoice, name: String) {
         openDoc("Power series", theme)
         press("Highlighter")

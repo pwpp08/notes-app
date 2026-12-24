@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -51,8 +52,8 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.Writer
 
-/** Cards from a file, still to be looked at. */
-class FoundCards(val name: String, val cards: List<NewCard>)
+/** Cards from a file, still to be looked at. [unanswered] are fronts without a back. */
+class FoundCards(val name: String, val cards: List<NewCard>, val unanswered: List<String> = emptyList())
 
 /** Reads a printed deck, or a table or text. Throws [IOException] when the file cannot be read. */
 suspend fun findCards(context: Context, from: Uri): FoundCards = withContext(Dispatchers.IO) {
@@ -64,14 +65,21 @@ suspend fun findCards(context: Context, from: Uri): FoundCards = withContext(Dis
         PDDocument.load(bytes, "", null, null, MemoryUsageSetting.setupTempFileOnly().setTempDir(context.cacheDir)).use { pdf ->
             val reader = PrintReader()
             reader.writeText(pdf, NoWriter)
+            val gizmo = cardsFromGizmo(reader.found)
+            if (gizmo != null) {
+                val title = pdf.documentInformation?.title.orEmpty().substringBeforeLast(" \u2014 Gizmo").trim()
+                return@withContext FoundCards(title.ifEmpty { nameOf(name) }, gizmo.cards, gizmo.unanswered)
+            }
             cardsFromPrint(reader.found, reader.width)
         }
     } else {
         val wide = bytes.size > 1 && (bytes[0].toInt() and 0xFF) + (bytes[1].toInt() and 0xFF) == 0xFF + 0xFE
         cardsFromText(String(bytes, if (wide) Charsets.UTF_16 else Charsets.UTF_8))
     }
-    FoundCards(name.substringAfterLast('/').replace(Regex("\\.\\w{2,4}$"), "").replace(Regex("^Gizmo\\s*[-|:]\\s*|\\s*[-|:]\\s*Gizmo$"), "").trim().ifEmpty { "Imported cards" }, cards)
+    FoundCards(nameOf(name), cards)
 }
+
+private fun nameOf(file: String) = file.substringAfterLast('/').replace(Regex("\\.\\w{2,4}$"), "").trim().ifEmpty { "Imported cards" }
 
 /** Notes where every piece of text stands. A wide gap in a line begins a new piece. */
 private class PrintReader : PDFTextStripper() {
@@ -120,7 +128,7 @@ internal fun GizmoDialog(store: CardStore, onClose: () -> Unit, onDone: (String)
     var busy by remember { mutableStateOf(false) }
     val pasted = rememberTextFieldState()
     fun take(new: FoundCards) {
-        if (new.cards.isEmpty()) problem = "No cards were found in there. Each one needs a front and a back." else found = new
+        if (new.cards.isEmpty() && new.unanswered.isEmpty()) problem = "No cards were found in there. Each one needs a front and a back." else found = new
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { from ->
         if (from != null) scope.launch {
@@ -171,12 +179,15 @@ internal fun GizmoDialog(store: CardStore, onClose: () -> Unit, onDone: (String)
 
 /** Shows what was found, to leave out what is wrong, and adds the rest to a deck. */
 @Composable
-private fun CheckCardsDialog(store: CardStore, found: FoundCards, onClose: () -> Unit, onDone: (String) -> Unit) = NotesDialog("Check the cards", onClose) {
+internal fun CheckCardsDialog(store: CardStore, found: FoundCards, onClose: () -> Unit, onDone: (String) -> Unit) = NotesDialog("Check the cards", onClose) {
     val study by store.study.collectAsState()
     val decks = study?.decks ?: return@NotesDialog
     var cards by remember { mutableStateOf(found.cards) }
     var deckId by remember { mutableStateOf(decks.find { it.name == found.name }?.id) }
     LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (found.unanswered.isNotEmpty()) item {
+            Txt("${counted(found.unanswered.size, "card")} had no answer in the file and will be left out. They are listed at the end.", color = colors.ink2, maxLines = 3)
+        }
         itemsIndexed(cards) { i, card ->
             Row(Modifier.fillMaxWidth().border(1.dp, colors.line, NotesShapes.control).padding(start = 14.dp, top = 2.dp, bottom = 12.dp)) {
                 Column(Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -186,6 +197,8 @@ private fun CheckCardsDialog(store: CardStore, found: FoundCards, onClose: () ->
                 IconButton(R.drawable.ic_x, "Leave this card out", { cards = cards.filterIndexed { n, _ -> n != i } }, tint = colors.ink3, iconSize = 18.dp)
             }
         }
+        if (found.unanswered.isNotEmpty()) item { Txt("Without an answer", style = NotesType.caption, color = colors.ink3) }
+        items(found.unanswered) { Txt(it, color = colors.ink3, maxLines = 6) }
     }
     DeckPicker(decks, found.name, deckId) { deckId = it }
     WideButton("Add ${counted(cards.size, "card")}", {
