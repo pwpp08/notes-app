@@ -107,17 +107,17 @@ fun WithSidePanel(state: SidePanelState, tabs: List<PanelTab>, size: PanelSize, 
         val below = LocalRoom.current.panelBelow
         // One layout for both ways, so that the page is not opened anew when the tablet turns.
         Layout({
-            Box { SidePanel(state, tabs, size, below) }
             Box(propagateMinConstraints = true) { page() }
-        }, Modifier.fillMaxSize()) { (side, rest), limits ->
+            Box { SidePanel(state, tabs, size, below) }
+        }, Modifier.fillMaxSize()) { (rest, side), limits ->
             val panel = side.measure(limits.copy(minWidth = 0, minHeight = 0))
             val x = if (below) 0 else panel.width
             val y = if (below) panel.height else 0
             size.under = y
             val sheet = rest.measure(Constraints.fixed(limits.maxWidth - x, limits.maxHeight - y))
             layout(limits.maxWidth, limits.maxHeight) {
-                panel.place(0, if (below) sheet.height else 0, 1f)
                 sheet.place(x, 0)
+                panel.place(0, if (below) sheet.height else 0)
             }
         }
     }
