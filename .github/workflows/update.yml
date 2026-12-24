@@ -50,8 +50,12 @@ jobs:
       - name: Fetch the virtual tablet
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
+          # The machine is nearly full, and nothing here is written in C or C#.
+          sudo rm -rf "$ANDROID_HOME/ndk" /usr/share/dotnet
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator platform-tools "system-images;android-36;google_apis;x86_64" > /dev/null
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tablet -k "system-images;android-36;google_apis;x86_64" -d pixel_tablet
+          echo disk.dataPartition.size=3G >> "$ANDROID_AVD_HOME/tablet.avd/config.ini"
+          df -h /home
       - name: Build two versions that look for updates on this machine
         run: |
           sed -i 's#https://github.com/pwpp08/notes-updates/releases#http://10.0.2.2:8000#' app/src/main/java/io/github/pwpp08/notes/update/UpdateSource.kt
@@ -61,11 +65,13 @@ jobs:
             cp app/build/outputs/apk/debug/app-debug.apk "$build.apk"
           done
       - name: Update from one to the other
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           "$ANDROID_HOME/emulator/emulator" -avd tablet -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
-          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          sleep 15
+          kill -0 $! || { cat emulator.log; exit 1; }
+          timeout 480 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           sleep 10
           .github/check-update.sh 1.apk 2.apk 2
       - uses: actions/upload-artifact@v4
