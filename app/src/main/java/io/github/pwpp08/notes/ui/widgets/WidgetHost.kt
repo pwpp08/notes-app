@@ -109,7 +109,7 @@ class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
     /** Whether widgets can be put away at the sides and made mini, which is for the tablet only. */
     var windows = true
 
-    /** On a phone a widget takes most of the width, and leaves the buttons on the right free. */
+    /** On a phone a widget takes most of the width. */
     var phone = false
 
     fun add(kind: WidgetKind) {
@@ -117,7 +117,7 @@ class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
         expanded = null
         val (areaWidth, areaHeight) = area
         val at = if (phone) {
-            val width = (areaWidth - 84).coerceIn(look.minWidth, 360f)
+            val width = (areaWidth - 2 * Frame.EDGE).coerceIn(look.minWidth, 360f)
             val height = minOf(maxOf(look.height, 440f), areaHeight - 2 * Frame.EDGE)
             val lower = 32f * floating.count { it.id !in minis }
             Frame(Frame.EDGE, (areaHeight - height) / 2 + lower, width, height).within(areaWidth, areaHeight)

@@ -38,8 +38,8 @@ class PhoneWidgetsTest : TabletTest() {
         // The tablet's floating windows are not for the phone.
         assertEquals(0, count(hasContentDescription("All widgets")))
         val density = compose.activity.resources.displayMetrics.density
-        compose.onNodeWithContentDescription("Calculator options").performTouchInput { swipe(center, center + Offset(200 * density, 0f), 400) }
-        compose.waitUntil("the move to be saved", 30_000) { saved().single().x > 12f }
+        compose.onNodeWithContentDescription("Calculator options").performTouchInput { swipe(center, center + Offset(200 * density, -60 * density), 400) }
+        compose.waitUntil("the move to be saved", 30_000) { saved().single().y < row.y - 30 }
         assertTrue("still on the page", saved().single().shown)
         compose.onNodeWithContentDescription("Resize Calculator").performTouchInput { swipe(center, center + Offset(-200 * density, -330 * density), 400) }
         compose.waitUntil("the size to be saved", 30_000) { saved().single().width < row.width }

@@ -341,7 +341,8 @@ private fun Page(
                 )
             }
             // Beside the toolbar, which stays in reach whatever is open.
-            widgets?.let { WidgetLayer(it, if (reading) PaddingValues() else tools.edge.clear, windows = !viewer) }
+            // Or beside the tray, which would cover the corner that changes a widget's size.
+            widgets?.let { WidgetLayer(it, if (reading) PaddingValues(end = TRAY - 12.dp) else tools.edge.clear, windows = !viewer) }
             view?.let { CardButtons(editor, it, ::openCard) }
             if (doc.type == DocType.Canvas && !reading) view?.let {
                 // In a corner that the toolbar leaves free.
