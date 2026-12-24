@@ -46,7 +46,7 @@ fun CreateDocumentDialog(
     var type by rememberSaveable { mutableStateOf(ask.type) }
     var name by rememberSaveable { mutableStateOf("") }
     NotesDialog("Create ${type.label}", onClose) {
-        Choices(DocType.entries, type, { type = it }) {
+        Choices(DocType.entries - DocType.Pdf, type, { type = it }) {
             Icon(it.icon(), tint = it.tint())
             Gap(width = 10.dp)
             Txt(it.label)

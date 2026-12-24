@@ -175,7 +175,7 @@ class Tutor(
         var problem by mutableStateOf<TutorProblem?>(null)
 
         /** Draws what is on the screen now. Set by the open page. */
-        var see: (() -> ByteArray?)? = null
+        var see: (suspend () -> ByteArray?)? = null
 
         private var job: Job? = null
 

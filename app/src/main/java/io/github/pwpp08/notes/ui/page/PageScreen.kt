@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,10 +25,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,8 +40,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -63,8 +68,12 @@ import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.WidgetStore
+import io.github.pwpp08.notes.pdf.LocalPdfs
+import io.github.pwpp08.notes.pdf.PdfSearchBar
+import io.github.pwpp08.notes.pdf.pdfOf
 import io.github.pwpp08.notes.ui.AddToCanvasDialog
 import io.github.pwpp08.notes.ui.Icon
+import io.github.pwpp08.notes.ui.LocalGoToSource
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.panel.PanelTab
@@ -78,6 +87,7 @@ import io.github.pwpp08.notes.ui.widgets.WidgetLayer
 import io.github.pwpp08.notes.ui.widgets.WidgetTools
 import io.github.pwpp08.notes.ui.widgets.rememberWidgets
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -104,7 +114,7 @@ fun PageScreen(
         }
         tools.arriving = null
         // The side panel shows all pages of a notebook, and shaping their ink while scrolling would hold it up.
-        if (doc.type == DocType.Notebook) withContext(Dispatchers.Default) { value?.marks?.forEach { it.shape(fine = false) } }
+        if (doc.type.paged) withContext(Dispatchers.Default) { value?.marks?.forEach { it.shape(fine = false) } }
     }
     LaunchedEffect(editor) {
         val open = editor ?: return@LaunchedEffect
@@ -115,7 +125,7 @@ fun PageScreen(
             } while (!open.takeOver(now.pages, now.strokes, now.items, seen))
         }
     }
-    val desk = if (doc.type == DocType.Notebook) doc.desk ?: Desk.Plain else Desk.Plain
+    val desk = if (doc.type.paged) doc.desk ?: Desk.Plain else Desk.Plain
     // The trays take on the desk's color.
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk)) {
         Box(Modifier.fillMaxSize().padding(top = 12.dp).background(if (doc.type == DocType.Canvas) colors.page else colors.desk)) {
@@ -161,7 +171,7 @@ private fun Page(
     val side = rememberSidePanel()
     val widgets = rememberWidgets(doc.id, widgetStore, side)
     val tabs = buildList {
-        if (doc.type == DocType.Notebook) view?.let {
+        if (doc.type.paged) view?.let {
             add(PanelTab("pages", "Pages", R.drawable.ic_gallery_vertical_end, width = 232.dp) { PagesPanel(editor, it, paper) })
         }
         add(PanelTab("tutor", "Tutor", R.drawable.ic_graduation_cap) { TutorPanel(doc, tutor, Modifier.fillMaxSize()) })
@@ -189,25 +199,42 @@ private fun Page(
     }
 
     LaunchedEffect(editor, ink) { editor.setInk(ink) }
+    val pdf = pdfOf(doc)
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var taken by remember { mutableIntStateOf(0) }
+    LaunchedEffect(view, tools.goal) {
+        val goal = tools.goal?.takeIf { it.docId == doc.id } ?: return@LaunchedEffect
+        val page = view ?: return@LaunchedEffect
+        if (page.width == 0) page.startAt = goal else page.show(goal)
+        tools.goal = null
+    }
+
+    /** Remembers the place, so that a textbook opens where reading stopped. */
+    fun leave(open: PageView?) {
+        if (open == null || open.width == 0) return
+        val page = open.current.takeIf { doc.type != DocType.Canvas && it > 0 }
+        tools.leave(doc.id, open.viewport, page?.let { editor.leaves[it].page.id })
+    }
     DisposableEffect(view) {
         val open = view
         val finish = open?.let { it::finishWriting }
         tools.writing = finish
         onDispose {
             if (tools.writing === finish) tools.writing = null
-            if (open != null && open.width > 0) {
-                val page = open.current.takeIf { doc.type != DocType.Canvas && it > 0 }
-                tools.leave(doc.id, open.viewport, page?.let { editor.leaves[it].page.id })
-            }
+            leave(open)
         }
     }
     val talk = remember(tutor, doc.id) { tutor.chat(doc.id) }
     DisposableEffect(talk, view) {
-        val see = view?.let { v -> { v.seenPicture()?.webp() } }
+        val see = view?.let { v -> suspend { v.seenPicture()?.webp() } }
         talk.see = see
         onDispose { if (talk.see === see) talk.see = null }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { tools.finishWriting() }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        tools.finishWriting()
+        // Android may end the app from here on without a word.
+        leave(view)
+    }
     Row(Modifier.fillMaxSize()) {
         SidePanel(side, tabs)
         Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
@@ -224,6 +251,13 @@ private fun Page(
                     update = {
                         it.inkColor = ink
                         it.colors = paper
+                        it.pdf = pdf.pages
+                        it.onSnapshot = { leaf, area ->
+                            scope.launch {
+                                tools.copy(snapshot(it, leaf, area, doc.id, pdf.pages), snapshot = true)
+                                taken++
+                            }
+                        }
                         val dp = it.resources.displayMetrics.density
                         it.keepClear(tools.edge.clearTop * dp, tools.edge.clearBottom * dp)
                         it.onTap = { x, y -> editor.itemAt(x, y)?.let(::openCard) }
@@ -240,7 +274,7 @@ private fun Page(
             }
             Toolbar(
                 editor, tools,
-                canPaste = pictures.copied || tools.tool == Tool.Lasso && !tools.clipboard.isEmpty,
+                canPaste = pictures.copied || (tools.tool == Tool.Lasso || tools.snapped) && !tools.clipboard.isEmpty,
                 onPaste = { if (pictures.copied) pictures.paste() else view?.paste() },
                 first = { widgets?.let { WidgetTools(it) } },
             ) {
@@ -252,6 +286,7 @@ private fun Page(
                 if (tabs.isNotEmpty()) {
                     ToolButton("Side panel", R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
                 }
+                if (doc.pdf != null) ToolButton("Search in PDF", R.drawable.ic_text_search, searching) { searching = !searching }
                 if (doc.type == DocType.Canvas) ToolButton("Add notebook", R.drawable.ic_book_plus, choosing) { choosing = true }
                 PaperTool(editor, doc.type, desk, onDesk)
             }
@@ -264,6 +299,13 @@ private fun Page(
                 }, Modifier.align(tools.edge.place).padding(tools.edge.clear).padding(16.dp))
             }
             view?.let { SelectionMenu(editor, tools, it) }
+            if (searching && doc.pdf != null) view?.let {
+                val pdfs = LocalPdfs.current
+                val top = tools.edge.clearTop.dp + 12.dp
+                PdfSearchBar(remember(doc.pdf) { pdfs.text(doc.pdf) }, editor, it, Modifier.align(Alignment.TopCenter).padding(top = top)) { searching = false }
+            }
+            val low = Modifier.align(Alignment.BottomCenter).padding(bottom = tools.edge.clearBottom.dp)
+            if (pdf.missing) Hint("This PDF is still on its way to this tablet.", low) else SnapshotHint(taken, low)
             LassoCardMaker(doc.name)
             growing?.let { card ->
                 Grow(card, tools) {
@@ -276,6 +318,25 @@ private fun Page(
     }
     if (choosing) AddToCanvasDialog(library, doc, { choosing = false }, { place { onNew(DocType.Notebook) } }) { place { it } }
 }
+
+/** Says for a moment that the snapshot was taken, since nothing on the page changes. */
+@Composable
+private fun SnapshotHint(taken: Int, modifier: Modifier) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(taken) {
+        shown = taken > 0
+        delay(5_000)
+        shown = false
+    }
+    if (shown) Hint("Snapshot copied. Tap Paste here or in any other note.", modifier)
+}
+
+@Composable
+private fun Hint(text: String, modifier: Modifier) = Box(
+    modifier.padding(24.dp).heightIn(min = 48.dp).background(colors.action, NotesShapes.control)
+        .semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 16.dp),
+    contentAlignment = Alignment.Center,
+) { Txt(text, color = colors.onAction) }
 
 @Composable
 internal fun Modifier.tray() = shadow(8.dp, NotesShapes.toolbar).background(colors.glass).padding(5.dp)
@@ -415,6 +476,10 @@ private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageV
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selection.hasInk) for (color in penColors) ColorDot(color, false, Modifier.width(40.dp)) { editor.recolor(color) }
+        val goToSource = LocalGoToSource.current
+        editor.items.find { it.id == selection.ids.singleOrNull() }?.takeIf { Goal.of(it) != null }?.let { item ->
+            ToolButton("Go to source", R.drawable.ic_square_arrow_out_up_right, false) { goToSource(item) }
+        }
         ToolButton("Copy", R.drawable.ic_copy, false) { tools.copy(editor.copied()) }
         ToolButton("Duplicate", R.drawable.ic_copy_plus, false) { editor.duplicate() }
         if (selection.hasInk) FlashcardTool(editor)

@@ -45,8 +45,6 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-private typealias Spot = Pair<Float, Float>
-
 private val sky = Color.rgb(150, 200, 240)
 private val grass = Color.rgb(90, 150, 80)
 

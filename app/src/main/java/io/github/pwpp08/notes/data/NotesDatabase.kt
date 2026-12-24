@@ -74,6 +74,15 @@ interface LibraryDao {
         putDocs(rows.docs)
     }
 
+    @Upsert suspend fun putPages(pages: List<Page>)
+
+    /** A document that starts out with pages. Both or neither are saved. */
+    @Transaction
+    suspend fun save(doc: Doc, pages: List<Page>) {
+        putPages(pages)
+        putDocs(listOf(doc))
+    }
+
     // By the deleted document, and never "whatever has no parent": when syncing, ink may arrive before its page.
     @Query("DELETE FROM strokes WHERE pageId IN (SELECT id FROM pages WHERE docId = :docId)") suspend fun dropStrokesOf(docId: String)
     @Query("DELETE FROM items WHERE pageId IN (SELECT id FROM pages WHERE docId = :docId)") suspend fun dropItemsOf(docId: String)

@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -57,6 +58,7 @@ import io.github.pwpp08.notes.data.Folder
 import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.Space
+import io.github.pwpp08.notes.pdf.FirstPage
 import io.github.pwpp08.notes.ui.theme.NotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
@@ -173,7 +175,7 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
         NewCard("New Canvas", R.drawable.ic_square_pen, colors.blue, card) { actions.newDocument(DocType.Canvas) }
         NewCard("New Notebook", R.drawable.ic_notebook_pen, colors.green, card) { actions.newDocument(DocType.Notebook) }
         NewCard("Import PDF", R.drawable.ic_book_open, colors.orange, card) {
-            actions.ask(Ask.NotYet("Import PDF", "Opening and writing on PDFs arrives in step 5."))
+            actions.importPdf()
         }
     }
     Row(
@@ -239,7 +241,7 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions) = MenuButton(
                     onClick = { actions.open(Place.doc(doc.id)) },
                 ),
         ) {
-            Thumbnail(doc.type)
+            Thumbnail(doc)
             Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
             Row(
                 Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp),
@@ -262,13 +264,14 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions) = MenuButton(
 )
 
 @Composable
-private fun Thumbnail(type: DocType) = Box(
-    Modifier.fillMaxWidth().height(140.dp).background(if (type == DocType.Canvas) colors.page else colors.thumb),
+private fun Thumbnail(doc: Doc) = Box(
+    Modifier.fillMaxWidth().height(140.dp).background(if (doc.type == DocType.Canvas) colors.page else colors.thumb),
     contentAlignment = Alignment.Center,
 ) {
-    when (type) {
+    when (doc.type) {
         DocType.Canvas -> Box(Modifier.fillMaxSize().dots(colors.dot))
         DocType.Notebook -> Box(Modifier.width(168.dp).fillMaxHeight().background(colors.paper).squares(colors.grid))
+        DocType.Pdf -> FirstPage(doc.pdf, Modifier.width(168.dp).fillMaxHeight().clipToBounds())
     }
 }
 
@@ -314,6 +317,7 @@ internal fun ago(millis: Long): String {
 internal fun DocType.icon() = when (this) {
     DocType.Canvas -> R.drawable.ic_square_pen
     DocType.Notebook -> R.drawable.ic_notebook_pen
+    DocType.Pdf -> R.drawable.ic_book_open
 }
 
 @Composable
@@ -322,6 +326,7 @@ internal fun DocType.tint() = tint(colors)
 internal fun DocType.tint(colors: NotesColors) = when (this) {
     DocType.Canvas -> colors.blue
     DocType.Notebook -> colors.green
+    DocType.Pdf -> colors.orange
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -414,6 +419,7 @@ private val tabs = listOf(
     Tab("Folders", R.drawable.ic_folder_minus, true, null),
     Tab("Canvases", R.drawable.ic_square_pen, false, DocType.Canvas),
     Tab("Notebooks", R.drawable.ic_notebook_pen, false, DocType.Notebook),
+    Tab("PDFs", R.drawable.ic_book_open, false, DocType.Pdf),
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -442,6 +448,7 @@ private fun Contents(
                 MenuItem("Folder", R.drawable.ic_folder, colors.ink) { actions.ask(Ask.NewFolder(space.id, folder?.id)) },
                 MenuItem("Canvas", R.drawable.ic_square_pen, colors.blue) { actions.newDocument(DocType.Canvas) },
                 MenuItem("Notebook", R.drawable.ic_notebook_pen, colors.green) { actions.newDocument(DocType.Notebook) },
+                MenuItem("PDF", R.drawable.ic_book_open, colors.orange) { actions.importPdf() },
             ),
         )
         Gap(width = 8.dp)
@@ -459,7 +466,7 @@ private fun Contents(
     }
     if (shownFolders.isEmpty() && shownDocs.isEmpty()) {
         Txt(
-            if (tab === tabs[0]) "Nothing here yet. Tap New to add a folder or a document." else "No ${tab.name.lowercase()} here.",
+            if (tab === tabs[0]) "Nothing here yet. Tap New to add a folder or a document." else "No ${if (tab.type == DocType.Pdf) tab.name else tab.name.lowercase()} here.",
             Modifier.fillMaxWidth().padding(vertical = 80.dp),
             NotesType.body.copy(textAlign = TextAlign.Center), colors.ink3, maxLines = 2,
         )

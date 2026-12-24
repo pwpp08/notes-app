@@ -17,7 +17,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import kotlin.coroutines.resume
 import kotlin.math.PI
 
 /** How many times smaller to read a picture of [long] pixels so that at least [wanted] are left. */
@@ -63,6 +66,15 @@ class Pictures(private val folder: File, private val budget: Long) {
             if (!asked) scope.launch { load(name, wanted) }
         }
         return best?.bitmap
+    }
+
+    /** Waits a moment for a picture that was not read before. */
+    suspend fun awaited(name: String, wanted: Float) {
+        withTimeoutOrNull(3000) {
+            suspendCancellableCoroutine { waiter ->
+                if (get(name, wanted) { if (waiter.isActive) waiter.resume(Unit) } != null && waiter.isActive) waiter.resume(Unit)
+            }
+        }
     }
 
     private fun load(name: String, wanted: Float) {

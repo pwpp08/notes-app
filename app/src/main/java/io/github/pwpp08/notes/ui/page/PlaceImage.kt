@@ -43,7 +43,7 @@ fun PageView.placeImage(
     val v = viewport
     val leaf = editor.leafNear(v.toPageY(y))
     val seen = Bounds(v.toPageX(0f), v.toPageY(0f), v.toPageX(width.toFloat()), v.toPageY(height.toFloat()))
-    val paper = leaf.bounds.takeIf { type == DocType.Notebook }
+    val paper = leaf.bounds.takeIf { type.paged }
     val box = placeFor(image.width, image.height, v.toPageX(x), v.toPageY(y), seen, paper)
     val now = System.currentTimeMillis()
     return editor.addItem(leaf) { pageId, z ->

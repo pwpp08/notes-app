@@ -9,7 +9,7 @@ import androidx.core.content.edit
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 
-enum class Tool { Pen, Highlighter, Eraser, Lasso, Ask }
+enum class Tool { Pen, Highlighter, Eraser, Lasso, Ask, Snapshot }
 
 /** Where the toolbar can be. */
 enum class Edge(val label: String) {
@@ -61,14 +61,22 @@ class Tools(private val settings: SharedPreferences) {
     var clipboard by mutableStateOf(Copied())
         private set
 
+    /** Whether that is a snapshot, which can be put down with any tool in hand. */
+    var snapped by mutableStateOf(false)
+        private set
+
     /** When that was, to tell whether something newer was copied in another app. */
     var copiedAt = 0L
         private set
 
-    fun copy(copied: Copied) {
+    fun copy(copied: Copied, snapshot: Boolean = false) {
         copiedAt = System.currentTimeMillis()
         clipboard = copied
+        snapped = snapshot
     }
+
+    /** Where to go in the document that opens next, or in the open one. */
+    var goal by mutableStateOf<Goal?>(null)
 
     /** The same in every document, and remembered. */
     var edge by mutableStateOf(Edge.entries.find { it.name == settings.getString("toolbar", null) } ?: Edge.Right)

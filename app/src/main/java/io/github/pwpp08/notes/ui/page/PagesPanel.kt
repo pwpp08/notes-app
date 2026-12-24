@@ -4,18 +4,22 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -23,17 +27,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -41,12 +49,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Desk
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Paper
+import io.github.pwpp08.notes.pdf.Margin
+import io.github.pwpp08.notes.pdf.PdfPages
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.MenuButton
@@ -64,15 +75,25 @@ fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column 
     LaunchedEffect(current) {
         if (list.layoutInfo.visibleItemsInfo.none { it.index == current && it.offset >= 0 }) list.animateScrollToItem(current)
     }
+    val move = remember(editor, list) { PageMove(editor, list) }
+    LaunchedEffect(move.held) { if (move.held != null) move.scrollAtEdges() }
     Txt("Pages", Modifier.padding(8.dp), style = NotesType.bodyStrong)
     LazyColumn(
-        Modifier.weight(1f),
+        Modifier.weight(1f).pointerInput(move) {
+            detectDragGesturesAfterLongPress(move::start, { move.end() }, { move.end() }) { change, by ->
+                change.consume()
+                move.by(by.y)
+            }
+        },
         state = list,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        items(editor.leaves, key = { it.page.id }) { leaf ->
-            Thumbnail(editor, leaf, leaf.index == current, paper) { view.goTo(leaf.index) }
+        items(move.order(editor.leaves), key = { it.page.id }) { leaf ->
+            val held = leaf.page.id == move.held
+            Box(Modifier.zIndex(if (held) 1f else 0f).then(if (held) Modifier.graphicsLayer { translationY = move.offset } else Modifier.animateItem())) {
+                Thumbnail(editor, view.pdf, leaf, leaf.index == current, paper) { view.goTo(leaf.index) }
+            }
         }
     }
     Row(
@@ -90,11 +111,11 @@ fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column 
 }
 
 @Composable
-private fun Thumbnail(editor: PageEditor, leaf: Leaf, on: Boolean, paper: PaperColors, onOpen: () -> Unit) = Column {
+private fun Thumbnail(editor: PageEditor, pdf: PdfPages?, leaf: Leaf, on: Boolean, paper: PaperColors, onOpen: () -> Unit) = Column {
     val density = LocalDensity.current.density
     val context = LocalContext.current
     var pictures by remember { mutableIntStateOf(0) }
-    val painter = remember { Painter(density, ImagePainter(Pictures.of(context)) { pictures++ }) }
+    val painter = remember(pdf) { Painter(density, ImagePainter(Pictures.of(context)) { pictures++ }).also { it.pdf = pdf?.small } }
     val name = "Page ${leaf.index + 1}"
     Canvas(
         Modifier.fillMaxWidth().aspectRatio(leaf.bounds.run { (right - left) / (bottom - top) }).clip(NotesShapes.button)
@@ -120,12 +141,83 @@ private fun Thumbnail(editor: PageEditor, leaf: Leaf, on: Boolean, paper: PaperC
         val ink = colors.ink
         MenuButton({ open -> IconButton(R.drawable.ic_ellipsis, "$name options", open) }, buildList {
             add(MenuItem("Add page after", R.drawable.ic_file_plus, ink) { editor.addPage(leaf.index) })
+            if (leaf.index > 0) add(MenuItem("Move up", R.drawable.ic_arrow_up, ink) { editor.movePage(leaf.index, leaf.index - 1) })
+            if (leaf.index < editor.leaves.lastIndex) {
+                add(MenuItem("Move down", R.drawable.ic_arrow_down, ink) { editor.movePage(leaf.index, leaf.index + 1) })
+            }
             if (editor.leaves.size > 1) add(MenuItem("Delete page", R.drawable.ic_trash_2, colors.red) { editor.deletePage(leaf.index) })
         })
     }
 }
 
-/** Chooses the paper, and for a notebook the desk around it. */
+/** A page being dragged to another place in the panel. Nothing is changed until it is let go. */
+private class PageMove(private val editor: PageEditor, private val list: LazyListState) {
+    /** The id of the page under the finger. */
+    var held by mutableStateOf<String?>(null)
+        private set
+    var offset by mutableFloatStateOf(0f)
+        private set
+    private var from = -1
+    private var to by mutableIntStateOf(-1)
+
+    fun order(leaves: List<Leaf>) =
+        if (held == null || from !in leaves.indices || to !in leaves.indices) leaves
+        else leaves.toMutableList().apply { add(to, removeAt(from)) }
+
+    private fun shown() = list.layoutInfo.visibleItemsInfo
+
+    fun start(at: Offset) {
+        val item = shown().find { at.y.toInt() - list.layoutInfo.beforeContentPadding in it.offset..it.offset + it.size } ?: return
+        from = item.index
+        to = item.index
+        offset = 0f
+        held = item.key as String
+    }
+
+    fun by(dy: Float) {
+        if (held == null) return
+        offset += dy
+        settle()
+    }
+
+    /** Makes room where the dragged page's middle is now. */
+    private fun settle() {
+        val me = shown().find { it.key == held } ?: return
+        val middle = me.offset + offset + me.size / 2
+        val over = shown().find { it.key != held && middle.toInt() in it.offset..it.offset + it.size } ?: return
+        // Only once past the other's middle, or pages of different height would jump back and forth.
+        val past = if (over.index > to) middle > over.offset + over.size / 2 else middle < over.offset + over.size / 2
+        if (!past) return
+        // The page stays under the finger while its place in the list changes.
+        offset += if (over.index > to) me.offset - (over.offset + over.size - me.size) else me.offset - over.offset
+        to = over.index
+    }
+
+    suspend fun scrollAtEdges() {
+        while (held != null) {
+            withFrameNanos {}
+            val me = shown().find { it.key == held } ?: continue
+            val info = list.layoutInfo
+            val top = me.offset + offset
+            val by = when {
+                top < info.viewportStartOffset -> -16f
+                top + me.size > info.viewportEndOffset -> 16f
+                else -> continue
+            }
+            offset += list.scrollBy(by)
+            settle()
+        }
+    }
+
+    fun end() {
+        val (a, b) = from to to
+        held = null
+        offset = 0f
+        editor.movePage(a, b)
+    }
+}
+
+/** Chooses the paper, the desk around it, and for a PDF the margins. */
 @Composable
 fun PaperTool(editor: PageEditor, type: DocType, desk: Desk, onDesk: (Desk) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
@@ -135,14 +227,30 @@ fun PaperTool(editor: PageEditor, type: DocType, desk: Desk, onDesk: (Desk) -> U
             Modifier.padding(8.dp).tray().width(292.dp).clip(NotesShapes.control).background(colors.surface).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val chosen = editor.leaves[0].page.paper ?: if (type == DocType.Notebook) Paper.Grid else Paper.Dots
-            Txt("Paper", style = NotesType.caption, color = colors.ink3)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (type == DocType.Pdf) {
+                val margin = editor.leaves[0].page.margin ?: 0f
+                Txt("Margins", style = NotesType.caption, color = colors.ink3)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (m in Margin.entries) Choice(m.label, m.width == margin, Modifier.weight(1f), { editor.setMargin(m.width) }) {
+                        val edge = Modifier.fillMaxHeight().width((m.width / 40).dp).background(colors.blueSoft)
+                        Row(Modifier.size(28.dp).border(1.dp, colors.ink3, NotesShapes.key).clip(NotesShapes.key)) {
+                            Box(edge)
+                            Box(Modifier.weight(1f))
+                            Box(edge)
+                        }
+                    }
+                }
+            }
+            // A PDF's own pages keep the look they have; this is for pages added between them.
+            val plain = editor.leaves.firstOrNull { it.page.pdfPage == null }
+            val chosen = plain?.page?.paper ?: if (type.paged) Paper.Grid else Paper.Dots
+            if (plain != null) Txt("Paper", style = NotesType.caption, color = colors.ink3)
+            if (plain != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (paper in Paper.entries) Choice(paper.label, paper == chosen, Modifier.weight(1f), { editor.setPaper(paper) }) {
                     Print(paper)
                 }
             }
-            if (type == DocType.Notebook) {
+            if (type.paged) {
                 Txt("Desk", style = NotesType.caption, color = colors.ink3)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (d in Desk.entries) Choice(d.label, d == desk, Modifier.weight(1f), { onDesk(d) }) {

@@ -2,11 +2,13 @@ package io.github.pwpp08.notes.ui.page
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.Typeface
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withMatrix
 import androidx.core.graphics.withSave
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
@@ -14,6 +16,7 @@ import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.ItemKind
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.PlacedItem
+import io.github.pwpp08.notes.data.StrokeKind
 import kotlin.math.ceil
 
 class PaperColors(
@@ -21,14 +24,30 @@ class PaperColors(
     val label: Int, val onLabel: Int,
 )
 
+/** Draws the pages of the document's PDF, whole, [on] this part of the screen. */
+interface Backdrop {
+    fun draw(canvas: Canvas, page: Int, on: Bounds, night: Boolean)
+}
+
+/** Whether light and dark are swapped on this paper. */
+val PaperColors.night get() = ColorUtils.calculateLuminance(paper) < 0.5
+
+/** How highlighter goes over the print of a PDF: as if it lay under it, so that words stay fully black. */
+val PaperColors.through get() = if (night) BlendMode.SCREEN else BlendMode.MULTIPLY
+
 /** Draws paper, what is placed on it and finished ink, for the open page and for its thumbnail alike. */
 class Painter(private val dp: Float, private val images: ImagePainter? = null, private val font: Typeface? = null) {
+    /** The pages of the PDF that is written on, if there is one. */
+    var pdf: Backdrop? = null
+
     private val renderer = CanvasStrokeRenderer.create()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = font
     }
+
+    private val through = Paint()
 
     val cards by lazy { CardPainter(this, font) }
 
@@ -38,16 +57,23 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
     /** One page of a notebook with everything on it, cut off at the paper's edge. */
     fun page(
         canvas: Canvas, leaf: Leaf, items: List<PlacedItem>, marks: List<Mark>, v: Viewport, colors: PaperColors,
-        faces: Map<String, Face> = emptyMap(),
+        faces: Map<String, Face> = emptyMap(), pdf: Backdrop? = this.pdf,
     ) {
         val s = v.toScreen(leaf.bounds)
-        sheet(canvas, leaf, v, colors)
+        sheet(canvas, leaf, v, colors, pdf)
         canvas.withSave {
             clipRect(s.left, s.top, s.right, s.bottom)
             placed(this, leaf, items, v, colors, faces)
-            for (m in marks) {
-                if (m.row.pageId == leaf.page.id) stroke(this, m, m.at, v)
+            val own = marks.filter { it.row.pageId == leaf.page.id }
+            val under = if (leaf.showsThrough(items)) own.takeWhile { it.row.kind == StrokeKind.Highlighter } else emptyList()
+            if (under.isNotEmpty()) {
+                through.blendMode = colors.through
+                val seen = clipBounds
+                val layer = saveLayer(seen.left.toFloat(), seen.top.toFloat(), seen.right.toFloat(), seen.bottom.toFloat(), through)
+                for (m in under) stroke(this, m, m.at, v)
+                restoreToCount(layer)
             }
+            for (m in own.drop(under.size)) stroke(this, m, m.at, v)
         }
     }
 
@@ -63,12 +89,14 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
     }
 
     /** What lies under everything placed or drawn on a page. The open page draws this anew each time and keeps the rest in an [InkCache]. */
-    fun sheet(canvas: Canvas, leaf: Leaf, v: Viewport, colors: PaperColors) {
+    fun sheet(canvas: Canvas, leaf: Leaf, v: Viewport, colors: PaperColors, pdf: Backdrop? = this.pdf) {
         val s = v.toScreen(leaf.bounds)
         canvas.withSave {
             clipRect(s.left, s.top, s.right, s.bottom)
             drawColor(colors.paper)
-            pattern(this, leaf.page.paper ?: Paper.Grid, v, s, colors)
+            val print = leaf.page.pdfPage
+            if (print != null) pdf?.draw(this, print, v.toScreen(leaf.printed), colors.night)
+            else pattern(this, leaf.page.paper ?: Paper.Grid, v, s, colors)
         }
     }
 

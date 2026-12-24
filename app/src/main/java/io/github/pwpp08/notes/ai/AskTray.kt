@@ -15,6 +15,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,6 +33,7 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.tray
 import io.github.pwpp08.notes.ui.theme.NotesShapes
+import kotlinx.coroutines.launch
 
 /** Next, Find, Explain and Check, beside the toolbar while the tutor tool is in hand. */
 @Composable
@@ -59,9 +62,20 @@ fun AskTray(view: PageView, onSend: (Action, ByteArray) -> Unit, modifier: Modif
             }
         }
         val ready = view.circled != null
+        val scope = rememberCoroutineScope()
+        var sending by remember { mutableStateOf(false) }
         Box(
             Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.control).background(if (ready) colors.action else colors.disabled)
-                .clickable(ready, role = Role.Button) { view.circledPicture()?.let { onSend(action, it.webp()) } },
+                .clickable(ready && !sending, role = Role.Button) {
+                    sending = true
+                    scope.launch {
+                        try {
+                            view.circledPicture()?.let { onSend(action, it.webp()) }
+                        } finally {
+                            sending = false
+                        }
+                    }
+                },
             contentAlignment = Alignment.Center,
         ) { Txt(if (ready) "Send ${action.label}" else "Circle first", color = if (ready) colors.onAction else colors.onDisabled) }
     }

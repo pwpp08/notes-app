@@ -45,6 +45,9 @@ import io.github.pwpp08.notes.data.Page
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.pdf.LocalPdfs
+import io.github.pwpp08.notes.pdf.PagePicture
+import io.github.pwpp08.notes.pdf.Pdfs
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.icon
@@ -76,6 +79,8 @@ class Face(
     val items: List<PlacedItem> = emptyList(),
     /** Documents on this document. They have no leaf, so nothing can show itself without end. */
     val inner: Map<String, Face> = emptyMap(),
+    /** The page of a PDF under it all. */
+    val print: Backdrop? = null,
 ) {
     /** All there is on a canvas, which has no edges of its own. */
     private val content = if (type != DocType.Canvas || leaf == null) null else
@@ -125,6 +130,7 @@ class Faces(
     private val store: InkStore,
     private val tools: Tools,
     private val colors: NotesColors,
+    private val pdfs: Pdfs,
 ) {
     private val ink = colors.ink.toArgb()
 
@@ -154,6 +160,7 @@ class Faces(
                 marks,
                 seen.items,
                 seen.items.mapNotNull { it.shownDoc }.distinct().associateWith(::plain),
+                leaf.page.pdfPage?.let { page -> doc.pdf?.let { pdfs.page(it, page) } }?.let { PagePicture(it) },
             )
         }
     }
@@ -165,7 +172,8 @@ fun rememberFaces(editor: PageEditor, library: Library, store: InkStore, tools: 
     val context = LocalContext.current
     val look = colors
     val newest by rememberUpdatedState(library)
-    val faces = remember(store, tools, look) { Faces(context, { newest }, store, tools, look) }
+    val pdfs = LocalPdfs.current
+    val faces = remember(store, tools, look, pdfs) { Faces(context, { newest }, store, tools, look, pdfs) }
     val shown = remember(editor.items) { editor.items.mapNotNull { it.shownDoc }.toSet() }
     // Only what a card can show, or every stroke that marks a document as edited would load them all again.
     val known = remember(library, shown) {
@@ -227,7 +235,7 @@ class CardPainter(private val painter: Painter, font: Typeface?) {
         val leaf = face.leaf ?: return
         if (face.type != DocType.Canvas) {
             canvas.drawColor(face.paper.desk)
-            painter.page(canvas, leaf, face.items, face.marks, v, face.paper, face.inner)
+            painter.page(canvas, leaf, face.items, face.marks, v, face.paper, face.inner, face.print)
             return
         }
         canvas.drawColor(face.paper.paper)
@@ -330,7 +338,7 @@ fun Grown(growing: Growing, tools: Tools, progress: () -> Float = { 1f }) {
         val p = progress()
         fun between(a: Float, b: Float) = a + (b - a) * p
         val a = face.within(growing.from)
-        val b = opening(face.type, tools.places[growing.doc.id], leaf, size.width, density, tools.edge.clearTop * density)
+        val b = opening(face.type, tools.places[growing.doc.id], leaf, size.width, density, tools.edge.clearTop * density, leaf.bounds.run { right - left })
         val from = growing.from
         val to = if (face.type == DocType.Canvas) Bounds(0f, 0f, size.width, size.height) else b.toScreen(leaf.bounds)
         drawRect(Color(if (face.type == DocType.Canvas) face.paper.paper else face.paper.desk), alpha = p)

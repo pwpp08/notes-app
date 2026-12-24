@@ -1,0 +1,225 @@
+package io.github.pwpp08.notes.pdf
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import androidx.ink.geometry.MutableVec
+import com.tom_roush.harmony.awt.AWTColor
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.graphics.blend.BlendMode
+import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
+import com.tom_roush.pdfbox.util.Matrix
+import io.github.pwpp08.notes.data.Affine
+import io.github.pwpp08.notes.data.InkStore
+import io.github.pwpp08.notes.data.ItemKind
+import io.github.pwpp08.notes.data.Paper
+import io.github.pwpp08.notes.data.PlacedItem
+import io.github.pwpp08.notes.data.StrokeKind
+import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.ui.page.Bounds
+import io.github.pwpp08.notes.ui.page.Leaf
+import io.github.pwpp08.notes.ui.page.Mark
+import java.io.File
+import java.io.OutputStream
+import kotlin.math.hypot
+
+/**
+ * From page units to the PDF's own measure. [crop] is what is shown of the page there, whose
+ * origin is at the bottom and which may be shown turned by [turn] degrees; ours starts at the
+ * top left of the page as it is seen. [width] and [height] are the page's size in page units.
+ */
+fun toPdf(crop: Bounds, turn: Int, width: Float, height: Float): Affine {
+    val across = crop.right - crop.left
+    val along = crop.bottom - crop.top
+    // "top" of the crop is its lower edge, since the PDF counts upwards.
+    return when (turn.mod(360)) {
+        90 -> Affine(0f, across / height, crop.left, along / width, 0f, crop.top)
+        180 -> Affine(-across / width, 0f, crop.right, 0f, along / height, crop.top)
+        270 -> Affine(0f, -across / height, crop.right, -along / width, 0f, crop.bottom)
+        else -> Affine(across / width, 0f, crop.left, 0f, -along / height, crop.bottom)
+    }
+}
+
+/**
+ * Writes a document as a PDF for other apps. PDF pages stay what they are, with their text and
+ * links; ink is added as shapes, so it is sharp at any size. Always dark ink on white paper.
+ */
+class PdfExport(private val context: Context, private val images: File) {
+    /** How see-through ink is, written once for all strokes that share it. */
+    private val looks = mutableMapOf<Pair<Int, Boolean>, PDExtendedGraphicsState>()
+
+    /** Once for each export. [source] is the PDF the document was made from, if any. */
+    fun write(contents: InkStore.Contents, source: File?, margins: Boolean, plain: Paper, to: OutputStream) {
+        PDFBoxResourceLoader.init(context)
+        val memory = MemoryUsageSetting.setupTempFileOnly().setTempDir(context.cacheDir)
+        val strokes = contents.strokes.groupBy { it.pageId }
+        val items = contents.items.groupBy { it.pageId }
+        val pdf = if (source != null) PDDocument.load(source, memory) else PDDocument(memory)
+        pdf.use {
+            if (pdf.isEncrypted) pdf.isAllSecurityToBeRemoved = true
+            val originals = pdf.pages.toList()
+            val used = mutableSetOf<Int>()
+            val pages = Leaf.laidOut(contents.pages).map { leaf ->
+                val page = leaf.page
+                val at = page.pdfPage?.takeIf { it in originals.indices }
+                val sheet = when {
+                    at == null -> PDPage(PDRectangle(leaf.width * POINTS, leaf.height * POINTS))
+                    used.add(at) -> originals[at]
+                    // The same page twice needs a page of its own to write on.
+                    else -> PDPage(COSDictionary(originals[at].cosObject))
+                }
+                // Inherited values would be lost when the page moves within the file.
+                if (at != null) {
+                    sheet.resources = sheet.resources
+                    sheet.mediaBox = sheet.mediaBox
+                    sheet.cropBox = sheet.cropBox
+                    sheet.rotation = sheet.rotation
+                }
+                draw(
+                    pdf, sheet, leaf, if (at == null) page.paper ?: plain else null, if (margins) page.margin ?: 0f else 0f,
+                    items[page.id].orEmpty(), strokes[page.id].orEmpty(),
+                )
+                sheet
+            }
+            for (page in originals) pdf.pages.remove(page)
+            for (page in pages) pdf.addPage(page)
+            pdf.save(to)
+        }
+    }
+
+    private fun draw(
+        pdf: PDDocument, sheet: PDPage, leaf: Leaf, paper: Paper?, margin: Float, items: List<PlacedItem>, strokes: List<StrokeRow>,
+    ) {
+        if (margin == 0f && paper == null && items.isEmpty() && strokes.isEmpty()) return
+        val crop = sheet.cropBox.run { Bounds(lowerLeftX, lowerLeftY, upperRightX, upperRightY) }
+        val place = toPdf(crop, sheet.rotation, leaf.width, leaf.height)
+        val whole = Bounds(-margin, 0f, leaf.width + margin, leaf.height)
+        if (margin > 0) {
+            val box = whole.after(place).run { PDRectangle(left, top, right - left, bottom - top) }
+            sheet.mediaBox = box
+            sheet.cropBox = box
+            // These may not be larger than the page, and describe the page as it was.
+            for (name in listOf("TrimBox", "BleedBox", "ArtBox")) sheet.cosObject.removeItem(COSName.getPDFName(name))
+        }
+        PDPageContentStream(pdf, sheet, PDPageContentStream.AppendMode.APPEND, true, true).use { out ->
+            out.transform(Matrix(place.a, place.d, place.b, place.e, place.c, place.f))
+            out.addRect(whole.left, whole.top, whole.right - whole.left, whole.bottom - whole.top)
+            out.clip()
+            if (margin > 0) {
+                // Printers' marks may lie outside what was shown of the page.
+                out.setNonStrokingColor(AWTColor(255, 255, 255))
+                out.addRect(-margin, 0f, margin, leaf.height)
+                out.addRect(leaf.width, 0f, margin, leaf.height)
+                out.fill()
+            }
+            if (paper != null) print(out, paper, whole)
+            for (item in items) picture(pdf, out, item)
+            val marks = strokes.map { Mark.of(it, Color.BLACK) }.sortedWith(compareBy({ it.row.kind == StrokeKind.Pen }, { it.row.z }))
+            for (mark in marks) ink(out, mark)
+        }
+    }
+
+    private fun print(out: PDPageContentStream, paper: Paper, on: Bounds) {
+        fun lines(apart: Float, gray: AWTColor, upright: Boolean) {
+            out.setStrokingColor(gray)
+            out.setLineWidth(1f)
+            // The print starts at the paper's own corner, as on the screen.
+            var at = (if (upright) on.left else on.top) + apart
+            while (at < if (upright) on.right else on.bottom) {
+                out.moveTo(if (upright) at else on.left, if (upright) on.top else at)
+                out.lineTo(if (upright) at else on.right, if (upright) on.bottom else at)
+                at += apart
+            }
+            out.stroke()
+        }
+        when (paper) {
+            Paper.Blank -> Unit
+            Paper.Grid -> {
+                lines(24f, squares, upright = false)
+                lines(24f, squares, upright = true)
+            }
+            Paper.Lines -> lines(32f, dots, upright = false)
+            Paper.Dots -> {
+                out.setNonStrokingColor(dots)
+                var y = on.top + 24
+                while (y < on.bottom) {
+                    var x = on.left + 24
+                    while (x < on.right) {
+                        out.addRect(x - 0.9f, y - 0.9f, 1.8f, 1.8f)
+                        x += 24
+                    }
+                    y += 24
+                }
+                out.fill()
+            }
+        }
+    }
+
+    private fun picture(pdf: PDDocument, out: PDPageContentStream, item: PlacedItem) {
+        val file = item.image?.takeIf { item.kind == ItemKind.Image }?.let { File(images, it) }?.takeIf { it.exists() } ?: return
+        val start = file.inputStream().use { from -> List(2) { from.read() } }
+        val image = if (start == listOf(0xFF, 0xD8)) file.inputStream().use { JPEGFactory.createFromStream(pdf, it) }
+        else LosslessFactory.createFromImage(pdf, BitmapFactory.decodeFile(file.path) ?: return)
+        val turned = Affine.rotate(item.turn, item.x + item.width / 2, item.y + item.height / 2)
+        // A PDF picture is one unit wide and high, with its bottom at 0.
+        val at = Affine(item.width, 0f, item.x, 0f, -item.height, item.y + item.height).then(turned)
+        out.drawImage(image, Matrix(at.a, at.d, at.b, at.e, at.c, at.f))
+    }
+
+    private fun ink(out: PDPageContentStream, mark: Mark) {
+        val color = mark.stroke.brush.colorIntArgb
+        out.saveGraphicsState()
+        out.setNonStrokingColor(AWTColor(Color.red(color), Color.green(color), Color.blue(color)))
+        val under = mark.row.kind == StrokeKind.Highlighter
+        out.setGraphicsStateParameters(
+            looks.getOrPut(Color.alpha(color) to under) {
+                PDExtendedGraphicsState().apply {
+                    nonStrokingAlphaConstant = Color.alpha(color) / 255f
+                    if (under) blendMode = BlendMode.MULTIPLY
+                }
+            },
+        )
+        val shape = mark.stroke.shape
+        val at = MutableVec()
+        for (group in 0 until shape.getRenderGroupCount()) {
+            var any = false
+            for (outline in 0 until shape.getOutlineCount(group)) {
+                val points = shape.getOutlineVertexCount(group, outline)
+                if (points < 3) continue
+                var lastX = 0f
+                var lastY = 0f
+                for (i in 0 until points) {
+                    shape.populateOutlinePosition(group, outline, i, at)
+                    val x = mark.at.x(at.x, at.y)
+                    val y = mark.at.y(at.x, at.y)
+                    if (i == 0) out.moveTo(x, y)
+                    // Closer than anyone can see, and most of the file's size otherwise.
+                    else if (i == points - 1 || hypot(x - lastX, y - lastY) > 0.12f) out.lineTo(x, y)
+                    else continue
+                    lastX = x
+                    lastY = y
+                }
+                out.closePath()
+                any = true
+            }
+            if (any) out.fill()
+        }
+        out.restoreGraphicsState()
+    }
+
+    private companion object {
+        /** An ordinary sheet comes out as A4. */
+        const val POINTS = 595.28f / 840f
+        val squares = AWTColor(0xE9, 0xED, 0xF3)
+        val dots = AWTColor(0xD9, 0xD9, 0xD9)
+    }
+}

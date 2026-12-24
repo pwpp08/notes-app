@@ -1,7 +1,9 @@
 package io.github.pwpp08.notes.ui.page
 
+import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RenderNode
 import android.view.View
@@ -42,6 +44,12 @@ class InkCache(
     private val dp: Float,
     private val editor: PageEditor,
     private val sheets: Boolean,
+    /** How all of it goes over what is drawn before, or null for simply on top. */
+    private val blend: (() -> BlendMode)? = null,
+    /** Which ink it keeps. */
+    private val takes: (Mark) -> Boolean = { true },
+    /** Whether it keeps the items too. */
+    private val takesItems: Boolean = true,
     private val newPainter: () -> Painter,
 ) {
     /** Draws items lying under the ink, in the measure of the viewport. Call [touch] when one looks different. */
@@ -104,7 +112,7 @@ class InkCache(
          */
         fun build(deadline: Long, hurry: Boolean): Boolean {
             if (shaping && !hurry) return false
-            val list = todo ?: editor.marksIn(area).filter { it.row.id !in lifted }.also {
+            val list = todo ?: editor.marksIn(area).filter { it.row.id !in lifted && takes(it) }.also {
                 todo = it
                 next = 0
                 made.clear()
@@ -163,7 +171,7 @@ class InkCache(
         private fun finish() {
             built = true
             stale = false
-            val items = editor.itemsIn(area).filter { it.id !in lifted }
+            val items = if (takesItems) editor.itemsIn(area).filter { it.id !in lifted } else emptyList()
             // The frame being drawn may still need what the cards showed before.
             val before = faces
             faces = items.mapNotNull { editor.faces[it.shownDoc] }
@@ -174,7 +182,7 @@ class InkCache(
             }
             val picture = node ?: RenderNode("cell")
             picture.setPosition(0, 0, CELL, CELL)
-            picture.setUseCompositingLayer(true, null)
+            picture.setUseCompositingLayer(true, blend?.let { mode -> Paint().apply { blendMode = mode() } })
             picture.pivotX = 0f
             picture.pivotY = 0f
             val canvas = picture.beginRecording(CELL, CELL)
@@ -273,7 +281,7 @@ class InkCache(
 
     // What is being dragged leaves its cells and is drawn on top
 
-    private class Lift(val marks: List<Mark>, val items: List<PlacedItem>, val box: Bounds, val painter: Painter) {
+    private class Lift(val marks: List<Mark>, val items: List<PlacedItem>, val box: Bounds, val painter: Painter, val shown: Boolean) {
         val node = RenderNode("lifted")
         var port: Viewport? = null
     }
@@ -281,13 +289,14 @@ class InkCache(
     private var lift: Lift? = null
     private var lifted = emptySet<String>()
 
-    fun lift(ids: Set<String>) {
+    /** With [shown] off it only leaves its cells, for another cache to draw. */
+    fun lift(ids: Set<String>, shown: Boolean = true) {
         drop()
         val marks = editor.marks.filter { it.row.id in ids }
         val items = editor.items.filter { it.id in ids }
         val box = (marks.mapNotNull { it.reach } + items.map(editor::reachOf)).reduceOrNull(Bounds::plus) ?: return
         lifted = ids
-        lift = Lift(marks, items, box, newPainter()).also(::touchUnder)
+        lift = Lift(marks, items, box, newPainter(), shown).also(::touchUnder)
     }
 
     fun drop() {
@@ -394,18 +403,20 @@ class InkCache(
         }
         // Cells off the screen are drawn too: Android forgets what is left out.
         for (cell in now.cells.values) if (cell.built && cell.place(v)) canvas.drawRenderNode(cell.node!!)
-        lift?.let { drawLift(canvas, it, v, live) }
+        lift?.takeIf { it.shown }?.let { drawLift(canvas, it, v, live) }
 
         settled = !more && !zooming
         if (more) view.postInvalidateOnAnimation() else if (zooming) view.postInvalidateDelayed(130)
     }
 
-    /** For a picture of the page made without the graphics chip. */
-    fun drawPlainly(canvas: Canvas, v: Viewport) {
-        val seen = v.seen(canvas.width, canvas.height)
+    /** For a picture of the screen made without the graphics chip. */
+    private fun drawPlainly(canvas: Canvas, v: Viewport) {
+        val seen = v.seen(view.width, view.height)
         val sheet = sheet(v.scale)
-        drawItems(sheet.painter, canvas, editor.itemsIn(seen), v)
-        sheet.draw(canvas, editor.marksIn(seen), v)
+        if (takesItems) drawItems(sheet.painter, canvas, editor.itemsIn(seen), v)
+        val layer = blend?.let { mode -> canvas.saveLayer(null, Paint().apply { blendMode = mode() }) }
+        sheet.draw(canvas, editor.marksIn(seen).filter(takes), v)
+        layer?.let(canvas::restoreToCount)
     }
 
     private class Span(val left: Int, val top: Int, val right: Int, val bottom: Int) {
