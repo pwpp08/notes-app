@@ -116,11 +116,19 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val now = maxOf(minutes(), remember(study) { System.currentTimeMillis() })
     var naming by rememberSaveable { mutableStateOf(false) }
+    var fromGizmo by rememberSaveable { mutableStateOf(false) }
+    var added by rememberSaveable { mutableStateOf<String?>(null) }
     val anki = rememberAnki(store)
 
     @Composable
     fun DeckButtons() {
-        Button("Import Anki deck", anki.import, icon = R.drawable.ic_download)
+        MenuButton(
+            { open -> Button("Import", open, icon = R.drawable.ic_download) },
+            listOf(
+                MenuItem("From Anki", R.drawable.ic_square_stack, colors.blue, anki.import),
+                MenuItem("From Gizmo", R.drawable.ic_square_stack, colors.green) { fromGizmo = true },
+            ),
+        )
         Gap(width = 8.dp)
         Button("New deck", { naming = true }, icon = R.drawable.ic_plus, primary = study.decks.isEmpty())
     }
@@ -166,6 +174,8 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
         naming = false
         scope.launch { onOpen(CardPlace.deck(store.addDeck(name).id)) }
     }
+    if (fromGizmo) GizmoDialog(store, { fromGizmo = false }) { added = it }
+    added?.let { MessageDialog("Flashcards", it, "OK") { added = null } }
     anki.Messages()
 }
 
@@ -187,7 +197,7 @@ private fun DailyReview(study: Study, now: Long, onOpen: (String) -> Unit, modif
             Txt(
                 when {
                     todo.isNotEmpty() -> "Get your revision in today"
-                    study.decks.isEmpty() -> "Make a deck or import one from Anki to begin"
+                    study.decks.isEmpty() -> "Make a deck or import one to begin"
                     else -> "All done for today"
                 },
                 style = NotesType.caption, color = colors.ink3, maxLines = 2,

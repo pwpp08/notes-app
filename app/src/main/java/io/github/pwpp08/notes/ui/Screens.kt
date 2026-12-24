@@ -174,8 +174,8 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
         val card = Modifier.weight(1f)
         NewCard("New Canvas", R.drawable.ic_square_pen, colors.blue, card) { actions.newDocument(DocType.Canvas) }
         NewCard("New Notebook", R.drawable.ic_notebook_pen, colors.green, card) { actions.newDocument(DocType.Notebook) }
-        NewCard("Import PDF", R.drawable.ic_book_open, colors.orange, card) {
-            actions.importPdf()
+        NewCard("Import file", R.drawable.ic_book_open, colors.orange, card) {
+            actions.importFiles()
         }
     }
     Row(
@@ -448,7 +448,7 @@ private fun Contents(
                 MenuItem("Folder", R.drawable.ic_folder, colors.ink) { actions.ask(Ask.NewFolder(space.id, folder?.id)) },
                 MenuItem("Canvas", R.drawable.ic_square_pen, colors.blue) { actions.newDocument(DocType.Canvas) },
                 MenuItem("Notebook", R.drawable.ic_notebook_pen, colors.green) { actions.newDocument(DocType.Notebook) },
-                MenuItem("PDF", R.drawable.ic_book_open, colors.orange) { actions.importPdf() },
+                MenuItem("Import file", R.drawable.ic_book_open, colors.orange) { actions.importFiles() },
             ),
         )
         Gap(width = 8.dp)

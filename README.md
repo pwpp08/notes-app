@@ -46,3 +46,9 @@ In the app, everything is in the `ai` package. `Tutor` keeps the conversations, 
 ## Sync server
 
 `supabase/migrations/*_sync.sql` holds rows without knowing the app's tables, so new tables need no change there. `supabase/functions/delete-account` removes a person with all their files. `supabase/tests/run.sh` tests the database part on a local Postgres and then runs the app's own sync tests against it.
+
+## Bringing things in
+
+- `samsung/`: "Import file" takes PDFs and Samsung Notes files (`.sdocx`), told apart by their content. `SamsungNote.read` reads the undocumented format without any Android classes, `sheets` cuts long pages where the pages of a PDF end, and `SamsungImport` saves the result as one document. Ink, shapes, pictures, PDF pages and paper stay what they are; typed text becomes a picture, since pages have no text of their own. Whatever is not understood is counted and reported.
+- `cards/CardLists.kt` makes cards of a printed deck, a table or plain text, and `GizmoImport.kt` shows them for checking before they are saved. Gizmo itself only offers printing. The layouts handled are guesses until a real print has been tried.
+- The `deck-*.pdf` files of the tests were printed with Chromium and are not from Gizmo. `ThisIsTheTitle_251009_042302.sdocx` comes from github.com/bxff/samsung-notes-format (MIT License, Copyright (c) 2025 bxff). `MadeUpNote` writes further test notes the way the reader understands them.

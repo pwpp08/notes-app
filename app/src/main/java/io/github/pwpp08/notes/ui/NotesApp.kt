@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -58,6 +59,7 @@ import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.pdf.ExportDialog
 import io.github.pwpp08.notes.pdf.LocalPdfs
 import io.github.pwpp08.notes.pdf.PdfRefused
+import io.github.pwpp08.notes.samsung.importFiles
 import io.github.pwpp08.notes.ui.page.Goal
 import io.github.pwpp08.notes.ui.page.PageScreen
 import io.github.pwpp08.notes.ui.page.Tools
@@ -108,7 +110,8 @@ val LocalGoTo = staticCompositionLocalOf<(String) -> Unit> { {} }
 interface Actions {
     fun open(place: String)
     fun newDocument(type: DocType)
-    fun importPdf()
+    /** PDFs and Samsung notes. */
+    fun importFiles()
     fun ask(ask: Ask)
     fun togglePin(folder: Folder)
     fun choosePicture(space: Space)
@@ -203,17 +206,13 @@ private fun LoadedApp(
         }
     }
 
-    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { chosen ->
-        if (chosen != null) scope.launch {
-            notice = Notice("Opening the PDF\u2026", stays = true)
-            notice = try {
-                val pdf = store.pdfs.import(chosen)
-                val doc = store.addPdf(pdf, hereSpace, hereFolder?.id)
-                go(trail + Place.doc(doc.id))
-                null
-            } catch (e: PdfRefused) {
-                Notice(e.message.orEmpty())
-            }
+    val context = LocalContext.current
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { chosen ->
+        if (chosen.isNotEmpty()) scope.launch {
+            notice = Notice(if (chosen.size == 1) "Opening the file\u2026" else "Opening ${chosen.size} files\u2026", stays = true)
+            val done = store.importFiles(context, chosen, hereSpace, hereFolder?.id)
+            done.docs.singleOrNull()?.let { go(trail + Place.doc(it.id)) }
+            notice = done.summary()?.let { Notice(it) }
         }
     }
 
@@ -255,7 +254,8 @@ private fun LoadedApp(
             ask = Ask.NewDocument(type, hereSpace, hereFolder?.id)
         }
 
-        override fun importPdf() = importer.launch(arrayOf("application/pdf"))
+        // Android does not know the type of a Samsung note, so every file can be picked and the wrong ones are turned down.
+        override fun importFiles() = importer.launch(arrayOf("*/*"))
 
         override fun ask(ask: Ask) = show(ask)
 

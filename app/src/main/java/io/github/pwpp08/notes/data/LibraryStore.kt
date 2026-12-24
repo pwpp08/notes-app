@@ -109,6 +109,13 @@ class LibraryStore(
         return doc
     }
 
+    /** Saves a document that was put together elsewhere, with everything on its pages. */
+    suspend fun addWhole(doc: Doc, pages: List<Page>, strokes: List<StrokeRow>, items: List<PlacedItem>): Doc {
+        dao.save(doc, pages, strokes, items)
+        library.first { it?.doc(doc.id) != null }
+        return doc
+    }
+
     suspend fun togglePin(folder: Folder) =
         dao.save(Rows(folders = listOf(folder.copy(pinned = !folder.pinned, changedAt = now()))))
 
