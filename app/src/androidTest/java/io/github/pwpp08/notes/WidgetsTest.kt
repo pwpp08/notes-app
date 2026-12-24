@@ -125,11 +125,10 @@ class WidgetsTest : TabletTest() {
     }
 
     @Test fun flashcardsAreReviewedBesideThePage() {
-        runBlocking {
+        openDoc {
             val deck = cards.addDeck("Calculus").id
             cards.addCards(deck, listOf(NewCard("What is the integral of \$x^2\$?", "\$\$\\frac{x^3}{3} + C\$\$"), NewCard("What is a derivative?", "The slope at a point.")))
         }
-        openDoc()
         add("Flashcards")
         press("Choose a deck")
         tap("Calculus")
