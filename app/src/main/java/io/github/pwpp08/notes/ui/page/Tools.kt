@@ -33,7 +33,7 @@ val highlighterSizes = listOf(12f, 18f, 26f)
 
 /**
  * The pens on the toolbar. Changing a pen changes its preset, and presets last between days.
- * On a [phone] the finger is the pen, so it writes until the hand on the toolbar is chosen.
+ * On a [phone] they stay away: a finger moves the page, and nothing is written.
  */
 class Tools(private val settings: SharedPreferences, val phone: Boolean = false) {
     // What suits a phone does not suit a tablet, so in a backup they keep out of each other's way.
@@ -68,26 +68,8 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
     var fingerWrites by mutableStateOf(settings.getBoolean(fingerKey, phone))
         private set
 
-    /** Whether the window is as small as a phone's, where a document opens for reading, without its tools. */
-    var small by mutableStateOf(phone)
-
-    /** Whether the person took out the tools on a small screen. */
-    var drawing by mutableStateOf(false)
-
-    /** Whether the toolbar is there. Always, where there is room for it. */
-    val out get() = !small || drawing
-
-    /** Whether one finger moves the page whatever tool was in use: while reading, or with the hand on a phone's toolbar. */
-    val moving get() = !out || phone && !fingerWrites
-
-    /** Whether this tool is the one a finger or pen works with now. */
-    fun holds(which: Tool) = tool == which && !moving
-
-    /** Takes up a tool, and on a phone puts the hand away. */
-    fun take(next: Tool) {
-        tool = next
-        if (moving) letFingerWrite(true)
-    }
+    /** Whether the toolbar is there. A phone only shows what was written on a tablet. */
+    val out get() = !phone
 
     /** Whether the tutor also gets the pages around what was circled. */
     var tellAround by mutableStateOf(settings.getBoolean("tellAround", true))

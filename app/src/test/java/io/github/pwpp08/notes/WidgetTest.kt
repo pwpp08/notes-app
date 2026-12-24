@@ -68,6 +68,40 @@ class WidgetTest {
         for (bad in listOf("", "y =", "2+", "sin", "(x", "x)", "hello", "1.2.3")) assertNull(bad, Formula.read(bad))
     }
 
+    @Test fun aPulledCornerShrinksTheWholeWidgetBelowItsLeastSize() {
+        val from = Frame(500f, 20f, 300f, 400f)
+        fun pull(dx: Float, dy: Float, left: Boolean) = from.pulled(dx, dy, left, 1000f, 700f, 200f, 300f)
+        pull(-50f, -60f, false).let {
+            assertEquals(Frame(500f, 20f, 250f, 340f), it.seen)
+            assertEquals(false, it.mini)
+        }
+        assertEquals("the right side stays", Frame(450f, 20f, 350f, 400f), pull(-50f, 0f, true).seen)
+        pull(200f, -250f, true).let {
+            assertEquals(Frame(700f, 20f, 100f, 150f), it.seen)
+            assertEquals(200f, it.width)
+            assertEquals(300f, it.height)
+            assertEquals(true, it.mini)
+        }
+        assertEquals("not over the edge", 1000f, pull(900f, 0f, false).seen.right)
+    }
+
+    @Test fun miniWidgetsGoToTheSideWithoutCoveringEachOther() {
+        val mini = Frame(0f, 0f, 300f, 400f).mini()
+        assertEquals(168f, mini.height, .01f)
+        assertEquals(126f, mini.width, .01f)
+        val first = mini.copy(x = 700f, y = 30f).aside(emptyList(), 1000f, 700f)
+        assertEquals(1000f - 126 - 12, first.x, .01f)
+        val second = mini.copy(x = 700f, y = 60f).aside(listOf(first), 1000f, 700f)
+        assertEquals(30f + 168 + 12, second.y, .01f)
+        assertEquals(12f, mini.copy(x = 100f).aside(listOf(first), 1000f, 700f).x)
+    }
+
+    @Test fun aWidgetHangsOverTheSide() {
+        assertEquals(0f, Frame(0f, 0f, 200f, 100f).outside(1000f))
+        assertEquals(.25f, Frame(-50f, 0f, 200f, 100f).outside(1000f))
+        assertEquals(.5f, Frame(900f, 0f, 200f, 100f).outside(1000f))
+    }
+
     @Test fun framesSnapIntoCornersAndStayInside() {
         assertEquals(Frame(12f, 12f, 200f, 100f), Frame(30f, 0f, 200f, 100f).snapped(1000f, 700f))
         assertEquals(Frame(788f, 588f, 200f, 100f), Frame(770f, 560f, 200f, 100f).snapped(1000f, 700f))

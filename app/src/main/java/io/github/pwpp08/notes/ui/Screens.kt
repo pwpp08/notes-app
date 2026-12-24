@@ -207,8 +207,11 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
     }
     Row(Modifier.padding(horizontal = gutter), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val card = Modifier.weight(1f)
-        NewCard("New Canvas", R.drawable.ic_square_pen, colors.blue, card) { actions.newDocument(DocType.Canvas) }
-        NewCard("New Notebook", R.drawable.ic_notebook_pen, colors.green, card) { actions.newDocument(DocType.Notebook) }
+        if (LocalRoom.current.viewer) NewCard("Flashcards", R.drawable.ic_gallery_vertical_end, colors.green, card) { actions.open(Place.FLASHCARDS) }
+        else {
+            NewCard("New Canvas", R.drawable.ic_square_pen, colors.blue, card) { actions.newDocument(DocType.Canvas) }
+            NewCard("New Notebook", R.drawable.ic_notebook_pen, colors.green, card) { actions.newDocument(DocType.Notebook) }
+        }
         NewCard("Import file", R.drawable.ic_book_open, colors.orange, card) {
             actions.importFiles()
         }
@@ -540,12 +543,14 @@ private fun Contents(
         if (LocalRoom.current.phone) Gap(width = 8.dp)
         MenuButton(
             { open -> Button("New", open, icon = R.drawable.ic_plus, primary = true) },
-            listOf(
-                MenuItem("Folder", R.drawable.ic_folder, colors.ink) { actions.ask(Ask.NewFolder(space.id, folder?.id)) },
-                MenuItem("Canvas", R.drawable.ic_square_pen, colors.blue) { actions.newDocument(DocType.Canvas) },
-                MenuItem("Notebook", R.drawable.ic_notebook_pen, colors.green) { actions.newDocument(DocType.Notebook) },
-                MenuItem("Import file", R.drawable.ic_book_open, colors.orange) { actions.importFiles() },
-            ),
+            buildList {
+                add(MenuItem("Folder", R.drawable.ic_folder, colors.ink) { actions.ask(Ask.NewFolder(space.id, folder?.id)) })
+                if (!LocalRoom.current.viewer) {
+                    add(MenuItem("Canvas", R.drawable.ic_square_pen, colors.blue) { actions.newDocument(DocType.Canvas) })
+                    add(MenuItem("Notebook", R.drawable.ic_notebook_pen, colors.green) { actions.newDocument(DocType.Notebook) })
+                }
+                add(MenuItem("Import file", R.drawable.ic_book_open, colors.orange) { actions.importFiles() })
+            },
         )
         Gap(width = 8.dp)
         MenuButton(

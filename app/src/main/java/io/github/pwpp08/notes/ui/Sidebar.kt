@@ -49,6 +49,7 @@ fun Sidebar(
     onNewSpace: () -> Unit,
     onYou: () -> Unit,
 ) {
+    val viewer = LocalRoom.current.viewer
     val pinned = library.pinned
     val onPinned = pinned.any { place == Place.folder(it.id) }
     Column(
@@ -74,11 +75,11 @@ fun Sidebar(
                 NavRow(name, expanded, place == to, { onJump(to) }) { Icon(icon, tint = it) }
 
             Go("Home", R.drawable.ic_house, Place.HOME)
-            Go("AI Tutors", R.drawable.ic_git_branch, Place.TUTORS)
+            if (!viewer) Go("AI Tutors", R.drawable.ic_git_branch, Place.TUTORS)
             NavRow("Flashcards", expanded, CardPlace.holds(place), { onJump(Place.FLASHCARDS) }) {
                 Icon(R.drawable.ic_gallery_vertical_end, tint = it)
             }
-            NavRow("New Document", expanded, false, onNewDocument) { Icon(R.drawable.ic_plus, tint = it) }
+            if (!viewer) NavRow("New Document", expanded, false, onNewDocument) { Icon(R.drawable.ic_plus, tint = it) }
 
             if (pinned.isNotEmpty()) {
                 Section("Pinned", expanded)

@@ -39,7 +39,7 @@ jobs:
       - name: Build
         run: ./gradlew testDebugUnitTest assembleDebug compileDebugAndroidTestKotlin -PbuildNumber=${{ github.run_number }}
       - name: Test on a virtual tablet
-        if: ${{ !startsWith(inputs.only, 'PhoneTest') }}
+        if: ${{ !startsWith(inputs.only, 'Phone') }}
         timeout-minutes: 80
         env:
           ONLY: ${{ inputs.only }}
@@ -48,15 +48,23 @@ jobs:
           (while true; do "$ANDROID_HOME/platform-tools/adb" logcat -v time TestRunner:V AndroidRuntime:E ActivityManager:E PdfTabletTest:V PdfText:V Pdfs:V PdfPages:V '*:S' 2>/dev/null; sleep 5; done) &
           ./gradlew tabletDebugAndroidTest ${ONLY:+"-Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.$ONLY"} -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000 -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
       - name: Test on a virtual phone
-        if: ${{ !inputs.only || startsWith(inputs.only, 'PhoneTest') }}
+        if: ${{ !inputs.only || startsWith(inputs.only, 'Phone') }}
         timeout-minutes: 20
-        run: ./gradlew phoneDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.PhoneTest -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000 -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+        env:
+          ONLY: ${{ inputs.only || 'PhoneTest,io.github.pwpp08.notes.PhoneWidgetsTest' }}
+        run: ./gradlew phoneDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.$ONLY" -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000 -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
       - name: Gather the screenshots and say what failed
         if: always()
         run: |
           mkdir -p app/build/screenshots
           find app/build/outputs -name '*.png' -exec cp {} app/build/screenshots/ \;
           ls app/build/screenshots
+          # Since a virtual phone came beside it, the tablet's screenshots have gone missing.
+          if [ -z "$(ls app/build/screenshots)" ]; then
+            find app/build/outputs app/build/intermediates -path '*dditional*' | head -40
+            find app/build -name 'utp*log*' -exec grep -hiE 'additional|test_output' {} \; | head -40
+            find app/build/outputs -name 'logcat*' -exec grep -h 'NotesShot' {} \; | head
+          fi || true
           find app/build/outputs/androidTest-results -name '*.xml' -exec grep -hE -A12 '<(testsuite |testcase|failure)' {} \; || true
           find app/build/outputs -name 'logcat*' -exec grep -h 'NotesTiming' {} \; || true
           find app/build/outputs -name 'logcat*' -exec grep -hE -A60 'STUCK in' {} \; | head -400 || true

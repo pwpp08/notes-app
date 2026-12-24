@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,6 +80,7 @@ import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.data.WidgetKind
 import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.pdf.LocalPdfs
 import io.github.pwpp08.notes.pdf.Pdfs
@@ -108,6 +110,7 @@ import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.ui.widgets.WidgetLayer
 import io.github.pwpp08.notes.ui.widgets.WidgetTools
 import io.github.pwpp08.notes.ui.widgets.rememberWidgets
+import io.github.pwpp08.notes.ui.widgets.simpleWidgets
 import io.github.pwpp08.notes.voice.LocalVoice
 import io.github.pwpp08.notes.voice.RecordingsPanel
 import io.github.pwpp08.notes.voice.VoiceBar
@@ -211,9 +214,11 @@ private fun Page(
     val tutor = LocalTutor.current
     val side = rememberSidePanel()
     val phone = LocalRoom.current.phone
+    val viewer = LocalRoom.current.viewer
     var searching by rememberSaveable { mutableStateOf(false) }
     var deck by rememberSaveable { mutableStateOf<String?>(null) }
     val widgets = rememberWidgets(doc.id, widgetStore, side)
+    widgets?.kinds = if (viewer) simpleWidgets else WidgetKind.entries
     val listening = rememberListening(editor, view, onNotice)
     val record = rememberRecord(doc.id, onNotice)
     val live = LocalVoice.current.live
@@ -233,9 +238,9 @@ private fun Page(
         if (doc.type.paged) view?.let {
             add(PanelTab("pages", "Pages", if (phone) R.drawable.ic_file_text else R.drawable.ic_gallery_vertical_end, width = 232.dp) { PagesPanel(editor, it, paper) })
         }
-        add(PanelTab("tutor", "Tutor", R.drawable.ic_graduation_cap) { TutorPanel(doc, tutor, Modifier.fillMaxSize()) })
+        if (!viewer) add(PanelTab("tutor", "Tutor", R.drawable.ic_graduation_cap) { TutorPanel(doc, tutor, Modifier.fillMaxSize()) })
         if (phone) add(PanelTab("cards", "Flashcards", R.drawable.ic_gallery_vertical_end) { FlashcardWidget(LocalCards.current, deck) { deck = it } })
-        add(PanelTab("recordings", "Recordings", R.drawable.ic_audio_lines) { RecordingsPanel(doc.id, listening, record) })
+        if (!viewer) add(PanelTab("recordings", "Recordings", R.drawable.ic_audio_lines) { RecordingsPanel(doc.id, listening, record) })
         widgets?.let { addAll(it.tabs()) }
     }
     val pictures = rememberPictureTools(view, tools, onNotice)
@@ -315,7 +320,7 @@ private fun Page(
                         }
                     },
                     // Android would take a line that starts at the edge of the screen for going back.
-                    modifier = Modifier.fillMaxSize().reaching(low).then(if (!tools.moving && tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
+                    modifier = Modifier.fillMaxSize().reaching(low).then(if (tools.out && tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
                     update = {
                         it.inkColor = ink
                         it.colors = paper
@@ -335,7 +340,7 @@ private fun Page(
                 )
             }
             // Beside the toolbar, which stays in reach whatever is open.
-            widgets?.let { WidgetLayer(it, if (reading) Modifier else Modifier.padding(tools.edge.clear)) }
+            widgets?.let { WidgetLayer(it, if (reading) PaddingValues() else tools.edge.clear) }
             view?.let { CardButtons(editor, it, ::openCard) }
             if (doc.type == DocType.Canvas && !reading) view?.let {
                 // In a corner that the toolbar leaves free.
@@ -348,9 +353,9 @@ private fun Page(
                 onPaste = { if (pictures.copied) pictures.paste() else view?.paste() },
                 first = { widgets?.let { WidgetTools(it) } },
             ) {
-                ToolButton("Ask the tutor", R.drawable.ic_sparkles, tools.holds(Tool.Ask)) {
+                ToolButton("Ask the tutor", R.drawable.ic_sparkles, tools.tool == Tool.Ask) {
                     editor.deselect()
-                    tools.take(Tool.Ask)
+                    tools.tool = Tool.Ask
                 }
                 ToolButton("Record", R.drawable.ic_mic, live != null, tint = if (live != null) colors.red else colors.ink) {
                     if (live == null) record() else side.show("recordings")
@@ -387,12 +392,7 @@ private fun Page(
             LassoCardMaker(doc.name)
             // While something is selected, its menu needs the room.
             if (reading && (editor.selection == null || side.current(tabs) != null)) PhoneTray(
-                widgets, side.current(tabs) != null, live != null,
-                onRecording = { side.show("recordings") },
-                onWrite = {
-                    side.close()
-                    tools.drawing = true
-                },
+                widgets, side.current(tabs) != null,
                 onPanel = { side.toggle(tabs) },
                 Modifier.align(Alignment.BottomEnd),
             )
@@ -477,7 +477,7 @@ internal fun ToolButton(
 @Composable
 internal fun PenTool(label: String, icon: Int, tool: Tool, kind: StrokeKind, tools: Tools, onPick: (Tool) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
-    val on = tools.holds(tool)
+    val on = tools.tool == tool
     ToolButton(label, icon, on, tint = tools.current(kind).color.shown()) { if (on) open = true else onPick(tool) }
     if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
         PenMenu(label, kind, tools)

@@ -7,10 +7,13 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.floor
 
 /**
- * What the window has room for, whatever the keyboard covers of it. A [phone] gets the whole app too,
- * with the sidebar in a drawer, its lists in one column, and documents that fill the screen.
+ * What the window has room for, whatever the keyboard covers of it. As small as a [phone]'s, it has
+ * the sidebar in a drawer, its lists in one column, and documents that fill the screen.
+ *
+ * A real phone is a [viewer] as well: for reading, organizing and studying what was made on a tablet.
+ * A small window on a tablet is not, and keeps every tool.
  */
-data class Room(val phone: Boolean, val upright: Boolean, val width: Dp) {
+data class Room(val phone: Boolean, val upright: Boolean, val width: Dp, val viewer: Boolean = false) {
     companion object {
         /** [width] and [height] are the window's; [sides] is what cutouts and the like take of its width. */
         fun of(width: Dp, height: Dp, sides: Dp) = Room(minOf(width, height) < 600.dp, height > width, width - sides)

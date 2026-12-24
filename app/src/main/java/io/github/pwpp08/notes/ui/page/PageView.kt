@@ -290,7 +290,7 @@ class PageView(
             paperWidth = stack?.run { right - left } ?: SHEET_WIDTH
             viewport = opening(type, start, editor.leaves.find { it.page.id == startPage }, w.toFloat(), dp, clearTop, paperWidth)
             // A small screen shows but a corner of what was drawn on a tablet, so it begins with an overview.
-            if (start == null && type == DocType.Canvas && tools.small) overview()?.let { viewport = it }
+            if (start == null && type == DocType.Canvas && tools.phone) overview()?.let { viewport = it }
             if (start != null && startWhole) viewport = viewport.moved(0f, 0f, fit() / viewport.scale, 0f, 0f, zoomLimits)
         }
         look(viewport)
@@ -325,7 +325,7 @@ class PageView(
     }
 
     private fun Viewport.kept(pages: Bounds) =
-        keeping(pages, width.toFloat(), height.toFloat(), 24 * dp, sides = minOf(24 * dp, besidePaper(width.toFloat(), dp) / 2), middle = tools.small)
+        keeping(pages, width.toFloat(), height.toFloat(), 24 * dp, sides = minOf(24 * dp, besidePaper(width.toFloat(), dp) / 2), middle = tools.phone)
 
     private fun look(next: Viewport) {
         val pages = stack
@@ -508,7 +508,7 @@ class PageView(
         val x = event.getX(index)
         val y = event.getY(index)
         if (holdAt(x, y) != null) return true
-        if (tools.moving || !tools.fingerWrites && tools.tool != Tool.Snapshot) return false
+        if (!tools.out || !tools.fingerWrites && tools.tool != Tool.Snapshot) return false
         // Beside the paper there is nothing to write on, so a finger moves the page there.
         val writes = tools.tool == Tool.Pen || tools.tool == Tool.Highlighter
         return !type.paged || !writes || viewport.toPageY(y).let { editor.leafNear(it).bounds.contains(viewport.toPageX(x), it) }

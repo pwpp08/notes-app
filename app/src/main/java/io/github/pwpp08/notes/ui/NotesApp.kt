@@ -200,10 +200,9 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
         BoxWithConstraints(Modifier.fillMaxSize().background(colors.page)) {
             val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
             val turn = LocalLayoutDirection.current
-            val room = Room.of(maxWidth, maxHeight, sides.calculateLeftPadding(turn) + sides.calculateRightPadding(turn))
+            val room = Room.of(maxWidth, maxHeight, sides.calculateLeftPadding(turn) + sides.calculateRightPadding(turn)).copy(viewer = tools.phone)
             SideEffect {
                 tools.sideways = !room.upright
-                tools.small = room.phone
             }
             CompositionLocalProvider(
                 LocalRoom provides room,
@@ -253,8 +252,6 @@ private fun LoadedApp(
     /** Every way of moving through the app comes past here, so fresh ink is safe before its page goes. */
     fun go(to: List<String>) {
         tools.finishWriting()
-        // On a phone every document opens for reading.
-        if (to.last() != trail.last()) tools.drawing = false
         trail = ArrayList(to)
     }
 
@@ -455,8 +452,6 @@ private fun LoadedApp(
             close()
             scope.launch {
                 actions.open(Place.doc(store.addDoc(name, type, spaceId, folderId, way, tools.choices.paperFor(type)).id))
-                // There is nothing to read in it yet.
-                tools.drawing = true
             }
         }
         is Ask.NewFolder -> CreateFolderDialog(close) { name, color ->

@@ -6,7 +6,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -69,10 +71,27 @@ fun WidgetColor.soft(): Color = when (this) {
 
 val WidgetRow.name get() = title?.takeIf { it.isNotBlank() } ?: kind.look.name
 
+val WidgetRow.frame get() = Frame(x, y, width, height)
+
+private val WidgetKind.web get() = this == WidgetKind.Browser || this == WidgetKind.YouTube
+
 /** The widgets of the open document and where each of them is on screen. */
 class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
+    /** The kinds that can be had here. A phone leaves the rest to the tablet, where they stay as they are. */
+    var kinds: List<WidgetKind> = WidgetKind.entries
+
+    /** All widgets of the document that can be shown here. */
+    val rows get() = widgets.rows.filter { it.kind in kinds }
+
     /** The one that fills the whole page for now. */
     var expanded by mutableStateOf<String?>(null)
+
+    /** Where the ones in mini size are, for as long as the document stays open. */
+    val minis = mutableStateMapOf<String, Frame>()
+
+    /** The one that was opened last, which grows out of its side of the screen. */
+    var opened: String? = null
+        private set
 
     /** Sums under way last as long as the document stays open. */
     private val calculators = mutableMapOf<String, Calculator>()
@@ -87,27 +106,76 @@ class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
     /** The room for floating widgets in dp, set by the layer that draws them. */
     var area = 800f to 600f
 
+    /** On a phone a widget takes most of the width, and leaves the buttons on the right free. */
+    var phone = false
+
     fun add(kind: WidgetKind) {
         val look = kind.look
         expanded = null
-        val at = Frame.free(look.width, look.height, floating.map { Frame(it.x, it.y, it.width, it.height) }, area.first, area.second)
-        widgets.add(kind, look.color, at.x, at.y, at.width, at.height)
+        val (areaWidth, areaHeight) = area
+        val at = if (phone) {
+            val width = (areaWidth - 84).coerceIn(look.minWidth, 360f)
+            val height = minOf(maxOf(look.height, 440f), areaHeight - 2 * Frame.EDGE)
+            val lower = 32f * floating.count { it.id !in minis }
+            Frame(Frame.EDGE, (areaHeight - height) / 2 + lower, width, height).within(areaWidth, areaHeight)
+        } else Frame.free(look.width, look.height, floating.map { minis[it.id] ?: it.frame }, areaWidth, areaHeight)
+        opened = widgets.add(kind, look.color, at.x, at.y, at.width, at.height).id
     }
+
+    /** From the strip at the edge: the widget of this kind that is there already, or else a new one. */
+    fun open(kind: WidgetKind) {
+        val row = widgets.rows.filter { it.kind == kind }.maxWithOrNull(compareBy({ !visible(it) }, { it.z })) ?: return add(kind)
+        if (!visible(row)) toggle(row) else if (!row.docked) {
+            grow(row.id)
+            widgets.toFront(row.id)
+        }
+    }
+
+    /** Back from mini size. */
+    fun grow(id: String) {
+        minis -= id
+    }
+
+    /** Off the page, on the side it was dragged over. */
+    fun putAway(id: String, left: Boolean) {
+        val row = widgets[id] ?: return
+        val x = if (left) Frame.EDGE else area.first - row.width - Frame.EDGE
+        if (row.kind.web) resting += id
+        forget(id)
+        widgets.change(id) { it.copy(x = x, shown = false) }
+    }
+
+    private fun forget(id: String) {
+        if (expanded == id) expanded = null
+        minis -= id
+        if (opened == id) opened = null
+    }
+
+    /** Off the page for now, but not docked. */
+    val away get() = rows.filter { !it.shown && !it.docked }
+
+    /** Websites that were put away since the document was opened. They stay loaded, and stand still. */
+    private val resting = mutableStateSetOf<String>()
+    val rested get() = away.filter { it.id in resting }
 
     /** Whether removing it would lose something that was typed in. */
     fun holdsWork(row: WidgetRow) = widgets.todosOf(row.id).isNotEmpty() || !row.formulas.isNullOrBlank()
 
-    val floating get() = widgets.rows.filter { it.shown && !it.docked }
+    val floating get() = rows.filter { it.shown && !it.docked }
 
     private fun tab(id: String) = "widget:$id"
     fun visible(row: WidgetRow) = if (row.docked) side.open == tab(row.id) else row.shown
 
     fun toggle(row: WidgetRow) {
-        if (expanded == row.id) expanded = null
         when {
             row.docked -> if (visible(row)) side.close() else side.show(tab(row.id))
-            row.shown -> widgets.change(row.id) { it.copy(shown = false) }
+            row.shown -> {
+                if (row.kind.web) resting += row.id
+                forget(row.id)
+                widgets.change(row.id) { it.copy(shown = false) }
+            }
             else -> {
+                opened = row.id
                 widgets.change(row.id) { it.copy(shown = true) }
                 widgets.toFront(row.id)
             }
@@ -115,7 +183,7 @@ class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
     }
 
     fun dock(id: String) {
-        if (expanded == id) expanded = null
+        forget(id)
         widgets.change(id) { it.copy(docked = true, shown = true) }
         side.show(tab(id))
     }
@@ -127,7 +195,8 @@ class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
     }
 
     fun remove(id: String) {
-        if (expanded == id) expanded = null
+        forget(id)
+        resting -= id
         if (side.open == tab(id)) side.close()
         widgets.remove(id)
         contents -= id
@@ -136,10 +205,13 @@ class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
 
     /** Docked widgets, as tabs for the side panel. */
     @Composable
-    fun tabs(): List<PanelTab> = widgets.rows.filter { it.docked }.map { row ->
+    fun tabs(): List<PanelTab> = rows.filter { it.docked }.map { row ->
         PanelTab(tab(row.id), row.name, row.kind.look.icon, row.color.color()) { DockedWidget(this, row) }
     }
 }
+
+/** The widgets of a phone. */
+val simpleWidgets = listOf(WidgetKind.Timer, WidgetKind.Todo, WidgetKind.Calculator)
 
 /** Null for the moment it takes to read them. */
 @Composable

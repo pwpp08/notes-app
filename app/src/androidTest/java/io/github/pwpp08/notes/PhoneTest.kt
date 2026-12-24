@@ -110,16 +110,15 @@ class PhoneTest : TabletTest() {
         write("b", "Liver\njaundice", 700f, 760f)
     }
 
-    private fun openDoc(name: String, theme: ThemeChoice = ThemeChoice.Light, write: Boolean = false, before: suspend () -> Unit = {}) {
+    private fun openDoc(name: String, theme: ThemeChoice = ThemeChoice.Light, before: suspend () -> Unit = {}) {
         show(sample(), theme)
         runBlocking { before() }
-        if (!write) fill()
+        fill()
         // Out of sight on a phone's one column.
         compose.onNodeWithText(name).performScrollTo()
         tap(name)
-        compose.waitUntil("the page to open", 60_000) { count(hasContentDescription("Write")) > 0 && find(compose.activity.window.decorView)?.let { it.width > 0 } == true }
-        assertEquals("no tools yet", 0, count(hasContentDescription("Eraser")))
-        if (write) press("Write")
+        compose.waitUntil("the page to open", 60_000) { count(hasContentDescription("Side panel")) > 0 && find(compose.activity.window.decorView)?.let { it.width > 0 } == true }
+        assertEquals("no tools", 0, count(hasContentDescription("Eraser")))
         compose.waitForIdle()
     }
 
@@ -170,6 +169,7 @@ class PhoneTest : TabletTest() {
         shot("phone-home")
         press("Open sidebar")
         await("Pinned")
+        for (name in listOf("AI Tutors", "New Document")) assertEquals(name, 0, count(hasText(name)))
         shot("phone-sidebar")
         tap("University")
         compose.waitUntil("the sidebar to close", 30_000) { count(hasText("Pinned")) == 0 }
@@ -182,12 +182,14 @@ class PhoneTest : TabletTest() {
         compose.onNodeWithText("New").performScrollTo()
         tap("New")
         shot("phone-menu")
-        tap("Notebook")
-        await("Create Notebook")
+        await("Import file")
+        assertEquals("nothing is written on a phone", 0, count(hasText("Notebook")))
+        tap("Folder")
+        await("Create Folder")
         shot("phone-create")
-        tap("Create")
-        compose.waitUntil("a new notebook to open for writing", 60_000) { count(hasContentDescription("Eraser")) > 0 }
-        press("Done writing")
+        press("Close")
+        compose.onNodeWithText("Mind map").performScrollTo()
+        tap("Mind map")
         press("Side panel")
         press("Home")
         await("Recents")
@@ -233,12 +235,9 @@ class PhoneTest : TabletTest() {
     @Test fun otherScreens() {
         show(sample())
         press("Open sidebar")
-        tap("AI Tutors")
-        await("New tutor")
-        shot("phone-tutors")
-        press("Open sidebar")
         compose.onNodeWithText("Jo Smith").performClick()
         await("How dark the dark theme is")
+        assertEquals(0, count(hasText("Pen and gestures")))
         shot("phone-settings")
     }
 
@@ -261,20 +260,10 @@ class PhoneTest : TabletTest() {
         await("JPEG")
         shot("phone-export")
         press("Close")
-        press("Tutor")
-        compose.onNodeWithText("Sign in").assertIsDisplayed()
-        shot("phone-tutor")
-        compose.onNodeWithContentDescription("Ask anything").performClick()
-        compose.waitUntil("the keyboard", 30_000) {
-            compose.runOnUiThread { compose.activity.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.ime()) }
-        }
-        SystemClock.sleep(1_000)
-        shot("phone-tutor-typing")
-        compose.onNodeWithContentDescription("Ask anything").assertIsDisplayed()
-        compose.runOnUiThread { compose.activity.window.insetsController!!.hide(WindowInsets.Type.ime()) }
-        SystemClock.sleep(1_000)
+        for (name in listOf("Tutor", "Recordings", "Write", "Record")) assertEquals(name, 0, count(hasContentDescription(name)))
         press("Pages")
-        await("Add page")
+        await("Page 1")
+        assertEquals(0, count(hasText("Add page")))
         shot("phone-pages")
         press("Documents")
         press("More about Power series")
@@ -301,60 +290,13 @@ class PhoneTest : TabletTest() {
         }
     }
 
-    @Test fun oneFingerWritesAndTwoMove() {
-        openDoc("Power series", write = true)
-        assertEquals(Edge.Bottom, tools.edge)
-        assertTrue("the whole page is in view", page().whole)
-        finger(wave(0f))
-        awaitStrokes("a", 1)
-        finger(wave(.15f))
-        awaitStrokes("a", 2)
-        shot("phone-writing")
-
-        // At first the page fits the screen and has nowhere to go.
-        compose.runOnUiThread { page().run { lookAt(viewport.moved(0f, 0f, 2f, width / 2f, 0f, 0f..100f)) } }
-        val before = page().viewport
-        finger(List(20) { .4f to .3f - it * .02f }, fingers = 2)
-        assertTrue("two fingers move the page", page().viewport.y < before.y)
-        assertEquals("and leave no ink", 2, strokes("a"))
-
-        press("Move the page")
-        assertTrue(tools.moving)
-        val there = page().viewport
-        finger(List(20) { .4f to it * .01f })
-        assertTrue("the hand moves the page with one finger", page().viewport.y > there.y)
-        assertEquals(2, strokes("a"))
-        press("Eraser")
-        assertFalse("any other tool puts the hand away", tools.moving)
-        press("Done writing")
-        assertEquals("the tools are away", 0, count(hasContentDescription("Eraser")))
-        finger(wave(.1f))
-        assertEquals(2, strokes("a"))
-    }
-
-    @Test fun theCanvasHasItsToolsToo() {
-        openDoc("Mind map", ThemeChoice.Dark, write = true)
-        finger(wave(0f))
-        awaitStrokes("b", 1)
-        press("Lasso")
-        finger(ring(.45f, 0f, .32f))
-        compose.waitUntil("the selection", 30_000) { count(hasContentDescription("Duplicate")) > 0 }
-        shot("phone-selection")
-        press("Ask the tutor")
-        assertEquals(Tool.Ask, tools.tool)
-        await("Circle first")
-        shot("phone-ask")
-        press("Pen")
-        press("Pen")
-        await("Thickness")
-        shot("phone-pen")
-    }
-
     @Test fun widgetsOverACanvas() {
         openDoc("Mind map")
         shot("phone-canvas")
         press("Add widget")
         shot("phone-widgets")
+        await("Calculator")
+        assertEquals("the large ones stay on the tablet", 0, count(hasText("YouTube")))
         tap("Timer")
         compose.waitUntil("the timer", 30_000) { count(hasContentDescription("Timer widget")) > 0 }
         shot("phone-timer")
@@ -378,15 +320,9 @@ class PhoneTest : TabletTest() {
         compose.runOnUiThread { compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
         compose.waitUntil("the screen to turn", 30_000) { compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
         edgeToEdge()
-        openDoc("Power series", write = true)
-        assertEquals(Edge.Right, tools.edge)
-        finger(wave(0f))
-        awaitStrokes("a", 1)
+        openDoc("Power series")
         shot("phone-landscape")
-        press("Done writing")
         press("Side panel")
         shot("phone-landscape-panel")
-        press("Tutor")
-        shot("phone-landscape-tutor")
     }
 }

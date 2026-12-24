@@ -19,14 +19,12 @@ import io.github.pwpp08.notes.ui.widgets.WidgetTools
 /** How much of the right side the tray takes, for what lies beside it. */
 val TRAY = 78.dp
 
-/** All that floats over a document on a phone until the tools are taken out: its widgets, the pen and the side panel. */
+/** All that floats over a document on a small screen instead of the toolbar: its widgets and the side panel. */
 @Composable
-internal fun PhoneTray(host: WidgetHost?, panelOpen: Boolean, recording: Boolean, onRecording: () -> Unit, onWrite: () -> Unit, onPanel: () -> Unit, modifier: Modifier) =
+internal fun PhoneTray(host: WidgetHost?, panelOpen: Boolean, onPanel: () -> Unit, modifier: Modifier) =
     CompositionLocalProvider(LocalEdge provides Edge.Right) {
         Column(modifier.padding(10.dp).tray().stopTaps(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (recording) White { ToolButton("Record", R.drawable.ic_mic, false, tint = colors.red, onClick = onRecording) }
             host?.let { White { WidgetTools(it) } }
-            White { ToolButton("Write", R.drawable.ic_pen_tool, false, onClick = onWrite) }
             White { ToolButton("Side panel", if (panelOpen) R.drawable.ic_panel_left_close else R.drawable.ic_panel_left_open, panelOpen, onClick = onPanel) }
         }
     }
