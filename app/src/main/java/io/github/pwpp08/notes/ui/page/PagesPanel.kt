@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -37,6 +38,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,6 +96,13 @@ fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column 
     val list = rememberLazyListState()
     LaunchedEffect(current) {
         if (list.layoutInfo.visibleItemsInfo.none { it.index == current && it.offset >= 0 }) list.animateScrollToItem(current)
+    }
+    // Left alone, the list follows its first page to wherever that is moved, out of sight of the open one.
+    val order = editor.leaves.map { it.page.id }
+    val drawn = remember(list) { arrayOf(order) }
+    SideEffect {
+        if (drawn[0] != order) Snapshot.withoutReadObservation { list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) }
+        drawn[0] = order
     }
     val move = remember(editor, list) { PageMove(editor, list) }
     LaunchedEffect(move.held) { if (move.held != null) move.scrollAtEdges() }

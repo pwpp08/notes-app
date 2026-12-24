@@ -80,6 +80,20 @@ import org.junit.rules.TemporaryFolder
 /** A point on the page or on the screen. */
 internal typealias Spot = Pair<Float, Float>
 
+/**
+ * Makes the virtual tablet one that is upright by nature, menus and dialogs included, for all
+ * tests of a run. Turning it does not last: it goes back to lying down after some seconds.
+ */
+internal fun standUp() {
+    val screen = ApplicationProvider.getApplicationContext<Application>().getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+    fun stands() = Point().also { @Suppress("DEPRECATION") screen.getRealSize(it) }.let { it.y > it.x }
+    if (stands()) return
+    InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("wm size 1600x2560").close()
+    for (i in 1..100) if (stands()) break else Thread.sleep(100)
+    check(stands()) { "The tablet stayed on its side" }
+    Thread.sleep(3_000) // The system draws its own bars anew.
+}
+
 /** Runs the whole app on a tablet, on files of its own. */
 abstract class TabletTest {
     init {
@@ -167,20 +181,6 @@ abstract class TabletTest {
             { doc, contents, pages -> pagePictures(context, store.pdfs, doc, contents, pages) }, rest = 500,
         ).also { it.start() }
         return store
-    }
-
-    /**
-     * Makes the virtual tablet one that is upright by nature, menus and dialogs included, for all
-     * tests of a run. Turning it does not last: it goes back to lying down after some seconds.
-     */
-    private fun standUp() {
-        val screen = ApplicationProvider.getApplicationContext<Application>().getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
-        fun stands() = Point().also { @Suppress("DEPRECATION") screen.getRealSize(it) }.let { it.y > it.x }
-        if (stands()) return
-        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("wm size 1600x2560").close()
-        for (i in 1..100) if (stands()) break else Thread.sleep(100)
-        check(stands()) { "The tablet stayed on its side" }
-        Thread.sleep(3_000) // The system draws its own bars anew.
     }
 
     private var upright = false
