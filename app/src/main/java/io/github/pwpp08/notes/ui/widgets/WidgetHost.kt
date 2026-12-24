@@ -22,6 +22,7 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.panel.PanelTab
 import io.github.pwpp08.notes.ui.panel.SidePanelState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 
 /** What sets the kinds of widgets apart, apart from what is in them. Sizes are in dp. */
 class WidgetLook(
@@ -140,7 +141,13 @@ class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
 /** Null for the moment it takes to read them. */
 @Composable
 fun rememberWidgets(docId: String, store: WidgetStore, side: SidePanelState): WidgetHost? {
-    val host by produceState<WidgetHost?>(null, docId, store) { value = WidgetHost(store.open(docId), side) }
+    val host by produceState<WidgetHost?>(null, docId, store) {
+        val before = store.arrived.value
+        val widgets = store.open(docId)
+        value = WidgetHost(widgets, side)
+        // The host stays, since a new one would load every web page again.
+        store.arrived.filter { it != before }.collect { widgets.reload() }
+    }
     host?.let { Timers(it) }
     return host
 }
@@ -158,7 +165,8 @@ private fun Timers(host: WidgetHost) {
                 if (left == 0L) break
                 delay(left)
             }
-            host.widgets.change(row.id) { Pomodoro(it).next() }
+            // The other tablet has the same timer, and may have gone on to the next turn already.
+            host.widgets.change(row.id) { if (it.turn == row.turn && it.startedAt == row.startedAt) Pomodoro(it).next() else it }
             RingtoneManager.getRingtone(context, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.play()
         }
     }

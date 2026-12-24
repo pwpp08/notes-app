@@ -85,7 +85,7 @@ fun TimerWidget(widgets: DocWidgets, row: WidgetRow) = Column(
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(
             Modifier.size(minOf(maxWidth, maxHeight, 320.dp)).clip(CircleShape)
-                .clickable(role = Role.Button) { widgets.change(row.id) { Pomodoro(it).toggled(widgets.now()) } }
+                .clickable(role = Role.Button) { widgets.now().let { at -> widgets.change(row.id) { Pomodoro(it).toggled(at) } } }
                 .semantics { contentDescription = if (timer.running) "Pause timer" else "Start timer" },
             contentAlignment = Alignment.Center,
         ) {
@@ -160,7 +160,7 @@ private fun TodoLine(widgets: DocWidgets, row: WidgetRow, todo: Todo, fresh: Boo
     val name = todo.text.ifBlank { "to-do" }
     Box(
         Modifier.size(44.dp, 48.dp).clip(NotesShapes.button)
-            .clickable(role = Role.Checkbox) { widgets.change(todo.copy(done = !todo.done)) }
+            .clickable(role = Role.Checkbox) { widgets.change(todo) { it.copy(done = !todo.done) } }
             .semantics {
                 contentDescription = if (todo.done) "Not done: $name" else "Done: $name"
                 selected = todo.done
@@ -174,7 +174,7 @@ private fun TodoLine(widgets: DocWidgets, row: WidgetRow, todo: Todo, fresh: Boo
         ) { if (todo.done) Icon(R.drawable.ic_check, tint = Color.White, size = 14.dp) }
     }
     BasicTextField(
-        todo.text, { widgets.change(todo.copy(text = it.replace('\n', ' '))) },
+        todo.text, { new -> widgets.change(todo) { it.copy(text = new.replace('\n', ' ')) } },
         Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "To-do" }.onFocusChanged {
             // A line that was left empty was not meant.
             if (typing && !it.isFocused && widgets.todos.any { t -> t.id == todo.id && t.text.isBlank() }) widgets.remove(todo)

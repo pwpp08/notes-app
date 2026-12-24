@@ -88,6 +88,7 @@ import io.github.pwpp08.notes.ui.widgets.WidgetTools
 import io.github.pwpp08.notes.ui.widgets.rememberWidgets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -105,6 +106,7 @@ fun PageScreen(
     onNew: suspend (DocType) -> Doc,
 ) = key(doc.id) { // One document can lead straight to another, and nothing of the first may stay.
     val ink = colors.ink.toArgb()
+    val before = remember { store.arrived.value }
     val editor by produceState<PageEditor?>(null) {
         val open = store.open(doc.id)
         val history = tools.histories.remove(doc.id) ?: History()
@@ -118,7 +120,7 @@ fun PageScreen(
     }
     LaunchedEffect(editor) {
         val open = editor ?: return@LaunchedEffect
-        store.arrived.collect {
+        store.arrived.filter { it != before }.collect {
             do {
                 val seen = open.version
                 val now = store.read(doc.id)

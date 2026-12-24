@@ -56,6 +56,7 @@ import androidx.compose.ui.window.Dialog
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.FolderColor
 import io.github.pwpp08.notes.data.Space
+import io.github.pwpp08.notes.data.awaitHere
 import io.github.pwpp08.notes.ui.theme.LocalNotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
@@ -178,7 +179,8 @@ fun SpacePicture(space: Space, modifier: Modifier = Modifier, size: Dp = 20.dp) 
     val folder = LocalPictures.current
     val own by produceState<ImageBitmap?>(null, space.picture) {
         value = space.picture?.let { name ->
-            withContext(Dispatchers.IO) { BitmapFactory.decodeFile(File(folder, name).path)?.asImageBitmap() }
+            val file = File(folder, name).apply { awaitHere() }
+            withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file.path)?.asImageBitmap() }
         }
     }
     own?.let {

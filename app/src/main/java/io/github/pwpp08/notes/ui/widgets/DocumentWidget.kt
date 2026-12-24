@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.DocWidgets
 import io.github.pwpp08.notes.data.WidgetRow
+import io.github.pwpp08.notes.data.awaitHere
 import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
@@ -94,15 +95,24 @@ fun DocumentWidget(widgets: DocWidgets, row: WidgetRow) {
     }
     val pick = { choose.launch(arrayOf("application/pdf", "image/*")) }
     val file = row.file
+    var late by remember { mutableStateOf(false) }
     // Null while it is being opened.
     val sheets by produceState<Result<Sheets>?>(null, file) {
         value = null
-        if (file != null) value = withContext(Dispatchers.IO) { runCatching { Sheets.open(File(widgets.files, file)) } }
+        late = false
+        if (file != null) {
+            val here = File(widgets.files, file)
+            late = !withContext(Dispatchers.IO) { here.exists() }
+            here.awaitHere()
+            late = false
+            value = withContext(Dispatchers.IO) { runCatching { Sheets.open(here) } }
+        }
     }
     val open = sheets?.getOrNull()
     DisposableEffect(open) { onDispose { open?.close() } }
     when {
         file == null -> Notice("Choose a PDF or picture to read beside your notes.", problem, "Choose a file", pick)
+        late -> Notice("This file is not on this tablet yet.", problem, "Choose another file", pick)
         sheets?.isFailure == true -> Notice("This file cannot be shown. It may be locked or damaged.", problem, "Choose another file", pick)
         open != null -> Pages(open, row.page ?: 0) { page -> widgets.change(row.id) { it.copy(page = page) } }
     }

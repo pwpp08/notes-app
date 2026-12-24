@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import io.github.pwpp08.notes.ai.RichText
+import io.github.pwpp08.notes.data.awaitHere
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import kotlinx.coroutines.Dispatchers
@@ -51,12 +52,13 @@ private val mirrored = ColorFilter.colorMatrix(
     ),
 )
 
-/** A picture on a card, by its file name. Shows nothing while it loads or when the file is gone. */
+/** A picture on a card, by its file name. Shows nothing until the file is there. */
 @Composable
 fun CardPicture(name: String, modifier: Modifier = Modifier) {
     val folder = LocalCards.current.pictures
     val picture by produceState<ImageBitmap?>(null, name) {
-        value = withContext(Dispatchers.IO) { read(File(folder, name))?.asImageBitmap() }
+        val file = File(folder, name).apply { awaitHere() }
+        value = withContext(Dispatchers.IO) { read(file)?.asImageBitmap() }
     }
     val dark = colors.surface.luminance() < .5f
     picture?.let {

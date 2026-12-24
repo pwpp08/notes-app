@@ -14,10 +14,11 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 
 - A table with a single text key called `id` is backed up and synced without doing anything. `local_` tables are left out.
 - Three things have to be told, each one line in `Synced` in `sync/Db.kt`: a column that names a file (`files`), a child table (`links`), and columns that only make sense as a set, such as x and y (`together`).
-- A file may arrive after its row. Show that it is still downloading.
+- A file may arrive after its row. `File.awaitHere()` waits for it; show it once it is there, and say so meanwhile where an empty space would puzzle.
 - Never write to tables that start with `sync_`. Do not add `UNIQUE` columns: two tablets can each add a row, and one of them would not fit.
 - A migration that uses `DROP COLUMN` by hand fails on the triggers. Room's own migrations are fine.
-- `InkStore.arrived` says that pages, ink or items came from elsewhere; an open page takes them in with `PageEditor.takeOver`.
+- `InkStore.arrived` goes up when pages, ink or items came from elsewhere; an open page takes them in with `PageEditor.takeOver`. `WidgetStore.arrived` does the same for widgets and to-dos, with `DocWidgets.reload`.
+- Whatever holds rows in memory needs such a signal, or its next save puts old values over the other tablet's. Rows shown from a Room `Flow` need nothing.
 
 ## The open document
 
