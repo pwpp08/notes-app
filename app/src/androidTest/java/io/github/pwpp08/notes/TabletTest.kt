@@ -3,7 +3,6 @@ package io.github.pwpp08.notes
 import android.app.Application
 import android.app.UiAutomation
 import android.content.Context
-import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Looper
@@ -170,8 +169,7 @@ abstract class TabletTest {
         }
         open.clear()
         if (turned) {
-            device.setRotation(UiAutomation.ROTATION_FREEZE_0)
-            run("wm set-ignore-orientation-request true")
+            run("wm size reset")
         }
         turned = false
         reading?.close()
@@ -231,21 +229,18 @@ abstract class TabletTest {
     /** For tests of updating. */
     protected open fun updates(store: LibraryStore): Updates? = null
 
-    /** Holds the tablet upright. Left to itself it would lie on and give the app a narrow window in the middle. */
+    /** Gives the tablet an upright screen. Turning it does not last: the virtual one turns itself back after some seconds. */
     protected fun turnUpright() {
         turned = true
-        run("wm set-ignore-orientation-request false")
-        device.setRotation(UiAutomation.ROTATION_FREEZE_90)
-        // Turning starts the activity anew, and the new one has to ask again or the tablet turns back.
-        var asked: ComponentActivity? = null
+        run("wm size 1600x2560")
+        var last: ComponentActivity? = null
         var since = 0L
-        compose.waitUntil("the screen to turn and stay so", 40_000) {
+        compose.waitUntil("the screen to be upright and stay so", 40_000) {
             val now = compose.activity
             val upright = now.resources.configuration.run { orientation == Configuration.ORIENTATION_PORTRAIT && screenWidthDp >= 600 }
-            if (now !== asked) compose.runOnUiThread { now.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
-            if (now !== asked || !upright) since = SystemClock.uptimeMillis()
-            asked = now
-            SystemClock.uptimeMillis() - since > 3_000
+            if (now !== last || !upright) since = SystemClock.uptimeMillis()
+            last = now
+            SystemClock.uptimeMillis() - since > 2_000
         }
     }
 
