@@ -31,6 +31,7 @@ import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.ui.NotesApp
 import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.Tools
+import io.github.pwpp08.notes.voice.Voice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -111,6 +112,7 @@ class LeavingTest {
         store.setYou("Jo Smith", ThemeChoice.Light)
         val tools = Tools(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE).apply { edit().clear().commit() })
 
+        val voice = Voice(db.voice(), File(files.root, "recordings"), File(files.root, "recording"), scope, { error("Nothing to write it out") })
         val screen = ActivityScenario.launch(ComponentActivity::class.java)
         val account = Account(Backend("https://nowhere.invalid", "key"), File(files.root, "session.json"), scope)
         val tutor = Tutor(db.tutors(), FakeTutorServer(), account, File(files.root, "context"), scope)

@@ -25,7 +25,7 @@ fun wordOf(touched: Written, around: List<Written>): List<Written> {
         val box = word.map { it.box }.reduce(Bounds::plus)
         val more = near.filter { s ->
             val gap = maxOf(s.box.left - box.right, box.left - s.box.right)
-            gap < 0.35f * tall && s.box.centerY in touched.box.centerY - 0.85f * tall..touched.box.centerY + 0.85f * tall &&
+            gap < 0.35f * tall && s.box.centerY in touched.box.centerY - 1.1f * tall..touched.box.centerY + 1.1f * tall &&
                 word.any { kotlin.math.abs(it.at - s.at) <= TOGETHER }
         }
         if (more.isEmpty()) return word
