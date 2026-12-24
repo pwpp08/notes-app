@@ -230,8 +230,11 @@ abstract class TabletTest {
         turned = true
         InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90)
         compose.waitUntil("the screen to turn", 30_000) {
-            compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+            compose.activity.resources.configuration.run { orientation == Configuration.ORIENTATION_PORTRAIT && screenWidthDp >= 600 }
         }
+        // The turn makes the activity anew, and what is shown too early goes with the old one.
+        InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(1_500, 20_000)
+        compose.waitUntil("the turned screen", 30_000) { compose.activity.run { !isDestroyed && !isChangingConfigurations && hasWindowFocus() } }
     }
 
     protected fun count(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().size
