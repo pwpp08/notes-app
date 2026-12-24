@@ -320,9 +320,9 @@ private fun LoadedApp(
     val close = { ask = null }
     when (val a = ask) {
         null -> Unit
-        is Ask.NewDocument -> CreateDocumentDialog(library, a, close) { type, name, spaceId, folderId ->
+        is Ask.NewDocument -> CreateDocumentDialog(library, a, close) { type, way, name, spaceId, folderId ->
             close()
-            scope.launch { actions.open(Place.doc(store.addDoc(name, type, spaceId, folderId).id)) }
+            scope.launch { actions.open(Place.doc(store.addDoc(name, type, spaceId, folderId, way).id)) }
         }
         is Ask.NewFolder -> CreateFolderDialog(close) { name, color ->
             close()

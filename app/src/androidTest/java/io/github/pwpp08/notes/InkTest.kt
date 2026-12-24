@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
@@ -19,7 +20,9 @@ import io.github.pwpp08.notes.ui.page.Mark
 import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.SHEET_GAP
 import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
+import io.github.pwpp08.notes.ui.page.SHEET_WIDTH
 import io.github.pwpp08.notes.ui.page.Tools
+import io.github.pwpp08.notes.ui.page.orientation
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -366,6 +369,33 @@ class InkTest : TabletTest() {
         press("Undo")
         compose.waitUntil("the page back", 30_000) { pages().size == 2 && strokes("a").size == 5 }
         assertEquals(second.pageId, pages()[1].id)
+    }
+
+    @Test fun pagesTurnAndTheirInkStaysOnThem() {
+        openDoc("Power series")
+        fun pages() = runBlocking { ink.open("a").pages }
+        fun turn(way: Orientation) {
+            press("Paper")
+            tap(way.label)
+            compose.waitUntil(way.label, 30_000) { pages().all { it.orientation == way } }
+            shot("notebook-${way.label.lowercase()}-menu")
+            device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            compose.waitUntil("the menu to close", 30_000) { count(hasText(way.label)) == 0 }
+        }
+        turn(Orientation.Landscape)
+        SystemClock.sleep(500)
+        // Pages share one middle line, so a wide one begins left of 0.
+        for (row in 0..3) pen(List(100) { -80f + it * 10f to 200f + row * 60 + 14 * sin(it * 0.45f) })
+        awaitStrokes("a", 4)
+        fun right() = strokes("a").maxOf { Mark.of(it, Color.BLACK).bounds!!.right }
+        val wide = right()
+        assertTrue("written where an upright page has no paper: $wide", wide > 1000f)
+
+        turn(Orientation.Portrait)
+        compose.waitUntil("the ink to fit", 30_000) { right() < SHEET_WIDTH + 1 }
+        shot("notebook-turned")
+        press("Undo")
+        compose.waitUntil("one step back", 30_000) { pages().single().orientation == Orientation.Landscape && right() == wide }
     }
 
     private fun handwriting(theme: ThemeChoice, name: String) {
