@@ -40,12 +40,17 @@ adb install -r "$old"
 echo "Installed build $(version)"
 adb shell am start -W -n $app/io.github.pwpp08.notes.MainActivity
 tap "Open the setting" 1-asks-for-the-setting
-tap "Allow from this source" 2-the-setting
-sleep 2
-# Turning it on can end the app, so come back to it either way.
+# Android's settings stay black on the slow virtual tablet, so the switch is turned by command. That they open is checked.
+for _ in $(seq 30); do
+  top=$(adb shell dumpsys activity activities | grep -m1 topResumedActivity || true)
+  [[ $top == *com.android.settings* ]] && break
+  sleep 2
+done
+echo "On top: $top"
+[[ $top == *com.android.settings* ]] || { shot no-setting; echo "::error::The setting did not open"; exit 1; }
+adb shell appops set $app REQUEST_INSTALL_PACKAGES allow
 adb shell input keyevent BACK
-sleep 3
-[ "$(version)" = "$build" ] || { adb shell am start -W -n $app/io.github.pwpp08.notes.MainActivity; tap "Update now" 3-update-now || [ "$(version)" = "$build" ]; }
+# Coming back is enough: the update goes on by itself.
 for _ in $(seq 30); do [ "$(version)" = "$build" ] && break; sleep 2; done
 shot 4-after
 adb logcat -d -s Updates PackageInstallerSession | tail -20
