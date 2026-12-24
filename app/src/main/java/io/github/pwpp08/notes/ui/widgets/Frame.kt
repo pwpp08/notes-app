@@ -41,14 +41,14 @@ data class Frame(val x: Float, val y: Float, val width: Float, val height: Float
 
     /**
      * A corner pulled by a finger. Below the least size the whole widget shrinks like a picture,
-     * and [Pulled.mini] says that it is small enough to stay so.
+     * and [Pulled.mini] says that it is small enough to stay so. Unless it [shrinks], it stops there.
      */
-    fun pulled(dx: Float, dy: Float, fromLeft: Boolean, areaWidth: Float, areaHeight: Float, minWidth: Float, minHeight: Float): Pulled {
+    fun pulled(dx: Float, dy: Float, fromLeft: Boolean, areaWidth: Float, areaHeight: Float, minWidth: Float, minHeight: Float, shrinks: Boolean = true): Pulled {
         val wide = width + if (fromLeft) -dx else dx
         val high = height + dy
         val w = wide.coerceIn(minWidth, maxOf(minWidth, if (fromLeft) right else areaWidth - x))
         val h = high.coerceIn(minHeight, maxOf(minHeight, areaHeight - y))
-        val scale = ((minOf(wide / minWidth, 1f) + minOf(high / minHeight, 1f)) / 2).coerceAtLeast(.3f)
+        val scale = if (!shrinks) 1f else ((minOf(wide / minWidth, 1f) + minOf(high / minHeight, 1f)) / 2).coerceAtLeast(.3f)
         val seen = Frame(if (fromLeft) right - w * scale else x, y, w * scale, h * scale)
         return Pulled(seen, w, h, scale < .8f)
     }

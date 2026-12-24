@@ -57,14 +57,11 @@ jobs:
         if: always()
         run: |
           mkdir -p app/build/screenshots
-          find app/build/outputs -name '*.png' -exec cp {} app/build/screenshots/ \;
+          # With more than one virtual device, Gradle leaves some of them among the intermediates.
+          for from in app/build/outputs app/build/intermediates/managed_device_android_test_additional_output; do
+            [ ! -d "$from" ] || find "$from" -name '*.png' -exec cp {} app/build/screenshots/ \;
+          done
           ls app/build/screenshots
-          # Since a virtual phone came beside it, the tablet's screenshots have gone missing.
-          if [ -z "$(ls app/build/screenshots)" ]; then
-            find app/build/outputs app/build/intermediates -path '*dditional*' | head -40
-            find app/build -name 'utp*log*' -exec grep -hiE 'additional|test_output' {} \; | head -40
-            find app/build/outputs -name 'logcat*' -exec grep -h 'NotesShot' {} \; | head
-          fi || true
           find app/build/outputs/androidTest-results -name '*.xml' -exec grep -hE -A12 '<(testsuite |testcase|failure)' {} \; || true
           find app/build/outputs -name 'logcat*' -exec grep -h 'NotesTiming' {} \; || true
           find app/build/outputs -name 'logcat*' -exec grep -hE -A60 'STUCK in' {} \; | head -400 || true

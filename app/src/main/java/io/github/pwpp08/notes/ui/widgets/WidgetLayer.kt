@@ -152,9 +152,11 @@ internal fun WidgetBadge(kind: WidgetKind, tint: Color = kind.look.color.color()
 /**
  * Floating widgets, over the page and under the toolbar, which [room] leaves free. The layer itself
  * lets every touch through, so the pen writes on whatever part of the page is not covered.
+ * With [windows] they go to the sides and shrink like floating windows, and without they stay plain.
  */
 @Composable
-fun WidgetLayer(host: WidgetHost, room: PaddingValues, modifier: Modifier = Modifier) = Box(modifier.fillMaxSize()) {
+fun WidgetLayer(host: WidgetHost, room: PaddingValues, windows: Boolean, modifier: Modifier = Modifier) = Box(modifier.fillMaxSize()) {
+    host.windows = windows
     host.phone = LocalRoom.current.phone
     BackHandler(host.expanded != null) { host.expanded = null }
     BoxWithConstraints(Modifier.fillMaxSize().padding(room)) {
@@ -165,8 +167,7 @@ fun WidgetLayer(host: WidgetHost, room: PaddingValues, modifier: Modifier = Modi
             Box(Modifier.offset { IntOffset(-100_000, 0) }.requiredSize(row.width.dp, row.height.dp).clearAndSetSemantics {}) { host.content(row.id)() }
         }
     }
-    // A phone has its few widgets in the tray, and its edges are for going back.
-    if (!LocalRoom.current.viewer) WidgetEdges(host, room)
+    if (windows) WidgetEdges(host, room)
 }
 
 /** A widget under a finger: what is seen of it, the size it is laid out at, and what letting go does. */
@@ -242,11 +243,12 @@ private fun FloatingWidget(host: WidgetHost, row: WidgetRow, areaWidth: Float, a
     /** Over the page, and over its sides to be put away there. */
     fun Modifier.moves(end: (Frame) -> Unit) = drags({ from, dx, dy ->
         val at = from.copy(x = from.x + dx, y = (from.y + dy).coerceIn(0f, maxOf(0f, areaHeight - from.height)))
-        Moving(at, size.width, size.height, away = at.outside(areaWidth) > Frame.AWAY)
+        if (host.windows) Moving(at, size.width, size.height, away = at.outside(areaWidth) > Frame.AWAY)
+        else Moving(at.within(areaWidth, areaHeight), size.width, size.height)
     }) { if (it.away) host.putAway(row.id, it.seen.left(areaWidth)) else end(it.seen) }
 
     fun Modifier.pulls(fromLeft: Boolean): Modifier {
-        fun pulled(from: Frame, dx: Float, dy: Float) = from.pulled(dx, dy, fromLeft, areaWidth, areaHeight, look.minWidth, look.minHeight)
+        fun pulled(from: Frame, dx: Float, dy: Float) = from.pulled(dx, dy, fromLeft, areaWidth, areaHeight, look.minWidth, look.minHeight, shrinks = host.windows)
         var mini = false
         return drags({ from, dx, dy -> pulled(from, dx, dy).let { mini = it.mini; Moving(it.seen, it.width, it.height) } }) { at ->
             // Its own size stays as it was, for when it comes back.
@@ -293,7 +295,7 @@ private fun FloatingWidget(host: WidgetHost, row: WidgetRow, areaWidth: Float, a
                 .semantics { contentDescription = "Enlarge ${row.name}" },
         )
         else if (!expanded) {
-            Corner(row, left = true, Modifier.align(Alignment.BottomStart).pulls(fromLeft = true))
+            if (host.windows) Corner(row, left = true, Modifier.align(Alignment.BottomStart).pulls(fromLeft = true))
             Corner(row, left = false, Modifier.align(Alignment.BottomEnd).pulls(fromLeft = false))
         }
         if (away) Box(Modifier.matchParentSize().background(colors.ink3.copy(alpha = .6f)), contentAlignment = Alignment.Center) {
