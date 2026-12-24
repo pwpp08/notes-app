@@ -10,7 +10,7 @@ import io.github.pwpp08.notes.data.Paper
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
-/** What the pen does while its button is held. */
+/** What the pen does while its button is held, and what two quick presses above the page change to. */
 enum class PenButton(val label: String) {
     Erase("Erase"), Select("Select"), Highlight("Highlight"),
     Pen1("Pen 1"), Pen2("Pen 2"), Pen3("Pen 3"),
@@ -60,6 +60,8 @@ class Settings(private val saved: SharedPreferences) {
     var threeFingersRedo by switch("threeFingersRedo", true)
     /** For every document that has no choice of its own, which is `Doc.penButton`. */
     var penButton by choice("penButton", PenButton.Erase, PenButton::of)
+    /** Nothing until someone asks for it, since the button is easily pressed by accident. */
+    var penButtonTwice by choice("penButtonTwice", PenButton.Write, PenButton::of)
     var pressure by choice("pressure", Pressure.Normal) { name -> Pressure.entries.find { it.name == name } }
 
     /** The paper a new notebook starts with. */

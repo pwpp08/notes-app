@@ -105,6 +105,13 @@ fun SettingsScreen(
                 Label("While the button on the pen is held")
                 PenButtonTiles(PenButton.entries - PenButton.Flip, settings.penButton, tools, if (LocalRoom.current.phone) 3 else 4) { settings.penButton = it }
                 Label("Any document can have its own: open it and tap Paper on the toolbar.")
+                Label("When the button is pressed twice")
+                PenButtonTiles(PenButton.entries - PenButton.Move, settings.penButtonTwice, tools, if (LocalRoom.current.phone) 3 else 4) { settings.penButtonTwice = it }
+                Txt(
+                    "Hold the pen just above the page and press twice. Do it again to go back to what you had. If Samsung's menu opens instead, " +
+                        "turn this off on the tablet: Settings > Advanced features > S Pen > Air command > Open Air command with Pen button.",
+                    style = NotesType.caption, color = colors.ink3, maxLines = 5,
+                )
                 Pick("Pressing harder makes new lines thicker", Pressure.entries, settings.pressure, { it.label }) { settings.pressure = it }
             }
             if (onWritingTest != null) Group("Handwriting") {

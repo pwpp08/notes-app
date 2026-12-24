@@ -13,6 +13,7 @@ import android.webkit.WebViewClient
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -85,9 +86,14 @@ class SettingsTest : TabletTest() {
         choose("White paper in the dark theme")
 
         choose("Tap with two fingers to undo")
-        choose("Highlight")
+        // The first is for holding the button, the second for pressing it twice.
+        compose.onAllNodesWithText("Highlight")[0].performScrollTo().performClick()
+        compose.onAllNodesWithText("Erase")[1].performScrollTo().performClick()
+        compose.waitForIdle()
         compose.onNodeWithText("Any document can have its own: open it and tap Paper on the toolbar.").performScrollTo()
         shot("settings-pen-button")
+        compose.onNodeWithText("Pressing harder makes new lines thicker").performScrollTo()
+        shot("settings-press-twice")
         choose("Lined")
         choose("Bottom")
         compose.onNodeWithText("Videos open in YouTube. Once Morphe is installed, they open there.").performScrollTo()
@@ -102,6 +108,7 @@ class SettingsTest : TabletTest() {
         assertFalse(later.twoFingersUndo)
         assertTrue(later.threeFingersRedo)
         assertEquals(PenButton.Highlight, later.penButton)
+        assertEquals(PenButton.Erase, later.penButtonTwice)
         assertEquals(VideoApp.Morphe, later.videoApp)
 
         tap("Home")

@@ -448,6 +448,45 @@ class PageView(
 
     // Pen and finger
 
+    /** What was in use before two presses of the pen's button, and what they changed it to. */
+    private var swapped: Pair<InUse, InUse>? = null
+    private data class InUse(val tool: Tool, val pen: Int)
+
+    private val pressedTwice = {
+        val now = InUse(tools.tool, tools.pen)
+        val wanted = tools.choices.penButtonTwice
+        val next = when (wanted) {
+            PenButton.Erase -> now.copy(tool = Tool.Eraser)
+            PenButton.Select -> now.copy(tool = Tool.Lasso)
+            PenButton.Highlight -> now.copy(tool = Tool.Highlighter)
+            PenButton.Pen1, PenButton.Pen2, PenButton.Pen3 -> InUse(Tool.Pen, wanted.pen ?: now.pen)
+            PenButton.Snapshot -> now.copy(tool = Tool.Snapshot)
+            PenButton.Ask -> now.copy(tool = Tool.Ask)
+            PenButton.Undo, PenButton.Flip, PenButton.Move, PenButton.Write -> null
+        }
+        if (job == null) when {
+            next != null -> {
+                val to = if (now != next) next else swapped?.takeIf { it.second == now }?.first ?: now.copy(tool = Tool.Pen)
+                swapped = now to to
+                if (to.tool != Tool.Lasso) editor.deselect()
+                if (to.pen != now.pen) tools.choose(StrokeKind.Pen, to.pen)
+                tools.tool = to.tool
+            }
+            wanted == PenButton.Undo -> editor.undo()
+            wanted == PenButton.Flip -> tools.flip?.invoke()
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!tools.phone) SPen.onPressTwice = pressedTwice
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        if (SPen.onPressTwice === pressedTwice) SPen.onPressTwice = null
+    }
+
     private enum class Job { Ink, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Crop, Grow, Pan, Press }
 
     /** What the pen's button makes of the touch under way. Null while it is not held. */

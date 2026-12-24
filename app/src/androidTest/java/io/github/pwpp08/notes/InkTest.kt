@@ -24,6 +24,7 @@ import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.SHEET_GAP
 import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
 import io.github.pwpp08.notes.ui.page.SHEET_WIDTH
+import io.github.pwpp08.notes.ui.page.SPen
 import io.github.pwpp08.notes.ui.page.Tool
 import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.page.orientation
@@ -273,6 +274,46 @@ class InkTest : TabletTest() {
         choose("Use Settings: Erase", null)
         assertEquals("the others keep what the settings say", null, doc("b").penButton)
         assertEquals(PenButton.Erase, tools.choices.penButton)
+    }
+
+    /** The test has its own activity, so what [io.github.pwpp08.notes.MainActivity] would pass on is handed over here. */
+    private fun pressTwice() = compose.runOnUiThread {
+        val start = SystemClock.uptimeMillis()
+        listOf(0, MotionEvent.BUTTON_STYLUS_PRIMARY, 0, MotionEvent.BUTTON_STYLUS_PRIMARY, 0).forEachIndexed { i, buttons ->
+            val event = MotionEvent.obtain(
+                start, start + 100 * i, MotionEvent.ACTION_HOVER_MOVE, 1,
+                arrayOf(MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_STYLUS }), arrayOf(MotionEvent.PointerCoords()),
+                0, buttons, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0,
+            )
+            SPen.read(event)
+            event.recycle()
+        }
+    }.also { compose.waitForIdle() }
+
+    @Test fun pressingTheButtonTwiceSwapsTheTool() {
+        openDoc("Mind map")
+        pressTwice()
+        assertEquals("nothing until it is chosen", Tool.Pen, tools.tool)
+
+        compose.runOnUiThread { tools.choices.penButtonTwice = PenButton.Erase }
+        pen(line(200f, 200f, 300f, 200f))
+        awaitStrokes("b", 1)
+        pressTwice()
+        assertEquals(Tool.Eraser, tools.tool)
+        pen(line(250f, 150f, 250f, 250f))
+        awaitStrokes("b", 0)
+        pressTwice()
+        assertEquals("and back", Tool.Pen, tools.tool)
+
+        compose.runOnUiThread { tools.choices.penButtonTwice = PenButton.Pen3 }
+        pressTwice()
+        assertEquals(2, tools.pen)
+        pressTwice()
+        assertEquals("back to the pen before", 0, tools.pen)
+
+        compose.runOnUiThread { tools.choices.penButtonTwice = PenButton.Undo }
+        pressTwice()
+        awaitStrokes("b", 1)
     }
 
     @Test fun paperCanStayWhiteInTheDark() {
