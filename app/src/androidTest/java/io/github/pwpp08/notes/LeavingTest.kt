@@ -23,6 +23,7 @@ import io.github.pwpp08.notes.data.OldLibraryFile
 import io.github.pwpp08.notes.data.Rows
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.ui.NotesApp
 import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.Tools
@@ -97,6 +98,7 @@ class LeavingTest {
         runBlocking { db.library().save(Rows(listOf(Space("s", "My Space", createdAt = 1)), emptyList(), listOf(doc))) }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val ink = InkStore(db.ink(), scope)
+        val widgets = WidgetStore(db.widgets(), File(files.root, "widgets"), scope)
         val store = LibraryStore(
             context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
             OldLibraryFile(File(files.root, "library.json")), File(files.root, "pictures"), scope,
@@ -105,7 +107,7 @@ class LeavingTest {
         val tools = Tools(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE).apply { edit().clear().commit() })
 
         val screen = ActivityScenario.launch(ComponentActivity::class.java)
-        screen.onActivity { it.setContent { NotesApp(store, ink, tools) } }
+        screen.onActivity { it.setContent { NotesApp(store, ink, widgets, tools) } }
         fun page(): Pair<Int, Int>? {
             var at: Pair<Int, Int>? = null
             screen.onActivity { activity ->

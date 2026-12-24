@@ -31,6 +31,7 @@ import io.github.pwpp08.notes.data.OldLibraryFile
 import io.github.pwpp08.notes.data.Rows
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.ui.NotesApp
 import io.github.pwpp08.notes.ui.page.Tools
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +58,7 @@ abstract class TabletTest {
     protected val tools = Tools(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE).apply { edit().clear().commit() })
     protected lateinit var ink: InkStore
     protected lateinit var database: NotesDatabase
+    protected lateinit var widgets: WidgetStore
     private val open = mutableListOf<Pair<NotesDatabase, CoroutineScope>>()
 
     /** Opening a second store on the same files stands in for closing and starting the app. */
@@ -67,6 +69,7 @@ abstract class TabletTest {
         open += db to scope
         database = db
         ink = InkStore(db.ink(), scope)
+        widgets = WidgetStore(db.widgets(), File(files.root, "widgets"), scope)
         return LibraryStore(
             context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
             OldLibraryFile(oldFile), File(files.root, "pictures"), scope,
@@ -118,7 +121,7 @@ abstract class TabletTest {
         val store = store()
         store.setYou(if (rows == null) "" else "Jo Smith", theme)
         val backups = backups(store)
-        compose.setContent { NotesApp(store, ink, tools, backups) }
+        compose.setContent { NotesApp(store, ink, widgets, tools, backups) }
         await("Recents")
         return store
     }

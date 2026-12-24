@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -66,6 +67,15 @@ private val Edge.place
         Edge.Bottom -> Alignment.BottomCenter
     }
 
+/** Room for the toolbar, for what floats over the page beside it. */
+internal val Edge.clear
+    get() = when (this) {
+        Edge.Left -> PaddingValues(start = 90.dp)
+        Edge.Right -> PaddingValues(end = 90.dp)
+        Edge.Top -> PaddingValues(top = 90.dp)
+        Edge.Bottom -> PaddingValues(bottom = 90.dp)
+    }
+
 private val Edge.icon
     get() = when (this) {
         Edge.Left -> R.drawable.ic_panel_left
@@ -80,7 +90,7 @@ private val Edge.icon
  * Where it lies is in [Tools.toolbarAt], for whatever else floats over the page.
  */
 @Composable
-internal fun Toolbar(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste: () -> Unit, more: @Composable () -> Unit) {
+internal fun Toolbar(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste: () -> Unit, first: @Composable () -> Unit, more: @Composable () -> Unit) {
     val edge = tools.edge
     val spots = remember { Spots() }
     // The finger that drags the toolbar: where it began and where it is on the page.
@@ -136,13 +146,13 @@ internal fun Toolbar(editor: PageEditor, tools: Tools, canPaste: Boolean, onPast
                 Column(
                     Modifier.weight(1f, fill = false).clip(NotesShapes.control).hint(scroll, colors.glass).verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) { Groups(editor, tools, canPaste, onPaste, more) }
+                ) { Groups(editor, tools, canPaste, onPaste, first, more) }
             } else Row(bar) {
                 Handle()
                 Row(
                     Modifier.weight(1f, fill = false).clip(NotesShapes.control).hint(scroll, colors.glass).horizontalScroll(scroll),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) { Groups(editor, tools, canPaste, onPaste, more) }
+                ) { Groups(editor, tools, canPaste, onPaste, first, more) }
             }
         }
     }
@@ -184,11 +194,12 @@ private class Spots {
 }
 
 @Composable
-private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste: () -> Unit, more: @Composable () -> Unit) {
+private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste: () -> Unit, first: @Composable () -> Unit, more: @Composable () -> Unit) {
     fun pick(tool: Tool) {
         if (tool != Tool.Lasso) editor.deselect()
         tools.tool = tool
     }
+    Group(first)
     Group {
         PenTool("Pen", R.drawable.ic_pen_tool, Tool.Pen, StrokeKind.Pen, tools, ::pick)
         PenTool("Highlighter", R.drawable.ic_highlighter, Tool.Highlighter, StrokeKind.Highlighter, tools, ::pick)
@@ -206,9 +217,12 @@ private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste:
 }
 
 @Composable
-private fun Group(content: @Composable () -> Unit) {
-    val look = Modifier.clip(NotesShapes.control).background(colors.surface)
-    if (LocalEdge.current.upright) Column(look) { content() } else Row(look) { content() }
+private fun Group(content: @Composable () -> Unit) = Along(Modifier.clip(NotesShapes.control).background(colors.surface), content)
+
+/** Lays buttons out the way the toolbar runs. */
+@Composable
+internal fun Along(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    if (LocalEdge.current.upright) Column(modifier) { content() } else Row(modifier) { content() }
 }
 
 /** Opens a tray beside its button, on the side where the page is. */

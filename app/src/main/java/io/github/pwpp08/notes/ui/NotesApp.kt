@@ -46,6 +46,7 @@ import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.ui.page.PageScreen
 import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.theme.NotesShapes
@@ -101,7 +102,7 @@ interface Actions {
 private class Notice(val text: String, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools, backups: Backups? = null) {
+fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, tools: Tools, backups: Backups? = null) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -116,7 +117,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools, backups: Backups?
             CompositionLocalProvider(LocalPictures provides store.pictures) {
                 if (library != null) LoadedApp(store, library, backups, tools::finishWriting) { doc, actions, onNotice ->
                     PageScreen(
-                        doc, library, ink, tools, onNotice,
+                        doc, library, ink, widgets, tools, onNotice,
                         onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
                         onOpen = { actions.open(Place.doc(it.id)) },
                         onNew = { type -> store.addDoc(library.untitled(type), type, doc.spaceId, doc.folderId) },

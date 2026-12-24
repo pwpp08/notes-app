@@ -6,6 +6,7 @@ import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.NotesDatabase
 import io.github.pwpp08.notes.data.OldLibraryFile
+import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.sync.RoomTables
 import io.github.pwpp08.notes.sync.Session
 import io.github.pwpp08.notes.sync.edits
@@ -22,6 +23,7 @@ class NotesApplication : Application() {
     private val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
 
     val ink by lazy { InkStore(database.ink(), scope) }
+    val widgets by lazy { WidgetStore(database.widgets(), File(filesDir, "widgets"), scope) }
     val tools by lazy { Tools(settings) }
     val store by lazy {
         LibraryStore(

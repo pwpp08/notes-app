@@ -11,7 +11,9 @@ Steps 1 and 2: Home, spaces with pictures, nested folders, pins, search, rename,
 
 Step 3: pages with pen, highlighter, eraser, lasso, undo and redo, and three presets each for pen and highlighter.
 
-Step 4, under way: pictures on pages, from the photo picker, the clipboard or dragged in from another app. They are kept in `filesDir/images`.
+Step 4: notebooks with many pages, paper styles and desk colors; a canvas without edges, with deep zoom and a small map; pictures, kept in `filesDir/images`; documents placed on a canvas that open full screen; a toolbar that docks to any edge.
+
+Step 6: widgets that float over a page or dock in the side panel: timer, to-do, calculator, browser, YouTube, document and graph. They live in `ui/widgets`; `data/Widgets.kt` saves them. Wolfram Alpha is left out because its terms forbid showing it inside another app, and the graph is our own because Desmos charges for apps with other users.
 
 The library is a Room database. `data/Library.kt` holds the rules for what is where, `data/LibraryStore.kt` is the only way in and out. Ink goes through `data/InkStore.kt`, which writes changes in the order they were made. Any change to the tables needs a new version number and a migration; the layouts so far are in `app/schemas`.
 

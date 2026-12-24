@@ -56,6 +56,7 @@ import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.ui.AddToCanvasDialog
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.Txt
@@ -67,6 +68,9 @@ import io.github.pwpp08.notes.ui.theme.LocalNotesColors
 import io.github.pwpp08.notes.ui.theme.NotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.ui.widgets.WidgetLayer
+import io.github.pwpp08.notes.ui.widgets.WidgetTools
+import io.github.pwpp08.notes.ui.widgets.rememberWidgets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,6 +81,7 @@ fun PageScreen(
     doc: Doc,
     library: Library,
     store: InkStore,
+    widgets: WidgetStore,
     tools: Tools,
     onNotice: (String) -> Unit,
     onDesk: (Desk) -> Unit,
@@ -109,7 +114,7 @@ fun PageScreen(
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk)) {
         Box(Modifier.fillMaxSize().padding(top = 12.dp).background(if (doc.type == DocType.Canvas) colors.page else colors.desk)) {
             val open = editor
-            if (open != null) Page(doc, open, library, store, tools, ink, desk, onNotice, onDesk, onOpen, onNew)
+            if (open != null) Page(doc, open, library, store, widgets, tools, ink, desk, onNotice, onDesk, onOpen, onNew)
             else tools.arriving?.takeIf { it.doc.id == doc.id }?.let { Grown(it, tools) }
         }
     }
@@ -134,6 +139,7 @@ private fun Page(
     editor: PageEditor,
     library: Library,
     store: InkStore,
+    widgetStore: WidgetStore,
     tools: Tools,
     ink: Int,
     desk: Desk,
@@ -146,10 +152,12 @@ private fun Page(
     val look = colors
     val paper = remember(look, doc.type) { paperOf(look, doc.type) }
     val side = rememberSidePanel()
+    val widgets = rememberWidgets(doc.id, widgetStore, side)
     val tabs = buildList {
         if (doc.type == DocType.Notebook) view?.let {
             add(PanelTab("pages", "Pages", R.drawable.ic_gallery_vertical_end, width = 232.dp) { PagesPanel(editor, it, paper) })
         }
+        widgets?.let { addAll(it.tabs()) }
     }
     val pictures = rememberPictureTools(view, tools, onNotice)
     val faces = rememberFaces(editor, library, store, tools)
@@ -208,6 +216,8 @@ private fun Page(
                     },
                 )
             }
+            // Beside the toolbar, which stays in reach whatever is open.
+            widgets?.let { WidgetLayer(it, Modifier.padding(tools.edge.clear)) }
             view?.let { CardButtons(editor, it, ::openCard) }
             if (doc.type == DocType.Canvas) view?.let {
                 // In a corner that the toolbar leaves free.
@@ -218,6 +228,7 @@ private fun Page(
                 editor, tools,
                 canPaste = pictures.copied || tools.tool == Tool.Lasso && !tools.clipboard.isEmpty,
                 onPaste = { if (pictures.copied) pictures.paste() else view?.paste() },
+                first = { widgets?.let { WidgetTools(it) } },
             ) {
                 ToolButton("Image", R.drawable.ic_image, false, onClick = pictures.choose)
                 if (tabs.isNotEmpty()) {
