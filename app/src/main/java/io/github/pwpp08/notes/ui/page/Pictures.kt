@@ -5,22 +5,20 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import androidx.core.graphics.withMatrix
-import io.github.pwpp08.notes.data.Affine
+import androidx.core.graphics.withRotation
 import io.github.pwpp08.notes.data.ImageFiles
-import io.github.pwpp08.notes.data.ItemKind
 import io.github.pwpp08.notes.data.PlacedItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.math.PI
 
 /** How many times smaller to read a picture of [long] pixels so that at least [wanted] are left. */
 fun sampleFor(long: Int, wanted: Float): Int {
@@ -124,52 +122,27 @@ class Pictures(private val folder: File, private val budget: Long) {
     }
 }
 
-/** Draws what is placed on a page. [onReady] says that a picture can now be drawn, or drawn better. */
-class ItemPainter(private val pictures: Pictures, private val onReady: (String) -> Unit) {
+/** Draws pictures placed on a page. [onReady] gives the name of one that can now be drawn, or drawn better. */
+class ImagePainter(private val pictures: Pictures, private val onReady: (String) -> Unit) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val area = RectF()
 
-    // Not "matrix": inside withMatrix that would mean the canvas's own.
-    private val toScreen = Matrix()
-
-    /** [box] is where the item lies in the document before it is turned; [change] is a drag under way. */
-    fun draw(canvas: Canvas, item: PlacedItem, box: Bounds, v: Viewport, colors: PaperColors, change: Affine = Affine()) {
-        val at = turning(box, item.turn).then(change)
+    /** [box] is where the picture lies in the document before it is turned. */
+    fun draw(canvas: Canvas, item: PlacedItem, box: Bounds, v: Viewport, colors: PaperColors) {
         val clip = canvas.clipBounds
         val seen = Bounds(clip.left.toFloat(), clip.top.toFloat(), clip.right.toFloat(), clip.bottom.toFloat())
-        if (!v.toScreen(box.after(at)).touches(seen)) return
-        toScreen.setValues(floatArrayOf(at.a, at.b, at.c, at.d, at.e, at.f, 0f, 0f, 1f))
-        toScreen.postScale(v.scale, v.scale)
-        toScreen.postTranslate(v.x, v.y)
-        area.set(box.left, box.top, box.right, box.bottom)
-        canvas.withMatrix(toScreen) {
-            when (item.kind) {
-                ItemKind.Image -> image(this, item, v, colors)
-                ItemKind.Document -> card(this, colors)
+        val s = v.toScreen(box)
+        if (!s.turned(item.turn).touches(seen)) return
+        area.set(s.left, s.top, s.right, s.bottom)
+        canvas.withRotation(item.turn * 180 / PI.toFloat(), s.centerX, s.centerY) {
+            val bitmap = item.image?.let { pictures.get(it, maxOf(item.width, item.height) * v.scale, onReady) }
+            if (bitmap != null) {
+                paint.color = 0xFF shl 24
+                drawBitmap(bitmap, null, area, paint)
+            } else {
+                paint.color = colors.line
+                drawRect(area, paint)
             }
         }
-    }
-
-    private fun image(canvas: Canvas, item: PlacedItem, v: Viewport, colors: PaperColors) {
-        val bitmap = item.image?.let { pictures.get(it, maxOf(item.width, item.height) * v.scale, onReady) }
-        paint.style = Paint.Style.FILL
-        if (bitmap != null) {
-            paint.color = 0xFF shl 24
-            canvas.drawBitmap(bitmap, null, area, paint)
-        } else {
-            paint.color = colors.line
-            canvas.drawRect(area, paint)
-        }
-    }
-
-    /** Stands in for a document until those are drawn here. */
-    private fun card(canvas: Canvas, colors: PaperColors) {
-        paint.style = Paint.Style.FILL
-        paint.color = colors.handle
-        canvas.drawRoundRect(area, 12f, 12f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1f
-        paint.color = colors.dot
-        canvas.drawRoundRect(area, 12f, 12f, paint)
     }
 }

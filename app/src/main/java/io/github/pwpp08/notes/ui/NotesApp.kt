@@ -110,8 +110,13 @@ fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools) {
         SystemBars(dark)
         Box(Modifier.fillMaxSize().background(colors.page)) {
             CompositionLocalProvider(LocalPictures provides store.pictures) {
-                if (library != null) LoadedApp(store, library, tools::finishWriting) { doc, onNotice ->
-                    PageScreen(doc, ink, tools, onNotice) { desk -> scope.launch { store.setDesk(doc, desk) } }
+                if (library != null) LoadedApp(store, library, tools::finishWriting) { doc, actions, onNotice ->
+                    PageScreen(
+                        doc, library, ink, tools, onNotice,
+                        onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
+                        onOpen = { actions.open(Place.doc(it.id)) },
+                        onNew = { type -> store.addDoc(library.untitled(type), type, doc.spaceId, doc.folderId) },
+                    )
                 }
             }
         }
@@ -123,7 +128,7 @@ private fun LoadedApp(
     store: LibraryStore,
     library: Library,
     onLeave: () -> Unit,
-    page: @Composable (Doc, onNotice: (String) -> Unit) -> Unit,
+    page: @Composable (Doc, Actions, onNotice: (String) -> Unit) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var trail by rememberSaveable { mutableStateOf(arrayListOf(Place.HOME)) }
@@ -219,7 +224,8 @@ private fun LoadedApp(
             )
             Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
             Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding()) {
-                Screen(library, place, actions) { doc -> page(doc) { notice = Notice(it) } }
+                val from = trail.dropLast(1).lastOrNull()?.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }
+                Screen(library, place, from, actions) { doc -> page(doc, actions) { notice = Notice(it) } }
                 notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter)) { notice = null } }
             }
         }

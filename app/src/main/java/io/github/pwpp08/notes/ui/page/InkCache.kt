@@ -37,9 +37,15 @@ private const val CHUNK = 64
  * of its own, a cell holds its strokes, and a cell with a changed stroke is recorded again before
  * the next frame or dropped.
  */
-class InkCache(private val view: View, private val dp: Float, private val editor: PageEditor, private val sheets: Boolean) {
+class InkCache(
+    private val view: View,
+    private val dp: Float,
+    private val editor: PageEditor,
+    private val sheets: Boolean,
+    private val newPainter: () -> Painter,
+) {
     /** Draws items lying under the ink, in the measure of the viewport. Call [touch] when one looks different. */
-    var drawItems: (Canvas, List<PlacedItem>, Viewport) -> Unit = { _, _, _ -> }
+    var drawItems: (Painter, Canvas, List<PlacedItem>, Viewport) -> Unit = { _, _, _, _ -> }
 
     /** How many strokes have been recorded so far, for tests. */
     var recorded = 0
@@ -60,6 +66,9 @@ class InkCache(private val view: View, private val dp: Float, private val editor
         private var todo: List<Mark>? = null
         private val made = ArrayList<Chunk>()
         private var next = 0
+
+        /** Holds on to the ink on cards, as [chunks] does to that on the page. */
+        private var faces = emptyList<Face>()
         private var shaping = false
 
         /** Null for a cell with nothing in it. */
@@ -155,6 +164,10 @@ class InkCache(private val view: View, private val dp: Float, private val editor
             built = true
             stale = false
             val items = editor.itemsIn(area).filter { it.id !in lifted }
+            // The frame being drawn may still need what the cards showed before.
+            val before = faces
+            faces = items.mapNotNull { editor.faces[it.shownDoc] }
+            if (before.isNotEmpty()) view.postDelayed({ before.size }, 1000)
             if (chunks.isEmpty() && items.isEmpty()) {
                 node = null
                 return
@@ -165,7 +178,7 @@ class InkCache(private val view: View, private val dp: Float, private val editor
             picture.pivotX = 0f
             picture.pivotY = 0f
             val canvas = picture.beginRecording(CELL, CELL)
-            if (items.isNotEmpty()) canvas.withSave { drawItems(this, items, port) }
+            if (items.isNotEmpty()) canvas.withSave { drawItems(sheet.painter, this, items, port) }
             for (c in chunks) canvas.drawRenderNode(c.node)
             picture.endRecording()
             node = picture
@@ -238,7 +251,7 @@ class InkCache(private val view: View, private val dp: Float, private val editor
     private var last = Viewport(0f, 0f, 0f)
     private var zoomedAt = 0L
 
-    private fun sheet(scale: Float) = Sheet(scale, Painter(dp))
+    private fun sheet(scale: Float) = Sheet(scale, newPainter())
 
     /** Holds on to the sheet's meshes until the last frame with them is surely done. */
     private fun retire(sheet: Sheet?) {
@@ -274,7 +287,7 @@ class InkCache(private val view: View, private val dp: Float, private val editor
         val items = editor.items.filter { it.id in ids }
         val box = (marks.mapNotNull { it.reach } + items.map(editor::reachOf)).reduceOrNull(Bounds::plus) ?: return
         lifted = ids
-        lift = Lift(marks, items, box, Painter(dp)).also(::touchUnder)
+        lift = Lift(marks, items, box, newPainter()).also(::touchUnder)
     }
 
     fun drop() {
@@ -298,7 +311,7 @@ class InkCache(private val view: View, private val dp: Float, private val editor
             lift.node.setPosition(box.left.toInt() - 1, box.top.toInt() - 1, box.right.toInt() + 1, box.bottom.toInt() + 1)
             val into = lift.node.beginRecording()
             val port = v.copy(x = v.x - lift.node.left, y = v.y - lift.node.top)
-            drawItems(into, lift.items, port)
+            drawItems(lift.painter, into, lift.items, port)
             for (m in lift.marks) lift.painter.stroke(into, m, m.at, port)
             lift.node.endRecording()
         }
@@ -390,8 +403,9 @@ class InkCache(private val view: View, private val dp: Float, private val editor
     /** For a picture of the screen made without the graphics chip. */
     private fun drawPlainly(canvas: Canvas, v: Viewport) {
         val seen = v.seen(view.width, view.height)
-        drawItems(canvas, editor.itemsIn(seen), v)
-        sheet(v.scale).draw(canvas, editor.marksIn(seen), v)
+        val sheet = sheet(v.scale)
+        drawItems(sheet.painter, canvas, editor.itemsIn(seen), v)
+        sheet.draw(canvas, editor.marksIn(seen), v)
     }
 
     private class Span(val left: Int, val top: Int, val right: Int, val bottom: Int) {

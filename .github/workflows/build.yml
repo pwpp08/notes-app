@@ -39,7 +39,7 @@ jobs:
       - name: Build
         run: ./gradlew testDebugUnitTest assembleDebug -PbuildNumber=${{ github.run_number }}
       - name: Test on a virtual tablet
-        timeout-minutes: 25
+        timeout-minutes: 50
         env:
           ONLY: ${{ inputs.only }}
         run: ./gradlew tabletDebugAndroidTest ${ONLY:+"-Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.$ONLY"} -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect

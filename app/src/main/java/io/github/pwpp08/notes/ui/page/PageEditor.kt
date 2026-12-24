@@ -202,6 +202,7 @@ class PageEditor(
     strokes: List<StrokeRow>,
     items: List<PlacedItem>,
     private var ink: Int,
+    val history: History = History(),
     private val now: () -> Long = System::currentTimeMillis,
     private val save: (InkChange) -> Unit,
 ) {
@@ -219,7 +220,11 @@ class PageEditor(
 
     /** The same by place. */
     private var index = MarkIndex(marks)
-    val history = History()
+
+    /** What the documents placed here look like, by their id. [refresh] sets it. */
+    var faces by mutableStateOf<Map<String, Face>>(emptyMap())
+        private set
+
     var selection by mutableStateOf<Selection?>(null)
         private set
 
@@ -266,6 +271,14 @@ class PageEditor(
 
     /** The topmost item at a point of the document. */
     fun itemAt(x: Float, y: Float) = items.lastOrNull { boundsOf(it).holds(x, y, it.turn) }
+
+    fun refresh(faces: Map<String, Face>) {
+        val changed = items.filter { this.faces[it.shownDoc] !== faces[it.shownDoc] }
+        this.faces = faces
+        version++
+        for (i in changed) onTouched(reachOf(i))
+        onChange()
+    }
 
     fun setInk(color: Int) {
         if (color == ink) return
