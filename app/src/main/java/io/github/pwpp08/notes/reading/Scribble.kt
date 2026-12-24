@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.reading
 
+import io.github.pwpp08.notes.ui.page.Bounds
 import io.github.pwpp08.notes.ui.page.Loop
 import kotlin.math.PI
 import kotlin.math.abs
@@ -13,15 +14,29 @@ import kotlin.math.sin
 private const val PASSES = 5
 
 /**
- * Which of [others] are scribbled out by the stroke [drawn]: those that lie mostly under it, when
- * it goes to and fro over them. Empty for anything else, so that writing over ink never deletes it.
+ * Which of [others] are scribbled out by the stroke [drawn], when it goes to and fro over them:
+ * those that lie mostly under it, or else the lines and shapes that it crosses again and again.
+ * Empty for anything else, so that writing over ink never deletes it.
  */
 fun scribbledOut(drawn: FloatArray, others: List<Scrap>): List<Scrap> {
-    if (drawn.size < 12 || others.isEmpty() || passes(drawn) < PASSES) return emptyList()
+    if (drawn.size < 12 || others.isEmpty()) return emptyList()
+    val passes = runs(drawn).map { Pass(drawn, it) }
+    if (passes.size < PASSES) return emptyList()
     val hull = Loop(hull(drawn))
     val area = hull.bounds ?: return emptyList()
-    fun under(s: Scrap) = (s.points.indices step 2).count { hull.contains(s.points[it], s.points[it + 1]) } * 2f / s.points.size
-    val hit = others.filter { it.box.touches(area) && under(it) >= 0.6f }
+    // A wave or cursive letters have their passes further apart than a scribble.
+    val apart = passes.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y) / max(a.long, b.long) }.sorted()
+    val dense = apart[apart.size / 2] <= 0.4f
+    // The axis that a wave was drawn on lies under it as a scribbled word would.
+    fun axis(b: Bounds) = max(b.wide, b.tall) > 0.6f * max(area.wide, area.tall) && min(b.wide, b.tall) < 0.2f * min(area.wide, area.tall)
+    val hit = others.filter { it.box.touches(area) && (dense || !axis(it.box)) && it.points.under(hull, area) >= 0.6f }
+    // A word fills the scribble. The line of a table or an axis that runs past it was not meant then.
+    val word = hit.isNotEmpty() && hit.maxOf { it.box.right } - hit.minOf { it.box.left } >= 0.5f * area.wide &&
+        hit.maxOf { it.box.bottom } - hit.minOf { it.box.top } >= 0.4f * area.tall
+    if (dense && !word) {
+        val lines = crossedOut(drawn, passes, others - hit.toSet(), area)
+        if (lines.isNotEmpty()) return hit + lines
+    }
     if (hit.isEmpty() || traced(drawn, hit, 0.05f * min(area.wide, area.tall))) return emptyList()
     // The dot of an i, or an accent, sticks out above a word that is gone.
     val tall = hit.maxOf { it.box.tall }
@@ -32,27 +47,98 @@ fun scribbledOut(drawn: FloatArray, others: List<Scrap>): List<Scrap> {
     return hit + dots
 }
 
+/**
+ * The strokes that the pen went to and fro across, however far they run on past the scribble.
+ * Shading goes to and fro too, so strokes met only where the pen turns are left alone, and so is
+ * what lies inside a space that is being filled up to its edges.
+ */
+private fun crossedOut(drawn: FloatArray, passes: List<Pass>, others: List<Scrap>, area: Bounds): List<Scrap> {
+    val crossed = others.filter { s -> s.box.touches(area) && passes.count { it.crosses(s.points, area) } >= max(4f, 0.5f * passes.size) }
+    if (crossed.isEmpty() || traced(drawn, crossed, max(1.5f, 0.05f * min(area.wide, area.tall)))) return emptyList()
+
+    val edges = others - crossed.toSet()
+    val ends = passes.flatMap { p -> listOf(p.x0 to p.y0, p.x1 to p.y1).map { (x, y) -> Triple(x, y, 0.12f * p.long) } }
+    if (ends.count { (x, y, within) -> edges.any { it.points.near(x, y, within) } } > 0.6f * ends.size) return emptyList()
+    return crossed
+}
+
+/** One way across a scribble, from where the pen turned to where it turned again. */
+private class Pass(private val drawn: FloatArray, private val run: IntRange) {
+    val x0 = drawn[2 * run.first]
+    val y0 = drawn[2 * run.first + 1]
+    val x1 = drawn[2 * run.last]
+    val y1 = drawn[2 * run.last + 1]
+    val x = (x0 + x1) / 2
+    val y = (y0 + y1) / 2
+    val long = hypot(x1 - x0, y1 - y0)
+
+    /** Whether this pass goes across the stroke, and not just where the pen turns. */
+    fun crosses(line: FloatArray, area: Bounds): Boolean {
+        for (i in 0 until line.size - 2 step 2) {
+            val ax = line[i]
+            val ay = line[i + 1]
+            val bx = line[i + 2]
+            val by = line[i + 3]
+            if (max(ax, bx) < area.left || min(ax, bx) > area.right || max(ay, by) < area.top || min(ay, by) > area.bottom) continue
+            for (k in run.first until run.last) {
+                val px = drawn[2 * k]
+                val py = drawn[2 * k + 1]
+                val dx = drawn[2 * k + 2] - px
+                val dy = drawn[2 * k + 3] - py
+                val turn = dx * (by - ay) - dy * (bx - ax)
+                if (turn == 0f) continue
+                val t = ((ax - px) * (by - ay) - (ay - py) * (bx - ax)) / turn
+                val u = ((ax - px) * dy - (ay - py) * dx) / turn
+                if (t !in 0f..1f || u !in 0f..1f) continue
+                val along = ((px + t * dx - x0) * (x1 - x0) + (py + t * dy - y0) * (y1 - y0)) / (long * long)
+                if (along in 0.15f..0.85f) return true
+            }
+        }
+        return false
+    }
+}
+
+/** How much of the stroke's length is inside [hull]. A clean line has points at its ends only, so points don't tell. */
+private fun FloatArray.under(hull: Loop, area: Bounds): Float {
+    val step = max(area.wide, area.tall) / 20
+    var all = 0f
+    var inside = 0f
+    for (i in 0 until size - 2 step 2) {
+        val dx = this[i + 2] - this[i]
+        val dy = this[i + 3] - this[i + 1]
+        val long = hypot(dx, dy)
+        val parts = (long / step).toInt().coerceIn(0, 200) + 1
+        all += long
+        inside += long * (0 until parts).count { hull.contains(this[i] + dx * (it + 0.5f) / parts, this[i + 1] + dy * (it + 0.5f) / parts) } / parts
+    }
+    return if (all > 0f) inside / all else if (hull.contains(this[0], this[1])) 1f else 0f
+}
+
 /** How many times the pen crosses the stroke from side to side, seen from the direction where that is most. */
-internal fun passes(points: FloatArray): Int = (0 until 12).maxOf { step ->
+internal fun passes(points: FloatArray): Int = runs(points).size
+
+/** The points of each time the pen crosses the stroke from side to side, seen from the direction where that is most often. */
+private fun runs(points: FloatArray): List<IntRange> = (0 until 12).map { step ->
     val x = cos(step * PI / 12).toFloat()
     val y = sin(step * PI / 12).toFloat()
     val along = FloatArray(points.size / 2) { points[2 * it] * x + points[2 * it + 1] * y }
     // A pass counts once it has gone nearly half way across, so a shaky hand adds none.
     val least = 0.45f * (along.max() - along.min())
-    var count = 0
+    val turns = ArrayList<Int>()
     var way = 0
-    var far = along[0]
-    for (at in along) {
-        val ahead = at - far
-        if (way != 0 && ahead * way >= 0) far = at
+    var far = 0
+    for (i in along.indices) {
+        val ahead = along[i] - along[far]
+        if (way != 0 && ahead * way >= 0) far = i
         else if (abs(ahead) > least) {
             way = if (ahead > 0) 1 else -1
-            far = at
-            count++
+            turns += far
+            far = i
         }
     }
-    count
-}
+    if (way != 0) turns += far
+    turns.zipWithNext { a, b -> a..b }
+}.maxBy { it.size }
 
 /** Whether [drawn] goes over the ink once more, as when a word is made bolder. */
 private fun traced(drawn: FloatArray, ink: List<Scrap>, near: Float): Boolean {
