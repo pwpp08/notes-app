@@ -17,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.pwpp08.notes.ai.Account
 import io.github.pwpp08.notes.ai.Backend
 import io.github.pwpp08.notes.ai.Tutor
+import io.github.pwpp08.notes.cards.CardStore
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.InkStore
@@ -26,6 +27,7 @@ import io.github.pwpp08.notes.data.OldLibraryFile
 import io.github.pwpp08.notes.data.Rows
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.ui.NotesApp
 import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.Tools
@@ -100,6 +102,8 @@ class LeavingTest {
         runBlocking { db.library().save(Rows(listOf(Space("s", "My Space", createdAt = 1)), emptyList(), listOf(doc))) }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val ink = InkStore(db.ink(), scope)
+        val widgets = WidgetStore(db.widgets(), File(files.root, "widgets"), scope)
+        val cards = CardStore(db.cards(), File(files.root, "card-pictures"), scope)
         val store = LibraryStore(
             context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
             OldLibraryFile(File(files.root, "library.json")), File(files.root, "pictures"), scope,
@@ -110,7 +114,7 @@ class LeavingTest {
         val screen = ActivityScenario.launch(ComponentActivity::class.java)
         val account = Account(Backend("https://nowhere.invalid", "key"), File(files.root, "session.json"), scope)
         val tutor = Tutor(db.tutors(), FakeTutorServer(), account, File(files.root, "context"), scope)
-        screen.onActivity { it.setContent { NotesApp(store, ink, tools, tutor) } }
+        screen.onActivity { it.setContent { NotesApp(store, ink, widgets, cards, tools, tutor) } }
         fun page(): Pair<Int, Int>? {
             var at: Pair<Int, Int>? = null
             screen.onActivity { activity ->

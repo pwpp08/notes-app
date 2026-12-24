@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -90,7 +92,9 @@ fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column 
 @Composable
 private fun Thumbnail(editor: PageEditor, leaf: Leaf, on: Boolean, paper: PaperColors, onOpen: () -> Unit) = Column {
     val density = LocalDensity.current.density
-    val painter = remember { Painter(density) }
+    val context = LocalContext.current
+    var pictures by remember { mutableIntStateOf(0) }
+    val painter = remember { Painter(density, ImagePainter(Pictures.of(context)) { pictures++ }) }
     val name = "Page ${leaf.index + 1}"
     Canvas(
         Modifier.fillMaxWidth().aspectRatio(leaf.bounds.run { (right - left) / (bottom - top) }).clip(NotesShapes.button)
@@ -101,9 +105,13 @@ private fun Thumbnail(editor: PageEditor, leaf: Leaf, on: Boolean, paper: PaperC
                 selected = on
             },
     ) {
-        editor.version // Drawn again after every change.
+        editor.version // Drawn again after every change,
+        pictures // and when a picture has been read.
         val scale = size.width / leaf.bounds.run { right - left }
-        drawIntoCanvas { painter.page(it.nativeCanvas, leaf, editor.marks, Viewport(scale, -leaf.bounds.left * scale, -leaf.top * scale), paper) }
+        drawIntoCanvas {
+            val v = Viewport(scale, -leaf.bounds.left * scale, -leaf.top * scale)
+            painter.page(it.nativeCanvas, leaf, editor.items, editor.marks, v, paper, editor.faces)
+        }
     }
     Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).padding(start = 48.dp), contentAlignment = Alignment.Center) {
@@ -122,7 +130,7 @@ private fun Thumbnail(editor: PageEditor, leaf: Leaf, on: Boolean, paper: PaperC
 fun PaperTool(editor: PageEditor, type: DocType, desk: Desk, onDesk: (Desk) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
     ToolButton("Paper", R.drawable.ic_sliders_horizontal, open) { open = true }
-    if (open) Popup(LeftOf, onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
+    if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
         Column(
             Modifier.padding(8.dp).tray().width(292.dp).clip(NotesShapes.control).background(colors.surface).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

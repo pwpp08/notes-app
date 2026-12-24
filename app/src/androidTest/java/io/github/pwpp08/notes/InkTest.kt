@@ -1,6 +1,7 @@
 package io.github.pwpp08.notes
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.SystemClock
 import android.view.InputDevice
@@ -26,6 +27,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -237,6 +239,40 @@ class InkTest : TabletTest() {
         pen(line(200f, 200f, 300f, 200f))
         awaitStrokes("b", 1)
         assertEquals(250f, Mark.of(strokes("b").single(), Color.BLACK).bounds!!.centerX, 4f)
+    }
+
+    @Test fun circledInkBecomesAFlashcard() {
+        openDoc("Mind map")
+        pen(List(121) { 160f + it * 1.6f to 300f - 30 * sin(it * 0.2f) })
+        pen(List(121) { 160f + it * 1.6f to 520f - 30 * cos(it * 0.4f) })
+        awaitStrokes("b", 2)
+        press("Lasso")
+        pen(ring(255f, 300f, 130f))
+        compose.waitUntil("the menu", 30_000) { count(hasContentDescription("Flashcard")) > 0 }
+        press("Flashcard")
+        await("New deck: Mind map")
+        compose.waitUntil("the picture", 30_000) { count(hasContentDescription("Picture")) == 1 }
+        shot("lasso-card-question")
+        tap("Circle the answer")
+        await("Circle the answer, then tap Flashcard")
+        pen(ring(255f, 520f, 130f))
+        compose.waitUntil("the menu", 30_000) { count(hasContentDescription("Flashcard")) > 0 }
+        press("Flashcard")
+        await("Add card")
+        compose.waitUntil("both pictures", 30_000) { count(hasContentDescription("Picture")) == 2 }
+        shot("lasso-card-both")
+        tap("Add card")
+        compose.waitUntil("the card to be saved", 30_000) { cards.study.value!!.decks.singleOrNull()?.let { cards.study.value!!.cardsIn(it.id).size } == 1 }
+        val deck = cards.study.value!!.decks.single()
+        assertEquals("Mind map", deck.name)
+        val card = cards.study.value!!.cardsIn(deck.id).single()
+        val picture = BitmapFactory.decodeFile(File(cards.pictures, card.frontPicture!!).path)
+        assertTrue("clear ground", Color.alpha(picture.getPixel(0, 0)) == 0)
+        val inked = (0 until picture.width step 2).sumOf { x -> (0 until picture.height step 2).count { y -> Color.alpha(picture.getPixel(x, y)) > 200 } }
+        assertTrue("ink in it: $inked", inked > 200)
+        assertTrue(File(cards.pictures, card.backPicture!!).exists() && card.backPicture != card.frontPicture)
+        // The notes themselves stay as they were.
+        assertEquals(2, strokes("b").size)
     }
 
     @Test fun lassoMovesRecolorsCopiesAndDeletes() {

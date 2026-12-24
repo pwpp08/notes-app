@@ -39,7 +39,7 @@ jobs:
       - name: Build
         run: ./gradlew testDebugUnitTest assembleDebug -PbuildNumber=${{ github.run_number }}
       - name: Test on a virtual tablet
-        timeout-minutes: 25
+        timeout-minutes: 50
         env:
           ONLY: ${{ inputs.only }}
         run: ./gradlew tabletDebugAndroidTest ${ONLY:+"-Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.$ONLY"} -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
@@ -50,6 +50,7 @@ jobs:
           find app/build/outputs -name '*.png' -exec cp {} app/build/screenshots/ \;
           ls app/build/screenshots
           find app/build/outputs/androidTest-results -name '*.xml' -exec grep -hE -A12 '<(testsuite |testcase|failure)' {} \; || true
+          find app/build/outputs -name 'logcat*' -exec grep -h 'NotesTiming' {} \; || true
           find app/build/outputs -name 'logcat*' -exec grep -hE -A40 'FATAL EXCEPTION|Fatal signal|DEBUG +: (signal|Abort|#)|F DEBUG' {} \; | head -200 || true
       - name: Show the screenshots on their own branch
         if: always()

@@ -22,6 +22,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,6 +39,11 @@ import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.ai.AccountDialog
 import io.github.pwpp08.notes.ai.LocalTutor
 import io.github.pwpp08.notes.ai.Tutor
+import io.github.pwpp08.notes.backup.BackupDialog
+import io.github.pwpp08.notes.backup.Backups
+import io.github.pwpp08.notes.cards.CardPlace
+import io.github.pwpp08.notes.cards.CardStore
+import io.github.pwpp08.notes.cards.LocalCards
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
@@ -47,6 +53,7 @@ import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.ui.page.PageScreen
 import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.theme.NotesShapes
@@ -59,7 +66,7 @@ import kotlinx.coroutines.launch
 object Place {
     const val HOME = "home"
     const val TUTORS = "tutors"
-    const val FLASHCARDS = "flashcards"
+    const val FLASHCARDS = CardPlace.HOME
     const val RECENTS = "recents"
     const val SEARCH = "search"
     const val TRASH = "trash"
@@ -84,6 +91,7 @@ sealed interface Ask {
     data class DeleteForever(val items: List<Item>) : Ask
     data object You : Ask
     data object Account : Ask
+    data object Backup : Ask
     data class NotYet(val title: String, val text: String) : Ask
 }
 
@@ -105,7 +113,7 @@ interface Actions {
 private class Notice(val text: String, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools, tutor: Tutor) {
+fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, backups: Backups? = null) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -117,9 +125,14 @@ fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools, tutor: Tutor) {
     NotesTheme(dark) {
         SystemBars(dark)
         Box(Modifier.fillMaxSize().background(colors.page)) {
-            CompositionLocalProvider(LocalPictures provides store.pictures, LocalTutor provides tutor) {
-                if (library != null) LoadedApp(store, library, tools::finishWriting) { doc ->
-                    PageScreen(doc, ink, tools) { desk -> scope.launch { store.setDesk(doc, desk) } }
+            CompositionLocalProvider(LocalPictures provides store.pictures, LocalCards provides cards, LocalTutor provides tutor) {
+                if (library != null) LoadedApp(store, library, backups, tools::finishWriting) { doc, actions, onNotice ->
+                    PageScreen(
+                        doc, library, ink, widgets, tools, onNotice,
+                        onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
+                        onOpen = { actions.open(Place.doc(it.id)) },
+                        onNew = { type -> store.addDoc(library.untitled(type), type, doc.spaceId, doc.folderId) },
+                    )
                 }
             }
         }
@@ -127,7 +140,13 @@ fun NotesApp(store: LibraryStore, ink: InkStore, tools: Tools, tutor: Tutor) {
 }
 
 @Composable
-private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit, page: @Composable (Doc) -> Unit) {
+private fun LoadedApp(
+    store: LibraryStore,
+    library: Library,
+    backups: Backups?,
+    onLeave: () -> Unit,
+    page: @Composable (Doc, Actions, onNotice: (String) -> Unit) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var trail by rememberSaveable { mutableStateOf(arrayListOf(Place.HOME)) }
     var ask by remember { mutableStateOf<Ask?>(null) }
@@ -143,6 +162,14 @@ private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit
     /** Sidebar destinations start a fresh trail, so Back always leads Home and then out. */
     fun jump(to: String) {
         go(if (to == Place.HOME) listOf(Place.HOME) else listOf(Place.HOME, to))
+    }
+
+    // A restore may take away whatever is open.
+    val restores = backups?.state?.collectAsState()?.value?.restores ?: 0
+    var seenRestores by rememberSaveable { mutableIntStateOf(restores) }
+    LaunchedEffect(restores) {
+        if (restores > seenRestores) jump(Place.HOME)
+        seenRestores = restores
     }
 
     BackHandler(trail.size > 1) { go(trail.dropLast(1)) }
@@ -222,7 +249,10 @@ private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit
             )
             Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
             Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding()) {
-                CompositionLocalProvider(LocalGoTo provides actions::open) { Screen(library, place, actions, page) }
+                val from = trail.dropLast(1).lastOrNull()?.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }
+                CompositionLocalProvider(LocalGoTo provides actions::open) {
+                    Screen(library, place, from, actions) { doc -> page(doc, actions) { notice = Notice(it) } }
+                }
                 notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter)) { notice = null } }
             }
         }
@@ -255,8 +285,9 @@ private fun LoadedApp(store: LibraryStore, library: Library, onLeave: () -> Unit
             close()
             scope.launch { store.deleteForever(a.items) }
         }
-        Ask.You -> YouDialog(library, close, store::setYou, onAccount = { ask = Ask.Account })
+        Ask.You -> YouDialog(library, close, store::setYou, { ask = Ask.Account }, backups?.let { { ask = Ask.Backup } })
         Ask.Account -> AccountDialog(LocalTutor.current, close)
+        Ask.Backup -> backups?.let { BackupDialog(it, close) }
         is Ask.NotYet -> NotYetDialog(a, close)
     }
 }

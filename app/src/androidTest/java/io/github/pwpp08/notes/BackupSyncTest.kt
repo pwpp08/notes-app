@@ -1,0 +1,168 @@
+package io.github.pwpp08.notes
+
+import android.content.Context
+import android.net.Uri
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.ink.brush.InputToolType
+import androidx.ink.storage.encode
+import androidx.ink.strokes.MutableStrokeInputBatch
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.pwpp08.notes.backup.Backups
+import io.github.pwpp08.notes.data.Affine
+import io.github.pwpp08.notes.data.InkChange
+import io.github.pwpp08.notes.data.InkStore
+import io.github.pwpp08.notes.data.LibraryStore
+import io.github.pwpp08.notes.data.NotesDatabase
+import io.github.pwpp08.notes.data.Page
+import io.github.pwpp08.notes.data.Rows
+import io.github.pwpp08.notes.data.StrokeKind
+import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.sync.FakeServer
+import io.github.pwpp08.notes.sync.RoomTables
+import io.github.pwpp08.notes.sync.Sync
+import io.github.pwpp08.notes.sync.TestSession
+import io.github.pwpp08.notes.sync.syncWith
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.math.sin
+
+@RunWith(AndroidJUnit4::class)
+class BackupSyncTest : TabletTest() {
+    private val session = TestSession(null)
+    private val server = FakeServer(session)
+    private lateinit var backups: Backups
+    private lateinit var sync: Sync
+
+    override fun backups(store: LibraryStore): Backups {
+        sync = syncWith(session, database, ink, files.root, server)
+        val settings = context.getSharedPreferences("test-backups", Context.MODE_PRIVATE).apply { edit().clear().commit() }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        return Backups(context, RoomTables(database), files.root, store, ink, settings, scope, sync).also { backups = it }
+    }
+
+    private fun openDialog() {
+        compose.onNodeWithText("Name and theme").performClick()
+        tap("Backup and sync")
+        await("Save a backup")
+    }
+
+    private fun wave(page: String, y: Float, z: Long): StrokeRow {
+        val points = MutableStrokeInputBatch()
+        for (i in 0..120) points.add(InputToolType.STYLUS, 120f + i * 4, y + 16 * sin(i * 0.3f), i * 8L)
+        val bytes = ByteArrayOutputStream().also { points.encode(it) }.toByteArray()
+        return StrokeRow(newId(), page, z, StrokeKind.Pen, 0xFF0088FF.toInt(), 4f, Affine(), bytes, System.currentTimeMillis())
+    }
+
+    @Test fun aBackupBringsEverythingBackAndCanBeUndone() {
+        val store = show(sample())
+        runBlocking {
+            val page = ink.open("a").pages.single()
+            ink.save("a", InkChange(added = listOf(wave(page.id, 200f, 1))))
+        }
+        val file = Uri.fromFile(File(files.root, "Notes backup.zip"))
+        openDialog()
+        backups.saveTo(file)
+        await("Backup saved.")
+        shot("backup-saved")
+
+        runBlocking {
+            val library = store.ready()
+            store.rename(library.doc("a")!!, "Changed later")
+            ink.save("a", InkChange(removed = ink.open("a").strokes))
+            store.trash(library.doc("b")!!)
+        }
+        backups.open(file)
+        await("Restore this backup?")
+        shot("backup-restore")
+        tap("Restore")
+        await("Your notes are back as they were in the backup.")
+        fun names() = store.library.value!!.docs.map { it.name }.toSet()
+        compose.waitUntil("the old names", 30_000) { "Power series" in names() && "Mind map" in names() }
+        assertEquals(1, runBlocking { ink.open("a").strokes.size })
+
+        tap("Undo the last restore")
+        await("Your notes are back as they were before the restore.")
+        compose.waitUntil("the newer names", 30_000) { "Changed later" in names() && "Mind map" !in names() }
+        assertEquals(0, runBlocking { ink.open("a").strokes.size })
+
+        File(files.root, "holiday.zip").writeText("not a backup")
+        backups.open(Uri.fromFile(File(files.root, "holiday.zip")))
+        await("This is not a Notes backup.")
+    }
+
+    /** The other tablet is a second database on the same account. */
+    @Test fun writingOnOneTabletShowsOnTheOpenPageOfTheOther() {
+        session.userId.value = "jo"
+        show(sample())
+        tap("Power series")
+        compose.waitUntil("the page to open", 30_000) { count(hasContentDescription("Eraser")) > 0 }
+        runBlocking { sync.run() }
+
+        val other = NotesDatabase.open(context, File(files.root, "other.db").path)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            runBlocking {
+                val otherInk = InkStore(other.ink(), scope)
+                val otherSync = syncWith(session, other, otherInk, files.newFolder(), server)
+                otherSync.run()
+                assertTrue(otherSync.state.value.toString(), otherSync.state.value is Sync.State.Done)
+                val doc = other.library().docs().first().single { it.id == "a" }
+                val first = otherInk.open("a").pages.single()
+                other.library().save(Rows(docs = listOf(doc.copy(name = "Power series, week 2"))))
+                val second = Page(newId(), "a", 1, System.currentTimeMillis())
+                otherInk.save("a", InkChange(pagesAdded = listOf(second), added = List(4) { wave(first.id, 200f + 70 * it, it + 1L) }))
+
+                // Meanwhile this tablet writes too, without a connection.
+                ink.save("a", InkChange(added = listOf(wave(first.id, 520f, 9))))
+                otherSync.run()
+                sync.run()
+                assertTrue(sync.state.value.toString(), sync.state.value is Sync.State.Done)
+                otherSync.run()
+                assertEquals(5, otherInk.open("a").strokes.size)
+                assertEquals(5, ink.open("a").strokes.size)
+            }
+        } finally {
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+            other.close()
+        }
+        await("Power series, week 2")
+        compose.onNodeWithContentDescription("Side panel").performClick()
+        compose.waitUntil("the page added on the other tablet", 30_000) { count(hasContentDescription("Page 2")) > 0 }
+        shot("synced-page")
+    }
+
+    @Test fun theAccountCanBeDeletedAndTheNotesStay() {
+        session.userId.value = "jo"
+        val store = show(sample())
+        runBlocking { sync.run() }
+        openDialog()
+        shot("sync-done")
+        tap("Delete account")
+        await("Delete your account?")
+        shot("account-delete")
+        server.offline = true
+        tap("Delete account")
+        await("The account could not be deleted. Check your connection and try again.")
+        server.offline = false
+        tap("Delete account")
+        await("Sign in to have the same notes on all your tablets.")
+        assertEquals(0, count(hasText("Sync now")))
+        assertEquals(5, store.ready().rows.docs.size)
+    }
+}

@@ -1,0 +1,274 @@
+package io.github.pwpp08.notes.cards
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.ui.Button
+import io.github.pwpp08.notes.ui.Icon
+import io.github.pwpp08.notes.ui.IconButton
+import io.github.pwpp08.notes.ui.MenuButton
+import io.github.pwpp08.notes.ui.MenuItem
+import io.github.pwpp08.notes.ui.Txt
+import io.github.pwpp08.notes.ui.colors
+import io.github.pwpp08.notes.ui.theme.NotesShapes
+import io.github.pwpp08.notes.ui.theme.NotesType
+import kotlinx.coroutines.launch
+
+/** One sitting: which card is up, and which grades can still be taken back. */
+private class Sitting(val store: CardStore, val deckId: String?) {
+    var card by mutableStateOf<Card?>(null)
+        private set
+    var flipped by mutableStateOf(false)
+    var given by mutableStateOf<List<Review>>(emptyList())
+        private set
+
+    /** Keeps the card that is up, unless it was deleted, paused or moved away in the meantime. */
+    fun follow(study: Study) {
+        val now = card?.let { study.card(it.id) }
+        card = if (now == null || now.paused || (deckId != null && now.deckId != deckId)) study.next(deckId, time()) else now
+        if (card?.id != now?.id) flipped = false
+    }
+
+    fun grade(grade: Grade) {
+        val card = card ?: return
+        given = given + store.grade(card, grade)
+        flipped = false
+        this.card = store.study.value?.next(deckId, time())
+    }
+
+    /** Takes back the last grade and shows that card again. */
+    fun undo() {
+        val last = given.lastOrNull() ?: return
+        given = given.dropLast(1)
+        store.takeBack(last)
+        flipped = false
+        card = store.study.value?.card(last.cardId)
+    }
+
+    fun time() = System.currentTimeMillis()
+}
+
+/** Review of one deck, or of all decks when [deckId] is null. Fits a whole screen or a small widget. */
+@Composable
+fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier, onCards: () -> Unit) {
+    val loaded by store.study.collectAsState()
+    val study = loaded ?: return
+    val sitting = remember(store, deckId) { Sitting(store, deckId).also { it.follow(study) } }
+    LaunchedEffect(study) { sitting.follow(study) }
+    val scope = rememberCoroutineScope()
+    var editing by remember { mutableStateOf<Card?>(null) }
+    var deleting by remember { mutableStateOf<Card?>(null) }
+
+    val waiting = remember(study) { study.waiting(deckId, sitting.time()) }
+    val finished = sitting.given.map { it.cardId }.distinct().count { it !in waiting }
+    val total = finished + waiting.size
+
+    Column(modifier.fillMaxSize().background(colors.app), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                R.drawable.ic_undo_2, "Undo last grade", { sitting.undo() },
+                tint = if (sitting.given.isEmpty()) colors.disabled else colors.ink,
+            )
+            Txt(
+                if (total == 0) "" else "${minOf(finished + 1, total)} of $total",
+                Modifier.weight(1f), NotesType.body.copy(textAlign = TextAlign.Center), colors.ink2,
+            )
+            IconButton(R.drawable.ic_layout_grid, "All cards", onCards)
+        }
+        Box(Modifier.widthIn(max = 696.dp).fillMaxWidth().padding(horizontal = 24.dp).height(3.dp).clip(CircleShape).background(colors.line)) {
+            Box(Modifier.fillMaxWidth(if (total == 0) 1f else finished / total.toFloat()).fillMaxHeight().background(colors.green))
+        }
+        val card = sitting.card
+        if (card == null) {
+            Done(study, sitting.given.size, onCards)
+        } else {
+            Column(
+                Modifier.weight(1f).widthIn(max = 696.dp).fillMaxWidth().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+            ) {
+                key(card.id, study.reviewsOf(card.id).size) {
+                    Face(
+                        card, sitting.flipped, Modifier.weight(1f, fill = false).heightIn(max = 460.dp).fillMaxHeight(),
+                        onFlip = { sitting.flipped = !sitting.flipped },
+                        onEdit = { editing = card },
+                        onPause = { scope.launch { store.changeCard(card.copy(paused = true)) } },
+                        onDelete = { deleting = card },
+                    )
+                }
+                if (sitting.flipped) {
+                    val next = remember(card.id, study) { study.preview(card.id, sitting.time()) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (grade in Grade.entries) {
+                            GradeButton(grade, wait(next.getValue(grade)), Modifier.weight(1f)) { sitting.grade(grade) }
+                        }
+                    }
+                } else {
+                    Box(
+                        Modifier.fillMaxWidth().height(64.dp).clip(NotesShapes.button).background(colors.surface)
+                            .border(1.dp, colors.line, NotesShapes.button)
+                            .clickable(role = Role.Button) { sitting.flipped = true },
+                        contentAlignment = Alignment.Center,
+                    ) { Txt("Show answer") }
+                }
+            }
+        }
+    }
+    editing?.let { card ->
+        CardDialog(store, card.deckId, card, onClose = { editing = null })
+    }
+    deleting?.let { card ->
+        SureDialog("Delete this card?", "This cannot be undone. Your streak stays.", "Delete", { deleting = null }) {
+            deleting = null
+            scope.launch { store.deleteCard(card) }
+        }
+    }
+}
+
+@Composable
+private fun Face(
+    card: Card,
+    flipped: Boolean,
+    modifier: Modifier,
+    onFlip: () -> Unit,
+    onEdit: () -> Unit,
+    onPause: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val turn by animateFloatAsState(if (flipped) 180f else 0f, tween(260), label = "flip")
+    val back = turn > 90f
+    Column(
+        modifier.fillMaxWidth()
+            .graphicsLayer {
+                rotationY = if (back) turn - 180f else turn
+                cameraDistance = 16 * density
+            }
+            .shadow(8.dp, NotesShapes.panel).background(colors.surface, NotesShapes.panel)
+            .clip(NotesShapes.panel).border(1.dp, colors.line, NotesShapes.panel)
+            .clickable(onClickLabel = if (flipped) "Show the question" else "Show the answer", onClick = onFlip),
+    ) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(R.drawable.ic_arrow_left_right, "Flip", onFlip, tint = colors.green)
+            Txt(if (back) "Answer" else "Question", Modifier.weight(1f), NotesType.caption.copy(textAlign = TextAlign.Center), colors.ink3)
+            MenuButton(
+                { open -> IconButton(R.drawable.ic_ellipsis, "More", open) },
+                listOf(
+                    MenuItem("Edit", R.drawable.ic_pencil, colors.ink, onEdit),
+                    MenuItem("Pause card", R.drawable.ic_pause, colors.ink, onPause),
+                    MenuItem("Delete", R.drawable.ic_trash_2, colors.red, onDelete),
+                ),
+            )
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val text = if (back) card.back else card.front
+                val picture = if (back) card.backPicture else card.frontPicture
+                if (text.isNotBlank()) CardText(text, NotesType.cardTitle.copy(textAlign = TextAlign.Center))
+                if (picture != null) CardPicture(picture, Modifier.heightIn(max = 300.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun GradeButton(grade: Grade, wait: String, modifier: Modifier, onClick: () -> Unit) {
+    val tint = when (grade) {
+        Grade.Again -> colors.pink
+        Grade.Hard -> colors.orange
+        Grade.Good -> colors.yellow
+        Grade.Easy -> colors.green
+    }
+    Column(
+        modifier.height(64.dp).clip(NotesShapes.button).background(colors.surface)
+            .border(1.dp, tint, NotesShapes.button)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "${grade.name}, back in $wait" },
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).background(tint, CircleShape))
+            Txt(grade.name)
+        }
+        Txt(wait, style = NotesType.caption, color = colors.ink3)
+    }
+}
+
+@Composable
+private fun Done(study: Study, given: Int, onCards: () -> Unit) = Column(
+    Modifier.fillMaxSize().padding(40.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    Icon(R.drawable.ic_calendar_check, size = 36.dp, tint = colors.green)
+    Txt("Done for today", style = NotesType.greeting)
+    val streak = study.streak(System.currentTimeMillis())
+    Txt(
+        listOfNotNull(
+            if (given > 0) counted(given, "review") + " this time." else "Nothing is due right now.",
+            if (streak > 0) "Your streak is ${counted(streak, "day")}." else null,
+        ).joinToString(" "),
+        style = NotesType.body.copy(textAlign = TextAlign.Center), color = colors.ink3, maxLines = 3,
+    )
+    Button("See all cards", onCards)
+}
+
+internal fun counted(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
+
+/** How long until the card is back, as short as fits on a button. */
+internal fun wait(s: Schedule): String {
+    fun tenth(x: Double) = (Math.round(x * 10) / 10.0).toString().removeSuffix(".0")
+    return when {
+        s.days == 0 -> "${(s.due - s.reviewedAt + 30_000) / 60_000}m"
+        s.days < 30 -> "${s.days}d"
+        s.days < 365 -> "${tenth(s.days / 30.4)}mo"
+        else -> "${tenth(s.days / 365.25)}y"
+    }
+}

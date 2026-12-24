@@ -31,6 +31,9 @@ data class Viewport(val scale: Float, val x: Float, val y: Float) {
     fun toScreen(b: Bounds) =
         Bounds(b.left * scale + x, b.top * scale + y, b.right * scale + x, b.bottom * scale + y)
 
+    /** What shows on a screen of this size. */
+    fun seen(width: Int, height: Int) = Bounds(toPageX(0f), toPageY(0f), toPageX(width.toFloat()), toPageY(height.toFloat()))
+
     /** Drags by ([dx], [dy]) and zooms by [zoom] around the point under the fingers. */
     fun moved(dx: Float, dy: Float, zoom: Float, atX: Float, atY: Float, limits: ClosedFloatingPointRange<Float>): Viewport {
         val next = (scale * zoom).coerceIn(limits)

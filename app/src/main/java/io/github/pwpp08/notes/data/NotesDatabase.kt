@@ -18,25 +18,37 @@ import io.github.pwpp08.notes.ai.LocalUpload
 import io.github.pwpp08.notes.ai.TutorBlock
 import io.github.pwpp08.notes.ai.TutorDao
 import io.github.pwpp08.notes.ai.TutorRow
+import io.github.pwpp08.notes.cards.Card
+import io.github.pwpp08.notes.cards.CardDao
+import io.github.pwpp08.notes.cards.Deck
+import io.github.pwpp08.notes.cards.Review
+import io.github.pwpp08.notes.sync.ChangeLog
 import kotlinx.coroutines.flow.Flow
 
 @Database(
     entities = [
         Space::class, Folder::class, Doc::class, Page::class, StrokeRow::class, PlacedItem::class,
+        WidgetRow::class, Todo::class, Deck::class, Card::class, Review::class,
         TutorRow::class, TutorBlock::class, Chat::class, ChatMessage::class, ContextFile::class, LocalUpload::class,
     ],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    version = 6,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
+    ],
 )
 abstract class NotesDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
     abstract fun ink(): InkDao
     abstract fun tutors(): TutorDao
+    abstract fun widgets(): WidgetDao
+    abstract fun cards(): CardDao
 
     companion object {
         fun open(context: Context, name: String = "notes.db"): NotesDatabase =
             Room.databaseBuilder<NotesDatabase>(context, name)
                 .setDriver(AndroidSQLiteDriver())
+                .addCallback(ChangeLog)
                 .build()
     }
 }
@@ -66,6 +78,8 @@ interface LibraryDao {
     @Query("DELETE FROM strokes WHERE pageId IN (SELECT id FROM pages WHERE docId = :docId)") suspend fun dropStrokesOf(docId: String)
     @Query("DELETE FROM items WHERE pageId IN (SELECT id FROM pages WHERE docId = :docId)") suspend fun dropItemsOf(docId: String)
     @Query("DELETE FROM pages WHERE docId = :docId") suspend fun dropPagesOf(docId: String)
+    @Query("DELETE FROM todos WHERE widgetId IN (SELECT id FROM widgets WHERE docId = :docId)") suspend fun dropTodosOf(docId: String)
+    @Query("DELETE FROM widgets WHERE docId = :docId") suspend fun dropWidgetsOf(docId: String)
 
     @Transaction
     suspend fun delete(rows: Rows) {
@@ -76,6 +90,8 @@ interface LibraryDao {
             dropStrokesOf(doc.id)
             dropItemsOf(doc.id)
             dropPagesOf(doc.id)
+            dropTodosOf(doc.id)
+            dropWidgetsOf(doc.id)
         }
     }
 }

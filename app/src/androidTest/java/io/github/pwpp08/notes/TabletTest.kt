@@ -21,6 +21,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.pwpp08.notes.ai.Account
 import io.github.pwpp08.notes.ai.Backend
 import io.github.pwpp08.notes.ai.Tutor
+import io.github.pwpp08.notes.backup.Backups
+import io.github.pwpp08.notes.cards.CardStore
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
@@ -33,6 +35,7 @@ import io.github.pwpp08.notes.data.OldLibraryFile
 import io.github.pwpp08.notes.data.Rows
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.ui.NotesApp
 import io.github.pwpp08.notes.ui.page.Tools
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +63,9 @@ abstract class TabletTest {
     protected lateinit var ink: InkStore
     protected lateinit var tutor: Tutor
     protected val tutorServer = FakeTutorServer()
+    protected lateinit var database: NotesDatabase
+    protected lateinit var widgets: WidgetStore
+    protected lateinit var cards: CardStore
     private val open = mutableListOf<Pair<NotesDatabase, CoroutineScope>>()
 
     /** Opening a second store on the same files stands in for closing and starting the app. */
@@ -68,10 +74,13 @@ abstract class TabletTest {
         val db = NotesDatabase.open(context, databaseFile.path)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         open += db to scope
+        database = db
         ink = InkStore(db.ink(), scope)
         val account = Account(Backend("https://nowhere.invalid", "key"), File(files.root, "session.json"), scope)
         val tutor = Tutor(db.tutors(), tutorServer, account, File(files.root, "context"), scope)
         this.tutor = tutor
+        widgets = WidgetStore(db.widgets(), File(files.root, "widgets"), scope)
+        cards = CardStore(db.cards(), File(files.root, "card-pictures"), scope)
         return LibraryStore(
             context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
             OldLibraryFile(oldFile), File(files.root, "pictures"), scope,
@@ -123,10 +132,14 @@ abstract class TabletTest {
         if (rows != null) seed(rows)
         val store = store()
         store.setYou(if (rows == null) "" else "Jo Smith", theme)
-        compose.setContent { NotesApp(store, ink, tools, tutor) }
+        val backups = backups(store)
+        compose.setContent { NotesApp(store, ink, widgets, cards, tools, tutor, backups) }
         await("Recents")
         return store
     }
+
+    /** For tests of backup and sync. */
+    protected open fun backups(store: LibraryStore): Backups? = null
 
     protected fun turnUpright() {
         compose.runOnUiThread { compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }

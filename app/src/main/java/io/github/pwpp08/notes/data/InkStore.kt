@@ -2,7 +2,11 @@ package io.github.pwpp08.notes.data
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -16,6 +20,11 @@ class InkStore(
 ) {
     private val queue = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private val touched = mutableMapOf<String, Long>()
+
+    private val written = MutableSharedFlow<String>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** The id of each document that has just changed on disk, for whoever shows it elsewhere. */
+    val saved: SharedFlow<String> = written
 
     init {
         scope.launch { for (write in queue) write() }
@@ -32,9 +41,33 @@ class InkStore(
         return Contents(pages, dao.strokes(docId), dao.items(docId))
     }
 
+    /** All pages of a document, but what is on them only for one: [pageId], or else the first. Changes nothing. */
+    suspend fun glance(docId: String, pageId: String?): Contents {
+        finishWriting()
+        val pages = dao.pages(docId)
+        val page = pages.find { it.id == pageId } ?: pages.firstOrNull() ?: return Contents(pages, emptyList(), emptyList())
+        return Contents(pages, dao.strokesOn(page.id), dao.itemsOn(page.id))
+    }
+
+    private val _arrived = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Pages, ink or items came in from another tablet or a backup, so an open document has to look again. */
+    val arrived: SharedFlow<Unit> = _arrived.asSharedFlow()
+
+    fun changedElsewhere() {
+        _arrived.tryEmit(Unit)
+    }
+
+    /** What is saved now, without adding a page when there is none. */
+    suspend fun read(docId: String): Contents {
+        finishWriting()
+        return Contents(dao.pages(docId), dao.strokes(docId), dao.items(docId))
+    }
+
     fun save(docId: String, change: InkChange) {
         queue.trySend {
             dao.apply(change)
+            written.tryEmit(docId)
             // "Edited" on the cards needs no better than half a minute.
             if (now() - (touched[docId] ?: 0) > 30_000) {
                 touched[docId] = now()
