@@ -54,11 +54,10 @@ class KeyboardTest {
         ActivityScenario.launch(MainActivity::class.java).use { app ->
             tap("New Notebook")
             tap("Create")
-            tap("Side panel")
-            // A tap while the panel is still arriving can be lost.
+            // A tap is lost when what it was meant for is just being drawn anew.
             await("the tutor") {
-                if (named("Ask anything") == null) named("Tutor")?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                SystemClock.sleep(500)
+                if (named("Ask anything") == null) (named("Tutor") ?: named("Side panel"))?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                SystemClock.sleep(1_000)
                 named("Ask anything")
             }
             tap("Ask anything")
