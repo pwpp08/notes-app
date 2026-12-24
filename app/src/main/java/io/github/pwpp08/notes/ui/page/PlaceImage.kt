@@ -75,7 +75,7 @@ fun rememberPictureTools(view: PageView?, tools: Tools, onNotice: (String) -> Un
     val activity = LocalActivity.current
     val notice by rememberUpdatedState(onNotice)
 
-    suspend fun bring(to: PageView, from: Uri, x: Float = to.width / 2f, y: Float = to.height / 2f) {
+    suspend fun bring(to: PageView, from: Uri, x: Float = to.width / 2f, y: Float = to.freeHeight / 2f) {
         if (to.placeImage(from, x, y) == null) notice("That picture could not be opened.")
     }
 

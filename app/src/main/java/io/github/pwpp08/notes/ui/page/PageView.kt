@@ -158,6 +158,9 @@ class PageView(
     private var clearTop = 0f
     private var clearBottom = 0f
 
+    /** How high the page is above a toolbar or a panel at its bottom. What is put on the page goes there. */
+    val freeHeight get() = height - clearBottom
+
     /** Lets a notebook be scrolled this much further, past a toolbar that lies above or below it. */
     fun keepClear(top: Float, bottom: Float) {
         if (top == clearTop && bottom == clearBottom) return
@@ -213,7 +216,7 @@ class PageView(
         .let { it.copy(top = it.top - clearTop / viewport.scale, bottom = it.bottom + clearBottom / viewport.scale) } else null
 
     /** The page in the middle of the screen. */
-    val current get() = editor.leafNear(viewport.toPageY((height - clearBottom) / 2f)).index
+    val current get() = editor.leafNear(viewport.toPageY(freeHeight / 2f)).index
 
     private val images = ImagePainter(Pictures.of(context)) { arrived(it) }
     private val font = ResourcesCompat.getFont(context, R.font.space_grotesk)
@@ -406,7 +409,7 @@ class PageView(
     private val seenHeight: Int
         get() {
             val keyboard = ViewCompat.getRootWindowInsets(this)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
-            val open = (height - clearBottom).toInt()
+            val open = freeHeight.toInt()
             if (keyboard == 0) return open
             val at = IntArray(2).also(::getLocationInWindow)
             return (rootView.height - keyboard - at[1]).coerceIn(open / 4, open)
@@ -897,7 +900,7 @@ class PageView(
     private val fingers = Fingers()
 
     /** The middle of what is on screen, in the measure of the document. */
-    val middle get() = viewport.toPageX(width / 2f) to viewport.toPageY((height - clearBottom) / 2f)
+    val middle get() = viewport.toPageX(width / 2f) to viewport.toPageY(freeHeight / 2f)
 
     fun paste() = middle.let { (x, y) -> editor.paste(tools.clipboard, x, y) }
 

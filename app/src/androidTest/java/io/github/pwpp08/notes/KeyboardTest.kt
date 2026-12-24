@@ -54,10 +54,12 @@ class KeyboardTest {
         ActivityScenario.launch(MainActivity::class.java).use { app ->
             tap("New Notebook")
             tap("Create")
+            shot("keyboard-before")
             // A tap is lost when what it was meant for is just being drawn anew.
+            var tries = 0
             await("the tutor") {
                 if (named("Ask anything") == null) (named("Tutor") ?: named("Side panel"))?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                SystemClock.sleep(1_000)
+                shot("keyboard-tap-${++tries}")
                 named("Ask anything")
             }
             tap("Ask anything")

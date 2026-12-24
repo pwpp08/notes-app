@@ -109,11 +109,11 @@ fun PageEditor.placeCard(doc: Doc, face: Face, view: PageView) {
     val v = view.viewport
     val dp = view.resources.displayMetrics.density
     val high = CARD_TITLE / CARD_WIDTH + face.ratio
-    val width = minOf(CARD_WIDTH * dp, 0.7f * view.width, 0.8f * view.height / high) / v.scale
+    val width = minOf(CARD_WIDTH * dp, 0.7f * view.width, 0.8f * view.freeHeight / high) / v.scale
     val height = width * high
-    val leaf = leafNear(v.toPageY(view.height / 2f))
+    val leaf = leafNear(v.toPageY(view.freeHeight / 2f))
     var x = v.toPageX(view.width / 2f) - width / 2 - leaf.left
-    var y = v.toPageY(view.height / 2f) - height / 2 - leaf.top
+    var y = v.toPageY(view.freeHeight / 2f) - height / 2 - leaf.top
     val aside = 32 * dp / v.scale
     while (items.any { it.pageId == leaf.page.id && kotlin.math.abs(it.x - x) < aside / 2 && kotlin.math.abs(it.y - y) < aside / 2 }) {
         x += aside
