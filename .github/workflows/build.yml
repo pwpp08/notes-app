@@ -70,6 +70,7 @@ jobs:
           find app/build/outputs -name 'logcat*' -exec grep -hE -A40 'FATAL EXCEPTION|Fatal signal|DEBUG +: (signal|Abort|#)|F DEBUG' {} \; | head -200 || true
       - name: Show the screenshots on their own branch
         if: always()
+        continue-on-error: true # GitHub sometimes turns the push down, and that must not hold back a build.
         timeout-minutes: 3
         env:
           FROM: ${{ github.head_ref || github.ref_name }}
