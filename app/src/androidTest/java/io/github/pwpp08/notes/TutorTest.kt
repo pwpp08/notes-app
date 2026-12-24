@@ -156,7 +156,9 @@ class TutorTest : TabletTest() {
         openPage()
         writeEquation()
         askAbout("Explain")
-        press("Make flashcards")
+        // Below the answer, which is longer than the panel.
+        compose.waitUntil("the answer to end", 30_000) { count(hasContentDescription("Make flashcards")) > 0 }
+        compose.onNodeWithContentDescription("Make flashcards").performScrollTo().performClick()
         await("Add 2 cards")
         shot("tutor-cards")
         tap("Add 2 cards")
