@@ -28,6 +28,7 @@ import io.github.pwpp08.notes.cards.DeckPicker
 import io.github.pwpp08.notes.cards.LocalCards
 import io.github.pwpp08.notes.cards.NewCard
 import io.github.pwpp08.notes.cards.usualDeck
+import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.NotesDialog
 import io.github.pwpp08.notes.ui.Txt
@@ -36,17 +37,20 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 
-/** Turns an answer, and what was circled for it, into flashcards. [title] names a new deck after the document. */
+/** Turns an answer, and what was circled for it, into flashcards. A new deck is named after [doc]. */
 @Composable
-fun MakeCardsDialog(tutor: Tutor, text: String, picture: ByteArray?, title: String, onClose: () -> Unit) = NotesDialog("Make flashcards", onClose) {
+fun MakeCardsDialog(tutor: Tutor, doc: Doc, text: String, picture: ByteArray?, onClose: () -> Unit) = NotesDialog("Make flashcards", onClose) {
     val store = LocalCards.current
+    val learning = LocalAutoCards.current.learning
+    val title = doc.name
+    var left by remember { mutableStateOf<List<MadeCard>>(emptyList()) }
     var made by remember { mutableStateOf<List<MadeCard>?>(null) }
     var problem by remember { mutableStateOf<TutorProblem?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(attempt) {
         problem = null
         try {
-            made = tutor.makeCards(picture, text)
+            made = tutor.makeCards(picture, text).ifEmpty { throw TutorProblem("There was nothing here to make cards from.") }
         } catch (e: TutorProblem) {
             problem = e
         }
@@ -71,7 +75,10 @@ fun MakeCardsDialog(tutor: Tutor, text: String, picture: ByteArray?, title: Stri
                 CardText(card.front, NotesType.bodyStrong)
                 CardText(card.back, NotesType.body)
             }
-            IconButton(R.drawable.ic_x, "Leave this card out", { made = cards - card }, tint = colors.ink3, iconSize = 18.dp)
+            IconButton(R.drawable.ic_x, "Leave this card out", {
+                made = cards - card
+                left = left + card
+            }, tint = colors.ink3, iconSize = 18.dp)
         }
     }
     DeckPicker(decks, title, deckId) { deckId = it }
@@ -79,7 +86,8 @@ fun MakeCardsDialog(tutor: Tutor, text: String, picture: ByteArray?, title: Stri
         store.work {
             val deck = deckId ?: addDeck(title).id
             lastDeck = deck
-            addCards(deck, cards.map { NewCard(it.front, it.back) })
+            val added = addCards(deck, cards.map { NewCard(it.front, it.back) })
+            learning.decided(doc.id, cards.zip(added.map { it.id }), left)
         }
         onClose()
     }, cards.isNotEmpty())

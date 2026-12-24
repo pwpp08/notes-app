@@ -26,7 +26,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.pwpp08.notes.ai.Account
+import io.github.pwpp08.notes.ai.AutoCards
 import io.github.pwpp08.notes.ai.Backend
+import io.github.pwpp08.notes.ai.Learning
 import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.backup.Backups
 import io.github.pwpp08.notes.cards.CardStore
@@ -45,6 +47,7 @@ import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.ui.NotesApp
 import io.github.pwpp08.notes.ui.page.Tools
+import io.github.pwpp08.notes.ui.page.pagePictures
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
@@ -105,6 +108,7 @@ abstract class TabletTest {
     protected val tools = Tools(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE).apply { edit().clear().commit() })
     protected lateinit var ink: InkStore
     protected lateinit var tutor: Tutor
+    protected lateinit var autoCards: AutoCards
     protected val tutorServer = FakeTutorServer()
     protected lateinit var database: NotesDatabase
     protected lateinit var widgets: WidgetStore
@@ -120,15 +124,23 @@ abstract class TabletTest {
         database = db
         ink = InkStore(db.ink(), scope)
         val account = Account(Backend("https://nowhere.invalid", "key"), File(files.root, "session.json"), scope)
-        val tutor = Tutor(db.tutors(), tutorServer, account, File(files.root, "context"), scope)
+        val tutor = Tutor(db.tutors(), tutorServer, account, File(files.root, "context"), scope, onForget = { autoCards.forget(it) })
         this.tutor = tutor
         widgets = WidgetStore(db.widgets(), File(files.root, "widgets"), scope)
         cards = CardStore(db.cards(), File(files.root, "card-pictures"), scope)
-        return LibraryStore(
+        val learning = Learning(db.learning(), cards, scope)
+        tutor.learner = learning::forTutor
+        val store = LibraryStore(
             context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
             OldLibraryFile(oldFile), File(files.root, "pictures"), scope,
             onDeleted = { docs -> tutor.forget(docs.map { it.id }) },
         )
+        // Hardly any rest, so a test need not wait for it.
+        autoCards = AutoCards(
+            db.learning(), tutor, learning, cards, ink, store.library, scope,
+            { doc, contents, pages -> pagePictures(context, store.pdfs, doc, contents, pages) }, rest = 500,
+        ).also { it.start() }
+        return store
     }
 
     @After fun closeAll() {
@@ -176,7 +188,7 @@ abstract class TabletTest {
         val store = store()
         store.setYou(if (rows == null) "" else "Jo Smith", theme)
         val backups = backups(store)
-        compose.setContent { NotesApp(store, ink, widgets, cards, tools, tutor, backups) }
+        compose.setContent { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards, backups) }
         await("Recents")
         return store
     }

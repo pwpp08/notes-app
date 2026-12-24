@@ -9,6 +9,7 @@ import android.os.SystemClock
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.ai.TutorProblem
+import io.github.pwpp08.notes.ai.Verdict
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.ui.page.PageView
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,8 +81,9 @@ class TutorTest : TabletTest() {
         List(9) { a.first + (b.first - a.first) * it / 8 to a.second + (b.second - a.second) * it / 8 }
     }
 
-    /** x² + 5x + 6 = 0, by hand. */
-    private fun writeEquation() {
+    /** x² + 5x + 6 = 0, by hand, [down] from its usual place. Fourteen strokes. */
+    private fun writeEquation(down: Float = 0f) {
+        fun pen(points: List<Pair<Float, Float>>) = this.pen(points.map { (x, y) -> x to y + down })
         fun x(l: Float) {
             pen(line(l to 200f, l + 22 to 230f))
             pen(line(l + 22 to 200f, l to 230f))
@@ -132,6 +136,8 @@ class TutorTest : TabletTest() {
         val (first, again) = tutorServer.asked
         assertEquals("explain", first.getString("action"))
         assertTrue(first.getJSONObject("image").getString("data").length > 1000)
+        assertEquals("the whole page goes along", 1, first.getJSONArray("pages").length())
+        assertEquals("University / Year 1 / Engineering Mathematics / Power series", first.getString("where"))
         assertEquals("asking again is the same question", first.toString(), again.toString())
 
         compose.onNode(hasSetTextAction() and hasContentDescription("Ask anything")).performTextInput("Is -2 right?")
@@ -144,6 +150,79 @@ class TutorTest : TabletTest() {
         assertTrue("sees the open page", typed.getJSONObject("image").getString("data").length > 1000)
 
         assertEquals("the ring goes once it is sent", null, find(compose.activity.window.decorView)!!.circled)
+    }
+
+    @Test fun onlyTheCircleGoesWhenAskedFor() {
+        signIn()
+        openPage()
+        writeEquation()
+        press("Ask the tutor")
+        circle()
+        tap("Send whole page")
+        shot("tutor-only-circle")
+        tap("Send Next")
+        compose.waitUntil("the question to arrive", 30_000) { tutorServer.asked.isNotEmpty() }
+        val asked = tutorServer.asked.single()
+        assertTrue(asked.has("image"))
+        assertFalse(asked.has("pages") || asked.has("where") || asked.has("context"))
+    }
+
+    @Test fun notesBecomeFlashcardsByThemselves() {
+        signIn()
+        openPage()
+        for (i in 0 until 5) writeEquation(i * 80f)
+        press("Side panel")
+        press("Tutor")
+        tap("Flashcards from these notes")
+        assertTrue("nothing is sent before it is switched on", tutorServer.asked.isEmpty())
+        tap("Make flashcards by themselves")
+        await("Keep all 2 cards")
+        shot("tutor-suggested")
+        val asked = tutorServer.asked.single()
+        assertEquals("cards", asked.getString("action"))
+        assertEquals(1, asked.getJSONArray("pages").length())
+
+        compose.onAllNodes(hasContentDescription("Drop this card")).onFirst().performScrollTo().performClick()
+        await("Keep 1 card")
+        compose.onNodeWithContentDescription("Keep this card").performScrollTo().performClick()
+        await("Make some now")
+        compose.waitUntil("the card to be saved", 30_000) { cards.study.value?.run { decks.singleOrNull { it.name == "Power series" }?.let { cardsIn(it.id).size } } == 1 }
+        val (dropped, kept) = autoCards.learning.suggestions.value
+        assertEquals(Verdict.Dropped, dropped.verdict)
+        assertEquals(Verdict.Kept, kept.verdict)
+
+        // By itself only once a day, but always when asked, and then without what there was.
+        tap("Make some now")
+        await("Keep all 2 cards")
+        assertEquals(2, tutorServer.asked.size)
+        assertEquals(2, tutorServer.asked.last().getJSONArray("avoid").length())
+        press("Close")
+        await("2 new flashcards")
+    }
+
+    @Test fun whatWasLearnedCanBeReadAndSwitchedOff() {
+        signIn()
+        show(sample())
+        tap("AI Tutors")
+        tap("What it learned")
+        compose.onNode(hasSetTextAction() and hasContentDescription("Tell your tutor something")).performTextInput("I have an exam in May")
+        tap("Save")
+        await("I have an exam in May")
+        shot("tutor-learned")
+        val chat = tutor.chat("a")
+        fun ask(): JSONObject {
+            val before = tutorServer.asked.size
+            compose.runOnUiThread { chat.ask("What is a limit?") }
+            compose.waitUntil("the question to arrive", 30_000) { tutorServer.asked.size > before }
+            return tutorServer.asked.last()
+        }
+        assertEquals("- I have an exam in May", ask().getString("learner"))
+        tap("Use this in answers and flashcards")
+        compose.waitUntil("it to be off", 30_000) { !autoCards.learning.learned.value.on }
+        assertFalse(ask().has("learner"))
+        tap("Erase everything")
+        tap("Erase")
+        awaitGone("I have an exam in May")
     }
 
     @Test fun anAnswerBecomesFlashcards() {

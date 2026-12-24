@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -60,9 +63,9 @@ import io.github.pwpp08.notes.data.awaitHere
 import io.github.pwpp08.notes.ui.theme.LocalNotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 val colors @Composable get() = LocalNotesColors.current
 
@@ -217,6 +220,23 @@ fun NotesDialog(title: String, onClose: () -> Unit, content: @Composable () -> U
             content()
         }
     }
+
+/** The moving part of a switch. Whoever holds it takes the taps. */
+@Composable
+fun SwitchMark(on: Boolean) = Box(
+    Modifier.size(52.dp, 32.dp).background(if (on) colors.toggle else colors.key, CircleShape).padding(2.dp),
+    contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+) { Box(Modifier.size(28.dp).background(Color.White, CircleShape)) }
+
+@Composable
+fun SwitchRow(text: String, on: Boolean, onSwitch: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(NotesShapes.button).toggleable(on, role = Role.Switch, onValueChange = onSwitch),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Txt(text, Modifier.weight(1f), maxLines = 2)
+    SwitchMark(on)
+}
 
 @Composable
 fun Field(

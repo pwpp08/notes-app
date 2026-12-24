@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.ai.AccountDialog
+import io.github.pwpp08.notes.ai.AutoCards
+import io.github.pwpp08.notes.ai.LocalAutoCards
 import io.github.pwpp08.notes.ai.LocalTutor
 import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.backup.BackupDialog
@@ -123,7 +125,7 @@ val LocalGoToSource = staticCompositionLocalOf<(PlacedItem) -> Unit> { {} }
 private class Notice(val text: String, val stays: Boolean = false, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, backups: Backups? = null) {
+fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, backups: Backups? = null) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -137,6 +139,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
         Box(Modifier.fillMaxSize().background(colors.page)) {
             CompositionLocalProvider(
                 LocalPictures provides store.pictures, LocalPdfs provides store.pdfs, LocalCards provides cards, LocalTutor provides tutor,
+                LocalAutoCards provides autoCards,
             ) {
                 if (library != null) LoadedApp(store, library, ink, backups, tools) { doc, actions, onNotice ->
                     PageScreen(
