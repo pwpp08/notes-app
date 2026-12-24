@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes
 
+import io.github.pwpp08.notes.data.Attachment
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
@@ -53,6 +54,24 @@ class LibraryTest {
         val noteThenSpace = library.with(library.trashed(note, 8)).let { it.with(it.trashed(home, 9)) }
         val moved = noteThenSpace.with(noteThenSpace.restored(noteThenSpace.trash.first { it.id == "note" }, 10))
         assertEquals("other", moved.doc("note")!!.spaceId)
+    }
+
+    @Test fun attachedPdfsAreInOrderAndOnlyOnesThatCanBeOpened() {
+        fun pdf(id: String, trashedAt: Long? = null) = Doc(id, "home", null, id, DocType.Pdf, createdAt = 1, trashedAt = trashedAt)
+        fun at(id: String, pdf: String, time: Long, doc: String = "note") = Attachment(id, doc, pdf, time)
+        val book = pdf("book")
+        val sheet = pdf("sheet")
+        val library = Library(
+            Rows(listOf(home), listOf(outer, inner), listOf(note, book, sheet, pdf("old", trashedAt = 5))),
+            // The book twice, as from two tablets, and one that has not arrived yet.
+            attachments = listOf(at("1", "sheet", 3), at("2", "book", 2), at("3", "book", 4), at("4", "old", 1), at("5", "missing", 1)),
+        )
+        assertEquals(listOf(book, sheet), library.attached(note))
+        assertEquals(emptyList<Doc>(), library.attached(book))
+        assertEquals(note, library.homeOf(note, null))
+        assertEquals(note, library.homeOf(book, note))
+        assertNull("opened from the library", library.homeOf(book, null))
+        assertNull("opened from a document that it is not attached to", library.homeOf(book, sheet))
     }
 
     @Test fun movingAFolderToAnotherSpaceTakesEverythingAlong() {

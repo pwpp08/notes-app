@@ -33,6 +33,8 @@ Step 5, in `pdf/`: PDFs are documents of type `Pdf` whose pages point at the pag
 - `PdfText` reads the words with PdfBox and keeps them in the cache folder. Android's own text search needs a newer system than some tablets have, and so does Jetpack PDF, which passes on to it.
 - `PdfExport` adds ink to the original pages as shapes, so text and links stay. `toPdf` holds the arithmetic for turned and cropped pages.
 
+PDFs can be attached to notebooks and canvases (`Attachment`, a row for each pair, so one book can be in several). `ui/page/Switcher.kt` shows them as tabs over the page; `Library.homeOf` says whether a PDF was opened from the notebook it is attached to, and only then does it have tabs. The editors of open tabs are kept, so switching reads nothing anew.
+
 Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language at a time (`docs.language`), after a download of about 20 MB for each.
 
 - `Lines.kt` sorts strokes into lines and finds the place of each word; the recogniser returns only text. `Readings` reads a page once the pen has rested, only the lines that changed, and answers searches. `textOf` and `settled` are for whoever needs the text of notes.
