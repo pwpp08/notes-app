@@ -147,8 +147,10 @@ private fun TopBar(
         Gap(width = 8.dp)
     }
     // Deep folders scroll sideways, starting at the end so the current place is always in view.
+    val along = rememberScrollState(Int.MAX_VALUE)
+    LaunchedEffect(place, along.maxValue) { along.scrollTo(along.maxValue) }
     Row(
-        Modifier.weight(1f).horizontalScroll(rememberScrollState(Int.MAX_VALUE)),
+        Modifier.weight(1f).horizontalScroll(along),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         crumbs.forEachIndexed { i, crumb ->

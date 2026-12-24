@@ -9,6 +9,8 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.ui.page.Edge
@@ -40,6 +42,8 @@ class PhoneTest : TabletTest() {
 
     private fun openDoc(name: String, theme: ThemeChoice = ThemeChoice.Light) {
         show(sample(), theme)
+        // Below the edge of a phone that lies on its side.
+        compose.onNodeWithText(name).performScrollTo()
         tap(name)
         compose.waitUntil("the page to open", 60_000) { count(hasContentDescription("Eraser")) > 0 }
         compose.waitUntil("the page to be laid out", 60_000) { page().width > 0 }
@@ -130,6 +134,8 @@ class PhoneTest : TabletTest() {
         awaitStrokes("a", 2)
         shot("phone-page")
 
+        // At first the page fits the screen and has nowhere to go.
+        compose.runOnUiThread { page().run { lookAt(viewport.moved(0f, 0f, 2f, width / 2f, 0f, 0f..100f)) } }
         val before = page().viewport
         finger(List(20) { .4f to .3f - it * .02f }, fingers = 2)
         assertTrue("two fingers move the page", page().viewport.y < before.y)
