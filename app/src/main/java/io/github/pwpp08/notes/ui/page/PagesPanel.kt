@@ -138,10 +138,12 @@ fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column 
     val around = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
         val room = maxHeight
-        if (row) LazyRow(Modifier.fillMaxSize().then(drag), list, around, horizontalArrangement = Arrangement.spacedBy(12.dp)) { pages(room) }
+        // Or the list would take a quick drag for a scroll.
+        val free = move.held == null
+        if (row) LazyRow(Modifier.fillMaxSize().then(drag), list, around, horizontalArrangement = Arrangement.spacedBy(12.dp), userScrollEnabled = free) { pages(room) }
         else LazyColumn(
             Modifier.fillMaxSize().then(drag), list, around,
-            verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally, userScrollEnabled = free,
         ) { pages(room) }
     }
 }

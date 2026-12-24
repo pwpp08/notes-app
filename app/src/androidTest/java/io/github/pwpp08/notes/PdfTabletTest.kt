@@ -193,9 +193,6 @@ class PdfTabletTest : TabletTest() {
         compose.waitUntil("the first two pages to change places", 30_000) { pages(doc).map { it.pdfPage } == listOf(1, 0, 2, 3) }
         press("Undo")
         compose.waitUntil("the old order", 30_000) { pages(doc).map { it.pdfPage } == listOf(0, 1, 2, 3) }
-        settle()
-        shot("pdf-before-drag")
-        val was = compose.onAllNodes(hasContentDescription("Page", substring = true)).fetchSemanticsNodes().map { "${it.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription]} ${it.boundsInRoot}" }
         compose.onNodeWithContentDescription("Page 1").performTouchInput {
             down(center)
             advanceEventTime(800)
@@ -205,9 +202,7 @@ class PdfTabletTest : TabletTest() {
             }
             up()
         }
-        settle()
-        shot("pdf-dragged")
-        compose.waitUntil("the dragged page to stay, now ${pages(doc).map { it.pdfPage }}, was $was", 30_000) { pages(doc).map { it.pdfPage } == listOf(1, 0, 2, 3) }
+        compose.waitUntil("the dragged page to stay", 30_000) { pages(doc).map { it.pdfPage } == listOf(1, 0, 2, 3) }
     }
 
     @Test fun readsInTheDarkAndOnCards() {
