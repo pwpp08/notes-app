@@ -37,7 +37,6 @@ import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.Space
-import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 
@@ -216,32 +215,6 @@ fun NameDialog(title: String, start: String, button: String, onClose: () -> Unit
         WideButton(button, { onDone(name.trim()) }, name.isNotBlank())
     }
 }
-
-@Composable
-fun YouDialog(
-    library: Library,
-    onClose: () -> Unit,
-    onChange: (String, ThemeChoice) -> Unit,
-    onAccount: () -> Unit,
-    onBackup: (() -> Unit)? = null,
-    version: String? = null,
-    onUpdate: () -> Unit = {},
-) =
-    NotesDialog("Name and theme", onClose) {
-        var name by rememberSaveable { mutableStateOf(library.userName) }
-        Field("Your name", name, "Shown in the greeting") {
-            name = it
-            onChange(it, library.theme)
-        }
-        Txt("Theme", style = NotesType.caption, color = colors.ink3)
-        Choices(ThemeChoice.entries, library.theme, { onChange(name, it) }) { Txt(it.label) }
-        WideButton("Account", onAccount)
-        if (onBackup != null) WideButton("Backup and sync", onBackup)
-        if (version != null) {
-            WideButton("Check for updates", onUpdate)
-            Txt("Version $version", style = NotesType.caption, color = colors.ink3)
-        }
-    }
 
 @Composable
 fun NotYetDialog(ask: Ask.NotYet, onClose: () -> Unit) = NotesDialog(ask.title, onClose) {

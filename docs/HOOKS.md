@@ -45,6 +45,19 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 - `tools.toolbarAt` is where the toolbar lies, in pixels in that same `Box`; keep out of it. It can be on any edge (`tools.edge`).
 - A document on a page is drawn from its `Face`, in `ui/page/Cards.kt`. `rememberFaces` reads faces and reads them again after `InkStore.saved` or a change in the library; `editor.faces` holds them. A face inside a face has a name only, so nothing shows itself without end.
 
+## Recordings
+
+- `voice/Voice.kt` records and keeps recordings, in the app's own scope; `LocalVoice` has it. `voice.moment()` is the point in the recording that something made now belongs to, or null.
+- A stroke knows its moment (`StrokeRow.recording`, `recordedAt`, in milliseconds without the pauses). It is set when the pen goes down and never changes; whoever replaces strokes with others should pass it on, or a tap on them no longer leads anywhere.
+- `Listening` ties the player to the ink: `jump` for a tap, `boxNow` for what is marked while it plays. `wordOf` in `Written.kt` decides which strokes are one word.
+- `voice.words(recordingId)` gives what was said, with times. `Transcriber` is the one thing to replace for another way of getting it.
+
+## Settings
+
+- A choice of the person's is one line in `settings/Settings.kt` and a row in `settings/SettingsScreen.kt`. It is kept in the preferences, redraws whoever reads it and goes along in backups. Read it with `LocalSettings.current`, or `tools.choices` outside Compose.
+- Links to YouTube go through `LocalUriHandler`, which opens them in the app chosen there.
+- Paper and the ink on it can be light in a dark app: use `colors.canvas`, `colors.paper` and `colors.pageInk` for what is on a page, never `colors.page` or `colors.ink`.
+
 ## The rest
 
 - Tools: the toolbar is in `Toolbar.kt`; add a `ToolButton` in the group passed as `more` in `PageScreen.kt`. Trays open with `Popup(towardsPage(), ...)`.

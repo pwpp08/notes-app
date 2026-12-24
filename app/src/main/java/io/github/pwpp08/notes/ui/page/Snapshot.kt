@@ -1,9 +1,11 @@
 package io.github.pwpp08.notes.ui.page
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.ImageFiles
 import io.github.pwpp08.notes.data.ItemKind
 import io.github.pwpp08.notes.data.PlacedItem
@@ -50,8 +52,10 @@ suspend fun snapshot(view: PageView, leaf: Leaf, area: Bounds, docId: String, pd
 suspend fun pictureOf(
     view: PageView, area: Bounds, most: Float = MOST, pdf: PdfPages? = view.pdf,
     leaves: List<Leaf> = view.editor.leaves.filter { !view.type.paged || it.bounds.touches(area) },
-): Bitmap {
-    val editor = view.editor
+): Bitmap = pictureOf(view.context, view.editor, view.type, area, most, pdf, leaves)
+
+/** The same for a document that is not on the screen. */
+suspend fun pictureOf(context: Context, editor: PageEditor, type: DocType, area: Bounds, most: Float, pdf: PdfPages?, leaves: List<Leaf>): Bitmap {
     val wide = area.right - area.left
     val high = area.bottom - area.top
     val scale = minOf(DETAIL, most / maxOf(wide, high))
@@ -60,7 +64,7 @@ suspend fun pictureOf(
     val marks = editor.marksIn(area).filter { it.row.pageId in ids }.map { Mark.of(it.row, Color.BLACK, it.left, it.top) }
     val items = editor.itemsIn(area).filter { it.pageId in ids }
     val faces = editor.faces
-    val pictures = Pictures.of(view.context)
+    val pictures = Pictures.of(context)
     for (i in items) i.image?.let { pictures.awaited(it, maxOf(i.width, i.height) * scale) }
     val prints = leaves.map { leaf -> leaf.page.pdfPage?.let { page -> pdf?.let { printOf(it, page, leaf, area, scale) } } }
     return withContext(Dispatchers.Default) {
@@ -68,9 +72,9 @@ suspend fun pictureOf(
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.WHITE)
         val painter = Painter(1f, ImagePainter(pictures) {})
-        val colors = paperOf(LightNotesColors, view.type)
+        val colors = paperOf(LightNotesColors, type)
         for ((leaf, print) in leaves zip prints) {
-            if (view.type.paged) painter.page(canvas, leaf, items, marks, v, colors, faces, print) else {
+            if (type.paged) painter.page(canvas, leaf, items, marks, v, colors, faces, print) else {
                 painter.placed(canvas, leaf, items, v, colors, faces)
                 for (m in marks) painter.stroke(canvas, m, m.at, v)
             }

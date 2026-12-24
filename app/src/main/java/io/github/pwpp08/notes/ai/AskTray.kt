@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,17 +30,21 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.ui.Icon
+import io.github.pwpp08.notes.ui.SwitchMark
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
+import io.github.pwpp08.notes.ui.page.Loop
 import io.github.pwpp08.notes.ui.page.PageView
+import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.page.tray
 import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.theme.NotesShapes
+import io.github.pwpp08.notes.ui.theme.NotesType
 import kotlinx.coroutines.launch
 
-/** Next, Find, Explain and Check, beside the toolbar while the tutor tool is in hand. */
+/** Next, Find, Explain and Check, beside the toolbar while the tutor tool is in hand. [onSend] gets the ring as well, to look around it. */
 @Composable
-fun AskTray(view: PageView, onSend: (Action, ByteArray) -> Unit, modifier: Modifier = Modifier) {
+fun AskTray(view: PageView, tools: Tools, onSend: (Action, ByteArray, Loop) -> Unit, modifier: Modifier = Modifier) {
     var action by rememberSaveable { mutableStateOf(Action.Next) }
     val ring = action.tint.toArgb()
     LaunchedEffect(view, ring) { view.ringColor = ring }
@@ -61,6 +67,15 @@ fun AskTray(view: PageView, onSend: (Action, ByteArray) -> Unit, modifier: Modif
                 Txt(a.label)
             }
         }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(NotesShapes.control)
+                .toggleable(tools.tellAround, role = Role.Switch, onValueChange = tools::tellAround).padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Txt("Send whole page", Modifier.weight(1f), NotesType.caption, maxLines = 2)
+            SwitchMark(tools.tellAround)
+        }
         val ready = view.circled != null
         val scope = rememberCoroutineScope()
         var sending by remember { mutableStateOf(false) }
@@ -70,7 +85,8 @@ fun AskTray(view: PageView, onSend: (Action, ByteArray) -> Unit, modifier: Modif
                     sending = true
                     scope.launch {
                         try {
-                            view.circledPicture()?.let { onSend(action, it.webp()) }
+                            val ring = view.circled ?: return@launch
+                            view.circledPicture()?.let { onSend(action, it.webp(), ring) }
                         } finally {
                             sending = false
                         }

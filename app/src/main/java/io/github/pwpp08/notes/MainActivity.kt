@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as NotesApplication
-        setContent { NotesApp(app.store, app.ink, app.widgets, app.cards, app.tools, app.tutor, app.backups, app.updates) }
+        setContent { NotesApp(app.store, app.ink, app.widgets, app.cards, app.tools, app.tutor, app.autoCards, app.voice, app.backups, app.readings, app.updates) }
     }
 
     override fun onStart() {

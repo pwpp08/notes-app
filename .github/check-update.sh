@@ -39,12 +39,15 @@ sleep 10
 adb install -r "$old"
 echo "Installed build $(version)"
 adb shell am start -W -n $app/io.github.pwpp08.notes.MainActivity
-tap "Open the setting" 1-asks-for-the-setting
 # Android's settings stay black on the slow virtual tablet, so the switch is turned by command. That they open is checked.
-for _ in $(seq 30); do
-  top=$(adb shell dumpsys activity activities | grep -m1 topResumedActivity || true)
-  [[ $top == *com.android.settings* ]] && break
-  sleep 2
+# A tap that comes while the popup is still arriving gets lost, so it is given again.
+for _ in 1 2 3; do
+  tap "Open the setting" 1-asks-for-the-setting
+  for _ in $(seq 10); do
+    top=$(adb shell dumpsys activity activities | grep -m1 topResumedActivity || true)
+    [[ $top == *com.android.settings* ]] && break 2
+    sleep 2
+  done
 done
 echo "On top: $top"
 [[ $top == *com.android.settings* ]] || { shot no-setting; echo "::error::The setting did not open"; exit 1; }

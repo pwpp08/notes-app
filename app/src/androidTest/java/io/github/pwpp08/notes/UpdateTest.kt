@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.ThemeChoice
@@ -38,7 +40,9 @@ class UpdateTest : TabletTest() {
         awaitGone("A new version is here")
 
         // It stays within reach.
-        tap("Name and theme")
+        tap("Settings")
+        await("Check for updates")
+        compose.onNodeWithText("Check for updates").performScrollTo()
         shot("update-check")
         tap("Check for updates")
         tap("Update now")

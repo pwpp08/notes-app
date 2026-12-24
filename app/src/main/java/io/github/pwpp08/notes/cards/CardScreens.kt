@@ -55,6 +55,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.ai.AutoCardsDialog
+import io.github.pwpp08.notes.ai.LocalAutoCards
+import io.github.pwpp08.notes.ai.Verdict
 import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Field
 import io.github.pwpp08.notes.ui.Gap
@@ -116,11 +119,19 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val now = maxOf(minutes(), remember(study) { System.currentTimeMillis() })
     var naming by rememberSaveable { mutableStateOf(false) }
+    var fromGizmo by rememberSaveable { mutableStateOf(false) }
+    var added by rememberSaveable { mutableStateOf<String?>(null) }
     val anki = rememberAnki(store)
 
     @Composable
     fun DeckButtons() {
-        Button("Import Anki deck", anki.import, icon = R.drawable.ic_download)
+        MenuButton(
+            { open -> Button("Import", open, icon = R.drawable.ic_download) },
+            listOf(
+                MenuItem("From Anki", R.drawable.ic_square_stack, colors.blue, anki.import),
+                MenuItem("From Gizmo", R.drawable.ic_square_stack, colors.green) { fromGizmo = true },
+            ),
+        )
         Gap(width = 8.dp)
         Button("New deck", { naming = true }, icon = R.drawable.ic_plus, primary = study.decks.isEmpty())
     }
@@ -150,6 +161,7 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
                     Today(study, now, Modifier.weight(1f).fillMaxHeight())
                 }
             }
+            Suggested()
             Gap(height = 16.dp)
             Activity(study, now)
             if (study.decks.isNotEmpty()) {
@@ -166,7 +178,32 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
         naming = false
         scope.launch { onOpen(CardPlace.deck(store.addDeck(name).id)) }
     }
+    if (fromGizmo) GizmoDialog(store, { fromGizmo = false }) { added = it }
+    added?.let { MessageDialog("Flashcards", it, "OK") { added = null } }
     anki.Messages()
+}
+
+/** Cards the tutor made from notes that wait for a decision, by document. */
+@Composable
+private fun Suggested() {
+    val auto = LocalAutoCards.current
+    val all by auto.learning.suggestions.collectAsState()
+    val waiting = all.filter { it.verdict == Verdict.Waiting }.groupBy { it.docId }.mapNotNull { (id, cards) -> auto.doc(id)?.let { it to cards.size } }
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    if (waiting.isNotEmpty()) {
+        Gap(height = 16.dp)
+        Panel(Modifier.fillMaxWidth()) {
+            Txt("New from your notes", Modifier.semantics { heading() }, NotesType.cardTitle)
+            for ((doc, cards) in waiting) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Txt(doc.name, style = NotesType.bodyStrong)
+                    Txt("${counted(cards, "card")} to keep or drop", style = NotesType.caption, color = colors.ink3)
+                }
+                Button("Look", { open = doc.id })
+            }
+        }
+    }
+    open?.let(auto::doc)?.let { AutoCardsDialog(it) { open = null } }
 }
 
 @Composable
@@ -187,7 +224,7 @@ private fun DailyReview(study: Study, now: Long, onOpen: (String) -> Unit, modif
             Txt(
                 when {
                     todo.isNotEmpty() -> "Get your revision in today"
-                    study.decks.isEmpty() -> "Make a deck or import one from Anki to begin"
+                    study.decks.isEmpty() -> "Make a deck or import one to begin"
                     else -> "All done for today"
                 },
                 style = NotesType.caption, color = colors.ink3, maxLines = 2,

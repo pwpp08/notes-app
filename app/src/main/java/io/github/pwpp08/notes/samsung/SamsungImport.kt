@@ -1,0 +1,300 @@
+package io.github.pwpp08.notes.samsung
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.util.Log
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withTranslation
+import androidx.ink.brush.InputToolType
+import androidx.ink.storage.encode
+import androidx.ink.strokes.MutableStrokeInputBatch
+import io.github.pwpp08.notes.data.Affine
+import io.github.pwpp08.notes.data.Doc
+import io.github.pwpp08.notes.data.DocType
+import io.github.pwpp08.notes.data.ImageFiles
+import io.github.pwpp08.notes.data.ItemKind
+import io.github.pwpp08.notes.data.LibraryStore
+import io.github.pwpp08.notes.data.Page
+import io.github.pwpp08.notes.data.Paper
+import io.github.pwpp08.notes.data.PlacedItem
+import io.github.pwpp08.notes.data.StoredImage
+import io.github.pwpp08.notes.data.StrokeKind
+import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.pdf.ImportedPdf
+import io.github.pwpp08.notes.pdf.PdfRefused
+import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
+import io.github.pwpp08.notes.ui.page.SHEET_WIDTH
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.util.zip.ZipFile
+
+/** The document made of a Samsung note, and how many things on it had to stay behind. */
+class FromSamsung(val doc: Doc, val leftOut: Int)
+
+/** Turns a Samsung Notes file into a document with real ink. Throws [SamsungProblem] when it cannot be read. */
+suspend fun LibraryStore.importSamsung(context: Context, from: Uri, name: String, spaceId: String, folderId: String?): FromSamsung =
+    withContext(Dispatchers.IO) {
+        val work = File(context.cacheDir, "samsung-${newId()}").apply { mkdirs() }
+        try {
+            val file = File(work, "note.sdocx")
+            val input = context.contentResolver.openInputStream(from) ?: throw IOException("Nothing to read")
+            input.use { i -> file.outputStream().use { i.copyTo(it) } }
+            ZipFile(file).use { zip -> SamsungImport(context, this@importSamsung, zip, work).add(SamsungNote.read(file), name, spaceId, folderId) }
+        } catch (e: IOException) {
+            Log.w("Samsung", "Not imported", e)
+            throw SamsungProblem("That Samsung note could not be read. It may be damaged, or the tablet may be full.", e)
+        } catch (e: SecurityException) {
+            Log.w("Samsung", "No access", e)
+            throw SamsungProblem("That file may not be read.", e)
+        } catch (e: OutOfMemoryError) {
+            Log.w("Samsung", "Too large", e)
+            throw SamsungProblem("This Samsung note is too large to import.", e)
+        } finally {
+            work.deleteRecursively()
+        }
+    }
+
+private class SamsungImport(private val context: Context, private val store: LibraryStore, private val zip: ZipFile, private val work: File) {
+    private val images = ImageFiles(context)
+    private val kept = ArrayList<StoredImage>()
+    private var leftOut = 0
+    private val now = System.currentTimeMillis()
+
+    private val pages = ArrayList<Page>()
+    private val strokes = ArrayList<StrokeRow>()
+    private val items = ArrayList<PlacedItem>()
+
+    suspend fun add(note: SamsungNote, name: String, spaceId: String, folderId: String?): FromSamsung {
+        leftOut = note.leftOut
+        var pdf: ImportedPdf? = null
+        try {
+            // A document here can have the pages of one PDF. Those of a second one come in as pictures.
+            val main = note.pages.flatMap { it.prints }.groupingBy { it.file }.eachCount().maxByOrNull { it.value }?.key
+            pdf = main?.let { bring(it) }?.let {
+                try {
+                    store.pdfs.import(Uri.fromFile(it))
+                } catch (e: PdfRefused) {
+                    Log.w("Samsung", "The PDF inside was refused", e)
+                    leftOut++
+                    null
+                }
+            }
+            val last = pdf?.pages?.lastIndex ?: -1
+            val doc = Doc(
+                newId(), spaceId, folderId, note.title.ifEmpty { name }.take(200).replace('\n', ' '),
+                if (pdf == null) DocType.Notebook else DocType.Pdf, createdAt = now, pdf = pdf?.file,
+            )
+            // Samsung Notes keeps an empty page at the end, ready to write on.
+            for (page in note.pages.dropLastWhile { it.isEmpty }.ifEmpty { note.pages.take(1) }) {
+                fun printed(p: SamsungPrint) = pdf != null && p.file == main && p.page in 0..last
+                val others = page.prints.filter { !printed(it) && it.file != main }
+                for (sheet in page.sheets(::printed)) {
+                    val scale = scaleOf(sheet)
+                    val made = pageOf(doc, sheet, scale)
+                    pages += made
+                    for (o in others) if (o.at.top >= sheet.area.top && o.at.top < sheet.area.bottom) otherPdf(made, sheet, scale, o)
+                    for (p in sheet.pictures) picture(made, sheet, scale, p)
+                    for (t in sheet.texts) boxed(made, sheet, scale, t)
+                    for (s in sheet.strokes) stroke(made, sheet, scale, s)
+                }
+            }
+            note.body?.let { typed(doc, it) }
+            if (pages.isEmpty()) pages += Page(newId(), doc.id, 0, now)
+            store.addWhole(doc, pages, strokes, items)
+            return FromSamsung(doc, leftOut)
+        } catch (e: Throwable) {
+            // Nothing points at these files, so nobody would ever delete them.
+            for (image in kept) File(ImageFiles.folder(context), image.name).delete()
+            pdf?.let { store.pdfs.delete(it.file) }
+            throw e
+        } finally {
+            // Only needed to draw their pages.
+            for (other in others.values) if (other != null) store.pdfs.delete(other.file)
+        }
+    }
+
+    private fun bring(name: String): File? {
+        val entry = zip.getEntry(name) ?: return null.also { leftOut++ }
+        return File(work, newId()).also { to -> zip.getInputStream(entry).use { i -> to.outputStream().use { i.copyTo(it) } } }
+    }
+
+    /** Page units here for one of Samsung's. Pages of a PDF get the size they have when it is imported by itself. */
+    private fun scaleOf(sheet: SamsungSheet): Float {
+        val (w, h) = sheet.area.run { width.toFloat() to height.toFloat() }
+        return if (sheet.print != null) SHEET_HEIGHT / maxOf(w, h) else (if (w > h) SHEET_HEIGHT else SHEET_WIDTH) / w
+    }
+
+    private fun pageOf(doc: Doc, sheet: SamsungSheet, scale: Float): Page {
+        val paper = when (sheet.paper) {
+            SamsungPaper.Lines -> Paper.Lines
+            SamsungPaper.Grid -> Paper.Grid
+            SamsungPaper.Dots -> Paper.Dots
+            null -> Paper.Blank
+        }
+        val area = sheet.area
+        // Notes beside the PDF go on the margins.
+        val beside = if (sheet.print == null) 0.0 else sheet.strokes.maxOfOrNull { maxOf(area.left - it.x.min(), it.x.max() - area.right) } ?: 0.0
+        return Page(
+            newId(), doc.id, pages.size, now, paper = paper,
+            width = area.width.toFloat() * scale, height = area.height.toFloat() * scale,
+            margin = (beside.toFloat() * scale).takeIf { it > 4 }?.plus(12), pdfPage = sheet.print?.page,
+        )
+    }
+
+    private fun stroke(page: Page, sheet: SamsungSheet, scale: Float, s: SamsungStroke) {
+        val batch = MutableStrokeInputBatch()
+        var (lastX, lastY) = Float.NaN to Float.NaN
+        var lastTime = 0L
+        for (i in s.x.indices) {
+            val x = (s.x[i] - sheet.area.left.toFloat()) * scale
+            val y = (s.y[i] - sheet.area.top.toFloat()) * scale
+            // Ink takes no point twice and no time that goes back.
+            val time = maxOf(lastTime, s.time[i] - s.time[0])
+            if (x == lastX && y == lastY && time == lastTime) continue
+            if (s.pressure == null) batch.add(InputToolType.STYLUS, x, y, time)
+            else batch.add(InputToolType.STYLUS, x, y, time, pressure = s.pressure[i].coerceIn(0f, 1f))
+            lastX = x
+            lastY = y
+            lastTime = time
+        }
+        val color = if (!s.marker && isPlainInk(s.color, sheet.dark)) StrokeRow.AUTO else s.color
+        // With the pressure curve of the pens here, this comes closest to how thick Samsung draws the same note.
+        val thick = s.size * scale * if (s.pressure == null) 1f else 0.41f
+        strokes += StrokeRow(
+            newId(), page.id, strokes.size + 1L, if (s.marker) StrokeKind.Highlighter else StrokeKind.Pen, color, thick.coerceIn(0.5f, 200f),
+            Affine(), ByteArrayOutputStream().also { batch.encode(it) }.toByteArray(), now,
+        )
+    }
+
+    private fun place(page: Page, sheet: SamsungSheet, scale: Float, at: Box, turn: Float, image: StoredImage) {
+        kept += image
+        items += PlacedItem(
+            newId(), page.id, items.size + 1L, ItemKind.Image,
+            x = (at.left - sheet.area.left).toFloat() * scale, y = (at.top - sheet.area.top).toFloat() * scale,
+            width = at.width.toFloat() * scale, height = at.height.toFloat() * scale,
+            turn = Math.toRadians(turn.toDouble()).toFloat(), image = image.name, createdAt = now,
+        )
+    }
+
+    private suspend fun picture(page: Page, sheet: SamsungSheet, scale: Float, p: SamsungPicture) {
+        val file = bring(p.file) ?: return
+        val image = if (p.crop == null) images.add(file) else cut(file, p.crop)
+        if (image == null || p.at.width <= 0 || p.at.height <= 0) leftOut++ else place(page, sheet, scale, p.at, p.turn, image)
+    }
+
+    private suspend fun cut(file: File, crop: Box): StoredImage? {
+        val whole = try {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { d, _, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }
+        } catch (e: IOException) {
+            Log.w("Samsung", "A picture could not be read", e)
+            return null
+        }
+        val left = crop.left.toInt().coerceIn(0, whole.width - 1)
+        val top = crop.top.toInt().coerceIn(0, whole.height - 1)
+        val part = Bitmap.createBitmap(whole, left, top, crop.width.toInt().coerceIn(1, whole.width - left), crop.height.toInt().coerceIn(1, whole.height - top))
+        return images.add(part)
+    }
+
+    private val others = HashMap<String, ImportedPdf?>()
+
+    /** Draws a page of a second PDF as a picture. */
+    private suspend fun otherPdf(page: Page, sheet: SamsungSheet, scale: Float, print: SamsungPrint) {
+        val pdf = others.getOrPut(print.file) {
+            try {
+                bring(print.file)?.let { store.pdfs.import(Uri.fromFile(it)) }
+            } catch (e: PdfRefused) {
+                Log.w("Samsung", "A PDF inside was refused", e)
+                null
+            }
+        }
+        val drawn = pdf?.let { store.pdfs.page(it.file, print.page) }
+        if (drawn == null) leftOut++ else place(page, sheet, scale, print.at, 0f, images.add(drawn))
+    }
+
+    // Pages have no typed text of their own yet, so it becomes a picture under the ink.
+
+    private fun layout(text: String, size: Float, width: Float) = TextPaint(TextPaint.ANTI_ALIAS_FLAG).run {
+        textSize = size * SHARP
+        color = 0xFF252525.toInt()
+        StaticLayout.Builder.obtain(text, 0, text.length, this, (width * SHARP).toInt().coerceAtLeast(1))
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0f, 1.15f).setIncludePad(false).build()
+    }
+
+    /** The lines from [first] up to [end] on white, so that they can be read in the dark theme too. */
+    private fun drawn(layout: StaticLayout, first: Int, end: Int): Bitmap {
+        val top = layout.getLineTop(first)
+        val bitmap = createBitmap(layout.width, (layout.getLineTop(end) - top).coerceAtLeast(1))
+        bitmap.eraseColor(Color.WHITE)
+        Canvas(bitmap).withTranslation(0f, -top.toFloat()) { layout.draw(this) }
+        return bitmap
+    }
+
+    private suspend fun boxed(page: Page, sheet: SamsungSheet, scale: Float, t: SamsungText) {
+        if (t.at.width < 1) return
+        val size = (t.size ?: USUAL_TEXT) / USUAL_TEXT * TEXT_OF_WIDTH * SHEET_WIDTH
+        val layout = layout(t.text, size, t.at.width.toFloat() * scale)
+        val end = fitting(layout, 0, MOST_PIXELS)
+        if (end < layout.lineCount) leftOut++
+        val high = layout.getLineTop(end) / SHARP / scale
+        place(page, sheet, scale, t.at.copy(bottom = t.at.top + high), t.turn, images.add(drawn(layout, 0, end)))
+    }
+
+    /** The line after the last one that fits into [room] pixels. Always at least one line. */
+    private fun fitting(layout: StaticLayout, first: Int, room: Int): Int {
+        var end = first + 1
+        while (end < layout.lineCount && layout.getLineTop(end + 1) - layout.getLineTop(first) <= room) end++
+        return end
+    }
+
+    /** Text typed straight onto the note, which runs from page to page. */
+    private suspend fun typed(doc: Doc, body: SamsungText) {
+        val size = (body.size ?: USUAL_TEXT) / USUAL_TEXT * TEXT_OF_WIDTH * SHEET_WIDTH
+        val edge = 0.045f * SHEET_WIDTH
+        // It would cover the pages of a PDF.
+        val plain = pages.filter { it.pdfPage == null }
+        val layout = layout(body.text.trimEnd(), size, SHEET_WIDTH - 2 * edge)
+        var line = 0
+        var index = 0
+        while (line < layout.lineCount) {
+            // Text on a note without an end can need more room than its ink did.
+            val page = plain.getOrNull(index) ?: Page(newId(), doc.id, pages.size, now, paper = Paper.Blank).also { pages += it }
+            var y = edge
+            val bottom = (page.height ?: SHEET_HEIGHT) - edge
+            do {
+                val end = fitting(layout, line, minOf(((bottom - y) * SHARP).toInt(), MOST_PIXELS))
+                val picture = images.add(drawn(layout, line, end)).also { kept += it }
+                val high = (layout.getLineTop(end) - layout.getLineTop(line)) / SHARP
+                items += PlacedItem(
+                    newId(), page.id, items.size + 1L, ItemKind.Image, edge, y, SHEET_WIDTH - 2 * edge, high,
+                    image = picture.name, createdAt = now,
+                )
+                y += high
+                line = end
+            } while (line < layout.lineCount && bottom - y > 2 * size)
+            index++
+        }
+    }
+
+    private companion object {
+        /** Pixels for each page unit in a picture of text. */
+        const val SHARP = 2.5f
+
+        /** Pictures are kept at 4096 pixels at most. */
+        const val MOST_PIXELS = 4000
+
+        /** Samsung's text size when nobody changed it, and how large that is on a page as wide as 1. */
+        const val USUAL_TEXT = 17f
+        const val TEXT_OF_WIDTH = 0.034f
+    }
+}

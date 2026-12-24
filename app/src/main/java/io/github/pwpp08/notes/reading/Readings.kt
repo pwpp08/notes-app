@@ -1,0 +1,219 @@
+package io.github.pwpp08.notes.reading
+
+import android.util.Log
+import io.github.pwpp08.notes.data.InkSource
+import io.github.pwpp08.notes.data.InkStore
+import io.github.pwpp08.notes.data.StrokeKind
+import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.ui.page.Bounds
+import io.github.pwpp08.notes.ui.page.Trace
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** The handwriting on a page. Lines are in reading order and measured like the ink of that page. */
+class PageWords(val pageId: String, val revision: Long, val lines: List<ReadLine>)
+
+/** Where some words were found. */
+class NoteFind(val docId: String, val pageId: String, val boxes: List<Bounds>, val line: String) {
+    val area get() = boxes.reduce(Bounds::plus)
+}
+
+/** How it stands with reading a language. */
+enum class Getting { Ready, Underway, Failed }
+
+/**
+ * Reads handwriting in the background and answers what is written where. It looks at a page once
+ * the pen has rested for a moment, and only reads the lines that changed.
+ */
+class Readings(
+    private val dao: ReadingDao,
+    private val source: InkSource,
+    private val ink: InkStore,
+    private val recogniser: Recogniser,
+    private val scope: CoroutineScope,
+    /** How long the pen has to be away before a page is read, in milliseconds. */
+    private val rest: Long = 2_500,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val _settled = MutableSharedFlow<String>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** The id of each document whose text has changed and come to rest. */
+    val settled: SharedFlow<String> = _settled.asSharedFlow()
+
+    private val _languages = MutableStateFlow<Map<Language, Getting>>(emptyMap())
+
+    /** Which languages have been asked for, and whether they are here. */
+    val languages: StateFlow<Map<Language, Getting>> = _languages.asStateFlow()
+
+    private val waiting = HashMap<String, Job>()
+    private val one = Mutex()
+
+    /** Lines that were read lately, so that being interrupted by more writing loses nothing. */
+    private val known = object : LinkedHashMap<String, List<String>>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<String, List<String>>) = size > 2_000
+    }
+
+    fun start() {
+        scope.launch { ink.saved.collect { look(it) } }
+        scope.launch { ink.arrived.drop(1).collect { lookAtAll() } }
+        scope.launch {
+            // The app opens first.
+            delay(2 * rest)
+            lookAtAll()
+        }
+    }
+
+    /** Looks at a document again after a rest, whether it was changed or its language was. */
+    fun look(docId: String) = synchronized(waiting) {
+        waiting.remove(docId)?.cancel()
+        waiting[docId] = scope.launch(Dispatchers.Default) {
+            delay(rest)
+            guarded { one.withLock { readDoc(docId) } }
+        }
+    }
+
+    private fun lookAtAll() {
+        scope.launch(Dispatchers.Default) {
+            guarded {
+                val docs = source.docs()
+                for (gone in dao.docs() - docs.toSet()) one.withLock { for (page in dao.pages(gone)) dao.drop(page.pageId) }
+                for (doc in docs) one.withLock { readDoc(doc) }
+            }
+        }
+    }
+
+    private suspend fun guarded(block: suspend () -> Unit) = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Notes work without this; the next stroke tries again.
+        Log.w("Readings", "Handwriting could not be read", e)
+    }
+
+    private suspend fun readDoc(docId: String) {
+        ink.finishWriting()
+        val language = languageOf(docId)
+        val before = dao.pages(docId).associateBy { it.pageId }
+        val stamps = source.stamps(docId)
+        for (gone in before.keys - stamps.map { it.pageId }.toSet()) dao.drop(gone)
+        val stale = stamps.filter { s -> before[s.pageId].let { if (it == null) s.strokes > 0 else it.stamp != s.stamp || it.language != language.tag } }
+        var changed = before.size > stamps.size
+        if (stale.isNotEmpty() && ready(language)) for (stamp in stale) {
+            val old = before[stamp.pageId]
+            val lines = readPage(stamp.pageId, language)
+            val same = old != null && readLines(old.lines).map { it.text } == lines.map { it.text }
+            dao.put(PageRow(stamp.pageId, docId, stamp.stamp, language.tag, if (same) old.revision else now(), haystack(lines), lines.toJson()))
+            if (!same) changed = true
+        }
+        if (changed) _settled.tryEmit(docId)
+    }
+
+    private suspend fun readPage(pageId: String, language: Language): List<ReadLine> {
+        val rows = source.pen(pageId, StrokeKind.Pen)
+        val placeOf = rows.associate { it.id to it.place }
+        var before = ""
+        return linesOf(rows.mapNotNull(::scrap)).mapNotNull { line ->
+            val key = language.tag + line.scraps.joinToString("") { it.id + placeOf.getValue(it.id).hashCode() }
+            val guesses = synchronized(known) { known[key] }
+                ?: recogniser.read(line, language, before).also { synchronized(known) { known[key] = it } }
+            if (guesses.isEmpty()) return@mapNotNull null
+            before = guesses[0]
+            ReadLine(guesses, line.clumps)
+        }
+    }
+
+    private suspend fun languageOf(docId: String) = Language.of(source.language(docId)) ?: Language.default
+
+    /** Whether [language] can be read. If not, it is fetched, and everything waiting for it is read then. */
+    private suspend fun ready(language: Language): Boolean {
+        if (recogniser.ready(language)) {
+            _languages.update { it + (language to Getting.Ready) }
+            return true
+        }
+        fetch(language)
+        return false
+    }
+
+    private fun fetch(language: Language) {
+        while (true) {
+            val now = _languages.value
+            if (now[language] == Getting.Underway) return
+            if (_languages.compareAndSet(now, now + (language to Getting.Underway))) break
+        }
+        scope.launch {
+            val how = try {
+                recogniser.prepare(language)
+                Getting.Ready
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Readings", "${language.label} could not be downloaded", e)
+                Getting.Failed
+            }
+            _languages.update { it + (language to how) }
+            if (how == Getting.Ready) lookAtAll()
+        }
+    }
+
+    /** All handwriting of a document, page by page. Pages that have none, or were not read yet, are left out. */
+    suspend fun textOf(docId: String): List<PageWords> {
+        val rows = dao.pages(docId).associateBy { it.pageId }
+        return withContext(Dispatchers.Default) {
+            source.stamps(docId).mapNotNull { rows[it.pageId] }.map { PageWords(it.pageId, it.revision, readLines(it.lines)) }.filter { it.lines.isNotEmpty() }
+        }
+    }
+
+    /** Where [typed] was written, in no order of documents. Within one only when [docId] is given. */
+    suspend fun search(typed: String, docId: String? = null): List<NoteFind> = withContext(Dispatchers.Default) {
+        val mixups = mixups()
+        val wanted = spellings(typed, mixups)
+        val rows = wanted.flatMap { dao.with(it) }.distinctBy { it.pageId }.filter { docId == null || it.docId == docId }
+        rows.flatMap { row -> find(readLines(row.lines), wanted).map { NoteFind(row.docId, row.pageId, it.boxes, it.line) } }
+    }
+
+    // The handwriting test
+
+    /** Letters the samples show to be mixed up, which search makes up for. */
+    private suspend fun mixups(): List<Mixup> = mixups ?: dao.samples().flatMap { score(it.meant, listOf(it.read)).mixups }
+        .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(12).map { it.key }.also { mixups = it }
+
+    @Volatile private var mixups: List<Mixup>? = null
+
+    /** Gets a language for the test, which has no document. */
+    suspend fun want(language: Language) = ready(language)
+
+    /** Reads a sentence that was copied by hand. The pen strokes are kept with it. */
+    suspend fun test(meant: String, language: Language, rows: List<StrokeRow>): Score = withContext(Dispatchers.Default) {
+        val scraps = rows.mapNotNull(::scrap)
+        var before = ""
+        val lines = linesOf(scraps).map { line -> recogniser.read(line, language, before).also { before = it.firstOrNull().orEmpty() } }
+        val guesses = List(lines.maxOfOrNull { it.size } ?: 0) { i -> lines.joinToString(" ") { it.getOrNull(i) ?: it.firstOrNull().orEmpty() } }
+        dao.put(Sample(newId(), language.tag, meant, guesses.firstOrNull().orEmpty(), scraps.inkJson(), now()))
+        mixups = null
+        score(meant, guesses)
+    }
+
+    private fun scrap(row: StrokeRow): Scrap? {
+        val p = Trace.of(row).points
+        if (p.isEmpty()) return null
+        return Scrap(row.id, row.z, FloatArray(p.size) { if (it % 2 == 0) row.place.x(p[it], p[it + 1]) else row.place.y(p[it - 1], p[it]) })
+    }
+}

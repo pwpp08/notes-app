@@ -34,9 +34,11 @@ object SPen {
         return MotionEvent.obtain(event).apply { action = usual }
     }
 
-    fun erases(event: MotionEvent, index: Int) = heldInSamsungsWay ||
-        event.getToolType(index) == MotionEvent.TOOL_TYPE_ERASER ||
-        event.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_STYLUS_SECONDARY) != 0
+    /** The other end of the pen, on pens that have an eraser there. */
+    fun erases(event: MotionEvent, index: Int) = event.getToolType(index) == MotionEvent.TOOL_TYPE_ERASER
+
+    fun buttonHeld(event: MotionEvent, index: Int) = event.getToolType(index).isPen() && (heldInSamsungsWay ||
+        event.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_STYLUS_SECONDARY) != 0)
 }
 
 fun Int.isPen() = this == MotionEvent.TOOL_TYPE_STYLUS || this == MotionEvent.TOOL_TYPE_ERASER

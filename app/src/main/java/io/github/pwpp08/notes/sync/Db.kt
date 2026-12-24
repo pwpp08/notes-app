@@ -104,6 +104,7 @@ object Synced {
         FileColumn("cards", "frontPicture", "card-pictures"),
         FileColumn("cards", "backPicture", "card-pictures"),
         FileColumn("context_files", "id", "context"),
+        FileColumn("recordings", "file", "recordings"),
     )
 
     /** From the top down, so that one pass clears everything below. */
@@ -114,14 +115,19 @@ object Synced {
         Link("widgets", "docId", "docs"),
         Link("todos", "widgetId", "widgets"),
         Link("chats", "docId", "docs"),
+        Link("suggestions", "docId", "docs"),
+        Link("auto_cards", "id", "docs"),
         Link("chat_messages", "chatId", "chats"),
         Link("tutor_blocks", "tutorId", "tutors"),
         Link("cards", "deckId", "decks"),
+        Link("recordings", "docId", "docs"),
+        Link("transcripts", "recordingId", "recordings"),
     )
 
     /** Columns that only make sense as a set, so that a move and a turn never mix into neither. */
     val together = mapOf(
-        "strokes" to listOf(listOf("place_a", "place_b", "place_c", "place_d", "place_e", "place_f")),
+        "strokes" to listOf(listOf("place_a", "place_b", "place_c", "place_d", "place_e", "place_f"), listOf("recording", "recordedAt")),
+        "recordings" to listOf(listOf("file", "length")),
         "items" to listOf(listOf("x", "y", "width", "height", "turn")),
         "widgets" to listOf(listOf("x", "y", "width", "height"), listOf("file", "title"), listOf("turn", "startedAt", "spent")),
     )

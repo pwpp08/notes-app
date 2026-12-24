@@ -89,11 +89,11 @@ class LibraryStore(
         dao.save(Rows(folders = listOf(Folder(newId(), spaceId, parentId, name, color, createdAt = now()))))
     }
 
-    suspend fun addDoc(name: String, type: DocType, spaceId: String, folderId: String?, way: Orientation = Orientation.Portrait): Doc {
+    suspend fun addDoc(name: String, type: DocType, spaceId: String, folderId: String?, way: Orientation = Orientation.Portrait, paper: Paper? = null): Doc {
         val doc = Doc(newId(), spaceId, folderId, name, type, createdAt = now())
         // A document without pages gets an upright one when it is first opened.
-        if (way == Orientation.Portrait) dao.save(Rows(docs = listOf(doc)))
-        else dao.save(doc, listOf(Page(newId(), doc.id, 0, now()).lying(way)))
+        if (way == Orientation.Portrait && paper == null) dao.save(Rows(docs = listOf(doc)))
+        else dao.save(doc, listOf(Page(newId(), doc.id, 0, now(), paper = paper).lying(way)))
         library.first { it?.doc(doc.id) != null }
         return doc
     }
@@ -109,11 +109,21 @@ class LibraryStore(
         return doc
     }
 
+    /** Saves a document that was put together elsewhere, with everything on its pages. */
+    suspend fun addWhole(doc: Doc, pages: List<Page>, strokes: List<StrokeRow>, items: List<PlacedItem>): Doc {
+        dao.save(doc, pages, strokes, items)
+        library.first { it?.doc(doc.id) != null }
+        return doc
+    }
+
     suspend fun togglePin(folder: Folder) =
         dao.save(Rows(folders = listOf(folder.copy(pinned = !folder.pinned, changedAt = now()))))
 
     suspend fun setDesk(doc: Doc, desk: Desk) =
         dao.save(Rows(docs = listOf(doc.copy(desk = desk, changedAt = now()))))
+
+    suspend fun setLanguage(doc: Doc, language: String) =
+        dao.save(Rows(docs = listOf(doc.copy(language = language, changedAt = now()))))
 
     suspend fun rename(item: Item, name: String) = dao.save(current().renamed(item, name, now()))
 

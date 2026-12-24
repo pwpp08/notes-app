@@ -103,7 +103,7 @@ fun Sidebar(
         NavRow("Trash", expanded, place == Place.TRASH, { onJump(Place.TRASH) }) {
             Icon(R.drawable.ic_trash_2, tint = it)
         }
-        You(library.userName, expanded, onYou)
+        You(library.userName, expanded, place == Place.SETTINGS, onYou)
     }
 }
 
@@ -151,9 +151,10 @@ private fun Section(name: String, expanded: Boolean, action: @Composable () -> U
 }
 
 @Composable
-private fun You(name: String, expanded: Boolean, onClick: () -> Unit) = Row(
-    Modifier.clip(NotesShapes.control)
-        .clickable(onClickLabel = "Change name and theme", role = Role.Button, onClick = onClick)
+private fun You(name: String, expanded: Boolean, on: Boolean, onClick: () -> Unit) = Row(
+    Modifier.clip(NotesShapes.control).background(if (on) colors.selected else Color.Transparent)
+        .clickable(role = Role.Button, onClick = onClick)
+        .semantics { selected = on }
         .padding(horizontal = if (expanded) 10.dp else 6.dp, vertical = 10.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -161,15 +162,15 @@ private fun You(name: String, expanded: Boolean, onClick: () -> Unit) = Row(
     val shown = name.ifBlank { "You" }
     Box(
         Modifier.size(36.dp).background(colors.avatar, CircleShape)
-            .semantics { if (!expanded) contentDescription = "Name and theme" },
+            .semantics { if (!expanded) contentDescription = "Settings" },
         contentAlignment = Alignment.Center,
     ) { Txt(initials(shown), style = NotesType.caption, color = Color.White) }
     if (expanded) {
         Column(Modifier.weight(1f)) {
             Txt(shown)
-            Txt("Name and theme", style = NotesType.caption, color = colors.ink3)
+            Txt("Settings", style = NotesType.caption, color = colors.ink3)
         }
-        Icon(R.drawable.ic_chevrons_up_down, tint = colors.ink3, size = 16.dp)
+        Icon(R.drawable.ic_sliders_horizontal, tint = colors.ink3, size = 16.dp)
     }
 }
 

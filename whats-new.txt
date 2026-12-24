@@ -1,1 +1,6 @@
-The app now updates itself. It fetches a new version over Wi-Fi, asks you here, and deletes the install file afterwards.
+Notes that you write while recording: tap a word to hear that moment.
+Search finds your handwriting, and scribbling over a word deletes it.
+Import from Samsung Notes and Gizmo.
+A tutor that sees the whole page and makes flashcards.
+A settings screen, with a slider for the dark theme.
+The app updates itself.

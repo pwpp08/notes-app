@@ -31,12 +31,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.ai.AccountDialog
+import io.github.pwpp08.notes.ai.AutoCards
+import io.github.pwpp08.notes.ai.LocalAutoCards
 import io.github.pwpp08.notes.ai.LocalTutor
 import io.github.pwpp08.notes.ai.Tutor
 import io.github.pwpp08.notes.backup.BackupDialog
@@ -51,6 +55,7 @@ import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.LibraryStore
+import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
@@ -58,6 +63,14 @@ import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.pdf.ExportDialog
 import io.github.pwpp08.notes.pdf.LocalPdfs
 import io.github.pwpp08.notes.pdf.PdfRefused
+import io.github.pwpp08.notes.reading.LocalReadings
+import io.github.pwpp08.notes.reading.Readings
+import io.github.pwpp08.notes.reading.WritingTest
+import io.github.pwpp08.notes.samsung.importFiles
+import io.github.pwpp08.notes.settings.LocalSettings
+import io.github.pwpp08.notes.settings.Settings
+import io.github.pwpp08.notes.settings.SettingsScreen
+import io.github.pwpp08.notes.settings.VideoLinks
 import io.github.pwpp08.notes.ui.page.Goal
 import io.github.pwpp08.notes.ui.page.PageScreen
 import io.github.pwpp08.notes.ui.page.Tools
@@ -66,6 +79,8 @@ import io.github.pwpp08.notes.ui.theme.NotesTheme
 import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.update.UpdateDialog
 import io.github.pwpp08.notes.update.Updates
+import io.github.pwpp08.notes.voice.LocalVoice
+import io.github.pwpp08.notes.voice.Voice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -77,6 +92,8 @@ object Place {
     const val RECENTS = "recents"
     const val SEARCH = "search"
     const val TRASH = "trash"
+    const val WRITING_TEST = "writing-test"
+    const val SETTINGS = "settings"
     fun space(id: String) = "space:$id"
     fun folder(id: String) = "folder:$id"
     fun doc(id: String) = "doc:$id"
@@ -97,7 +114,6 @@ sealed interface Ask {
     data class Move(val item: Item) : Ask
     data class Export(val doc: Doc) : Ask
     data class DeleteForever(val items: List<Item>) : Ask
-    data object You : Ask
     data object Account : Ask
     data object Backup : Ask
     data object Update : Ask
@@ -110,8 +126,10 @@ val LocalGoTo = staticCompositionLocalOf<(String) -> Unit> { {} }
 /** What the screens can set in motion. */
 interface Actions {
     fun open(place: String)
+    fun show(goal: Goal)
     fun newDocument(type: DocType)
-    fun importPdf()
+    /** PDFs and Samsung notes. */
+    fun importFiles()
     fun ask(ask: Ask)
     fun togglePin(folder: Folder)
     fun choosePicture(space: Space)
@@ -122,11 +140,14 @@ interface Actions {
 /** Opens the document a snapshot was taken from, at the very place. */
 val LocalGoToSource = staticCompositionLocalOf<(PlacedItem) -> Unit> { {} }
 
+/** Null leaves the choice to the document, whose own paper is squared for a notebook and dotted for a canvas. */
+private fun Settings.paperFor(type: DocType) = paper.takeIf { type == DocType.Notebook && it != Paper.Grid }
+
 /** A line at the bottom of the screen, with a way back when there is one. */
 private class Notice(val text: String, val stays: Boolean = false, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, backups: Backups? = null, updates: Updates? = null) {
+fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice, backups: Backups? = null, readings: Readings? = null, updates: Updates? = null) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -135,18 +156,32 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
         ThemeChoice.Dark -> true
     }
     val scope = rememberCoroutineScope()
-    NotesTheme(dark) {
+    val context = LocalContext.current
+    val browser = LocalUriHandler.current
+    val links = remember(context, browser) { VideoLinks(context, tools.choices, browser) }
+    val choices = tools.choices
+    NotesTheme(dark, choices.darkness, choices.whitePaper) {
         SystemBars(dark)
         Box(Modifier.fillMaxSize().background(colors.page)) {
             CompositionLocalProvider(
                 LocalPictures provides store.pictures, LocalPdfs provides store.pdfs, LocalCards provides cards, LocalTutor provides tutor,
+                LocalVoice provides voice,
+                LocalReadings provides readings,
+                LocalAutoCards provides autoCards,
+                LocalSettings provides choices, LocalUriHandler provides links,
             ) {
                 if (library != null) LoadedApp(store, library, ink, backups, updates, tools) { doc, actions, onNotice ->
                     PageScreen(
                         doc, library, ink, widgets, tools, onNotice,
                         onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
+                        onLanguage = { language ->
+                            scope.launch {
+                                store.setLanguage(doc, language.tag)
+                                readings?.look(doc.id)
+                            }
+                        },
                         onOpen = { actions.open(Place.doc(it.id)) },
-                        onNew = { type -> store.addDoc(library.untitled(type), type, doc.spaceId, doc.folderId) },
+                        onNew = { type -> store.addDoc(library.untitled(type), type, doc.spaceId, doc.folderId, paper = choices.paperFor(type)) },
                     )
                 }
             }
@@ -165,6 +200,7 @@ private fun LoadedApp(
     page: @Composable (Doc, Actions, onNotice: (String) -> Unit) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val readings = LocalReadings.current
     var trail by rememberSaveable { mutableStateOf(arrayListOf(Place.HOME)) }
     var ask by remember { mutableStateOf<Ask?>(null) }
     var notice by remember { mutableStateOf<Notice?>(null) }
@@ -189,10 +225,11 @@ private fun LoadedApp(
         seenRestores = restores
     }
 
-    // A new version comes up on Home only, never while the person writes or studies.
+    // A new version comes up on Home only, never while the person writes, studies or records.
     val offered = updates?.state?.collectAsState()?.value?.offer == true
-    LaunchedEffect(offered, place, ask) {
-        if (offered && place == Place.HOME && ask == null) ask = Ask.Update
+    val recording = LocalVoice.current.live != null
+    LaunchedEffect(offered, place, ask, recording) {
+        if (offered && !recording && place == Place.HOME && ask == null) ask = Ask.Update
     }
 
     BackHandler(trail.size > 1) { go(trail.dropLast(1)) }
@@ -213,17 +250,13 @@ private fun LoadedApp(
         }
     }
 
-    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { chosen ->
-        if (chosen != null) scope.launch {
-            notice = Notice("Opening the PDF\u2026", stays = true)
-            notice = try {
-                val pdf = store.pdfs.import(chosen)
-                val doc = store.addPdf(pdf, hereSpace, hereFolder?.id)
-                go(trail + Place.doc(doc.id))
-                null
-            } catch (e: PdfRefused) {
-                Notice(e.message.orEmpty())
-            }
+    val context = LocalContext.current
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { chosen ->
+        if (chosen.isNotEmpty()) scope.launch {
+            notice = Notice(if (chosen.size == 1) "Opening the file\u2026" else "Opening ${chosen.size} files\u2026", stays = true)
+            val done = store.importFiles(context, chosen, hereSpace, hereFolder?.id)
+            done.docs.singleOrNull()?.let { go(trail + Place.doc(it.id)) }
+            notice = done.summary()?.let { Notice(it) }
         }
     }
 
@@ -261,11 +294,17 @@ private fun LoadedApp(
             go(if (seen >= 0) trail.take(seen + 1) else trail + place)
         }
 
+        override fun show(goal: Goal) {
+            tools.goal = goal
+            open(Place.doc(goal.docId))
+        }
+
         override fun newDocument(type: DocType) {
             ask = Ask.NewDocument(type, hereSpace, hereFolder?.id)
         }
 
-        override fun importPdf() = importer.launch(arrayOf("application/pdf"))
+        // Android does not know the type of a Samsung note, so every file can be picked and the wrong ones are turned down.
+        override fun importFiles() = importer.launch(arrayOf("*/*"))
 
         override fun ask(ask: Ask) = show(ask)
 
@@ -296,6 +335,24 @@ private fun LoadedApp(
         }
     }
 
+    val settings = @Composable {
+        SettingsScreen(
+            library, tools, store::setYou,
+            onAccount = { ask = Ask.Account },
+            onBackup = backups?.let { { ask = Ask.Backup } },
+            onWritingTest = readings?.let { { actions.open(Place.WRITING_TEST) } },
+            version = updates?.currentName,
+            onUpdate = {
+                // Installing ends the app, and with it the recording.
+                if (recording) notice = Notice("Finish your recording first.")
+                else {
+                    updates?.look(asked = true)
+                    ask = Ask.Update
+                }
+            },
+        )
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 1000.dp
         // Writing needs the room, so the sidebar starts folded away inside a document.
@@ -311,13 +368,13 @@ private fun LoadedApp(
                 onJump = ::jump,
                 onNewDocument = { actions.newDocument(DocType.Canvas) },
                 onNewSpace = { ask = Ask.NewSpace },
-                onYou = { ask = Ask.You },
+                onYou = { actions.open(Place.SETTINGS) },
             )
             Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
             Box(Modifier.weight(1f).fillMaxHeight().safeDrawingPadding()) {
                 val from = trail.dropLast(1).lastOrNull()?.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }
                 CompositionLocalProvider(LocalGoTo provides actions::open, LocalGoToSource provides goToSource) {
-                    Screen(library, place, from, actions) { doc -> page(doc, actions) { notice = Notice(it) } }
+                    Screen(library, place, from, actions, settings, { readings?.let { WritingTest(it, tools.fingerWrites) { go(trail.dropLast(1)) } } }) { doc -> page(doc, actions) { notice = Notice(it) } }
                 }
                 notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter)) { notice = null } }
             }
@@ -329,7 +386,7 @@ private fun LoadedApp(
         null -> Unit
         is Ask.NewDocument -> CreateDocumentDialog(library, a, close) { type, way, name, spaceId, folderId ->
             close()
-            scope.launch { actions.open(Place.doc(store.addDoc(name, type, spaceId, folderId, way).id)) }
+            scope.launch { actions.open(Place.doc(store.addDoc(name, type, spaceId, folderId, way, tools.choices.paperFor(type)).id)) }
         }
         is Ask.NewFolder -> CreateFolderDialog(close) { name, color ->
             close()
@@ -356,10 +413,6 @@ private fun LoadedApp(
         is Ask.DeleteForever -> DeleteForeverDialog(a.items, close) {
             close()
             scope.launch { store.deleteForever(a.items) }
-        }
-        Ask.You -> YouDialog(library, close, store::setYou, { ask = Ask.Account }, backups?.let { { ask = Ask.Backup } }, updates?.currentName) {
-            updates?.look(asked = true)
-            ask = Ask.Update
         }
         Ask.Account -> AccountDialog(LocalTutor.current, close)
         Ask.Backup -> backups?.let { BackupDialog(it, close) { ask = Ask.Account } }

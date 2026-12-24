@@ -78,9 +78,12 @@ class StrokeRow(
     /** Position, pressure, tilt and time of every point, in Jetpack Ink's own compact format. */
     val inputs: ByteArray,
     val changedAt: Long,
+    /** What was being recorded when the pen went down, and how far into it, in milliseconds. Copies keep both. */
+    val recording: String? = null,
+    val recordedAt: Long? = null,
 ) {
     fun copy(id: String = this.id, pageId: String = this.pageId, z: Long = this.z, color: Int = this.color, place: Affine = this.place, changedAt: Long) =
-        StrokeRow(id, pageId, z, kind, color, size, place, inputs, changedAt)
+        StrokeRow(id, pageId, z, kind, color, size, place, inputs, changedAt, recording, recordedAt)
 
     companion object {
         const val AUTO = 0
@@ -181,4 +184,25 @@ interface InkDao {
         change.pagesRemoved.map { it.id }.filter { it !in pagesKept }.chunked(500).forEach { dropPages(it) }
         putPages(change.pagesAdded)
     }
+}
+
+/** Which ink is on a page, in a few digits: it changes whenever a stroke comes, goes or is altered. */
+class Stamp(val pageId: String, val strokes: Int, val times: Long, val latest: Long) {
+    val stamp get() = "$strokes/$times/$latest"
+}
+
+/** What reading handwriting needs to know. It changes nothing. */
+@Dao
+interface InkSource {
+    @Query("SELECT id FROM docs ORDER BY editedAt DESC") suspend fun docs(): List<String>
+    @Query("SELECT language FROM docs WHERE id = :docId") suspend fun language(docId: String): String?
+
+    @Query(
+        "SELECT p.id AS pageId, COUNT(s.id) AS strokes, COALESCE(SUM(s.changedAt), 0) AS times, COALESCE(MAX(s.changedAt), 0) AS latest " +
+            "FROM pages p LEFT JOIN strokes s ON s.pageId = p.id AND s.kind = 'Pen' WHERE p.docId = :docId GROUP BY p.id ORDER BY p.position, p.id",
+    )
+    suspend fun stamps(docId: String): List<Stamp>
+
+    @Query("SELECT * FROM strokes WHERE pageId = :pageId AND kind = :kind ORDER BY z, id")
+    suspend fun pen(pageId: String, kind: StrokeKind): List<StrokeRow>
 }
