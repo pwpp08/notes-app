@@ -51,7 +51,7 @@ val LocalAutoCards = staticCompositionLocalOf<AutoCards> { error("No automatic f
 
 private fun counted(n: Int) = if (n == 1) "1 new flashcard" else "$n new flashcards"
 
-/** A line in the tutor's panel that says how flashcards from this document are doing. */
+/** A line in a document's settings that says how flashcards from it are doing. */
 @Composable
 fun AutoCardsLine(doc: Doc, onOpen: () -> Unit) {
     val auto = LocalAutoCards.current
@@ -60,7 +60,7 @@ fun AutoCardsLine(doc: Doc, onOpen: () -> Unit) {
     val on = rows.any { it.id == doc.id && it.wanted }
     val waiting = suggestions.count { it.docId == doc.id && it.verdict == Verdict.Waiting }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(NotesShapes.control).clickable(role = Role.Button, onClick = onOpen).padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(NotesShapes.control).clickable(role = Role.Button, onClick = onOpen).padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

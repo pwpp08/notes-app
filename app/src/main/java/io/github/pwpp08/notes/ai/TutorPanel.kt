@@ -96,7 +96,7 @@ private fun Chat(doc: Doc, tutor: Tutor, low: Boolean) = Column(Modifier.fillMax
     val live = talk.live
     val problem = talk.problem
     val count = messages.size + (if (live != null) 1 else 0) + (if (problem != null) 1 else 0)
-    // Below the page the panel is low, so what is around the conversation moves to its end.
+    // Below the page the panel is low, so the warning moves to the end of the conversation.
     val within = LocalRoom.current.panelBelow && count > 0
     LaunchedEffect(count) { if (count > 0) list.animateScrollToItem(maxOf(0, count - 1)) }
     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -112,12 +112,7 @@ private fun Chat(doc: Doc, tutor: Tutor, low: Boolean) = Column(Modifier.fillMax
                 }
                 if (live != null) item("live") { Arriving(live) }
                 if (problem != null) item("problem") { Problem(problem, onSignIn = { showing = "account" }, onRetry = talk::retry) }
-                if (within) item("around") {
-                    Column {
-                        AutoCardsLine(doc) { showing = "cards" }
-                        Warning()
-                    }
-                }
+                if (within) item("around") { Warning() }
             }
             person == null -> Hello("Sign in to ask", "Your tutor reads what you circle and answers here.") {
                 Button("Sign in", { showing = "account" }, primary = true)
@@ -125,7 +120,6 @@ private fun Chat(doc: Doc, tutor: Tutor, low: Boolean) = Column(Modifier.fillMax
             else -> Hello("Circle something", "Pick the tutor tool, draw a ring around a step and choose Next, Find, Explain or Check. Or ask below.") {}
         }
     }
-    if (!low && !within) AutoCardsLine(doc) { showing = "cards" }
     Input(busy = live != null, onSend = talk::ask, onStop = talk::stop, onAdd = { showing = "files" })
     if (!low && !within) Warning()
 
@@ -134,7 +128,6 @@ private fun Chat(doc: Doc, tutor: Tutor, low: Boolean) = Column(Modifier.fillMax
         MakeCardsDialog(tutor, doc, answer.text, question?.picture) { cardsFrom = null }
     }
     when (showing) {
-        "cards" -> AutoCardsDialog(doc) { showing = null }
         "account" -> AccountDialog(tutor) { showing = null }
         "files" -> FilesDialog(tutor, doc.id, "What ${teacher.name} reads", "Slides, tutorials and solutions for this document. Every answer takes them into account.") { showing = null }
         "chats" -> ChatsDialog(talk) { showing = null }

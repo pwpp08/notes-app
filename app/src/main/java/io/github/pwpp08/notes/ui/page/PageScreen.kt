@@ -377,7 +377,7 @@ private fun Page(
                     ToolButton(searchName, R.drawable.ic_text_search, searching) { searching = !searching }
                 }
                 if (doc.type == DocType.Canvas) ToolButton("Add notebook", R.drawable.ic_book_plus, choosing) { choosing = true }
-                PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage)
+                PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage, doc)
             }
             if (tools.tool == Tool.Ask && !reading) view?.let {
                 val pdfs = LocalPdfs.current
