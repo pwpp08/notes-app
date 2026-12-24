@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -68,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.FolderColor
 import io.github.pwpp08.notes.data.Space
@@ -230,9 +233,10 @@ fun SpacePicture(space: Space, modifier: Modifier = Modifier, size: Dp = 20.dp) 
 
 @Composable
 fun NotesDialog(title: String, onClose: () -> Unit, content: @Composable () -> Unit) =
-    Dialog(onDismissRequest = onClose) {
+    // Seeing to the keyboard itself, it scrolls in what is left above it, and its last button stays in reach.
+    Dialog(onClose, DialogProperties(decorFitsSystemWindows = false)) {
         Column(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth()
+            Modifier.statusBarsPadding().imePadding().widthIn(max = 420.dp).fillMaxWidth()
                 .background(colors.surface, NotesShapes.panel)
                 .border(1.dp, colors.line, NotesShapes.panel)
                 .verticalScroll(rememberScrollState())

@@ -144,7 +144,6 @@ class TutorTest : TabletTest() {
         compose.onNode(hasSetTextAction() and hasContentDescription("Ask anything")).performTextInput("Is -2 right?")
         shot("tutor-typing")
         press("Send")
-        shot("tutor-sent")
         awaitPart("Yes. With")
         shot("tutor-chat")
         val typed = tutorServer.asked.last()
