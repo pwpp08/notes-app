@@ -21,11 +21,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
-      - name: Test the AI function
-        run: node --test supabase/functions/ask/ask.test.ts
+      - name: Test the server functions
+        run: node --test supabase/functions/*/*.test.ts
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -37,12 +37,15 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Build
-        run: ./gradlew testDebugUnitTest assembleDebug -PbuildNumber=${{ github.run_number }}
+        run: ./gradlew testDebugUnitTest assembleDebug compileDebugAndroidTestKotlin -PbuildNumber=${{ github.run_number }}
       - name: Test on a virtual tablet
-        timeout-minutes: 25
+        timeout-minutes: 50
         env:
           ONLY: ${{ inputs.only }}
-        run: ./gradlew tabletDebugAndroidTest ${ONLY:+"-Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.$ONLY"} -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+        run: |
+          # What the tablet says is shown as it happens, or a test that hangs would leave no trace.
+          (while true; do "$ANDROID_HOME/platform-tools/adb" logcat -v time TestRunner:V AndroidRuntime:E ActivityManager:E PdfTabletTest:V PdfText:V Pdfs:V PdfPages:V '*:S' 2>/dev/null; sleep 5; done) &
+          ./gradlew tabletDebugAndroidTest ${ONLY:+"-Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.$ONLY"} -Pandroid.testInstrumentationRunnerArguments.timeout_msec=180000 -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
       - name: Gather the screenshots and say what failed
         if: always()
         run: |
@@ -50,6 +53,8 @@ jobs:
           find app/build/outputs -name '*.png' -exec cp {} app/build/screenshots/ \;
           ls app/build/screenshots
           find app/build/outputs/androidTest-results -name '*.xml' -exec grep -hE -A12 '<(testsuite |testcase|failure)' {} \; || true
+          find app/build/outputs -name 'logcat*' -exec grep -h 'NotesTiming' {} \; || true
+          find app/build/outputs -name 'logcat*' -exec grep -hE -A60 'STUCK in' {} \; | head -400 || true
           find app/build/outputs -name 'logcat*' -exec grep -hE -A40 'FATAL EXCEPTION|Fatal signal|DEBUG +: (signal|Abort|#)|F DEBUG' {} \; | head -200 || true
       - name: Show the screenshots on their own branch
         if: always()

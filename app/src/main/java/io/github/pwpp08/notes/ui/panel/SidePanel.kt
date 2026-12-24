@@ -1,7 +1,6 @@
 package io.github.pwpp08.notes.ui.panel
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +30,7 @@ import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.page.ToolButton
+import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 
 /** Which tab of the side panel is open. Anything on the page may open or close it. */
@@ -87,8 +87,7 @@ fun SidePanel(state: SidePanelState, tabs: List<PanelTab>) {
     Column(
         Modifier.padding(start = 16.dp, top = 12.dp, bottom = 16.dp).atMost(tab.width).fillMaxHeight()
             .shadow(8.dp, NotesShapes.panel).background(colors.glass)
-            // Taps between the buttons stop here instead of reaching the page.
-            .clickable(interactionSource = null, indication = null) {}
+            .stopTaps()
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

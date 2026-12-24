@@ -31,6 +31,9 @@ data class Viewport(val scale: Float, val x: Float, val y: Float) {
     fun toScreen(b: Bounds) =
         Bounds(b.left * scale + x, b.top * scale + y, b.right * scale + x, b.bottom * scale + y)
 
+    /** What shows on a screen of this size. */
+    fun seen(width: Int, height: Int) = Bounds(toPageX(0f), toPageY(0f), toPageX(width.toFloat()), toPageY(height.toFloat()))
+
     /** Drags by ([dx], [dy]) and zooms by [zoom] around the point under the fingers. */
     fun moved(dx: Float, dy: Float, zoom: Float, atX: Float, atY: Float, limits: ClosedFloatingPointRange<Float>): Viewport {
         val next = (scale * zoom).coerceIn(limits)
@@ -49,7 +52,7 @@ data class Viewport(val scale: Float, val x: Float, val y: Float) {
 }
 
 /** A closed loop drawn by hand, as x and y in turn. */
-class Loop(private val points: FloatArray) {
+class Loop(val points: FloatArray) {
     val bounds: Bounds? = if (points.size < 6) null else {
         val xs = points.filterIndexed { i, _ -> i % 2 == 0 }
         val ys = points.filterIndexed { i, _ -> i % 2 == 1 }

@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as NotesApplication
-        setContent { NotesApp(app.store, app.ink, app.tools) }
+        setContent { NotesApp(app.store, app.ink, app.widgets, app.cards, app.tools, app.tutor, app.backups) }
     }
 
     override fun dispatchTouchEvent(event: MotionEvent) = super.dispatchTouchEvent(SPen.read(event))

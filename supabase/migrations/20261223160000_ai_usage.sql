@@ -7,6 +7,9 @@ create table public.ai_usage (
 );
 
 alter table public.ai_usage enable row level security;
+revoke all on public.ai_usage from anon, authenticated;
+grant select on public.ai_usage to authenticated;
+grant all on public.ai_usage to service_role;
 
 create policy "People can see their own use" on public.ai_usage
   for select to authenticated using ((select auth.uid()) = user_id);
@@ -30,3 +33,16 @@ $$;
 
 revoke execute on function public.take_ai_question(uuid, integer) from public, anon, authenticated;
 grant execute on function public.take_ai_question(uuid, integer) to service_role;
+
+-- For a question that got no answer.
+create function public.give_back_ai_question(p_user uuid)
+returns void
+language sql
+set search_path = ''
+as $$
+  update public.ai_usage set questions = questions - 1
+  where user_id = p_user and month = date_trunc('month', now())::date and questions > 0;
+$$;
+
+revoke execute on function public.give_back_ai_question(uuid) from public, anon, authenticated;
+grant execute on function public.give_back_ai_question(uuid) to service_role;

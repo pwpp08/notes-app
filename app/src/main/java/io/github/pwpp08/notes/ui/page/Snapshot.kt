@@ -1,0 +1,92 @@
+package io.github.pwpp08.notes.ui.page
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import io.github.pwpp08.notes.data.ImageFiles
+import io.github.pwpp08.notes.data.ItemKind
+import io.github.pwpp08.notes.data.PlacedItem
+import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.pdf.PagePicture
+import io.github.pwpp08.notes.pdf.PdfPages
+import io.github.pwpp08.notes.ui.theme.LightNotesColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+/** A place in a document: a page, and an area on it measured like its ink. */
+class Goal(val docId: String, val pageId: String, val area: Bounds?) {
+    companion object {
+        /** Where a snapshot came from, or null for anything else. */
+        fun of(item: PlacedItem): Goal? {
+            val page = item.sourcePage ?: return null
+            val area = item.sourceArea?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 4 }
+            return Goal(item.sourceDoc ?: return null, page, area?.let { (l, t, r, b) -> Bounds(l, t, r, b) })
+        }
+    }
+}
+
+/** Pixels per page unit, sharp enough to zoom in on, and the most on one side. */
+private const val DETAIL = 3f
+private const val MOST = 2400f
+
+/**
+ * Copies [area], in the measure of the document, off a page as a picture that knows where it came
+ * from: PDF, pictures and ink. Always dark on white, so it looks the same whichever theme it was
+ * taken in.
+ */
+suspend fun snapshot(view: PageView, leaf: Leaf, area: Bounds, docId: String, pdf: PdfPages?): Copied {
+    val stored = ImageFiles(view.context).add(pictureOf(view, area, leaves = listOf(leaf), pdf = pdf))
+    val source = area.run { listOf(left - leaf.left, top - leaf.top, right - leaf.left, bottom - leaf.top) }
+    val item = PlacedItem(
+        newId(), leaf.page.id, 0, ItemKind.Image, area.left, area.top, area.right - area.left, area.bottom - area.top, image = stored.name,
+        sourceDoc = docId, sourcePage = leaf.page.id, sourceArea = source.joinToString(","), createdAt = System.currentTimeMillis(),
+    )
+    return Copied(items = listOf(item))
+}
+
+/** What there is in [area] on [leaves], dark on white, no more than [most] pixels on a side. */
+suspend fun pictureOf(
+    view: PageView, area: Bounds, most: Float = MOST, pdf: PdfPages? = view.pdf,
+    leaves: List<Leaf> = view.editor.leaves.filter { !view.type.paged || it.bounds.touches(area) },
+): Bitmap {
+    val editor = view.editor
+    val wide = area.right - area.left
+    val high = area.bottom - area.top
+    val scale = minOf(DETAIL, most / maxOf(wide, high))
+    val v = Viewport(scale, -area.left * scale, -area.top * scale)
+    val ids = leaves.mapTo(HashSet()) { it.page.id }
+    val marks = editor.marksIn(area).filter { it.row.pageId in ids }.map { Mark.of(it.row, Color.BLACK, it.left, it.top) }
+    val items = editor.itemsIn(area).filter { it.pageId in ids }
+    val faces = editor.faces
+    val pictures = Pictures.of(view.context)
+    for (i in items) i.image?.let { pictures.awaited(it, maxOf(i.width, i.height) * scale) }
+    val prints = leaves.map { leaf -> leaf.page.pdfPage?.let { page -> pdf?.let { printOf(it, page, leaf, area, scale) } } }
+    return withContext(Dispatchers.Default) {
+        val bitmap = Bitmap.createBitmap((wide * scale).roundToInt().coerceAtLeast(1), (high * scale).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+        val painter = Painter(1f, ImagePainter(pictures) {})
+        val colors = paperOf(LightNotesColors, view.type)
+        for ((leaf, print) in leaves zip prints) {
+            if (view.type.paged) painter.page(canvas, leaf, items, marks, v, colors, faces, print) else {
+                painter.placed(canvas, leaf, items, v, colors, faces)
+                for (m in marks) painter.stroke(canvas, m, m.at, v)
+            }
+        }
+        bitmap
+    }
+}
+
+private suspend fun printOf(pdf: PdfPages, page: Int, leaf: Leaf, area: Bounds, scale: Float): Backdrop? {
+    val on = leaf.printed
+    val part = Bounds(maxOf(on.left, area.left), maxOf(on.top, area.top), minOf(on.right, area.right), minOf(on.bottom, area.bottom))
+    // Nothing but margin.
+    if (part.right - part.left < 1 || part.bottom - part.top < 1) return null
+    val shares = Bounds(
+        (part.left - on.left) / leaf.width, (part.top - on.top) / leaf.height,
+        (part.right - on.left) / leaf.width, (part.bottom - on.top) / leaf.height,
+    )
+    return PagePicture(pdf.part(page, shares, ((part.right - part.left) * scale).roundToInt().coerceAtLeast(1)), shares)
+}

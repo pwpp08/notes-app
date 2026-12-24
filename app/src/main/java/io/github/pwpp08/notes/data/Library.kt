@@ -7,7 +7,12 @@ import java.util.UUID
 
 enum class FolderColor { Blue, Green, Orange }
 
-enum class DocType(val label: String) { Canvas("Canvas"), Notebook("Notebook") }
+enum class DocType(val label: String) {
+    Canvas("Canvas"), Notebook("Notebook"), Pdf("PDF");
+
+    /** Sheets of paper on a desk, rather than one without edges. */
+    val paged get() = this != Canvas
+}
 
 /** The color around a notebook's pages. */
 enum class Desk(val label: String) { Plain("Plain"), Sky("Sky"), Amber("Amber") }

@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -44,32 +47,39 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.ai.LocalTutor
+import io.github.pwpp08.notes.ai.TutorsScreen
+import io.github.pwpp08.notes.cards.CardPlace
+import io.github.pwpp08.notes.cards.CardsScreen
+import io.github.pwpp08.notes.cards.LocalCards
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
 import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.Space
+import io.github.pwpp08.notes.pdf.FirstPage
+import io.github.pwpp08.notes.ui.theme.NotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import java.time.LocalTime
 
+/** [from] is the document this one was opened from, if it was. */
 @Composable
-fun Screen(library: Library, place: String, actions: Actions, page: @Composable (Doc) -> Unit) {
+fun Screen(library: Library, place: String, from: Doc?, actions: Actions, page: @Composable (Doc) -> Unit) {
     val folder = library.folder(place.removePrefix("folder:"))
     val space = library.space(folder?.spaceId ?: place.removePrefix("space:"))
     val doc = library.doc(place.removePrefix("doc:"))
     Column(Modifier.fillMaxSize()) {
-        TopBar(library, place, space, folder, doc, actions)
+        TopBar(library, place, space, folder, doc, from, actions)
         when {
             place == Place.HOME -> Home(library, actions)
             place == Place.RECENTS -> Recents(library, actions)
             place == Place.SEARCH -> Search(library, actions)
             place == Place.TRASH -> Trash(library, actions)
             place == Place.TUTORS ->
-                Empty(R.drawable.ic_git_branch, "AI Tutors", "Your own tutors arrive in step 8, after writing and PDFs.")
-            place == Place.FLASHCARDS ->
-                Empty(R.drawable.ic_gallery_vertical_end, "Flashcards", "Decks and daily review arrive in step 7.")
+                TutorsScreen(LocalTutor.current)
+            CardPlace.holds(place) -> CardsScreen(place, actions::open)
             doc != null -> page(doc)
             space != null ->
                 Contents(library, space, folder, actions)
@@ -85,6 +95,7 @@ private fun TopBar(
     space: Space?,
     folder: Folder?,
     doc: Doc?,
+    from: Doc?,
     actions: Actions,
 ) = Row(
     Modifier.fillMaxWidth().padding(start = 32.dp, end = 26.dp, top = 12.dp),
@@ -98,7 +109,13 @@ private fun TopBar(
             Place.SEARCH -> add(Crumb("Search", place) { Icon(R.drawable.ic_search) })
             Place.TRASH -> add(Crumb("Trash", place) { Icon(R.drawable.ic_trash_2) })
             Place.TUTORS -> add(Crumb("AI Tutors", place) { Icon(R.drawable.ic_git_branch) })
-            Place.FLASHCARDS -> add(Crumb("Flashcards", place) { Icon(R.drawable.ic_gallery_vertical_end) })
+        }
+        if (CardPlace.holds(place)) {
+            add(Crumb("Flashcards", Place.FLASHCARDS) { Icon(R.drawable.ic_gallery_vertical_end) })
+            val study by LocalCards.current.study.collectAsState()
+            val deck = CardPlace.deckId(place)?.let { study?.deck(it) }
+            if (deck != null) add(Crumb(deck.name, CardPlace.deck(deck.id)) { Icon(R.drawable.ic_square_stack, tint = colors.green) })
+            if (place.startsWith("review:")) add(Crumb("Review", place) { Icon(R.drawable.ic_play, size = 16.dp) })
         }
         if (home != null) {
             add(Crumb(home.name, Place.space(home.id)) { SpacePicture(home) })
@@ -107,6 +124,10 @@ private fun TopBar(
             }
         }
         if (doc != null) add(Crumb(doc.name, place) { Icon(doc.type.icon(), tint = doc.type.tint()) })
+    }
+    if (doc != null && from != null) {
+        Button("Back to ${from.name}", { actions.open(Place.doc(from.id)) }, Modifier.widthIn(max = 280.dp), R.drawable.ic_arrow_left)
+        Gap(width = 8.dp)
     }
     // Deep folders scroll sideways, starting at the end so the current place is always in view.
     Row(
@@ -154,7 +175,7 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
         NewCard("New Canvas", R.drawable.ic_square_pen, colors.blue, card) { actions.newDocument(DocType.Canvas) }
         NewCard("New Notebook", R.drawable.ic_notebook_pen, colors.green, card) { actions.newDocument(DocType.Notebook) }
         NewCard("Import PDF", R.drawable.ic_book_open, colors.orange, card) {
-            actions.ask(Ask.NotYet("Import PDF", "Opening and writing on PDFs arrives in step 5."))
+            actions.importPdf()
         }
     }
     Row(
@@ -220,7 +241,7 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions) = MenuButton(
                     onClick = { actions.open(Place.doc(doc.id)) },
                 ),
         ) {
-            Thumbnail(doc.type)
+            Thumbnail(doc)
             Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
             Row(
                 Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp),
@@ -243,13 +264,14 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions) = MenuButton(
 )
 
 @Composable
-private fun Thumbnail(type: DocType) = Box(
-    Modifier.fillMaxWidth().height(140.dp).background(if (type == DocType.Canvas) colors.page else colors.thumb),
+private fun Thumbnail(doc: Doc) = Box(
+    Modifier.fillMaxWidth().height(140.dp).background(if (doc.type == DocType.Canvas) colors.page else colors.thumb),
     contentAlignment = Alignment.Center,
 ) {
-    when (type) {
+    when (doc.type) {
         DocType.Canvas -> Box(Modifier.fillMaxSize().dots(colors.dot))
         DocType.Notebook -> Box(Modifier.width(168.dp).fillMaxHeight().background(colors.paper).squares(colors.grid))
+        DocType.Pdf -> FirstPage(doc.pdf, Modifier.width(168.dp).fillMaxHeight().clipToBounds())
     }
 }
 
@@ -295,12 +317,16 @@ internal fun ago(millis: Long): String {
 internal fun DocType.icon() = when (this) {
     DocType.Canvas -> R.drawable.ic_square_pen
     DocType.Notebook -> R.drawable.ic_notebook_pen
+    DocType.Pdf -> R.drawable.ic_book_open
 }
 
 @Composable
-internal fun DocType.tint() = when (this) {
+internal fun DocType.tint() = tint(colors)
+
+internal fun DocType.tint(colors: NotesColors) = when (this) {
     DocType.Canvas -> colors.blue
     DocType.Notebook -> colors.green
+    DocType.Pdf -> colors.orange
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -393,6 +419,7 @@ private val tabs = listOf(
     Tab("Folders", R.drawable.ic_folder_minus, true, null),
     Tab("Canvases", R.drawable.ic_square_pen, false, DocType.Canvas),
     Tab("Notebooks", R.drawable.ic_notebook_pen, false, DocType.Notebook),
+    Tab("PDFs", R.drawable.ic_book_open, false, DocType.Pdf),
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -421,6 +448,7 @@ private fun Contents(
                 MenuItem("Folder", R.drawable.ic_folder, colors.ink) { actions.ask(Ask.NewFolder(space.id, folder?.id)) },
                 MenuItem("Canvas", R.drawable.ic_square_pen, colors.blue) { actions.newDocument(DocType.Canvas) },
                 MenuItem("Notebook", R.drawable.ic_notebook_pen, colors.green) { actions.newDocument(DocType.Notebook) },
+                MenuItem("PDF", R.drawable.ic_book_open, colors.orange) { actions.importPdf() },
             ),
         )
         Gap(width = 8.dp)
@@ -438,7 +466,7 @@ private fun Contents(
     }
     if (shownFolders.isEmpty() && shownDocs.isEmpty()) {
         Txt(
-            if (tab === tabs[0]) "Nothing here yet. Tap New to add a folder or a document." else "No ${tab.name.lowercase()} here.",
+            if (tab === tabs[0]) "Nothing here yet. Tap New to add a folder or a document." else "No ${if (tab.type == DocType.Pdf) tab.name else tab.name.lowercase()} here.",
             Modifier.fillMaxWidth().padding(vertical = 80.dp),
             NotesType.body.copy(textAlign = TextAlign.Center), colors.ink3, maxLines = 2,
         )

@@ -6,7 +6,10 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.os.Looper
+import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -18,6 +21,11 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.pwpp08.notes.ai.Account
+import io.github.pwpp08.notes.ai.Backend
+import io.github.pwpp08.notes.ai.Tutor
+import io.github.pwpp08.notes.backup.Backups
+import io.github.pwpp08.notes.cards.CardStore
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Folder
@@ -30,6 +38,7 @@ import io.github.pwpp08.notes.data.OldLibraryFile
 import io.github.pwpp08.notes.data.Rows
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.ui.NotesApp
 import io.github.pwpp08.notes.ui.page.Tools
 import kotlinx.coroutines.CoroutineScope
@@ -41,13 +50,49 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
+import org.junit.rules.ExternalResource
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.thread
+
+/** A point on the page or on the screen. */
+internal typealias Spot = Pair<Float, Float>
 
 /** Runs the whole app on a tablet, on files of its own. */
 abstract class TabletTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val files = TemporaryFolder()
+
+    /** Says in the log what a test that takes too long is busy with. */
+    @get:Rule val stuck = object : ExternalResource() {
+        private var watch: Thread? = null
+
+        override fun before() {
+            watch = thread(isDaemon = true) {
+                try {
+                    Thread.sleep(100_000)
+                    // A screen that never comes to rest changes something in every frame.
+                    val changed = ConcurrentHashMap<String, Int>()
+                    val observer = Snapshot.registerApplyObserver { states, _ -> for (s in states) changed.merge("$s".take(200), 1, Int::plus) }
+                    repeat(4) {
+                        for ((busy, stack) in Thread.getAllStackTraces()) if (busy.name == "main" || stack.any { it.className.startsWith("io.github.pwpp08") }) {
+                            Log.w("TestRunner", stack.take(60).joinToString("\n  ", "STUCK in ${busy.name}:\n  "))
+                        }
+                        Thread.sleep(2_000)
+                    }
+                    observer.dispose()
+                    Log.w("TestRunner", changed.entries.sortedByDescending { it.value }.take(20).joinToString("\n  ", "STUCK in changes:\n  ") { "${it.value} ${it.key}" })
+                } catch (_: InterruptedException) {
+                    // The test ended in time.
+                }
+            }
+        }
+
+        override fun after() {
+            watch?.interrupt()
+        }
+    }
 
     protected val context: Context = ApplicationProvider.getApplicationContext<Application>()
     protected val device: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -55,6 +100,11 @@ abstract class TabletTest {
     protected val databaseFile by lazy { File(files.root, "notes.db") }
     protected val tools = Tools(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE).apply { edit().clear().commit() })
     protected lateinit var ink: InkStore
+    protected lateinit var tutor: Tutor
+    protected val tutorServer = FakeTutorServer()
+    protected lateinit var database: NotesDatabase
+    protected lateinit var widgets: WidgetStore
+    protected lateinit var cards: CardStore
     private val open = mutableListOf<Pair<NotesDatabase, CoroutineScope>>()
 
     /** Opening a second store on the same files stands in for closing and starting the app. */
@@ -63,10 +113,17 @@ abstract class TabletTest {
         val db = NotesDatabase.open(context, databaseFile.path)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         open += db to scope
+        database = db
         ink = InkStore(db.ink(), scope)
+        val account = Account(Backend("https://nowhere.invalid", "key"), File(files.root, "session.json"), scope)
+        val tutor = Tutor(db.tutors(), tutorServer, account, File(files.root, "context"), scope)
+        this.tutor = tutor
+        widgets = WidgetStore(db.widgets(), File(files.root, "widgets"), scope)
+        cards = CardStore(db.cards(), File(files.root, "card-pictures"), scope)
         return LibraryStore(
             context, db.library(), context.getSharedPreferences("test", Context.MODE_PRIVATE),
             OldLibraryFile(oldFile), File(files.root, "pictures"), scope,
+            onDeleted = { docs -> tutor.forget(docs.map { it.id }) },
         )
     }
 
@@ -114,10 +171,14 @@ abstract class TabletTest {
         if (rows != null) seed(rows)
         val store = store()
         store.setYou(if (rows == null) "" else "Jo Smith", theme)
-        compose.setContent { NotesApp(store, ink, tools) }
+        val backups = backups(store)
+        compose.setContent { NotesApp(store, ink, widgets, cards, tools, tutor, backups) }
         await("Recents")
         return store
     }
+
+    /** For tests of backup and sync. */
+    protected open fun backups(store: LibraryStore): Backups? = null
 
     protected fun turnUpright() {
         compose.runOnUiThread { compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
@@ -143,6 +204,9 @@ abstract class TabletTest {
         compose.waitForIdle()
         Thread.sleep(500) // The screen shows the last frame a moment after the app is idle.
         val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
-        File(folder, "$name.png").outputStream().use { device.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // A busy virtual tablet sometimes hands back no picture at first.
+        val picture = generateSequence(0) { it + 1 }.take(5).firstNotNullOfOrNull { if (it > 0) Thread.sleep(1000); device.takeScreenshot() }
+        checkNotNull(picture) { "No screenshot of $name" }
+        File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }

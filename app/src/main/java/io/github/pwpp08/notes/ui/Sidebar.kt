@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.cards.CardPlace
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
@@ -74,7 +75,9 @@ fun Sidebar(
 
             Go("Home", R.drawable.ic_house, Place.HOME)
             Go("AI Tutors", R.drawable.ic_git_branch, Place.TUTORS)
-            Go("Flashcards", R.drawable.ic_gallery_vertical_end, Place.FLASHCARDS)
+            NavRow("Flashcards", expanded, CardPlace.holds(place), { onJump(Place.FLASHCARDS) }) {
+                Icon(R.drawable.ic_gallery_vertical_end, tint = it)
+            }
             NavRow("New Document", expanded, false, onNewDocument) { Icon(R.drawable.ic_plus, tint = it) }
 
             if (pinned.isNotEmpty()) {

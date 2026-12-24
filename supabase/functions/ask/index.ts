@@ -20,5 +20,15 @@ Deno.serve((request) =>
       if (error) throw error;
       return data === true;
     },
+    async giveBack(userId) {
+      const { error } = await admin.rpc("give_back_ai_question", { p_user: userId });
+      if (error) console.error("give_back_ai_question", error.message);
+    },
+    async usage(userId) {
+      const month = `${new Date().toISOString().slice(0, 7)}-01`;
+      const { data, error } = await admin.from("ai_usage").select("questions").eq("user_id", userId).eq("month", month).maybeSingle();
+      if (error) throw error;
+      return { used: data?.questions ?? 0, limit: monthlyLimit };
+    },
   })
 );

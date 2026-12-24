@@ -51,6 +51,7 @@ fun menuFor(item: Item, library: Library, actions: Actions): List<MenuItem> = bu
         is Space -> add(MenuItem("Change picture", R.drawable.ic_image, ink) { actions.choosePicture(item) })
         is Folder, is Doc -> add(MenuItem("Move", R.drawable.ic_folder_input, ink) { actions.ask(Ask.Move(item)) })
     }
+    if (item is Doc && item.type.paged) add(MenuItem("Export as PDF", R.drawable.ic_file_down, ink) { actions.ask(Ask.Export(item)) })
     // There is always one space, so that new documents have somewhere to go.
     if (item !is Space || library.spaces.size > 1) {
         add(MenuItem("Move to trash", R.drawable.ic_trash_2, colors.red) { actions.trash(item) })
@@ -60,12 +61,16 @@ fun menuFor(item: Item, library: Library, actions: Actions): List<MenuItem> = bu
 class MenuItem(val name: String, val icon: Int, val tint: Color, val onClick: () -> Unit)
 
 @Composable
-fun MenuButton(button: @Composable (() -> Unit) -> Unit, items: List<MenuItem>) = Box {
+fun MenuButton(
+    button: @Composable (() -> Unit) -> Unit,
+    items: List<MenuItem>,
+    place: PopupPositionProvider = BelowEnd,
+) = Box {
     var open by remember { mutableStateOf(false) }
     button { open = true }
     if (open) {
         Popup(
-            popupPositionProvider = BelowEnd,
+            popupPositionProvider = place,
             onDismissRequest = { open = false },
             properties = PopupProperties(focusable = true),
         ) {

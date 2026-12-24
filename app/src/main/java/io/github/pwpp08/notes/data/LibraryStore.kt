@@ -7,6 +7,8 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.util.Log
 import androidx.core.content.edit
+import io.github.pwpp08.notes.pdf.ImportedPdf
+import io.github.pwpp08.notes.pdf.Pdfs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +33,11 @@ class LibraryStore(
     val pictures: File,
     scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
+    /** For whatever else belongs to a document. Called once it is deleted for good. */
+    private val onDeleted: suspend (List<Doc>) -> Unit = {},
 ) {
+    val pdfs = Pdfs(context, File(pictures.parentFile, "pdfs"), scope)
+
     private val you = MutableStateFlow(
         (settings.getString("userName", null) ?: "") to
             ThemeChoice.entries.first { it.name == settings.getString("theme", ThemeChoice.System.name) },
@@ -89,6 +95,17 @@ class LibraryStore(
         return doc
     }
 
+    /** Makes a document of an imported PDF, with one page for each of its pages. */
+    suspend fun addPdf(pdf: ImportedPdf, spaceId: String, folderId: String?): Doc {
+        val doc = Doc(newId(), spaceId, folderId, pdf.name, DocType.Pdf, createdAt = now(), pdf = pdf.file)
+        val pages = pdf.pages.mapIndexed { i, size ->
+            Page(newId(), doc.id, i, now(), width = size.width * pdf.scale, height = size.height * pdf.scale, pdfPage = i)
+        }
+        dao.save(doc, pages)
+        library.first { it?.doc(doc.id) != null }
+        return doc
+    }
+
     suspend fun togglePin(folder: Folder) =
         dao.save(Rows(folders = listOf(folder.copy(pinned = !folder.pinned, changedAt = now()))))
 
@@ -111,9 +128,11 @@ class LibraryStore(
         val library = current()
         val rows = items.fold(Rows()) { all, item -> all + library.deleted(item) }
         dao.delete(rows)
+        onDeleted(rows.docs)
         withContext(Dispatchers.IO) {
             for (space in rows.spaces) space.picture?.let { File(pictures, it).delete() }
         }
+        for (doc in rows.docs) doc.pdf?.let { pdfs.delete(it) }
     }
 
     /** False when the picture cannot be read. */

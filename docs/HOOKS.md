@@ -10,6 +10,15 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 - Deleting removes children by their parent's id. Never "whatever has no parent".
 - Files go in a named folder under `filesDir`, are named by `newId()` and are never rewritten.
 
+## Backup and sync
+
+- A table with a single text key called `id` is backed up and synced without doing anything. `local_` tables are left out.
+- Three things have to be told, each one line in `Synced` in `sync/Db.kt`: a column that names a file (`files`), a child table (`links`), and columns that only make sense as a set, such as x and y (`together`).
+- A file may arrive after its row. Show that it is still downloading.
+- Never write to tables that start with `sync_`. Do not add `UNIQUE` columns: two tablets can each add a row, and one of them would not fit.
+- A migration that uses `DROP COLUMN` by hand fails on the triggers. Room's own migrations are fine.
+- `InkStore.arrived` says that pages, ink or items came from elsewhere; an open page takes them in with `PageEditor.takeOver`.
+
 ## The open document
 
 `ui/page/PageEditor.kt` holds the open document and is the only way to change it. Everything goes through `commit(InkChange(...))`, which undoes, redraws and saves. Whatever is altered goes in both lists, before and after.
@@ -22,13 +31,22 @@ For anyone adding a feature on a branch. `main` always builds; the page editor a
 
 `PlacedItem` in `data/Ink.kt` is one row for anything placed on a page: a picture or another document (`shownDoc`, any type). `addItem`, `changeItem` and `removeItem` on the editor can be undone.
 
-- A snapshot is an `Image` with `sourceDoc`, `sourcePage` and `sourceArea`, or `sourceUrl`.
-- Drawn things (paper, PDF pages, pictures, ink) belong in `Painter.page`, which draws the open page and its thumbnail. Order: paper, PDF page, items, highlighter, pen.
+- `PageView.placeImage` in `ui/page/PlaceImage.kt` keeps a copy of a picture, places it in the middle of the view and selects it. Give a `SnapshotSource` when it was taken from a document or a web page.
+- `Painter.item` draws items, one branch for each `ItemKind`: `ImagePainter` in `Pictures.kt` and `CardPainter` in `Cards.kt`. Whoever makes a `Painter` says what to draw again once a picture has been read from its file.
+- A `Selection` holds ink and items together, by id. `editor.selectItem`, `itemAt` and `place` work on both.
+- Drawn things (paper, PDF pages, pictures, ink) belong in `Painter`. Order: paper, PDF page, items, highlighter, pen. `Painter.page` draws all of it for a thumbnail. The open page draws `Painter.sheet` (paper, PDF page) in every frame and keeps the rest in `InkCache`.
+- `InkCache` keeps pictures of what lies on the paper, in cells of 512 pixels. Items are drawn into them by its `drawItems`, for one cell at a time, so draw only what it asks for. Changes made through `commit` redraw the cells they touch. When something looks different without a change to the document, such as a picture that has finished loading, call `pageView.cache.touch(editor.reachOf(item))`.
+- `Painter.pdf` is the PDF under an open document and `Face.print` the page of one on a card; both are a `Backdrop`. Highlighter on a PDF page lets the print through, so `PageView` keeps it in a cache of its own that multiplies. Not on a page with items, where it has to lie on top of them.
+- `snapshot()` in `ui/page/Snapshot.kt` copies a part of a page as an `Image` that knows its source. `tools.copy(copied, snapshot = true)` lets it be pasted with any tool in hand. `LocalGoToSource.current(item)` opens the document it came from at the very place, by way of `tools.goal`.
+- What is being dragged goes through `cache.lift(ids)` and `cache.drop()`; ids may be of strokes and of items.
+- Look things up by place with `editor.marksIn` and `itemsIn`, not by going through all `marks`: a canvas may hold tens of thousands. `Mark.bounds` and `Mark.stroke` work out the shape when first asked, `Mark.reach` and `Mark.path` do not.
 - Widgets float over the screen and are not part of the document. They are composables in the `Box` of `Page` in `ui/page/PageScreen.kt`, between `PageView` and `Toolbar`. Pen input outside them must still reach `PageView`.
+- `tools.toolbarAt` is where the toolbar lies, in pixels in that same `Box`; keep out of it. It can be on any edge (`tools.edge`).
+- A document on a page is drawn from its `Face`, in `ui/page/Cards.kt`. `rememberFaces` reads faces and reads them again after `InkStore.saved` or a change in the library; `editor.faces` holds them. A face inside a face has a name only, so nothing shows itself without end.
 
 ## The rest
 
-- Tools: the toolbar is in `PageScreen.kt`; add a `ToolButton` in the group passed as `more`.
+- Tools: the toolbar is in `Toolbar.kt`; add a `ToolButton` in the group passed as `more` in `PageScreen.kt`. Trays open with `Popup(towardsPage(), ...)`.
 - Places in the app: `Place` and `Screen` in `ui/NotesApp.kt` and `ui/Screens.kt`. All moves go through `go`, which finishes the last stroke first.
 - Look: only colors, type and shapes from `ui/theme`. Icons are Lucide, 20dp, one drawable each. Touch areas are 48dp.
 - Build minutes are limited, so compile on your own machine when you can. On GitHub, run only the tests you need: start the Build workflow on your branch with `only` set to a test class (the command is at the top of `.github/workflows/build.yml`). The full run comes when a branch is joined to `main`.
