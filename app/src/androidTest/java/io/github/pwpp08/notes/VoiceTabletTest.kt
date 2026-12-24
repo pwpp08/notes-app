@@ -1,6 +1,7 @@
 package io.github.pwpp08.notes
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityService
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -17,9 +18,11 @@ import io.github.pwpp08.notes.data.NotesDatabase
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.ui.page.PageView
+import io.github.pwpp08.notes.voice.Mic
 import io.github.pwpp08.notes.voice.Recording
 import io.github.pwpp08.notes.voice.Sound
 import io.github.pwpp08.notes.voice.Voice
+import io.github.pwpp08.notes.voice.VoiceService
 import io.github.pwpp08.notes.voice.Word
 import io.github.pwpp08.notes.voice.cut
 import java.io.File
@@ -74,8 +77,11 @@ class VoiceTabletTest : TabletTest() {
             assertTrue(piece.length() > 1_000)
             listOf(Word(0, 400, "Today"), Word(500, 900, "we"), Word(1_000, 1_500, "look"), Word(1_600, 1_800, "at"), Word(2_000, 2_600, "waves."))
         },
-        sound = ::Tone,
+        sound = { if (realMicrophone) Mic() else Tone() },
+        stayAwake = { if (realMicrophone) VoiceService.run(context, it) },
     )
+
+    private var realMicrophone = false
 
     @Before fun allow() = device.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)
 
@@ -142,6 +148,9 @@ class VoiceTabletTest : TabletTest() {
         awaitButton("Stop recording")
         SystemClock.sleep(1_500)
         write(4, 120f, 200f)
+        // The test's own clock stands still between steps.
+        compose.mainClock.advanceTimeBy(500)
+        assertTrue("the time should go on", !shows("00:00"))
         shot("voice-recording")
         SystemClock.sleep(3_500)
         write(4, 320f, 200f)
@@ -184,6 +193,11 @@ class VoiceTabletTest : TabletTest() {
         fingerTap(127f, 200f)
         awaitButton("Pause")
         compose.waitUntil("the first word to be marked", 10_000) { page().heard?.let { it.right < 300 } == true }
+        val before = page().heard
+        SystemClock.sleep(4_500)
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        assertTrue("the mark should move on with the sound", page().heard != before)
         shot("voice-playing")
         press("Close player")
         assertNull(page().heard)
@@ -222,6 +236,24 @@ class VoiceTabletTest : TabletTest() {
         compose.activity, recordings().single().createdAt,
         android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME or android.text.format.DateUtils.FORMAT_ABBREV_MONTH,
     )
+
+    @Test fun theMicrophoneGoesOnBehindAnotherApp() {
+        realMicrophone = true
+        openNotebook()
+        press("Record")
+        awaitButton("Stop recording")
+        compose.waitUntil("sound", 20_000) { (voice.live?.position ?: 0) > 1_000 }
+        device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+        SystemClock.sleep(1_000)
+        val left = voice.live!!.position
+        SystemClock.sleep(4_000)
+        assertTrue("$left ${voice.live?.position}", voice.live!!.position - left > 3_000)
+        voice.stop()
+        val end = SystemClock.uptimeMillis() + 20_000
+        while (voice.live != null && SystemClock.uptimeMillis() < end) SystemClock.sleep(100)
+        assertNull(voice.problem)
+        assertTrue(recordings().single().length!! > 5_000)
+    }
 
     @Test fun whatWasRecordedBeforeACrashIsKept() {
         openNotebook()
