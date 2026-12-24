@@ -83,6 +83,17 @@ interface LibraryDao {
         putDocs(listOf(doc))
     }
 
+    @Upsert suspend fun putStrokes(rows: List<StrokeRow>)
+    @Upsert suspend fun putItems(rows: List<PlacedItem>)
+
+    /** The same with what is on the pages. */
+    @Transaction
+    suspend fun save(doc: Doc, pages: List<Page>, strokes: List<StrokeRow>, items: List<PlacedItem>) {
+        putStrokes(strokes)
+        putItems(items)
+        save(doc, pages)
+    }
+
     // By the deleted document, and never "whatever has no parent": when syncing, ink may arrive before its page.
     @Query("DELETE FROM strokes WHERE pageId IN (SELECT id FROM pages WHERE docId = :docId)") suspend fun dropStrokesOf(docId: String)
     @Query("DELETE FROM items WHERE pageId IN (SELECT id FROM pages WHERE docId = :docId)") suspend fun dropItemsOf(docId: String)

@@ -1,0 +1,73 @@
+package io.github.pwpp08.notes.samsung
+
+/** A page as it will be here: the part [area] of a Samsung page, on one page of a PDF or on plain paper. */
+class SamsungSheet(
+    val area: Box,
+    val print: SamsungPrint?,
+    val paper: SamsungPaper?,
+    val dark: Boolean,
+    val strokes: List<SamsungStroke>,
+    val pictures: List<SamsungPicture>,
+    val texts: List<SamsungText>,
+)
+
+private class Placed(val top: Double, val bottom: Double, val stroke: SamsungStroke? = null, val picture: SamsungPicture? = null, val text: SamsungText? = null) {
+    val middle get() = (top + bottom) / 2
+}
+
+/**
+ * Cuts a page where one page of a PDF ends and the next begins, because Samsung Notes can keep a
+ * whole PDF on one long page. What was written below or between them gets plain paper.
+ * [printed] tells which PDF pages can be shown as paper; others are left to the caller.
+ */
+fun SamsungPage.sheets(printed: (SamsungPrint) -> Boolean): List<SamsungSheet> {
+    val things = strokes.map { Placed(it.y.min().toDouble(), it.y.max().toDouble(), stroke = it) } +
+        pictures.map { Placed(it.at.top, it.at.bottom, picture = it) } + texts.map { Placed(it.at.top, it.at.bottom, text = it) }
+    fun sheet(area: Box, print: SamsungPrint?, on: List<Placed>) = SamsungSheet(
+        area, print, paper, color?.let(::isDark) == true,
+        on.mapNotNull { it.stroke }, on.mapNotNull { it.picture }, on.mapNotNull { it.text },
+    )
+
+    val papers = prints.filter { printed(it) && it.at.width > 0 && it.at.height > 0 }.sortedBy { it.at.top }
+    if (papers.isEmpty()) {
+        // A page without an end is saved far longer than what is on it.
+        val used = things.maxOfOrNull { it.bottom } ?: 0.0
+        val usual = width * LONG
+        val long = if (height > 1.6 * width) (used + 0.1 * width).coerceIn(usual, maxOf(usual, height.toDouble())) else height.toDouble()
+        return listOf(sheet(Box(0.0, 0.0, width.toDouble(), long), null, things))
+    }
+
+    val near = 0.03 * width
+    val on = papers.associateWith { ArrayList<Placed>() }
+    val between = sortedMapOf<Int, ArrayList<Placed>>()
+    for (t in things) {
+        val at = papers.firstOrNull { t.middle >= it.at.top - near && t.middle <= it.at.bottom + near }
+        if (at != null) on.getValue(at) += t else between.getOrPut(papers.count { it.at.top < t.middle }) { ArrayList() } += t
+    }
+    return buildList {
+        for (i in 0..papers.size) {
+            between[i]?.let { loose ->
+                val top = if (i == 0) 0.0 else papers[i - 1].at.bottom
+                val bottom = if (i < papers.size) papers[i].at.top else maxOf(top + width * LONG, loose.maxOf { it.bottom } + 0.1 * width)
+                add(sheet(Box(0.0, top, width.toDouble(), maxOf(bottom, top + 1)), null, loose))
+            }
+            papers.getOrNull(i)?.let { add(sheet(it.at, it, on.getValue(it))) }
+        }
+    }
+}
+
+/** An A4 page is this much taller than wide. */
+private const val LONG = 1.414
+
+internal fun isDark(color: Int) = (color shr 16 and 0xFF) * 0.3 + (color shr 8 and 0xFF) * 0.59 + (color and 0xFF) * 0.11 < 90
+
+/** Ink that is black on light paper, or white on dark paper, rather than of a color of its own. */
+internal fun isPlainInk(color: Int, darkPaper: Boolean): Boolean {
+    val parts = listOf(color shr 16 and 0xFF, color shr 8 and 0xFF, color and 0xFF)
+    if (color ushr 24 != 0xFF || parts.max() - parts.min() > 16) return false
+    return if (darkPaper) parts.min() >= 0xC8 else parts.max() <= 0x40
+}
+
+/** The name Samsung Notes gives a file ends with the date and the time. */
+internal fun nameFrom(file: String) = file.substringAfterLast('/').replace(Regex("\\.sdocx$", RegexOption.IGNORE_CASE), "")
+    .replace(Regex("_\\d{6}_\\d{6}( ?\\(\\d+\\))?$"), "").trim().ifEmpty { "Samsung note" }
