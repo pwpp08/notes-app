@@ -1,0 +1,46 @@
+# The server
+
+One Supabase project does accounts, sync, the tutor and writing out recordings. The app works without it. Everything on it comes from `supabase/`: change it there first, then apply it.
+
+- Project: `fugpqrwsdqsvjrsskbpu`, in Frankfurt, on the free plan. The address and the publishable key in `ai/Backend.kt` are public by design; row rules and the functions decide who may do what.
+- The owner has access to the dashboard. The same organization holds another project that has nothing to do with this app: never touch it.
+- **A free project pauses after about a week without use.** Resume it in the dashboard.
+
+## Functions
+
+| Function | Does | Limit |
+| --- | --- | --- |
+| `ask` | Sends questions to Gemini and streams the answer. See its [README](../supabase/functions/ask/README.md) | 200 questions a month for each person, or `AI_MONTHLY_LIMIT` |
+| `transcribe` | Turns recordings into text with `gemini-transcribe-1` | 600 minutes a month for each person, or `VOICE_MONTHLY_MINUTES`; 15 minutes and 10 MB for one piece |
+| `join` | Makes an account for an invite code. Asks for 18 or older, as Google's terms do | Uses left on the code |
+| `delete-account` | Removes a person, their rows and their files | |
+
+All have `verify_jwt = false` in `config.toml` because each checks by itself who is calling. Keep it that way when deploying, and keep that check.
+
+## Tables
+
+- `ai_usage`, `voice_usage`: what each person used this month. A question without an answer is given back.
+- `voice_jobs`: who started which transcription, so that nobody fetches another person's text.
+- `invites`: code and uses left.
+- `sync_heads`, `sync_rows`: everybody's own rows, as the app sent them. The server does not know the app's tables, so a new table in the app needs nothing here.
+- The private bucket `files`: pictures, PDFs and recordings, in a folder for each person, up to 50 MB each.
+
+## Secrets
+
+`GEMINI_API_KEY`, for `ask` and `transcribe`, is typed in by the owner in the dashboard, under Edge Functions, Secrets. It is never in this repository, in the app or in a chat. The functions also use what Supabase provides by itself.
+
+## Common jobs
+
+- **Invite somebody:** in the SQL editor, `insert into invites (code, uses_left) values ('<CODE>', 1)`, with a long random code in capitals without dashes. Never write a real code down here.
+- **Forgotten password:** there is no reset and no confirmation by mail, because Supabase's built-in mail only reaches the project's own team. Set a new one with `auth.admin.updateUserById` and the service key, on the owner's own machine.
+- **Deploy a function:** `supabase functions deploy <name>` from the repository's root, with the [Supabase CLI](https://supabase.com/docs/guides/cli) signed in as the owner.
+- **Change the database:** a new file in `supabase/migrations`, tested with `supabase/tests/run.sh`, then applied. Never edit one that was applied.
+- **Start over elsewhere:** make a project, apply all migrations in order, deploy the four functions, set the secret, and change the address and key in `ai/Backend.kt` and the id in `config.toml`.
+
+## Gemini
+
+- Harder questions go to `gemini-3.8-flash`, chat and cards to `gemini-3.5-flash-lite`. When one is busy or over its limit the other answers. On the free tier Flash was often busy.
+- The free tier has no web search, so Find writes search links. With billing it searches, which has not been tried.
+- **Billing has to be on before friends in the EU use the tutor.** Google's [terms](https://ai.google.dev/gemini-api/terms) allow the free tier there only for the developer's own use.
+- Writing out recordings costs about $0.19 for an hour of sound with billing, as worked out in December 2026.
+- Sound goes up as m4a in pieces of ten minutes. Raw AAC does not say how long it is, and Google then dropped the end.

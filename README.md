@@ -2,10 +2,11 @@
 
 A note-taking app for Android tablets, built for the Samsung Galaxy Tab S9 FE and its S Pen. It runs on phones too. "Notes" is a placeholder name.
 
-- [10-step plan](https://claude.ai/artifact/LhoYmTU4cSE69pYVGbVFJC)
-- [Design system](https://claude.ai/artifact/4uTPEWcQPp7Rzyxw9V1TQt). Colors live in `ui/theme/NotesTheme.kt` and come from its `tokens.json`; change them there first.
+**Taking over the work, as a person or a coding agent? Start with [AGENTS.md](AGENTS.md).** It leads to where things stand, how to build and test, what was decided and why, the server, releases and the look.
 
-## Where it stands
+This page says what the app does and which part of the code does it. The code is in `app/src/main/java/io/github/pwpp08/notes`, and paths below start there.
+
+## What there is
 
 Steps 1 and 2: Home, spaces with pictures, nested folders, pins, search, rename, move, trash and restore, light and dark.
 
@@ -52,7 +53,7 @@ A phone is for viewing, organizing and studying; notes are written on a tablet. 
 
 ## Build
 
-`./gradlew assembleDebug` needs JDK 17 or newer and the Android SDK. Every push to `main` runs the tests and publishes an install file under Releases, along with screenshots of the main screens.
+`./gradlew assembleDebug` needs JDK 17 or newer and the Android SDK; [docs/BUILD-AND-TEST.md](docs/BUILD-AND-TEST.md) sets both up from nothing. Every push to `main` runs the tests and publishes an install file under Releases, along with screenshots of the main screens.
 
 `app/test-builds.keystore` signs test builds only, so that each one installs over the last. Friends get the release build, which has its unused code cut away (`app/keep.pro`); the workflow "Friends version check" uses it on a virtual tablet. Its key, `app/friends.keystore`, is made once by the workflow "Make the signing key" and is locked with the secret `SIGNING_PASSWORD`. Never commit that password or replace the key: updates would end. Once the key is there, every green build of `main` offers the friends version as the update instead of the test build.
 

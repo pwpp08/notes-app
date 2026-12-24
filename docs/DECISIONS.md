@@ -1,0 +1,104 @@
+# Decisions
+
+What was chosen and why. **Owner** means that the owner said so: ask before changing it. **Agent** means that whoever built it chose and the owner has not objected; change it if you have a better reason, and write that here.
+
+## The app as a whole
+
+| Decision | By | Why |
+| --- | --- | --- |
+| For friends, not for the Play Store | Owner | |
+| Built for the Galaxy Tab S9 FE with its S Pen | Owner | The tablet it is tested on: 10.9 inches, 2304 x 1440, 90 Hz |
+| The look of a reference app that the owner picked, without its name, logo or AI symbol | Owner, agent | See [DESIGN.md](DESIGN.md) |
+| A phone is for viewing notes and documents and for flashcards | Owner | A first version with everything on the phone was turned down |
+| Every layout works lying down and upright | Owner | |
+| This repository is public | Owner | Builds on GitHub are free for public code |
+| AI is Gemini, latest Flash and Flash-Lite, on the owner's key | Owner | Has a free tier. The key stays on the server, or friends could take it out of the app |
+| Kotlin, Compose with own components, Room, Supabase | Agent | The look is not Material. Room saves stroke by stroke, so a crash loses at most the one being written |
+
+## Writing and pages
+
+| Decision | By | Why |
+| --- | --- | --- |
+| Android's Ink library in a preview version (1.1.0-alpha14) | Agent | 1.0.0 crashes when a page closes right after writing. Move to 1.1.0 when it is final |
+| Pressure changes what the pen reports, not the brush | Agent | Old ink is drawn again with the brush and would change |
+| Scribbling over words, lines and shapes deletes them. On by default | Owner | It takes 5 passes, over older pen ink. A line or shape goes when at least half of the passes cross it near its middle |
+| Holding the pen still at the end makes a clean shape. On by default | Owner | Half a second within 5dp. Undo once brings back what the hand drew. The times are guesses until tried with a real pen |
+| Pen button: own choice for each notebook, else the one in the settings | Owner | The list of choices is the agent's |
+| Two presses of the pen's button do nothing until chosen | Agent | Easily pressed by accident. The pen of this tablet has no Bluetooth, so presses only count while it hovers over the page |
+| A new picture can be cropped at once. The file stays whole | Owner, agent | |
+| PDFs attached to a notebook are tabs over the page | Owner | A button to switch was the wish. That they float at the top, and that holding a tab is a quick look, is the agent's |
+| One PDF can be in several notebooks, and stays in the library when taken off | Agent | |
+| The page a document was left at is kept on each device, not synced | Agent | |
+
+## PDFs
+
+| Decision | By | Why |
+| --- | --- | --- |
+| Android's `PdfRenderer` draws, PdfBox reads words and exports. Not Jetpack PDF | Agent | Jetpack PDF only passes on to `PdfRenderer`, and its search needs Android 15 or a recent system update. PdfBox adds about 16 MB before shrinking |
+| PDFs with a password are refused with a message | Agent | Left for later |
+
+## Widgets
+
+| Decision | By | Why |
+| --- | --- | --- |
+| No Wolfram Alpha | Agent | Its terms forbid showing it inside another app (read December 2026) |
+| An own graph instead of Desmos | Agent | Desmos charges from $100 a month for apps with other users (December 2026) |
+| YouTube is its ordinary mobile site, unchanged | Agent | Ads stay. An embedded player would have to send the app's id, with nothing covering it |
+| Videos open in Morphe or YouTube when installed, else in the widget | Owner | They are handed over, never brought along or patched. The page a widget opens with is never handed over, or opening a notebook would start another app |
+| Tabs at the side, mini size and the pull-out strip are for tablets only | Owner | |
+
+## Flashcards
+
+| Decision | By | Why |
+| --- | --- | --- |
+| Only decks, cards and one row for each grade are saved | Agent | Due dates and the streak are worked out, so reviews from two tablets add up |
+| FSRS-6 with its usual weights | Agent | Same four grades. Compared with py-fsrs |
+| A study day turns at 4:00 | Agent | Studying past midnight still counts for the evening |
+| Sounds of Anki decks are left out | Agent | |
+
+## Tutor
+
+| Decision | By | Why |
+| --- | --- | --- |
+| A question sends the whole page and the one before, not only what was circled | Owner, agent | In a live check the tutor found a mistake that it missed without the page. Can be switched off beside the question |
+| Automatic flashcards are off until turned on in a document | Agent | Two minutes after writing rests, once a day for a document, 30 times a month. They wait as suggestions; nothing enters a deck by itself |
+| What it learns about a person is sentences that can be read, changed and erased | Agent | Only those sentences go to the tutor |
+| Transcribing sends sound to Gemini, only when asked | Agent | Speech recognition on the tablet was looked at: Parakeet TDT 0.6B v3 knows Hungarian but takes about 615 MB. `Transcriber` is the one thing to replace |
+
+## Handwriting
+
+| Decision | By | Why |
+| --- | --- | --- |
+| Google's ML Kit, on the tablet | Agent | Works offline and handwriting stays on the device. No maths, one language at a time, cannot be trained |
+| Hungarian and English, set for each notebook | Owner | |
+| What was read is kept apart in `reading.db`, not synced | Agent | It can be made again |
+
+## Recordings
+
+| Decision | By | Why |
+| --- | --- | --- |
+| Tapping a word opens the player at that moment, paused | Agent | Nothing plays aloud in class. With the player open, a tap plays |
+| 48 kbit/s, about 22 MB an hour | Agent | Files over 50 MB, about two hours, do not sync on the free plan |
+
+## Backup and sync
+
+| Decision | By | Why |
+| --- | --- | --- |
+| The later change wins, column by column. Deleted for good beats a later edit | Agent | Two tablets edited offline keep every stroke |
+| A restore replaces everything and can be undone once | Agent | |
+| Files leave the server a month after their last use | Agent | |
+
+## Bringing things in
+
+| Decision | By | Why |
+| --- | --- | --- |
+| Samsung Notes by its own file, `.sdocx` | Agent | It holds real strokes. Its PDF makes handwriting a flat picture |
+| Gizmo by its printed PDF, a list or pasted text, never by share link | Agent | Its terms forbid automatic access |
+| No code or files from GPL projects that read `.sdocx` | Agent | Only MIT-licensed work was drawn on |
+
+## Updates
+
+| Decision | By | Why |
+| --- | --- | --- |
+| A separate public page with only the install files, no sign-in | Owner | |
+| Fetched on Wi-Fi by itself, offered on Home only | Agent | |
