@@ -225,7 +225,8 @@ private class WebState(start: String, private val onUrl: (String) -> Unit) {
                 begun = true
                 stepping = false
                 if (tapped && onVideo(now)) {
-                    goBack()
+                    // The web view is still busy with this change, and would not go back yet.
+                    view.post(::goBack)
                     return
                 }
                 if (now.startsWith("http")) {

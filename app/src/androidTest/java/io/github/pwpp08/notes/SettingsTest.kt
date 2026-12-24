@@ -11,6 +11,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -107,13 +108,19 @@ class SettingsTest : TabletTest() {
         assertEquals(Paper.Lines, runBlocking { ink.open(made.id).pages.single().paper })
     }
 
+    private companion object {
+        /** One big button that leads to a video the way YouTube does. */
+        const val PAGE = """<title>stand-in</title><body style="margin:0"><button style="width:100vw;height:100vh"
+            onclick="history.pushState({}, '', '/watch?v=abc123')">A video</button></body>"""
+    }
+
     private fun web(view: View): WebView? = view as? WebView
         ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { web(group.getChildAt(it)) } }
 
     /** Answers for YouTube, which changes its address without loading a page. The rest is the widget's own. */
     private class StandIn(private val own: WebViewClient) : WebViewClient() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
-            WebResourceResponse("text/html", "utf-8", "<title>stand-in</title><h1>Results</h1>".byteInputStream())
+            WebResourceResponse("text/html", "utf-8", PAGE.byteInputStream())
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = own.shouldOverrideUrlLoading(view, request)
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = own.doUpdateVisitedHistory(view, url, isReload)
@@ -137,7 +144,8 @@ class SettingsTest : TabletTest() {
         }
         compose.waitUntil("the stand-in", 30_000) { title() == "stand-in" }
         assertEquals("opening a widget starts no other app", 0, opened.size)
-        compose.runOnUiThread { web(compose.activity.window.decorView)!!.evaluateJavascript("history.pushState({}, '', '/watch?v=abc123')", null) }
+        // A real tap: the web view skips pages that change their address on their own when it goes back.
+        compose.onNodeWithContentDescription("YouTube widget").performTouchInput { click(center) }
         compose.waitUntil("Morphe to be asked", 30_000) { opened.size == 1 }
 
         val asked = opened.single()
