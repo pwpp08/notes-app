@@ -61,6 +61,17 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - `Listening` ties the player to the ink: `jump` for a tap, `boxNow` for what is marked while it plays. `wordOf` in `Written.kt` decides which strokes are one word.
 - `voice.words(recordingId)` gives what was said, with times. `Transcriber` is the one thing to replace for another way of getting it.
 
+## Quizzes
+
+- `ReviewPane`, `Study` and `Fsrs` know nothing of quizzes. A `Quiz` goes through a fixed list of cards and calls `store.grade` for those that are due today; everything else is practice and leaves no trace.
+- A new kind of question is an entry in `QuizMode`, a class of `Question`, a line in `fits` and one in `make` of `QuestionMaker`, and its input in `QuizPane`. **`make` returns null when anything is missing, and the card is then a flashcard.** Never show a question with a hole or a made-up filler.
+- **Before `quiz.outcome` is set, the screen may show the front of the card and nothing else that tells the answer**, also not to TalkBack. `QuizTabletTest` goes through 312 mixed cards and looks at every text on the screen.
+- Judge against `targetOf(card)`, never `card.back`: a card can ask for only a part of its back (a gap on the front, one bold part, or the bold one of several numbered questions). Null means that it cannot be told, so only a flashcard is left.
+- Backs that are read as more than text: lines numbered from 1, or a chain with arrows, can be ordered (`stepsOf`); three to six lines with the same sign between two parts can be matched (`pairsOf`). One line that does not fit, and the whole back is plain text again.
+- Wrong options come from `Card.wrong`, then from answers in the same deck that pass `Facts.couldBe`. Loosen that only with a test in `QuestionsTest`.
+- What is under way is in `store.quizzes` by place, scroll positions in `store.lists` and `store.scrolls`. They live as long as the app does, not longer.
+- The same `seed` makes the same question, so undoing and changing the mode back shows it again.
+
 ## Settings
 
 - A choice of the person's is one line in `settings/Settings.kt` and a row in `settings/SettingsScreen.kt`. It is kept in the preferences, redraws whoever reads it and goes along in backups. Read it with `LocalSettings.current`, or `tools.choices` outside Compose.

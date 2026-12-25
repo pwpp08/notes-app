@@ -488,7 +488,7 @@ private fun LoadedApp(
             }
             // An open document and a review have a phone's whole screen to themselves, and see to its edges on their own.
             val whole = phone && hereDoc != null
-            val back = if (phone && place.startsWith("review:")) colors.app else Color.Transparent
+            val back = if (phone && CardPlace.whole(place)) colors.app else Color.Transparent
             Box(Modifier.weight(1f).fillMaxHeight().background(back).then(if (whole) Modifier else Modifier.safeDrawingPadding())) {
                 val from = trail.dropLast(1).lastOrNull()?.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }
                 CompositionLocalProvider(LocalGoTo provides actions::open, LocalGoToSource provides goToSource) {

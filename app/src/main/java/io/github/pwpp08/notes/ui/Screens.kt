@@ -86,7 +86,7 @@ fun Screen(library: Library, place: String, from: Doc?, actions: Actions, onMenu
     Column(Modifier.fillMaxSize()) {
         // From an attached PDF, the tab of the notebook leads back.
         if (!phone) TopBar(library, place, space, folder, doc, from.takeIf { home == null || home == doc }, actions)
-        else if (doc == null && !place.startsWith("review:")) PhoneBar(place, actions, onMenu ?: {})
+        else if (doc == null && !CardPlace.whole(place)) PhoneBar(place, actions, onMenu ?: {})
         if (phone) when (place) {
             Place.SETTINGS -> "Settings"
             Place.SEARCH -> "Search"
@@ -141,6 +141,7 @@ private fun TopBar(
             val deck = CardPlace.deckId(place)?.let { study?.deck(it) }
             if (deck != null) add(Crumb(deck.name, CardPlace.deck(deck.id)) { Icon(R.drawable.ic_square_stack, tint = colors.green) })
             if (place.startsWith("review:")) add(Crumb("Review", place) { Icon(R.drawable.ic_play, size = 16.dp) })
+            else if (place.startsWith("study:") || CardPlace.whole(place)) add(Crumb("Quiz", CardPlace.study(deck?.id)) { Icon(R.drawable.ic_graduation_cap, size = 16.dp) })
         }
         if (home != null) {
             add(Crumb(home.name, Place.space(home.id)) { SpacePicture(home) })

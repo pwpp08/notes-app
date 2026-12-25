@@ -82,6 +82,8 @@ fun CardDialog(store: CardStore, deckId: String, card: Card?, onClose: () -> Uni
     val context = LocalContext.current
     val front = rememberTextFieldState(card?.front ?: "")
     val back = rememberTextFieldState(card?.back ?: "")
+    val wrong = rememberTextFieldState(card?.wrong ?: "")
+    var quizzing by rememberSaveable { mutableStateOf(card?.wrong != null) }
     var frontPicture by rememberSaveable { mutableStateOf(card?.frontPicture) }
     var backPicture by rememberSaveable { mutableStateOf(card?.backPicture) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -105,27 +107,32 @@ fun CardDialog(store: CardStore, deckId: String, card: Card?, onClose: () -> Uni
         if (card == null) LaunchedEffect(Unit) { focus.requestFocus() }
         Side("Front", front, frontPicture, Modifier.focusRequester(focus), { choose(true) }) { frontPicture = null }
         Side("Back", back, backPicture, Modifier, { choose(false) }) { backPicture = null }
+        if (quizzing) Side("Wrong options", wrong, null, Modifier, null, "One on each line, for multiple choice") {}
         problem?.let { Txt(it, style = NotesType.caption, color = colors.ink2) }
         val ready = (front.text.isNotBlank() || frontPicture != null) && (back.text.isNotBlank() || backPicture != null)
         WideButton(if (card == null) "Add card" else "Save", {
             val f = front.text.toString().trim()
             val b = back.text.toString().trim()
+            val w = wrong.text.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { null }
             if (card == null) {
-                val new = NewCard(f, b, frontPicture, backPicture)
+                val new = NewCard(f, b, frontPicture, backPicture, w)
                 scope.launch { store.addCards(deckId, listOf(new)) }
                 front.clearText()
                 back.clearText()
+                wrong.clearText()
                 frontPicture = null
                 backPicture = null
                 added++
                 focus.requestFocus()
             } else {
                 scope.launch {
-                    store.changeCard(card.copy(front = f, back = b, frontPicture = frontPicture, backPicture = backPicture))
+                    store.changeCard(card.copy(front = f, back = b, frontPicture = frontPicture, backPicture = backPicture, wrong = w))
                     onClose()
                 }
             }
         }, ready)
+        // Below the button, which has to stay above the keyboard while cards are added one after another.
+        if (!quizzing) Button("Write wrong options", { quizzing = true }, icon = R.drawable.ic_plus)
         if (card == null) {
             if (added > 0) Txt("${counted(added, "card")} added", style = NotesType.caption, color = colors.ink3)
         } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -135,6 +142,12 @@ fun CardDialog(store: CardStore, deckId: String, card: Card?, onClose: () -> Uni
                     onClose()
                 }
             }, icon = if (card.paused) R.drawable.ic_play else R.drawable.ic_pause)
+            Button(if (card.starredAt == null) "Star" else "Unstar", {
+                scope.launch {
+                    store.star(card, card.starredAt == null)
+                    onClose()
+                }
+            }, icon = R.drawable.ic_star)
             Button("Delete", { deleting = true }, icon = R.drawable.ic_trash_2)
         }
     }
@@ -154,6 +167,7 @@ internal fun Side(
     picture: String?,
     modifier: Modifier,
     onPick: (() -> Unit)?,
+    hint: String = if (name == "Front") "Question" else "Answer",
     onDrop: () -> Unit,
 ) {
     Txt(name, style = NotesType.caption, color = colors.ink3)
@@ -169,7 +183,7 @@ internal fun Side(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f).heightIn(min = if (picture == null) 72.dp else 48.dp).padding(vertical = 12.dp)) {
-                    if (text.text.isEmpty()) Txt(if (name == "Front") "Question" else "Answer", color = colors.ink3)
+                    if (text.text.isEmpty()) Txt(hint, color = colors.ink3)
                     input()
                 }
                 if (onPick != null && picture == null) {

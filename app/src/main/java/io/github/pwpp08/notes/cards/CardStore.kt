@@ -1,6 +1,9 @@
 package io.github.pwpp08.notes.cards
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.pwpp08.notes.data.newId
@@ -26,6 +29,8 @@ data class NewCard(
     /** Files already in the card pictures folder, from [CardStore.addPicture]. */
     val frontPicture: String? = null,
     val backPicture: String? = null,
+    /** See [Card.wrong]. */
+    val wrong: String? = null,
 )
 
 /** The one way in and out of the flashcards. Every function returns once its change is on disk. */
@@ -43,6 +48,13 @@ class CardStore(
     /** The card being made from circled ink, if any, and the deck the last one went to. */
     var lassoCard by mutableStateOf<LassoCard?>(null)
     var lastDeck: String? = null
+
+    /** Quizzes under way by their place, and where lists were scrolled to. Kept while the app is alive, so that leaving a screen loses nothing. */
+    internal val quizzes = mutableStateMapOf<String, Quiz>()
+    internal val maker = QuestionMaker()
+    internal val sittings = HashMap<String, Sitting>()
+    internal val lists = HashMap<String, LazyListState>()
+    internal val scrolls = HashMap<String, ScrollState>()
 
     /** For work that must go on when the screen that began it is gone. */
     internal fun work(block: suspend CardStore.() -> Unit) {
@@ -88,7 +100,7 @@ class CardStore(
     suspend fun addCards(deckId: String, cards: List<NewCard>): List<Card> {
         val start = maxOf(now(), (current().cardsIn(deckId).lastOrNull()?.createdAt ?: 0) + 1)
         val rows = cards.mapIndexed { i, c ->
-            Card(newId(), deckId, c.front, c.back, c.frontPicture, c.backPicture, createdAt = start + i)
+            Card(newId(), deckId, c.front, c.back, c.frontPicture, c.backPicture, createdAt = start + i, wrong = c.wrong)
         }
         dao.putCards(rows)
         return rows
@@ -98,6 +110,12 @@ class CardStore(
         val old = current().card(card.id)
         dao.putCards(listOf(card.copy(changedAt = now())))
         if (old != null) deleteUnused(listOfNotNull(old.frontPicture, old.backPicture))
+    }
+
+    suspend fun star(card: Card, on: Boolean) {
+        // From the newest state, since a quiz may show the card as it was a while ago.
+        val newest = current().card(card.id) ?: return
+        dao.putCards(listOf(newest.copy(starredAt = if (on) now() else null, changedAt = now())))
     }
 
     suspend fun deleteCard(card: Card) {

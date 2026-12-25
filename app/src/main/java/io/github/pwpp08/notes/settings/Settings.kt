@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.content.edit
+import io.github.pwpp08.notes.cards.QuizMode
+import io.github.pwpp08.notes.cards.Scope
 import io.github.pwpp08.notes.data.Paper
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
@@ -37,6 +39,16 @@ enum class PenButton(val label: String) {
 
 /** How much harder pressing thickens a line, as a share of what the pen does by itself. */
 enum class Pressure(val label: String, val share: Float) { Off("Off", 0f), Light("Light", 0.5f), Normal("Normal", 1f), Strong("Strong", 1.6f) }
+
+/** The kinds of question that take turns in a mixed quiz. */
+data class QuizTypes(val all: Set<QuizMode>) {
+    override fun toString() = all.joinToString(",") { it.name }
+
+    companion object {
+        /** Null when none is left that this version knows. */
+        fun of(text: String) = text.split(',').mapNotNull { name -> QuizMode.types.find { it.name == name } }.toSet().takeIf { it.isNotEmpty() }?.let(::QuizTypes)
+    }
+}
 
 /** Which app plays a video that is tapped. */
 enum class VideoApp(val label: String) { Automatic("Automatic"), Morphe("Morphe"), YouTube("YouTube"), Notes("In Notes") }
@@ -74,6 +86,23 @@ class Settings(private val saved: SharedPreferences) {
 
     /** Whether another app's video is asked to open next to the notes instead of over them. */
     var videoBeside by switch("videoBeside", true)
+
+    /** How a quiz asks, of which cards, and which kinds take turns when mixed. */
+    var quizMode by choice("quizMode", QuizMode.Mixed) { name -> QuizMode.entries.find { it.name == name } }
+    var quizScope by choice("quizScope", Scope.Due) { name -> Scope.entries.find { it.name == name } }
+    /** True or false is left out until asked for, since a true statement shows the answer. */
+    var quizTypes by choice("quizTypes", QuizTypes(QuizMode.types.toSet() - QuizMode.TrueFalse), QuizTypes::of)
+
+    /** Whether the options of a question wait until they are asked for. */
+    var hideOptions by switch("hideOptions", true)
+    var allowSpellingMistakes by switch("allowSpellingMistakes", true)
+    /** The most wrong letters in one typed answer. Short words are allowed fewer. */
+    var spellingSlips by choice("spellingSlips", 2) { it.toIntOrNull()?.takeIf { slips -> slips in 1..3 } }
+
+    /** After how many cards a quiz says how it is going, or 0 for never. */
+    var quizPause by choice("quizPause", 5) { it.toIntOrNull()?.takeIf { cards -> cards >= 0 } }
+    /** Questions in a practice test, or 0 for every card. */
+    var testLength by choice("testLength", 20) { it.toIntOrNull()?.takeIf { cards -> cards >= 0 } }
 
     /** Every choice as text, for a backup. */
     fun save(): Map<String, String> = all.associate { it.key to it.text }
