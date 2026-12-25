@@ -57,12 +57,12 @@ gh api -X POST repos/pwpp08/notes-app/actions/workflows/build.yml/dispatches -f 
 
 | Workflow | Starts | Does |
 | --- | --- | --- |
-| `build.yml` | push to `main`, any pull request, by hand | All tests. On `main` also a release and the update, see [RELEASE.md](RELEASE.md) |
+| `build.yml` | push to `main`, any pull request, by hand | All tests; for a pull request only the build, the unit tests and the server tests. On `main` also a release and the update, see [RELEASE.md](RELEASE.md) |
 | `friends.yml` | by hand, or a branch that touches libraries or `keep.pro` | Uses the shrunk app on a virtual tablet |
 | `update.yml` | by hand, or a branch that touches the updater | Lets one build replace itself with the next |
 | `signing-key.yml` | by hand, once, already done | Made the signing key |
 
-A full run takes 26 to 60 minutes. The same tests started as five or six runs side by side, each with some of the classes in `only`, take about 15; give `PicturesTest` two runs of four named tests. **Opening or pushing to a pull request starts one**, unless the last commit says `[skip ci]`. Run the classes you touched while you work, and everything once when branches are joined.
+A full run takes 26 to 60 minutes. The same tests started as five or six runs side by side, each with some of the classes in `only`, take about 15; give `PicturesTest` two runs of four named tests. **All tests run once, after every part of a request is finished and joined on `next`** (owner, 25 December 2026). On your own branch, start only the classes you touched, with `only`.
 
 ## Traps
 
