@@ -31,6 +31,10 @@ The server part of the correction is live already: **until the release, do not d
 
 **Writing together needs `supabase/migrations/20261225160000_boards.sql` on the server before the release.** It only adds tables and functions, so it can be applied at any time. Until then the app says "The server could not do this."
 
+## Put aside
+
+**A version for Windows and Mac.** The owner chose it on 25 December 2026 and called it off the same day, for now. It was nearly done: commit `3c02357` holds it in `desktop/`, with library, pages, pen, eraser, undo, flashcards and sync, sharing its rules with the tablet's code, and a workflow for the installers. Its tests passed on Linux; it never ran on a real Windows or Mac computer. To take it up again, bring back `desktop/`, `.github/workflows/desktop.yml` and the changes to the Gradle files from there, and the one in `ai/Account.kt`, without which Windows cannot save the sign-in.
+
 ## Database versions
 
 12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`, 15 the column `items.recording`. 16 brings the column `items.data` for digital tables (pull request 25). 17 brings `strokes.look`, `strokes.onItem`, `pages.bookmark` and `pages.bookmarkName` for the 17 tools (branch `claude/project-thread-xk43tw`). **The next free database version is 18.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.

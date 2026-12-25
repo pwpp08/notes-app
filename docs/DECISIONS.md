@@ -11,6 +11,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | The look of a reference app that the owner picked, without its name, logo or AI symbol | Owner, agent | See [DESIGN.md](DESIGN.md) |
 | A phone is for viewing notes and documents and for flashcards | Owner | A first version with everything on the phone was turned down |
 | Every layout works lying down and upright | Owner | |
+| No version for Windows or Mac for now | Owner | Changed their mind on 25 December 2026, see [STATUS.md](STATUS.md) |
 | This repository is public | Owner | Builds on GitHub are free for public code |
 | AI is Gemini, latest Flash and Flash-Lite, on the owner's key | Owner | Has a free tier. The key stays on the server, or friends could take it out of the app |
 | Everybody can enter a Gemini key of their own, for the tutor and transcribing | Owner | Each then has their own free limit |
