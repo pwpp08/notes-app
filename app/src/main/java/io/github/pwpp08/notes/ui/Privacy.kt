@@ -24,15 +24,23 @@ internal val privacy = listOf(
     "When you ask the tutor" to
         "What you circled or typed goes to Google's Gemini by way of the server. So do the pages around it, the name of the document, the conversation, " +
         "the files you gave the tutor and what it learned about how you study. You can leave out the whole page when you ask. " +
+        "When you make a table or chart digital, that picture and the words in it go there. " +
         "Where you turned on automatic flashcards, the pages you write go there by themselves.",
+    "When you scan paper" to
+        "Photos of paper are turned into ink on this device. Only if you choose your handwriting for a scan while you are signed in, " +
+        "the photo goes to Gemini by way of the server, to be read. Without an account it is read on this device. " +
+        "Your handwriting is learned from your notes on this device and never leaves it for that.",
     "When you transcribe" to
         "The recording goes to Gemini, but only after you tap Transcribe. The sound is deleted there once the text is ready.",
+    "If you use your own Gemini key" to
+        "The key is kept encrypted on this device and is in no backup. It goes to Google by way of the server with each question and recording, " +
+        "and the server does not keep it. What you ask then counts as yours at Google, under your own Google account. Signing out removes the key.",
     "What Google does with it" to
         "Google keeps questions and answers for up to 55 days to look for misuse, and files for two days. It does not train its AI with them when the app is used in the EU. " +
         "Leave out anything private.",
     "What else goes out" to
         "The app asks GitHub for new versions. Web pages and videos load from their own sites, as in a browser. " +
-        "Google's handwriting reader reports how well it works, but not what you write. " +
+        "Google's handwriting reader and paper scanner report how well they work, but not what you write or scan. " +
         "There are no ads and nobody follows what you do. A crash report goes out only when you share it.",
 )
 

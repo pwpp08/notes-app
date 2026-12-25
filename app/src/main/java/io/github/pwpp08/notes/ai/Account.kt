@@ -28,6 +28,7 @@ class Account(
     private val file: File,
     scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
+    safe: OwnKey.Safe = AndroidSafe(),
 ) {
     private class Session(val person: Person, val access: String, val refresh: String, val endsAt: Long)
 
@@ -36,6 +37,9 @@ class Account(
 
     val person: StateFlow<Person?> = session.map { it?.person }.stateIn(scope, SharingStarted.Eagerly, session.value?.person)
     val userId: StateFlow<String?> = session.map { it?.person?.id }.stateIn(scope, SharingStarted.Eagerly, session.value?.person?.id)
+
+    /** Beside the session, for the same reason, and gone with it. */
+    val ownKey = OwnKey(File(file.path + ".key"), userId, scope, safe)
 
     suspend fun signIn(email: String, password: String): Unit = turn.withLock {
         val body = JSONObject().put("email", email.trim()).put("password", password)

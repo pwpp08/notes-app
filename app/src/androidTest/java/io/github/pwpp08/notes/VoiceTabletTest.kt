@@ -10,9 +10,13 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.NotesDatabase
@@ -129,7 +133,7 @@ class VoiceTabletTest : TabletTest() {
     }
 
     private fun strokes(): List<StrokeRow> = runBlocking { ink.open("a").strokes }
-    private fun recordings(): List<Recording> = runBlocking { voice.recordings("a").first() }
+    private fun recordings(): List<Recording> = runBlocking { voice.recordingsIn(listOf("a")).first() }
     private fun there(button: String) = count(hasContentDescription(button)) > 0
     private fun awaitButton(button: String) = compose.waitUntil("the button \"$button\"", 30_000) { there(button) }
 
@@ -235,6 +239,90 @@ class VoiceTabletTest : TabletTest() {
         await("No recordings yet")
         compose.waitUntil("the file to go", 30_000) { voice.files.list().isNullOrEmpty() }
         assertTrue(!there("Close player"))
+    }
+
+    @Test fun aRecordingStaysOnThePageAsASmallPlayer() {
+        openNotebook()
+        press("Record")
+        awaitButton("Stop recording")
+        SystemClock.sleep(1_000)
+        write(4, 120f, 260f)
+        SystemClock.sleep(3_000)
+        press("Stop recording")
+        await("Put on page")
+        shot("player-offer")
+        tap("Put on page")
+        awaitButton("Play ${label()}")
+        awaitGone("Recording saved")
+        fun placed() = page().editor.items.single()
+        val id = recordings().single().id
+        assertEquals(id, placed().recording)
+        val box = page().editor.boundsOf(placed())
+        assertTrue("above the word written first, not on it: $box", box.bottom < 250 && box.bottom > 200 && box.left in 100f..140f)
+        shot("player-on-page")
+
+        press("Play ${label()}")
+        awaitButton("Pause ${label()}")
+        assertTrue(there("Close player"))
+        SystemClock.sleep(1_500)
+        compose.mainClock.advanceTimeBy(500)
+        shot("player-playing")
+        press("Pause ${label()}")
+        awaitButton("Play ${label()}")
+        press("Close player")
+
+        // The pen writes over it, and a finger beside its button opens what was said.
+        val before = strokes().size
+        write(1, box.left + 150, box.centerY)
+        compose.waitUntil("ink on the player", 30_000) { strokes().size == before + 1 }
+        fingerTap(box.right - 20, box.top + 8)
+        awaitButton("All recordings")
+        press("More for ${label()}")
+        await("Show on page")
+        tap("Rename")
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Lecture 4")
+        tap("Save")
+        awaitButton("Play Lecture 4")
+        shot("player-with-panel")
+        press("Side panel")
+
+        // Turned, its button is where it is seen.
+        compose.runOnUiThread { page().editor.changeItem(placed().copy(turn = 0.5f)) }
+        press("Play Lecture 4")
+        awaitButton("Pause Lecture 4")
+        SystemClock.sleep(1_000)
+        compose.mainClock.advanceTimeBy(500)
+        shot("player-turned")
+        press("Close player")
+        press("Undo")
+        assertEquals(0f, placed().turn)
+
+        voice.delete(recordings().single())
+        compose.waitUntil("the button to go with the recording", 30_000) { !there("Play Lecture 4") }
+        assertEquals("the place is kept", 1, page().editor.items.size)
+        shot("player-deleted")
+    }
+
+    @Test fun aPlayerInTheDarkCanBeTakenAwayAndPutBack() {
+        openNotebook(ThemeChoice.Dark)
+        press("Record")
+        awaitButton("Stop recording")
+        SystemClock.sleep(2_000)
+        press("Stop recording")
+        await("Put on page")
+        press("Close")
+        press("Side panel")
+        press("Recordings")
+        press("More for ${label()}")
+        // Nothing was written, so it goes to the middle of the screen.
+        tap("Put on page")
+        awaitButton("Play ${label()}")
+        shot("player-dark")
+        press("Undo")
+        compose.waitUntil("the player to go", 30_000) { page().editor.items.isEmpty() && !there("Play ${label()}") }
+        assertEquals("the recording stays", 1, recordings().size)
+        press("More for ${label()}")
+        await("Put on page")
     }
 
     private fun label() = android.text.format.DateUtils.formatDateTime(

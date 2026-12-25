@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.digital.Digital
+import io.github.pwpp08.notes.scan.PaperText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +76,13 @@ class Tutor(
 
     suspend fun usage(): Usage = server.usage()
 
+    /** Tries a Gemini key of the person's own and uses it from then on. */
+    suspend fun useKey(typed: String) {
+        val key = OwnKey.tidy(typed) ?: throw TutorProblem("That doesn't look like a Gemini key. Copy it again, all of it.")
+        server.check(key)
+        account.ownKey.keep(key)
+    }
+
     // Building tutors
 
     /** A new tutor, or a copy of [from] to change. */
@@ -136,14 +145,16 @@ class Tutor(
 
     private suspend fun ready(files: List<ContextFile>, onReading: (String) -> Unit): JSONArray {
         val all = JSONArray()
+        // What was uploaded with one key can't be read with another.
+        val with = account.ownKey.get()?.let { ":${it.tag}" }.orEmpty()
         for (file in files) {
             // An hour to spare, so a file never disappears under a question.
-            val known = dao.upload(file.id)?.takeIf { it.expiresAt > now() + 3_600_000 }
+            val known = dao.upload(file.id + with)?.takeIf { it.expiresAt > now() + 3_600_000 }
             val uri = known?.uri ?: run {
                 onReading(file.name)
                 val bytes = File(folder, file.id)
                 if (!bytes.exists()) throw TutorProblem("\u201C${file.name}\u201D is not on this device yet.")
-                server.upload(bytes, file.mimeType).also { dao.putUpload(LocalUpload(file.id, it.uri, it.expiresAt)) }.uri
+                server.upload(bytes, file.mimeType).also { dao.putUpload(LocalUpload(file.id + with, it.uri, it.expiresAt)) }.uri
             }
             all.put(JSONObject().put("uri", uri).put("mimeType", file.mimeType).put("name", file.name))
         }
@@ -174,6 +185,37 @@ class Tutor(
         } catch (e: JSONException) {
             throw TutorProblem("The cards came back incomplete. Try again with less material.", cause = e)
         }.filter { it.front.isNotEmpty() && it.back.isNotEmpty() }
+    }
+
+    /**
+     * Reads the table or chart in a picture. [print] is the text a PDF has at that place, which is
+     * exact where the picture may be misread. Counts as one question. Null when there is none in it.
+     */
+    suspend fun readFigure(picture: ByteArray, print: String?): Digital? {
+        val question = JSONObject().put("action", "figure").put("image", image(picture))
+        print?.let { question.put("context", it.take(20_000)) }
+        val answer = StringBuilder()
+        server.ask(question).collect {
+            if (it is Piece.Words) answer.append(it.text)
+            if (it is Piece.CutOff) throw TutorProblem("That is too much for one table. Take a smaller piece.")
+        }
+        val none = try { JSONObject(answer.toString()).optString("kind") == "none" } catch (_: JSONException) { false }
+        return if (none) null else Digital.of(answer.toString())
+    }
+
+    /** Text on a sheet of paper, line by line. Counts as one question. */
+    suspend fun readPaper(photo: ByteArray): List<PaperText> {
+        val answer = StringBuilder()
+        server.ask(JSONObject().put("action", "scan").put("image", image(photo))).collect { if (it is Piece.Words) answer.append(it.text) }
+        return try {
+            JSONArray(answer.toString()).objects().mapNotNull { line ->
+                // Gemini measures in thousandths of the picture, and gives the top first.
+                val (top, left, bottom, right) = line.getJSONArray("box").let { b -> List(4) { b.getDouble(it).toFloat() / 1000 } }
+                PaperText(line.getString("text").trim(), left, top, right, bottom).takeIf { it.text.isNotEmpty() && right > left && bottom > top }
+            }
+        } catch (e: JSONException) {
+            throw TutorProblem("The page could not be read. Try again.", cause = e)
+        }
     }
 
     /** An answer on its way. */

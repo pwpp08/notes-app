@@ -116,6 +116,11 @@ data class PlacedItem(
     val crop: String? = null,
     /** The document shown here, whatever its type. It lives on elsewhere when this is deleted. */
     val shownDoc: String? = null,
+    /**
+     * The recording this is a small player for. Its kind is Document, with no document: earlier
+     * versions of the app cannot read a row of a kind they don't know, and draw nothing for this.
+     */
+    val recording: String? = null,
     /** Where a snapshot came from, to go back to: a document, a page of it, and "left,top,right,bottom" there. */
     val sourceDoc: String? = null,
     val sourcePage: String? = null,
@@ -124,7 +129,15 @@ data class PlacedItem(
     val sourceUrl: String? = null,
     val createdAt: Long,
     val changedAt: Long = createdAt,
-)
+    /**
+     * A picture that was turned into a table or chart: its values, see Digital. The picture stays,
+     * to compare with and for versions of the app that do not know this.
+     */
+    val data: String? = null,
+) {
+    /** The id of whatever shows here that can change by itself: a document or a recording. */
+    val shown get() = shownDoc ?: recording
+}
 
 /** One step that can be undone. Whatever was altered is in both of its lists, before and after. */
 class InkChange(

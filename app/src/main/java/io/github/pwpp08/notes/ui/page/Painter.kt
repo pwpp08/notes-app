@@ -9,8 +9,10 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.util.LruCache
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withMatrix
+import androidx.core.graphics.withRotation
 import androidx.core.graphics.withSave
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import io.github.pwpp08.notes.data.Affine
@@ -18,6 +20,10 @@ import io.github.pwpp08.notes.data.ItemKind
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StrokeKind
+import io.github.pwpp08.notes.digital.Digital
+import io.github.pwpp08.notes.digital.DigitalLook
+import io.github.pwpp08.notes.digital.DigitalPainter
+import kotlin.math.PI
 import kotlin.math.ceil
 
 class PaperColors(
@@ -85,8 +91,22 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
 
     /** One item, at [box] in the document before it is turned. */
     fun item(canvas: Canvas, item: PlacedItem, box: Bounds, v: Viewport, colors: PaperColors, faces: Map<String, Face>) = when (item.kind) {
-        ItemKind.Document -> cards.draw(canvas, box, item.turn, v, colors, faces[item.shownDoc])
-        ItemKind.Image -> images?.draw(canvas, item, box, v, colors) ?: Unit
+        ItemKind.Document -> if (item.recording != null) cards.player(canvas, box, item.turn, v, colors, faces[item.recording])
+        else cards.draw(canvas, box, item.turn, v, colors, faces[item.shownDoc])
+        ItemKind.Image -> item.data?.let(::valuesOf)?.let { values(canvas, it, box, item.turn, v, colors) } ?: images?.draw(canvas, item, box, v, colors) ?: Unit
+    }
+
+    private val tables by lazy { DigitalPainter(font) }
+
+    /** Reading them again for every cell of the page would take longer than drawing them. */
+    private val known = LruCache<String, Digital>(32)
+    private fun valuesOf(data: String) = known[data] ?: Digital.of(data)?.also { known.put(data, it) }
+
+    private fun values(canvas: Canvas, digital: Digital, box: Bounds, turn: Float, v: Viewport, colors: PaperColors) {
+        val s = v.toScreen(box)
+        val seen = canvas.clipBounds
+        if (!s.turned(turn).touches(Bounds(seen.left.toFloat(), seen.top.toFloat(), seen.right.toFloat(), seen.bottom.toFloat()))) return
+        canvas.withRotation(turn * 180 / PI.toFloat(), s.centerX, s.centerY) { tables.draw(this, digital, s, DigitalLook(colors.night, colors.paper, colors.dot)) }
     }
 
     /** What lies under everything placed or drawn on a page. The open page draws this anew each time and keeps the rest in an [InkCache]. */

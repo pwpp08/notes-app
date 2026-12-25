@@ -293,7 +293,7 @@ class PhoneTest : TabletTest() {
         val store = show(sample())
         fill()
         val library = store.ready()
-        val export = PictureExport(context, library, ink, tools, store.pdfs)
+        val export = PictureExport(context, library, ink, tools, store.pdfs, voice)
         for (format in Format.entries) for (id in listOf("a", "b")) {
             val file = File(files.root, "$id.${format.ending}")
             export.one(library.doc(id)!!, null, format, true, Uri.fromFile(file))

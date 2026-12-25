@@ -3,6 +3,7 @@ name: Build
 on:
   push:
     branches: [main]
+  # Builds and runs the plain tests, but nothing on a virtual device: all of that runs once, when the parts are joined.
   pull_request:
   # On a branch: gh api -X POST repos/<repo>/actions/workflows/build.yml/dispatches -f ref=<branch> -f 'inputs[only]=InkTest'
   workflow_dispatch:
@@ -44,7 +45,7 @@ jobs:
       - name: Build
         run: ./gradlew testDebugUnitTest assembleDebug compileDebugAndroidTestKotlin -PbuildNumber=${{ github.run_number }}
       - name: Test on a virtual tablet
-        if: ${{ !startsWith(inputs.only, 'Phone') }}
+        if: ${{ github.event_name != 'pull_request' && !startsWith(inputs.only, 'Phone') }}
         timeout-minutes: 80
         env:
           ONLY: ${{ inputs.only }}
@@ -54,7 +55,7 @@ jobs:
           (while true; do "$ANDROID_HOME/platform-tools/adb" logcat -v time TestRunner:V AndroidRuntime:E ActivityManager:E PdfTabletTest:V PdfText:V Pdfs:V PdfPages:V '*:S' 2>/dev/null; sleep 5; done) &
           ./gradlew tabletDebugAndroidTest ${ONLY:+"-Pandroid.testInstrumentationRunnerArguments.class=io.github.pwpp08.notes.$ONLY"} ${UPRIGHT:+"-Pandroid.testInstrumentationRunnerArguments.upright=$UPRIGHT"} -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000 -PbuildNumber=${{ github.run_number }} -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
       - name: Test on a virtual phone
-        if: ${{ !inputs.only || startsWith(inputs.only, 'Phone') }}
+        if: ${{ github.event_name != 'pull_request' && (!inputs.only || startsWith(inputs.only, 'Phone')) }}
         timeout-minutes: 20
         env:
           ONLY: ${{ inputs.only || 'PhoneTest,io.github.pwpp08.notes.PhoneWidgetsTest' }}
@@ -75,7 +76,7 @@ jobs:
           find app/build/outputs -name 'logcat*' -exec grep -hE -A60 'STUCK in' {} \; | head -400 || true
           find app/build/outputs -name 'logcat*' -exec grep -hE -A40 'FATAL EXCEPTION|Fatal signal|DEBUG +: (signal|Abort|#)|F DEBUG' {} \; | head -200 || true
       - name: Show the screenshots on their own branch
-        if: always()
+        if: always() && github.event_name != 'pull_request' # Without any, it would wipe those of the last run.
         continue-on-error: true # GitHub sometimes turns the push down, and that must not hold back a build.
         timeout-minutes: 3
         env:

@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.FolderColor
 import io.github.pwpp08.notes.data.Space
@@ -233,13 +234,14 @@ fun SpacePicture(space: Space, modifier: Modifier = Modifier, size: Dp = 20.dp) 
 }
 
 @Composable
-fun NotesDialog(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+fun NotesDialog(title: String, onClose: () -> Unit, wide: Dp = 420.dp, content: @Composable () -> Unit) {
     // No higher than what the keyboard leaves, so that it scrolls and its last button stays in reach.
     val covered = WindowInsets.safeDrawing
     val room = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height - covered.getTop(this) - covered.getBottom(this)).toDp() }
-    Dialog(onDismissRequest = onClose) {
+    // Android's own limit is narrower than what some dialogs ask for.
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = wide <= 420.dp)) {
         Column(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(max = maxOf(room, 120.dp))
+            Modifier.widthIn(max = wide).fillMaxWidth().heightIn(max = maxOf(room, 120.dp))
                 .background(colors.surface, NotesShapes.panel)
                 .border(1.dp, colors.line, NotesShapes.panel)
                 .verticalScroll(rememberScrollState())

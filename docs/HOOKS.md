@@ -55,11 +55,23 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - Over the page of a notebook with attached PDFs lie its tabs (`Switcher.kt`), `TABS` dp high below `tools.clearTop`. `tools.flip` goes from the notes to the PDF that was open last, or back; it is null when there is none. `Actions.flip` goes to a certain one.
 - A document on a page is drawn from its `Face`, in `ui/page/Cards.kt`. `rememberFaces` reads faces and reads them again after `InkStore.saved` or a change in the library; `editor.faces` holds them. A face inside a face has a name only, so nothing shows itself without end.
 
+## Beside the page
+
+- `tools.readBeside(host, doc)` opens a document in the side panel; `BesidePane` shows it. The reader is a `PageView` with a `Grab`: it does not write, and its editor must not be changed.
+- `Carry` holds the piece on its way. `Carry.spotOf` says where on the page it would land, `putDown` saves it as an `Image` item with a `SnapshotSource`, in one step to undo. `CarryLayer` draws it above everything, so it is in the `Box` of `PageScreen`, not in the panel.
+- `Stencil` finds pieces and knows nothing of Android. It joins what is close, then the rows between ruled lines, then single words beside those. Its limits (`ASIDE`, `BELOW`, `ROW`, `NAMES`) were set by looking at two scientific papers and `charts.pdf`; the caption of a figure is left out, which the box can put right. `PieceTest` holds the cases.
+- `PlacedItem.data` makes a picture a digital table or chart; `Digital` reads and writes it, `DigitalPainter` draws it. **Read it with `Digital.of`, which returns null for what it does not understand, and show the picture then.** A new kind of chart goes in `DigitalKind`, `Digital.kinds` and `DigitalPainter`, and an older version shows its picture.
+- How tables and charts look is in [DESIGN.md](DESIGN.md). To see a change in `DigitalPainter` within seconds, draw it to a PNG in a plain test with Robolectric: add `org.robolectric:robolectric` and `isIncludeAndroidResources` for the moment, run with `@GraphicsMode(NATIVE)`, and do not commit that.
+- Digital items are never cropped, and `PdfExport` draws them as a picture.
+
 ## Recordings
 
 - `voice/Voice.kt` records and keeps recordings, in the app's own scope; `LocalVoice` has it. `voice.moment()` is the point in the recording that something made now belongs to, or null.
 - A stroke knows its moment (`StrokeRow.recording`, `recordedAt`, in milliseconds without the pauses). It is set when the pen goes down and never changes; whoever replaces strokes with others should pass it on, or a tap on them no longer leads anywhere.
 - `Listening` ties the player to the ink: `jump` for a tap, `boxNow` for what is marked while it plays. `wordOf` in `Written.kt` decides which strokes are one word.
+- A small player on the page is a `PlacedItem` with `recording` set. Its look is a `Face` under the recording's id (`PlacedItem.shown`), drawn by `CardPainter.player`, so it is also in thumbnails and exported pictures. `PagePlayers` lies over it with the button and whatever moves. `Listening.place` puts one beside the first word written during the recording.
+- Deleting a recording leaves its players, which then say so; deleting a player leaves the recording.
+- The list shows the recordings of a notebook and of the PDFs attached to it together.
 - `voice.words(recordingId)` gives what was said, with times. `Transcriber` is the one thing to replace for another way of getting it.
 
 ## Quizzes
@@ -80,6 +92,14 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - Links to YouTube go through `LocalUriHandler`, which opens them in the app chosen there.
 - Paper and the ink on it can be light in a dark app: use `colors.canvas`, `colors.paper` and `colors.pageInk` for what is on a page, never `colors.page` or `colors.ink`.
 
+## Scanned paper
+
+- `trace(photo, across)` turns a photo into `TracedPage`; `rows` in `Scans.kt` makes strokes of it. Sizes in `Tracer.kt` are set for a sheet 2200 pixels high and scale with `unit`.
+- **Ink that came off paper has `InputToolType.UNKNOWN` in its inputs.** `Readings.written()` skips it, or the app would learn the handwriting of whoever wrote the sheet, or its own copies. Whoever makes new strokes out of old ones passes the tool type on, as `Rest.kt` does; whoever makes ink that the person did not write uses UNKNOWN too.
+- `Hand` is worked out anew for each scan, in under a second, and saved nowhere. It needs 12 letters; a capital counts once it was seen, any other letter after two times. `hand.write(text, seed)` gives strokes standing on 0 with small letters 1 high, or null when a letter is missing.
+- `addScan` for an open notebook saves through `InkStore` and then calls `changedElsewhere()`, so that the open page takes the new pages over the way it does with those of another tablet.
+- The scanner is `LocalPaperScanner`. Google's needs Play services; without them the photo picker opens. Tests put their own there, with a sheet from `MadeUpSheet`. Never use a photo of real notes.
+
 ## Privacy and crash reports
 
 - **Whoever sends something new off the device, or sends it elsewhere, changes `ui/Privacy.kt` in the same pull request.** People are told that this page is complete. [SERVER.md](SERVER.md) says where its lines come from.
@@ -89,7 +109,7 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 
 ## The rest
 
-- Tools: the toolbar is in `Toolbar.kt`; add a `ToolButton` in the group passed as `more` in `PageScreen.kt`. Trays open with `Popup(towardsPage(), ...)`.
+- Tools: the toolbar is in `Toolbar.kt`; add a `ToolButton` in the group passed as `more` in `PageScreen.kt`. Put a new one at the end: anywhere before "Side panel" pushes that out of sight on a tablet that lies, and `KeyboardTest` and `BackupSyncTest` then fail. Trays open with `Popup(towardsPage(), ...)`.
 - Places in the app: `Place` and `Screen` in `ui/NotesApp.kt` and `ui/Screens.kt`. All moves go through `go`, which finishes the last stroke first.
 - Look: only colors, type and shapes from `ui/theme`. Icons are Lucide, 20dp, one drawable each. Touch areas are 48dp.
 - Build minutes are limited, so compile on your own machine when you can. On GitHub, run only the tests you need: start the Build workflow on your branch with `only` set to a test class (the command is at the top of `.github/workflows/build.yml`). The full run comes when a branch is joined to `main`.

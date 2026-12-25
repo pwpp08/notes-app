@@ -1,3 +1,4 @@
+import { BAD_KEY, keyFor, NO_KEY, refusesKey, without } from "../_shared/key.ts";
 import { secondsOf } from "./m4a.ts";
 
 export interface Job {
@@ -8,7 +9,7 @@ export interface Job {
 }
 
 export interface Server {
-  /** Gemini API key, from the server's secrets. */
+  /** Gemini API key, from the server's secrets, for those who bring none of their own. */
   key: string | undefined;
   /** Who is asking, from their sign-in token, or null. */
   userOf(request: Request): Promise<string | null>;
@@ -43,17 +44,24 @@ export async function handle(request: Request, server: Server): Promise<Response
   if (!["GET", "POST"].includes(request.method)) return fail(405, "Use GET or POST.");
   const user = await server.userOf(request);
   if (!user) return fail(401, "Sign in to turn recordings into text.");
-  const key = server.key;
-  if (!key) {
-    console.error("GEMINI_API_KEY is not set");
-    return fail(500, "Turning recordings into text is not set up yet.");
-  }
-  const google = (url: string, init: RequestInit = {}) =>
-    server.fetch(url, { ...init, headers: { "x-goog-api-key": key, "api-revision": "2026-05-20", ...(init.headers as Record<string, string>) } });
+  const key = keyFor(request, server.key);
+  if (key === "bad") return fail(403, BAD_KEY);
+  if (!key) return fail(403, NO_KEY);
+  const google: Google = async (url, init = {}) => {
+    const reply = await server.fetch(url, { ...init, headers: { "x-goog-api-key": key.value, "api-revision": "2026-05-20", ...(init.headers as Record<string, string>) } });
+    if (reply.ok) return reply;
+    const text = await reply.text();
+    console.error(init.method ?? "GET", reply.status, without(key.value, text));
+    if (key.own && refusesKey(reply.status, text)) throw new KeyRefused();
+    return new Response(null, { status: reply.status });
+  };
   return request.method === "POST" ? start(request, server, user, google) : result(request, server, user, google);
 }
 
+/** Logs what Google refuses. Throws [KeyRefused] when that is the person's own key. */
 type Google = (url: string, init?: RequestInit) => Promise<Response>;
+
+class KeyRefused extends Error {}
 
 async function start(request: Request, server: Server, user: string, google: Google): Promise<Response> {
   // Checked before reading the body, and again after, since the first is only what the sender says.
@@ -68,6 +76,7 @@ async function start(request: Request, server: Server, user: string, google: Goo
 
   let file: string | null = null;
   let id: string | null = null;
+  let badKey = false;
   try {
     file = await upload(sound, google);
     const reply = file === null ? null : await google(`${API}/interactions`, {
@@ -81,7 +90,6 @@ async function start(request: Request, server: Server, user: string, google: Goo
         generation_config: { transcription_config: { mode: { type: "verbatim", timestamp_granularities: ["word"] } } },
       }),
     });
-    if (reply && !reply.ok) console.error("start", reply.status, (await reply.text()).slice(0, 500));
     if (file && reply?.ok) {
       const given = (await reply.json()).id;
       if (typeof given === "string" && /^(interactions\/)?[\w.~-]+$/.test(given)) {
@@ -92,11 +100,12 @@ async function start(request: Request, server: Server, user: string, google: Goo
       console.error("start", "no id");
     }
   } catch (e) {
-    console.error("start", String(e));
+    badKey = e instanceof KeyRefused;
+    if (!badKey) console.error("start", String(e));
   }
   await server.giveBack(user, seconds);
   await clean(google, id, file);
-  return fail(503, BUSY);
+  return badKey ? fail(403, BAD_KEY) : fail(503, BUSY);
 }
 
 async function result(request: Request, server: Server, user: string, google: Google): Promise<Response> {
@@ -104,11 +113,16 @@ async function result(request: Request, server: Server, user: string, google: Go
   const job = /^[\w.~-]+$/.test(id) ? await server.job(id) : null;
   // The same answer for someone else's as for none at all.
   if (!job || job.user !== user) return fail(410, "This text is no longer available. Start again.");
-  const reply = await google(`${API}/interactions/${id}`);
-  if (!reply.ok) {
-    console.error("result", reply.status, (await reply.text()).slice(0, 500));
-    if (reply.status !== 404) return Response.json({}, { status: 202 });
+  let reply: Response;
+  try {
+    reply = await google(`${API}/interactions/${id}`);
+  } catch (e) {
+    if (!(e instanceof KeyRefused)) throw e;
+    // The key was taken back at Google meanwhile, so waiting won't help.
+    if (await server.dropJob(id)) await server.giveBack(job.user, job.seconds);
+    return fail(403, BAD_KEY);
   }
+  if (!reply.ok && reply.status !== 404) return Response.json({}, { status: 202 });
   const state = reply.ok ? await reply.json() : { status: "gone" };
   if (state.status === "in_progress" || state.status === "queued") return Response.json({}, { status: 202 });
   const words = state.status === "completed" ? wordsOf(state) : null;
@@ -151,15 +165,9 @@ async function upload(sound: Uint8Array, google: Google): Promise<string | null>
     body: JSON.stringify({ file: { display_name: "recording" } }),
   });
   const to = start.headers.get("x-goog-upload-url");
-  if (!start.ok || !to) {
-    console.error("upload start", start.status, (await start.text()).slice(0, 500));
-    return null;
-  }
+  if (!start.ok || !to) return null;
   const done = await google(to, { method: "POST", headers: { "x-goog-upload-offset": "0", "x-goog-upload-command": "upload, finalize" }, body: sound });
-  if (!done.ok) {
-    console.error("upload", done.status, (await done.text()).slice(0, 500));
-    return null;
-  }
+  if (!done.ok) return null;
   let { file } = await done.json();
   // Google looks sound through before it can be used, which takes a few seconds.
   for (let i = 0; i < 20 && file?.state === "PROCESSING"; i++) {

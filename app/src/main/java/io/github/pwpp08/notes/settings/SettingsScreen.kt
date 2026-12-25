@@ -66,6 +66,9 @@ fun SettingsScreen(
     onCrash: (() -> Unit)? = null,
     version: String? = null,
     onUpdate: () -> Unit = {},
+    /** Whether the tutor and transcribing use the person's own Gemini key. */
+    ownKey: Boolean = false,
+    onOwnKey: () -> Unit = {},
 ) = Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
     val settings = tools.choices
     Column(
@@ -129,6 +132,14 @@ fun SettingsScreen(
                 Txt(videoText(settings), style = NotesType.caption, color = colors.ink3, maxLines = 3)
                 Toggle("Open beside my notes", settings.videoBeside, "Asks Android for a split screen") { settings.videoBeside = it }
             }
+        }
+        Group("Tutor and transcribing") {
+            Txt(
+                if (ownKey) "They use your own Gemini key, and with it your own limit at Google."
+                else "They use the app's key, which everybody shares. With your own Gemini key you have a limit to yourself.",
+                color = colors.ink2, maxLines = 4,
+            )
+            Row { Button(if (ownKey) "Your Gemini key" else "Use your own Gemini key", onOwnKey) }
         }
         Group("Privacy and help") {
             // Below each other, since a phone has no room for both in one line.

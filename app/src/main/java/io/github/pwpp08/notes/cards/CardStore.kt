@@ -61,7 +61,7 @@ class CardStore(
         scope.launch { block() }
     }
 
-    /** Grades given or taken back that the database has not shown us yet. Changes together with [state], or a grade given just then would vanish for a moment. */
+    /** Grades given that the database has not shown us yet, and all that were taken back. Changes together with [state], or a grade given just then would vanish for a moment. */
     private val ahead = MutableStateFlow<Map<Review, Boolean>>(emptyMap())
 
     /** Grades are written one after another, so taking one back always comes after giving it. */
@@ -74,7 +74,8 @@ class CardStore(
                 Study.of(decks, cards, reviews, StudyDays(ZoneId.systemDefault())) to reviews.toHashSet()
             }.flowOn(Dispatchers.Default).collect { (read, reviews) ->
                 synchronized(ahead) {
-                    ahead.update { all -> all.filter { (review, given) -> (review in reviews) != given } }
+                    // Those taken back stay: a reading without one may be from before it was even saved, and the next would show it.
+                    ahead.update { all -> all.filter { (review, given) -> !given || review !in reviews } }
                     state.value = ahead.value.entries.fold(read) { s, (review, given) -> if (given) s.plus(review) else s.minus(review) }
                 }
             }

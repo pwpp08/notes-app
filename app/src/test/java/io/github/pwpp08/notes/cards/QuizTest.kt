@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import io.github.pwpp08.notes.settings.QuizTypes
 import io.github.pwpp08.notes.settings.Settings
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -26,16 +27,25 @@ private class MemoryCards(decks: List<Deck>, cards: List<Card>) : CardDao {
     val decks = MutableStateFlow(decks)
     val cards = MutableStateFlow(cards)
     val reviews = MutableStateFlow(emptyList<Review>())
+
+    /** What saving a grade and deleting it wait for. A grade of c002 is saved along, to tell when the cards were read again. */
+    var slow: Pair<CompletableDeferred<Unit>, CompletableDeferred<Unit>>? = null
     override fun decks() = decks
     override fun cards() = cards
     override fun reviews() = reviews
     override suspend fun putDecks(rows: List<Deck>) = decks.update { all -> all.filter { old -> rows.none { it.id == old.id } } + rows }
     override suspend fun putCards(rows: List<Card>) = cards.update { all -> all.filter { old -> rows.none { it.id == old.id } } + rows }
-    override suspend fun putReviews(rows: List<Review>) = reviews.update { it + rows }
+    override suspend fun putReviews(rows: List<Review>) {
+        slow?.let { it.first.await() }
+        reviews.update { it + rows + listOfNotNull(slow?.let { Review("other", "c002", Grade.Good, 0) }) }
+    }
     override suspend fun dropDeck(id: String) = decks.update { all -> all.filter { it.id != id } }
     override suspend fun dropCardsIn(deckId: String) = cards.update { all -> all.filter { it.deckId != deckId } }
     override suspend fun dropCard(id: String) = cards.update { all -> all.filter { it.id != id } }
-    override suspend fun dropReview(id: String) = reviews.update { all -> all.filter { it.id != id } }
+    override suspend fun dropReview(id: String) {
+        slow?.let { it.second.await() }
+        reviews.update { all -> all.filter { it.id != id } }
+    }
     override suspend fun cardsShowing(picture: String) = 0
 }
 
@@ -138,6 +148,23 @@ class QuizTest {
             all.next()
         }
         assertEquals(3, study.reviewsOf("c003").size)
+    }
+
+    @Test fun aGradeTakenBackAtOnceNeverComesBack() = runBlocking {
+        open(lobes(3))
+        val (saved, deleted) = CompletableDeferred<Unit>() to CompletableDeferred<Unit>()
+        dao.slow = saved to deleted
+        val card = study.card("c000")!!
+        store.takeBack(store.grade(card, Grade.Good))
+        // The cards are read before the grade is saved, and again before it is deleted.
+        dao.putCards(listOf(study.card("c001")!!.copy(front = "Changed")))
+        store.study.first { it!!.card("c001")!!.front == "Changed" }
+        saved.complete(Unit)
+        store.study.first { it!!.reviewsOf("c002").isNotEmpty() }
+        assertEquals(emptyList<Review>(), study.reviewsOf("c000"))
+        deleted.complete(Unit)
+        dao.reviews.first { all -> all.none { it.cardId == "c000" } }
+        assertEquals(emptyList<Review>(), study.reviewsOf("c000"))
     }
 
     @Test fun recognisingIsWorthLessThanKnowing() {

@@ -1,11 +1,16 @@
 package io.github.pwpp08.notes.reading
 
 import android.util.Log
+import androidx.ink.brush.InputToolType
+import androidx.ink.strokes.StrokeInput
 import io.github.pwpp08.notes.data.InkSource
 import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.scan.InkedWord
+import io.github.pwpp08.notes.scan.Track
+import io.github.pwpp08.notes.scan.copied
 import io.github.pwpp08.notes.ui.page.Bounds
 import io.github.pwpp08.notes.ui.page.Trace
 import kotlinx.coroutines.CancellationException
@@ -187,6 +192,44 @@ class Readings(
         val wanted = spellings(typed, mixups)
         val rows = wanted.flatMap { dao.with(it) }.distinctBy { it.pageId }.filter { docId == null || it.docId == docId }
         rows.flatMap { row -> find(readLines(row.lines), wanted).map { NoteFind(row.docId, row.pageId, it.boxes, it.line) } }
+    }
+
+    /**
+     * Lines of words this person wrote with the pen, with their ink, the newest first: from their notes
+     * and from the handwriting test. Ink that was traced off paper is left out, since it may be anybody's.
+     */
+    suspend fun written(most: Int = 3_000): List<List<InkedWord>> = withContext(Dispatchers.Default) {
+        val out = ArrayList<List<InkedWord>>()
+        for (sample in dao.samples().takeLast(60)) out += copied(sample.meant, linesOf(inkFrom(sample.ink)))
+        var words = 0
+        for (row in dao.latest(400)) {
+            if (words >= most) break
+            val tracks = source.pen(row.pageId, StrokeKind.Pen).mapNotNull { r -> trackOf(r)?.let { r.id to it } }.toMap()
+            for (line in readLines(row.lines)) {
+                // Where two words hang together, nobody knows which ink is whose.
+                val shared = line.words.flatMap { it.strokes }.groupingBy { it }.eachCount()
+                val own = line.words.filter { w -> w.strokes.isNotEmpty() && w.strokes.all { it in tracks && shared[it] == 1 } }
+                if (own.isEmpty()) continue
+                out += own.map { w -> InkedWord(w.text, w.strokes.map(tracks::getValue)) }
+                words += own.size
+            }
+        }
+        out
+    }
+
+    /** Reads lines that were traced off paper. Empty when the language is not here yet; it is fetched then. */
+    suspend fun read(lines: List<InkLine>, language: Language): List<String?> {
+        if (!ready(language)) return emptyList()
+        var before = ""
+        return lines.map { line -> recogniser.read(line, language, before).firstOrNull()?.also { before = it } }
+    }
+
+    private fun trackOf(row: StrokeRow): Track? {
+        val trace = Trace.of(row)
+        if (trace.points.isEmpty() || trace.inputs.getToolType() == InputToolType.UNKNOWN) return null
+        val at = StrokeInput()
+        val pressure = if (!trace.inputs.hasPressure()) null else FloatArray(trace.inputs.size) { trace.inputs.populate(it, at); at.pressure }
+        return Track(trace.points, pressure).moved { x, y -> row.place.x(x, y) to row.place.y(x, y) }
     }
 
     // The handwriting test

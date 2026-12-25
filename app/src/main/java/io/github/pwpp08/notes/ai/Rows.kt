@@ -79,6 +79,7 @@ data class ContextFile(
 
 /** Where Gemini keeps a file for now. It forgets files after two days, so this is only a note of this tablet's. */
 @Entity(tableName = "local_uploads")
+/** [fileId] is the file's id, with ":" and the tag of the person's own key behind it if that was used. */
 data class LocalUpload(@PrimaryKey val fileId: String, val uri: String, val expiresAt: Long)
 
 @Dao
@@ -113,7 +114,7 @@ interface TutorDao {
 
     @Query("SELECT * FROM local_uploads WHERE fileId = :fileId") suspend fun upload(fileId: String): LocalUpload?
     @Upsert suspend fun putUpload(upload: LocalUpload)
-    @Query("DELETE FROM local_uploads WHERE fileId = :fileId") suspend fun dropUpload(fileId: String)
+    @Query("DELETE FROM local_uploads WHERE fileId = :fileId OR fileId LIKE :fileId || ':%'") suspend fun dropUpload(fileId: String)
 
     @Query("DELETE FROM chat_messages WHERE chatId IN (SELECT id FROM chats WHERE docId = :docId)") suspend fun dropMessagesIn(docId: String)
     @Query("DELETE FROM chats WHERE docId = :docId") suspend fun dropChatsIn(docId: String)

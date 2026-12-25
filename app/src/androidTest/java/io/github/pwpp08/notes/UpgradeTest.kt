@@ -46,6 +46,22 @@ class UpgradeTest : TabletTest() {
         }
     }
 
+    @Test fun aPlacedDocumentIsKeptAndAPlayerCanJoinIt() = runBlocking<Unit> {
+        made(14) { db ->
+            db.run("INSERT INTO spaces (id, name, createdAt, changedAt) VALUES ('s', 'Egyetem', 1, 1)")
+            db.run("INSERT INTO pages (id, docId, position, createdAt, changedAt) VALUES ('p', 'a', 0, 1, 1)")
+            db.run("INSERT INTO items (id, pageId, z, kind, x, y, width, height, turn, shownDoc, createdAt, changedAt) VALUES ('i', 'p', 1, 'Document', 10, 20, 300, 200, 0, 'b', 1, 1)")
+        }
+        store().ready()
+        val item = database.ink().itemsOn("p").single()
+        assertEquals("b", item.shownDoc)
+        assertNull(item.recording)
+        database.ink().putItems(listOf(item.copy(id = "j", shownDoc = null, recording = "r")))
+        assertEquals(listOf("b", "r"), database.ink().itemsOn("p").map { it.shown }.sortedBy { it })
+        val noted = RoomTables(database).read { db -> db.first("SELECT COUNT(*) FROM sync_rows WHERE tbl = 'items' AND id = 'j'") { it.getLong(0) } }
+        assertEquals(1L, noted)
+    }
+
     @Test fun decksOfTheFirstReleaseAreKept() = runBlocking<Unit> {
         made(13) { db ->
             db.run("INSERT INTO spaces (id, name, createdAt, changedAt) VALUES ('s', 'Egyetem', 1, 1)")
@@ -66,5 +82,17 @@ class UpgradeTest : TabletTest() {
         assertNotNull(database.cards().cards().first().single { it.id == "c1" }.starredAt)
         val noted = RoomTables(database).read { db -> db.first("SELECT COUNT(*) FROM sync_cols WHERE tbl = 'cards' AND id = 'c1' AND col = 'starredAt'") { it.getLong(0) } }
         assertEquals(1L, noted)
+    }
+
+    @Test fun picturesOfTheFirstReleaseAreKept() = runBlocking<Unit> {
+        made(13) { db ->
+            db.run("INSERT INTO spaces (id, name, createdAt, changedAt) VALUES ('s', 'Egyetem', 1, 1)")
+            db.run("INSERT INTO pages (id, docId, position, createdAt, changedAt) VALUES ('p', 'n', 0, 1, 1)")
+            db.run("INSERT INTO items (id, pageId, z, kind, x, y, width, height, turn, image, createdAt, changedAt) VALUES ('i', 'p', 1, 'Image', 10.0, 20.0, 300.0, 200.0, 0.0, 'a.png', 1, 1)")
+        }
+        store().ready()
+        val item = ink.read("n").items.single()
+        assertEquals("a.png" to null, item.image to item.data)
+        assertEquals(300f, item.width)
     }
 }

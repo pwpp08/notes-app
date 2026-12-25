@@ -1,8 +1,10 @@
 package io.github.pwpp08.notes.voice
 
 import io.github.pwpp08.notes.ai.Account
+import io.github.pwpp08.notes.ai.OwnKey
 import io.github.pwpp08.notes.ai.TutorProblem
 import io.github.pwpp08.notes.ai.body
+import io.github.pwpp08.notes.ai.bring
 import io.github.pwpp08.notes.ai.offline
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -21,11 +23,11 @@ fun interface Transcriber {
 
 /** Has Google's Gemini do it, by way of the app's server: supabase/functions/transcribe. */
 class GeminiTranscriber(private val account: Account) : Transcriber {
-    private suspend fun call(method: String, path: String, sound: File? = null): Pair<Int, JSONObject> {
+    private suspend fun call(method: String, path: String, key: OwnKey.Saved?, sound: File? = null): Pair<Int, JSONObject> {
         val token = account.token() ?: throw TutorProblem("Sign in to turn recordings into text.", signIn = true)
         return withContext(Dispatchers.IO) {
             try {
-                val call: HttpURLConnection = account.backend.open(method, "/functions/v1/transcribe$path", token)
+                val call: HttpURLConnection = account.backend.open(method, "/functions/v1/transcribe$path", token).bring(key)
                 if (sound != null) {
                     call.setRequestProperty("Content-Type", "audio/m4a")
                     call.doOutput = true
@@ -65,7 +67,9 @@ class GeminiTranscriber(private val account: Account) : Transcriber {
     private class Busy(val problem: TutorProblem) : Exception(problem)
 
     private suspend fun ask(sound: File): List<Word> {
-        val (status, started) = call("POST", "", sound)
+        // The text can only be fetched with the key it was started with.
+        val key = account.ownKey.get()
+        val (status, started) = call("POST", "", key, sound)
         if (status == 503) throw Busy(refused(status, started))
         if (status != 202) throw refused(status, started)
         val id = started.getString("id")
@@ -74,7 +78,7 @@ class GeminiTranscriber(private val account: Account) : Transcriber {
         repeat(150) { i ->
             delay(if (i < 10) 3_000 else 6_000)
             val (code, answer) = try {
-                call("GET", "?id=$id")
+                call("GET", "?id=$id", key)
             } catch (e: TutorProblem) {
                 // A short break in the connection must not throw away what is being worked on.
                 if (e.signIn || ++misses > 10) throw e
