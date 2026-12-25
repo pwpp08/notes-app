@@ -378,7 +378,10 @@ private fun Page(
 
     /** What lies on top of the ink takes a tap first. Says whether something did. */
     fun tapped(x: Float, y: Float, dp: Float): Boolean {
-        val top = editor.itemAt(x, y) ?: return false
+        val top = editor.itemAt(x, y)
+            // A link over a flat word, or a dash, is lower than a finger.
+            ?: editor.itemsIn(Bounds(x, y, x, y).grown(10 * dp)).lastOrNull { it.extra is Link && !editor.isAway(it) }
+            ?: return false
         when (val extra = top.extra) {
             is Tape -> editor.peek(top.id)
             is Link -> follow(top)

@@ -1262,6 +1262,8 @@ class PageView(
             val angle0 = angle
             measure(event, except = -1)
             travelled += hypot(x - x0, y - y0) + abs(spread - spread0)
+            // Turning the ruler on the spot moves neither the middle of the fingers nor the space between them.
+            if (onRuler) travelled += spread * abs(atan2(sin(angle - angle0), cos(angle - angle0)))
             if (!moved && travelled < slop) return
             moved = true
             if (onRuler) {

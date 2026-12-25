@@ -287,7 +287,8 @@ class ThingsOnPageTabletTest : PenTest() {
         compose.runOnUiThread { tools.tool = Tool.Text }
         pen(listOf(200f to 200f))
         type("Half a wo")
-        tap("Recents")
+        press("Home")
+        compose.waitUntil("Home", 30_000) { count(hasText("Recents")) > 0 }
         assertEquals("Half a wo", (awaitItem("b", "the text") { true }.extra as Words).text)
         press("Search")
         compose.onNode(hasSetTextAction()).performTextReplacement("HALF a")
