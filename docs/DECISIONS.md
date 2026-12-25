@@ -55,6 +55,15 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | FSRS-6 with its usual weights | Agent | Same four grades. Compared with py-fsrs |
 | A study day turns at 4:00 | Agent | Studying past midnight still counts for the evening |
 | Sounds of Anki decks are left out | Agent | |
+| Quizzes are added on top of the review, which stays as it was | Owner | |
+| No answer, and no grade to pick, before something was answered or turned over | Owner | Also changed the review on a phone, which showed the grades beside the question |
+| A card that lacks something for a kind of question is an ordinary flashcard. Ordering and matching leave such cards out instead | Owner, agent | Otherwise a deck with five lists would be a quiz of three hundred flashcards |
+| True or false is off in a mixed quiz until turned on | Agent | A true statement shows the answer, which the owner ruled out for mixed quizzes |
+| Options stay hidden until asked for, except in a practice test | Agent | Thinking of the answer first is what trains. One switch |
+| Only cards that are due get a grade from a quiz. Right by typing, ordering or matching is Good, right by picking or true/false is Hard, wrong is Again | Agent | Recognising is easier than knowing, so the card comes back sooner |
+| Wrong options come from the same deck or are written by the person, not by the AI | Agent | Works offline and within the free limits of the key |
+| Up to 2 wrong letters are forgiven in a typed answer, never in numbers, short words, or where they make another word such as hypo and hyper | Agent | The person can still say "I was right" |
+| How a quiz is going is one line at the top, every 5 cards, and can be turned off | Owner | Nothing may interrupt |
 
 ## Tutor
 

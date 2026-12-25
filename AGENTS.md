@@ -13,6 +13,7 @@ Notes is a note-taking app for Android tablets with a pen, written in Kotlin wit
 | [docs/BUILD-AND-TEST.md](docs/BUILD-AND-TEST.md) | Building from nothing, tests, GitHub's builds and their traps |
 | [docs/RELEASE.md](docs/RELEASE.md) | Signing, install files, how updates reach people |
 | [docs/SERVER.md](docs/SERVER.md) | Accounts, sync, the tutor, limits, secrets |
+| [docs/LIVE-QUIZ.md](docs/LIVE-QUIZ.md) | The plan for quizzes with friends, not built yet |
 | [docs/DESIGN.md](docs/DESIGN.md) | The look, with every color and size in [tokens.json](docs/design/tokens.json) |
 
 ## Rules
