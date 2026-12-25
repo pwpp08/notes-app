@@ -63,7 +63,7 @@ fun Welcome(onStart: (name: String) -> Unit) = Box(
     ) {
         Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(18.dp), Alignment.CenterHorizontally) {
             Icon(R.drawable.ic_sparkles, size = 36.dp)
-            Txt(tr("Welcome to Notes"), Modifier.semantics { heading() }, NotesType.greeting.copy(textAlign = TextAlign.Center), maxLines = 2)
+            Txt(tr("Welcome to Notely"), Modifier.semantics { heading() }, NotesType.greeting.copy(textAlign = TextAlign.Center), maxLines = 2)
         }
         for (point in if (LocalRoom.current.viewer) onPhone else onTablet) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Box(Modifier.size(42.dp).background(colors.key, NotesShapes.control), contentAlignment = Alignment.Center) { Icon(point.icon) }

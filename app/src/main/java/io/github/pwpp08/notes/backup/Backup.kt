@@ -127,7 +127,7 @@ class Backup(
 
     private suspend fun check(): Opened {
         val file = File(scratch, MANIFEST)
-        if (!file.exists()) throw BackupException(tr("This is not a Notes backup."))
+        if (!file.exists()) throw BackupException(tr("This is not a Notely backup."))
         val manifest = JSONObject(file.readText())
         if (manifest.getInt("format") > FORMAT) throw BackupException(NEWER)
         val known = tables.read { it.syncedTables() }.associateBy { it.name }

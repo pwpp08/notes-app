@@ -1,6 +1,6 @@
 # For whoever works on this next
 
-Notes is a note-taking app for Android tablets with a pen, written in Kotlin with Compose. This repository is meant to be enough to carry on with: nothing you need should live only in a chat, in an agent's memory or in somebody's head.
+Notely is a note-taking app for Android tablets with a pen, written in Kotlin with Compose. This repository is meant to be enough to carry on with: nothing you need should live only in a chat, in an agent's memory or in somebody's head.
 
 ## Read first
 

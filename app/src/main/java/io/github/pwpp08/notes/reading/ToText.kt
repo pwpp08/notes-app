@@ -112,7 +112,7 @@ fun ToTextDialog(ids: Set<String>, doc: Doc, editor: PageEditor, onClose: () -> 
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(tr("Copy"), {
-                scope.launch { clipboard.setClipEntry(ClipData.newPlainText("Notes", text).toClipEntry()) }
+                scope.launch { clipboard.setClipEntry(ClipData.newPlainText("Notely", text).toClipEntry()) }
                 onClose()
             }, icon = R.drawable.ic_copy)
         }

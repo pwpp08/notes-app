@@ -73,7 +73,7 @@ private fun BackupPart(backups: Backups, state: Backups.State) = Column(vertical
         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         NotesType.caption, colors.ink3, maxLines = 3,
     )
-    WideButton(tr("Save a backup"), { save.launch(tr("Notes backup {0}.zip", SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date()))) }, free)
+    WideButton(tr("Save a backup"), { save.launch(tr("Notely backup {0}.zip", SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date()))) }, free)
     QuietButton(tr("Restore from a backup"), free) { open.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
     if (state.canGoBack) QuietButton(tr("Undo the last restore"), free) { backups.goBack() }
 }

@@ -1,6 +1,6 @@
 # The look
 
-The app follows the look of a reference app that the owner picked. Sizes and light colors were measured from a recording and pictures of it; ask the owner for those if you need the original. Its name, logo and AI symbol are deliberately not used, and "Notes" is a placeholder until the owner picks a name.
+The app follows the look of a reference app that the owner picked. Sizes and light colors were measured from a recording and pictures of it; ask the owner for those if you need the original. Its name, logo and AI symbol are deliberately not used, the app has its own: it is called Notely, and `drawable/ic_launcher.xml` shows the owner's black drawing on white, also as the shape for themed icons. The drawing is `drawable-xxxhdpi/ic_launcher_art.png`, kept inside the circle of 66dp that no launcher cuts into.
 
 [design/tokens.json](design/tokens.json) holds every color (light and dark), text style, space, radius and size, each with a note on what it is for. `ui/theme/NotesTheme.kt` has the same values by hand, so change both, the JSON first. On 24 December 2026 all colors in the two were compared and equal. The text styles in use are in `Type.kt`. `Darkness.kt` works out the lighter and blacker dark themes from the one in the JSON.
 

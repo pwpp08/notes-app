@@ -65,8 +65,8 @@ fun UpdateDialog(updates: Updates, onClose: () -> Unit) {
             Step.Ready -> {
                 val allowed = updates.mayInstall
                 Txt(
-                    if (allowed) tr("Notes closes for a moment while it is replaced. Your notes stay. Open it again afterwards.")
-                    else tr("Android asks once whether Notes may install its own updates. Turn the switch on and come back."),
+                    if (allowed) tr("Notely closes for a moment while it is replaced. Your notes stay. Open it again afterwards.")
+                    else tr("Android asks once whether Notely may install its own updates. Turn the switch on and come back."),
                     color = colors.ink2, maxLines = 4,
                 )
                 WideButton(if (allowed) tr("Update now") else tr("Open the setting"), {
@@ -75,7 +75,7 @@ fun UpdateDialog(updates: Updates, onClose: () -> Unit) {
                 })
                 QuietButton(tr("Later"), onClick = onClose)
             }
-            Step.Installing -> Txt(tr("Installing\u2026 Notes closes by itself. Open it again afterwards."), color = colors.ink2, maxLines = 3)
+            Step.Installing -> Txt(tr("Installing\u2026 Notely closes by itself. Open it again afterwards."), color = colors.ink2, maxLines = 3)
         }
     }
 }

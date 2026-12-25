@@ -315,7 +315,7 @@ private class AnkiExport(private val db: SQLiteConnection, private val study: St
             JSONObject(mapOf("name" to name, "ord" to ord, "sticky" to false, "rtl" to false, "font" to "Arial", "size" to 20, "media" to nothing))
         val type = JSONObject(
             mapOf(
-                "id" to NOTE_TYPE, "name" to "Basic (Notes app)", "type" to 0, "mod" to now / 1000, "usn" to -1, "sortf" to 0, "did" to deckId,
+                "id" to NOTE_TYPE, "name" to "Basic (Notely app)", "type" to 0, "mod" to now / 1000, "usn" to -1, "sortf" to 0, "did" to deckId,
                 "tmpls" to JSONArray(listOf(template())), "flds" to JSONArray(listOf(field("Front", 0), field("Back", 1))),
                 "css" to ".card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; }",
                 "latexPre" to "\\documentclass[12pt]{article}\n\\begin{document}\n", "latexPost" to "\\end{document}",

@@ -69,7 +69,7 @@ fun rememberRecord(docId: String, onNotice: (String) -> Unit): () -> Unit {
     val voice = LocalVoice.current
     val context = LocalContext.current
     val asking = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) voice.start(docId) else onNotice(tr("Notes may not use the microphone. You can allow it in Android's settings, under Apps."))
+        if (allowed) voice.start(docId) else onNotice(tr("Notely may not use the microphone. You can allow it in Android's settings, under Apps."))
     }
     return {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) voice.start(docId)

@@ -164,7 +164,7 @@ fun ScanDialog(photos: List<Uri>, language: String?, onClose: () -> Unit, onSave
     val says = when {
         look == Look.Paper -> tr("The strokes and colors of the paper, as ink you can edit.")
         problem != null -> problem.orEmpty()
-        own != null && own.isEmpty -> tr("There is too little of your handwriting to learn from. Write a page or two in Notes, or copy the sentences of the handwriting test in Settings.")
+        own != null && own.isEmpty -> tr("There is too little of your handwriting to learn from. Write a page or two in Notely, or copy the sentences of the handwriting test in Settings.")
         written != null && written.sumOf { it.all } == 0 -> tr("No writing was found, so everything stays as on paper.")
         written != null -> written.let { w ->
             val (done, words) = w.sumOf { it.words } to w.sumOf { it.all }

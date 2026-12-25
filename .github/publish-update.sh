@@ -12,7 +12,7 @@ fi
 
 # A release needs something to hang on to, and a new repository is empty.
 if ! gh api "repos/$page/readme" --silent 2>/dev/null; then
-  text=$'# Notes\n\nInstall files of a note-taking app for Android tablets. Get notes.apk from the latest release.\n'
+  text=$'# Notely\n\nInstall files of a note-taking app for Android tablets. Get notes.apk from the latest release.\n'
   gh api -X PUT "repos/$page/contents/README.md" -f message="Say what this is" -f content="$(printf %s "$text" | base64 -w0)" --silent
 fi
 [ -n "$apk" ] || { echo "$page is ready."; exit 0; }
@@ -25,5 +25,5 @@ cp "$apk" "$folder/notes.apk"
 
 # The app looks for the file under build-<number>, so the name of the version is only in the title.
 # gh uploads the files before it publishes, so the app never sees half a release.
-gh release create "build-$build" --repo "$page" --latest --title "Notes $name" --notes-file "$folder/notes.md" \
+gh release create "build-$build" --repo "$page" --latest --title "Notely $name" --notes-file "$folder/notes.md" \
   "$folder/notes.apk" "$folder/version.json"

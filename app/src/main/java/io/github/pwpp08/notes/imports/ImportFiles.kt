@@ -60,7 +60,7 @@ suspend fun LibraryStore.importFiles(context: Context, from: List<Uri>, spaceId:
                         docs += it.doc
                         leftOut += it.leftOut
                     }
-                    packed.isEmpty() -> throw ImportProblem(tr("There are no notes in that file that Notes can read."))
+                    packed.isEmpty() -> throw ImportProblem(tr("There are no notes in that file that Notely can read."))
                     else -> for ((called, one) in packed) take(Uri.fromFile(one), called, inside = true)
                 }
             } finally {

@@ -1,6 +1,6 @@
-# Notes
+# Notely
 
-A note-taking app for Android tablets, built for the Samsung Galaxy Tab S9 FE and its S Pen. It runs on phones too. "Notes" is a placeholder name.
+A note-taking app for Android tablets, built for the Samsung Galaxy Tab S9 FE and its S Pen. It runs on phones too. The package and repository keep the name "notes", so that updates go on working.
 
 **Taking over the work, as a person or a coding agent? Start with [AGENTS.md](AGENTS.md).** It leads to where things stand, how to build and test, what was decided and why, the server, releases and the look.
 

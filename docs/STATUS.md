@@ -102,7 +102,6 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 ## Waiting for the owner
 
 - Whether "Keep level" should be on from the start (now off), and whether tape should show in an exported PDF (now not).
-- A name for the app. "Notes" is a placeholder.
 - Everybody's own Gemini key entered in the app, and then the server's deleted, or else billing for the server's key before friends join, and turning off its logs then, see [SERVER.md](SERVER.md).
 - Google's limited distribution account, see [RELEASE.md](RELEASE.md).
 - Trying the app on the tablet.

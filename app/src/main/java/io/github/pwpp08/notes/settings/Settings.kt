@@ -70,7 +70,7 @@ data class Palette(val colors: List<Int> = emptyList()) {
 }
 
 /** Which app plays a video that is tapped. */
-enum class VideoApp(private val said: String) { Automatic(english("Automatic")), Morphe("Morphe"), YouTube("YouTube"), Notes(english("In Notes")); val label get() = tr(said) }
+enum class VideoApp(private val said: String) { Automatic(english("Automatic")), Morphe("Morphe"), YouTube("YouTube"), Notes(english("In Notely")); val label get() = tr(said) }
 
 /**
  * What the person has chosen on the Settings screen and in the menus of the pens. Screens that read a choice are drawn again

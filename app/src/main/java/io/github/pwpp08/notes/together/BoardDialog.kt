@@ -92,7 +92,7 @@ fun ShareBoardDialog(doc: Doc, boards: Boards, me: String, onAccount: () -> Unit
     if (user != null && shared == null) WideButton(if (work.busy) tr("One moment\u2026") else tr("Get a code"), { work { boards.start(doc, me) } }, !work.busy)
     if (shared != null) {
         WideButton(tr("Send the code"), {
-            val text = tr("Write with me on \u201C{0}\u201D in Notes. The code is {1}", doc.name, spaced(shared.code))
+            val text = tr("Write with me on \u201C{0}\u201D in Notely. The code is {1}", doc.name, spaced(shared.code))
             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
         })
         QuietButton(if (shared.own) tr("Stop sharing") else tr("Leave"), !work.busy, colors.red) { work { boards.leave(doc.id) } }

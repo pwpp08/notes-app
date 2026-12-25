@@ -64,7 +64,7 @@ fun Sidebar(
     ) {
         Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (expanded) {
-                Txt(tr("Notes"), Modifier.weight(1f).padding(start = 10.dp), NotesType.brand)
+                Txt("Notely", Modifier.weight(1f).padding(start = 10.dp), NotesType.brand)
                 IconButton(R.drawable.ic_panel_left_close, tr("Close sidebar"), onToggle)
             } else {
                 IconButton(R.drawable.ic_panel_left_open, tr("Open sidebar"), onToggle)
