@@ -47,7 +47,7 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
     /** The pages of the PDF that is written on, if there is one. */
     var pdf: Backdrop? = null
 
-    private val renderer = CanvasStrokeRenderer.create()
+    private val renderer = CanvasStrokeRenderer.create(Grain)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER

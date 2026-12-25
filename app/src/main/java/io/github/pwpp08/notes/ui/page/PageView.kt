@@ -139,6 +139,9 @@ class PageView(
     /** Goes before [start] and [startPage]: a place someone asked for. */
     var startAt: Goal? = null
 
+    /** Called with the point of the document whose color was asked for. */
+    var onDrop: (Float, Float) -> Unit = { _, _ -> }
+
     private val dp = resources.displayMetrics.density
 
     /** From five hundredths to thirty times life size on a canvas, less when so far out that numbers run out of digits. */
@@ -283,6 +286,7 @@ class PageView(
         wet?.let(::addView)
         addView(over)
         wet?.addFinishedStrokesListener(this)
+        wet?.textureBitmapStore = Grain
         wet?.eagerInit()
         cache.drawItems = { painter, canvas, placed, v -> for (i in placed) draw(painter, canvas, i, v) }
         editor.onTouched = {
@@ -520,7 +524,7 @@ class PageView(
         if (SPen.onPressTwice === pressedTwice) SPen.onPressTwice = null
     }
 
-    private enum class Job { Ink, Shape, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Crop, Grow, Pan, Press, Trim, Carry }
+    private enum class Job { Ink, Shape, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Crop, Grow, Pan, Press, Trim, Carry, Drop }
 
     /** What the pen's button makes of the touch under way. Null while it is not held. */
     private var button: PenButton? = null
@@ -637,6 +641,7 @@ class PageView(
         val x = event.getX(index)
         val y = event.getY(index)
         if (grab != null) return pieceHeldAt(x, y) != null
+        if (tools.dropper != null) return true
         if (holdAt(x, y) != null) return true
         if (!tools.out || !tools.fingerWrites && tools.tool != Tool.Snapshot) return false
         // Beside the paper there is nothing to write on, so a finger moves the page there.
@@ -658,6 +663,14 @@ class PageView(
         since = event.eventTime
         travelled = 0f
         if (grab != null) return startOnPiece(x, y)
+        if (tools.dropper != null) {
+            letGo = false
+            onNext = false
+            button = null
+            job = Job.Drop
+            over.invalidate()
+            return
+        }
         val px = viewport.toPageX(x)
         val py = viewport.toPageY(y)
         val leaf = editor.leafNear(py)
@@ -710,9 +723,11 @@ class PageView(
                     setScale(1 / viewport.scale, 1 / viewport.scale)
                     postTranslate((-viewport.x / zoom - leaf.left - left).toFloat(), (-viewport.y / zoom - leaf.top - top).toFloat())
                 }
-                strokeId = wet?.startStroke(event.pressed(tools.choices.pressure.share), pointer, brush(kind, preset.color, preset.size, inkColor), toPage)
+                guide = guideFor(kind, x, y)
+                strokeId = wet?.startStroke(event.pressed(tools.choices.pressure.share, guide, pointer), pointer, brush(kind, preset.color, preset.size, inkColor, look = preset.look), toPage)
                     ?.also { pending[it] = Pending(kind, preset, leaf.page.id, left, top, moment()) }
-                if (tools.choices.holdShapes) rest.start(event, index)
+                // What is guided has nothing left to straighten.
+                if (tools.choices.holdShapes && guide.let { it == null || it is Steady }) rest.start(event, index)
             }
             Job.Erase -> rubTo(x, y)
             Job.Lasso, Job.Circle -> {
@@ -783,7 +798,8 @@ class PageView(
             predictor.record(event)
             val guess = predictor.predict()
             val share = tools.choices.pressure.share
-            strokeId?.let { wet?.addToStroke(event.pressed(share), pointer, it, guess?.pressed(share)) }
+            val foreseen = guess?.takeIf { guide?.foresees != false }
+            strokeId?.let { wet?.addToStroke(event.pressed(share, guide, pointer), pointer, it, foreseen?.pressed(share, guide, pointer)) }
             guess?.recycle()
             rest.move(event, index)
             return
@@ -838,8 +854,17 @@ class PageView(
 
     private fun rubTo(x: Float, y: Float) = editor.rub(
         viewport.toPageX(lastX), viewport.toPageY(lastY), viewport.toPageX(x), viewport.toPageY(y),
-        eraserRadius / viewport.scale,
+        eraserRadius / viewport.scale, tools.choices.erasesParts, tools.choices.onlyHighlighter,
     )
+
+    /** What moves the points of the stroke under way before they become ink. */
+    private var guide: Guide? = null
+
+    private fun guideFor(kind: StrokeKind, x: Float, y: Float): Guide? = when {
+        kind == StrokeKind.Highlighter -> if (tools.choices.keepLevel) Level(y) else null
+        tools.choices.steadiness > 0 -> Steady(x, y, tools.choices.steadiness * Steady.LONGEST * dp)
+        else -> null
+    }
 
     private fun endJob(event: MotionEvent, keep: Boolean) {
         val change = live
@@ -866,11 +891,12 @@ class PageView(
                 it.from.run { editor.addShape(editor.markOf(drawn.inputs, kind, preset, pageId, x, y, moment, drawn), clean) }
             }
             Job.Ink -> strokeId?.let {
-                if (keep && !(still && letGo)) wet?.finishStroke(event.pressed(tools.choices.pressure.share), pointer, it) else {
+                if (keep && !(still && letGo)) wet?.finishStroke(event.pressed(tools.choices.pressure.share, guide, pointer, last = true), pointer, it) else {
                     wet?.cancelStroke(it, event)
                     pending.remove(it)
                 }
                 strokeId = null
+                guide = null
             }
             Job.Erase -> editor.finishRubbing(keep)
             Job.Lasso -> {
@@ -902,6 +928,7 @@ class PageView(
             Job.Move -> if (tapped && editor.selection?.hasInk == false) tap(startX, startY) else if (keep && change != Affine()) editor.place(change)
             Job.Scale, Job.Rotate -> if (keep && !tapped && change != Affine()) editor.place(change)
             Job.Crop -> if (keep && !tapped && part != null) editor.crop(part)
+            Job.Drop -> if (keep) onDrop(viewport.toPageX(lastX), viewport.toPageY(lastY)) else tools.dropper = null
             Job.Grow, Job.Pan, Job.Press, null -> Unit
         }
         if (job == Job.Press && still) when (button) {
@@ -1210,7 +1237,7 @@ class PageView(
 
     // Drawing
 
-    private val eraserRadius get() = 9 * dp
+    private val eraserRadius get() = tools.choices.eraserSize * dp
 
     /** The paper, and all finished ink from the [cache]. */
     private inner class Dry : View(context) {
@@ -1354,6 +1381,18 @@ class PageView(
             for (x in listOf(s.left, s.right)) for (y in listOf(s.top, s.bottom)) canvas.drawCircle(x, y, 5 * dp, fill)
         }
 
+        private val ribbon = Path()
+
+        /** A bookmark hangs over the top edge of its page. It is no part of the paper, so exports are without it. */
+        private fun drawRibbon(canvas: Canvas, leaf: Leaf, color: Int) {
+            val s = viewport.toScreen(leaf.bounds)
+            if (s.bottom < 0 || s.top > height) return
+            val unit = minOf(viewport.scale, 1.4f * dp)
+            ribbon.ribbon(s.right - 48 * unit, s.top - 4 * unit, 20 * unit, 34 * unit)
+            fill.color = color
+            canvas.drawPath(ribbon, fill)
+        }
+
         private val dashes = DashPathEffect(floatArrayOf(6 * dp, 5 * dp), 0f)
 
         override fun onDraw(canvas: Canvas) {
@@ -1376,6 +1415,8 @@ class PageView(
             if (pull > 0) drawPull(canvas)
             if (job == Job.Circle) drawRing(canvas, loop, viewport, closed = false)
             circled?.let { drawRing(canvas, it.points.asList(), viewport, closed = true) }
+            for (leaf in editor.leaves) leaf.page.bookmark?.let { drawRibbon(canvas, leaf, it) }
+            if (job == Job.Drop) canvas.drawCircle(lastX, lastY, 14 * dp, line)
             if (job == Job.Erase) canvas.drawCircle(lastX, lastY, eraserRadius, line)
             if (job == Job.Lasso && loop.size >= 4) {
                 line.pathEffect = dashes
@@ -1419,6 +1460,17 @@ class PageView(
             }
         }
     }
+}
+
+/** A strip with a notch at its lower end. */
+internal fun Path.ribbon(left: Float, top: Float, width: Float, height: Float) {
+    rewind()
+    moveTo(left, top)
+    lineTo(left + width, top)
+    lineTo(left + width, top + height)
+    lineTo(left + width / 2, top + height - 0.4f * width)
+    lineTo(left, top + height)
+    close()
 }
 
 /** Pixels on the longer side of a picture for the tutor: enough to read handwriting, little to send. */

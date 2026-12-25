@@ -8,8 +8,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntRect
 import androidx.core.content.edit
 import io.github.pwpp08.notes.data.Doc
+import io.github.pwpp08.notes.data.Look
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.settings.Palette
 import io.github.pwpp08.notes.settings.Settings
 import io.github.pwpp08.notes.ui.panel.PanelSize
 
@@ -27,12 +29,29 @@ enum class Edge(val label: String) {
     val clearBottom get() = if (this == Bottom) 74f else 0f
 }
 
-data class Preset(val color: Int, val size: Float)
+/** [look] is null for the ordinary pen. */
+data class Preset(val color: Int, val size: Float, val look: Look? = null) {
+    override fun toString() = if (look == null) "$color,$size" else "$color,$size,${look.key}"
+
+    companion object {
+        /** Null for what cannot be read. More parts than are known here come from a newer version. */
+        fun of(text: String): Preset? {
+            val parts = text.split(',')
+            return Preset(parts[0].toIntOrNull() ?: return null, parts.getOrNull(1)?.toFloatOrNull() ?: return null, Look.of(parts.getOrNull(2)))
+        }
+    }
+}
 
 val penColors = listOf(StrokeRow.AUTO, 0xFF0088FF, 0xFFFF383C, 0xFF34C759, 0xFFFF8D28, 0xFF6D5BFF, 0xFFFF2D55).map { it.toInt() }
 val highlighterColors = listOf(0x66FFD60A, 0x6634C759, 0x660088FF, 0x66FF2D55, 0x66FF8D28)
 val penSizes = listOf(1.5f, 2.5f, 4f, 6f, 9f)
 val highlighterSizes = listOf(12f, 18f, 26f)
+
+/** How many pens, and how many highlighters, are ready on the toolbar. */
+private const val PRESETS = 3
+
+/** Highlighter keeps this strength whatever its color. */
+const val SEE_THROUGH = 0x66 shl 24
 
 /**
  * The pens on the toolbar. Changing a pen changes its preset, and presets last between days.
@@ -222,6 +241,19 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
         save()
     }
 
+    /** The colors that were picked for this kind of pen. */
+    fun palette(kind: StrokeKind) = if (kind == StrokeKind.Pen) choices.penColors else choices.highlighterColors
+
+    fun keep(kind: StrokeKind, palette: Palette) {
+        if (kind == StrokeKind.Pen) choices.penColors = palette else choices.highlighterColors = palette
+    }
+
+    /** The pen whose color the next tap on the page chooses, or null when a tap does what it always does. */
+    var dropper by mutableStateOf<StrokeKind?>(null)
+
+    /** The color found there, for the menu of that pen to go on with. */
+    var dropped by mutableStateOf<Pair<StrokeKind, Int>?>(null)
+
     fun letFingerWrite(on: Boolean) {
         fingerWrites = on
         save()
@@ -244,10 +276,7 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
         putBoolean(fingerKey, fingerWrites)
     }
 
-    private fun write(presets: List<Preset>) = presets.joinToString(";") { "${it.color},${it.size}" }
+    private fun write(presets: List<Preset>) = presets.joinToString(";")
 
-    private fun read(key: String): List<Preset>? = settings.getString(key, null)?.split(';')?.map {
-        val (color, size) = it.split(',')
-        Preset(color.toInt(), size.toFloat())
-    }
+    private fun read(key: String): List<Preset>? = settings.getString(key, null)?.split(';')?.mapNotNull(Preset::of)?.takeIf { it.size == PRESETS }
 }

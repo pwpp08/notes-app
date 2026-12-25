@@ -4,30 +4,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.ink.brush.Brush
-import androidx.ink.brush.BrushBehavior
-import androidx.ink.brush.BrushFamily
-import androidx.ink.brush.BrushPaint
-import androidx.ink.brush.BrushTip
-import androidx.ink.brush.StockBrushes
-import androidx.ink.brush.behavior.DampingNode
-import androidx.ink.brush.behavior.OutOfRange
-import androidx.ink.brush.behavior.ProgressDomain
-import androidx.ink.brush.behavior.SourceNode
-import androidx.ink.brush.behavior.TargetNode
 import androidx.ink.geometry.ImmutableAffineTransform
 import androidx.ink.geometry.Intersection.intersects
 import androidx.ink.geometry.MutableParallelogram
 import androidx.ink.geometry.MutableSegment
 import androidx.ink.geometry.MutableVec
 import androidx.ink.storage.decode
-import androidx.ink.storage.encode
 import androidx.ink.strokes.Stroke
 import androidx.ink.strokes.StrokeInput
 import androidx.ink.strokes.StrokeInputBatch
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.InkChange
 import io.github.pwpp08.notes.data.ItemKind
+import io.github.pwpp08.notes.data.Look
 import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.Page
 import io.github.pwpp08.notes.data.Paper
@@ -39,54 +28,9 @@ import io.github.pwpp08.notes.reading.Scrap
 import io.github.pwpp08.notes.reading.scribbledOut
 import io.github.pwpp08.notes.voice.Moment
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.util.stream.Collectors
 import kotlin.math.abs
 import kotlin.math.sqrt
-
-/** How finely ink is shaped, in page units. Fine enough to stay smooth at eight times life size. */
-private const val EPSILON = 0.05f
-
-/** For [Mark.fine], which is only made of ink looked at from closer than that. */
-private const val FINE = 0.0125f
-
-/**
- * Our own pen, because the stock one shows pressure only near the top of the range. Half as
- * thick at the lightest touch, as thick as chosen at ordinary pressure, and 1.6 times when
- * pressed hard. Ink without pressure, such as a finger's, keeps the chosen thickness.
- * Old notes are drawn with this too, so changing it changes them.
- */
-private val penFamily by lazy {
-    val pressure = SourceNode(
-        source = SourceNode.Source.NORMALIZED_PRESSURE,
-        sourceValueRangeStart = 0f,
-        sourceValueRangeEnd = 1f,
-        sourceOutOfRangeBehavior = OutOfRange.CLAMP,
-    )
-    // Just enough smoothing to hide the sensor's steps without lagging behind the hand.
-    val smooth = DampingNode(dampOver = ProgressDomain.TIME_IN_SECONDS, strength = 0.04f, input = pressure)
-    val thickness = TargetNode(
-        target = TargetNode.Target.SIZE_MULTIPLIER,
-        targetModifierRangeStart = 0.5f,
-        targetModifierRangeEnd = 1.6f,
-        input = smooth,
-    )
-    BrushFamily(
-        tip = BrushTip(scaleX = 1f, scaleY = 1f, cornerRounding = 1f, behaviors = listOf(BrushBehavior(terminalNode = thickness))),
-        paint = BrushPaint(),
-    )
-}
-
-// By version, so that a library update never changes old notes.
-private val highlighterFamily by lazy { StockBrushes.highlighter(version = StockBrushes.HighlighterVersion.V1) }
-
-fun brush(kind: StrokeKind, color: Int, size: Float, ink: Int, epsilon: Float = EPSILON): Brush = Brush.createWithColorIntArgb(
-    if (kind == StrokeKind.Pen) penFamily else highlighterFamily,
-    if (color == StrokeRow.AUTO) ink else color,
-    size,
-    // Tiny strokes, made while zoomed far in, need finer edges. The thinnest pen, 1.5, does not.
-    minOf(epsilon, size / 30),
-)
 
 /** What the pen did, read from its saved form. Shared by all versions of a stroke. */
 class Trace(val inputs: StrokeInputBatch) {
@@ -128,23 +72,26 @@ class Mark(val row: StrokeRow, val trace: Trace, private val ink: Int, val left:
     val place get() = at.run { ImmutableAffineTransform(a, b, c, d, e, f) }
     val color get() = if (row.color == StrokeRow.AUTO) ink else row.color
 
+    /** What kind of pen drew it, null for the ordinary one. */
+    val look = Look.of(row.look)
+
     /** How thick it is on the page, however it has been scaled. */
     val width = row.size * at.run { sqrt(abs(a * e - b * d)) }
 
     private val shaped = lazy {
-        val brush = brush(row.kind, row.color, row.size, ink)
+        val brush = brush(row.kind, row.color, row.size, ink, look = look)
         if (from == null) Stroke(brush, trace.inputs) else if (from.brush == brush) from else from.copy(brush)
     }
     val stroke by shaped
 
     /** Shaped more finely, for looking at from very close. */
-    private val finer = lazy { stroke.copy(brush(row.kind, row.color, row.size, ink, FINE)) }
+    private val finer = lazy { stroke.copy(brush(row.kind, row.color, row.size, ink, FINE, look)) }
 
     /** Null for a stroke with nothing to show. Exact, so it needs the shape. */
     val bounds: Bounds? by lazy { stroke.shape.computeBoundingBox()?.let { Bounds(it.xMin, it.yMin, it.xMax, it.yMax).after(at) } }
 
     /** A box that surely holds the stroke, known without its shape. */
-    val reach: Bounds? = trace.box?.grown(row.size + 3)?.after(at)
+    val reach: Bounds? = trace.box?.grown(row.size * look.widest / 2 + 3)?.after(at)
 
     fun shape(fine: Boolean) = if (fine) finer.value else stroke
 
@@ -276,10 +223,18 @@ class PageEditor(
     /** Rubbed out in the gesture under way; saved together when it ends. */
     private val rubbed = linkedMapOf<String, Mark>()
 
-    val visible get() = if (rubbed.isEmpty()) marks else marks.filter { it.row.id !in rubbed }
+    /** What that left of strokes that were only touched in part. */
+    private val pieces = linkedMapOf<String, Mark>()
+
+    val visible get() = if (rubbed.isEmpty()) marks else (marks.filter { it.row.id !in rubbed } + pieces.values).sortedWith(Mark.drawingOrder)
 
     /** What there may be to see of ink in [area], in drawing order. */
-    fun marksIn(area: Bounds): List<Mark> = index.find(area).let { found -> if (rubbed.isEmpty()) found else found.filter { it.row.id !in rubbed } }
+    fun marksIn(area: Bounds): List<Mark> = index.find(area).let { found ->
+        if (rubbed.isEmpty()) return@let found
+        val left = found.filter { it.row.id !in rubbed }
+        val cut = pieces.values.filter { it.reach?.touches(area) == true }
+        if (cut.isEmpty()) left else (left + cut).sortedWith(Mark.drawingOrder)
+    }
 
     /** Works out the shapes of the ink in [area], so that it can be drawn at once. Not for the screen's thread. */
     fun prepare(area: Bounds) = marksIn(area).parallelStream().forEach { it.shape(fine = false) }
@@ -328,8 +283,8 @@ class PageEditor(
 
     /** A stroke that is not in the document yet. [drawn] is its shape, if that is known. */
     fun markOf(inputs: StrokeInputBatch, kind: StrokeKind, preset: Preset, pageId: String, x: Float, y: Float, moment: Moment?, drawn: Stroke? = null): Mark {
-        val bytes = ByteArrayOutputStream().also { inputs.encode(it) }.toByteArray()
-        val row = StrokeRow(newId(), pageId, ++topZ, kind, preset.color, preset.size, Affine.move(x, y), bytes, now(), moment?.recording, moment?.at)
+        val look = preset.look?.key?.takeIf { kind == StrokeKind.Pen }
+        val row = StrokeRow(newId(), pageId, ++topZ, kind, preset.color, preset.size, Affine.move(x, y), inputs.bytes(), now(), moment?.recording, moment?.at, look)
         // The stroke just drawn is reused, so the first redraw costs nothing.
         return leafOf[pageId].let { Mark(row, Trace(inputs), ink, it?.left ?: 0f, it?.top ?: 0f, drawn) }
     }
@@ -345,7 +300,8 @@ class PageEditor(
      * after the stroke, so that undoing it once leaves a drawing that only looked like a scribble.
      */
     fun deleteScribbled(): Boolean {
-        val scribble = marks.maxByOrNull { it.row.z }?.takeIf { it.row.kind == StrokeKind.Pen } ?: return false
+        // Shading with a pencil looks just like it.
+        val scribble = marks.maxByOrNull { it.row.z }?.takeIf { it.row.kind == StrokeKind.Pen && it.look != Look.Pencil } ?: return false
         val area = scribble.reach ?: return false
         val under = marksIn(area).filter { it !== scribble && it.row.kind == StrokeKind.Pen && it.row.pageId == scribble.row.pageId && it.path.isNotEmpty() }
         val gone = scribbledOut(scribble.path, under.map { Scrap(it.row.id, it.row.z, it.path) }).map { it.id }.toSet()
@@ -440,6 +396,13 @@ class PageEditor(
         commit(InkChange(removed, added, turning.map { it.page }, turned, itemsRemoved, itemsAdded))
     }
 
+    /** Marks a page with a color and perhaps a name, or with null takes the bookmark away. */
+    fun setBookmark(pageId: String, color: Int?, name: String? = null) {
+        val page = leafOf[pageId]?.page ?: return
+        val new = page.copy(bookmark = color, bookmarkName = name?.trim()?.takeIf { it.isNotEmpty() && color != null }, changedAt = now())
+        if (new.bookmark != page.bookmark || new.bookmarkName != page.bookmarkName) commit(InkChange(pagesRemoved = listOf(page), pagesAdded = listOf(new)))
+    }
+
     // Things on the page
 
     /** Puts something on a page, on top of what is there. [make] gets the page's id and the item's z. */
@@ -475,8 +438,6 @@ class PageEditor(
         val oldPages = leaves.associate { it.page.id to it.page }
         val oldItems = this.items.associateBy { it.id }
         val oldStrokes = marks.associate { it.row.id to it.row }
-        fun StrokeRow.same(o: StrokeRow) = changedAt == o.changedAt && pageId == o.pageId && z == o.z && color == o.color &&
-            size == o.size && kind == o.kind && place == o.place && inputs.contentEquals(o.inputs)
         val change = InkChange(
             removed = strokes.map { it.id }.toSet().let { ids -> oldStrokes.values.filter { it.id !in ids } },
             added = strokes.filter { new -> oldStrokes[new.id]?.same(new) != true },
@@ -546,21 +507,51 @@ class PageEditor(
 
     private val rubber = MutableParallelogram()
 
-    /** Rubs out every stroke touched between two points of the eraser's path. */
-    fun rub(x0: Float, y0: Float, x1: Float, y1: Float, radius: Float) {
+    /**
+     * Rubs out every stroke touched between two points of the eraser's path, or with [parts] only
+     * what it touches of them. With [onlyHighlighter] writing stays.
+     */
+    fun rub(x0: Float, y0: Float, x1: Float, y1: Float, radius: Float, parts: Boolean = false, onlyHighlighter: Boolean = false) {
         val area = Bounds(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1)).grown(radius)
         rubber.populateFromSegmentAndPadding(MutableSegment(MutableVec(x0, y0), MutableVec(x1, y1)), radius)
-        val hit = marksIn(area).filter { it.bounds?.touches(area) == true && it.stroke.shape.intersects(rubber, it.place) }
-        if (hit.isEmpty()) return
-        for (m in hit) rubbed[m.row.id] = m
-        for (m in hit) m.reach?.let(onTouched)
-        onChange()
+        val near = marksIn(area).filter { !onlyHighlighter || it.row.kind == StrokeKind.Highlighter }
+        var any = false
+        for (m in near) {
+            val left = if (parts || m.look?.broken == true) m.spared(x0, y0, x1, y1, radius) else null
+            // Between two dots there is no ink to touch, but there is a line.
+            if (if (parts) left == null else left == null && (m.bounds?.touches(area) != true || !m.stroke.shape.intersects(rubber, m.place))) continue
+            any = true
+            // A piece that is cut again was never saved.
+            if (pieces.remove(m.row.id) == null) rubbed[m.row.id] = m
+            if (parts) for (p in left.orEmpty()) m.cut(p).let { pieces[it.row.id] = it }
+            m.reach?.let(onTouched)
+        }
+        if (any) onChange()
+    }
+
+    /** What stays of a stroke, or null when the eraser does not touch it. Its round ends stop where the eraser was. */
+    private fun Mark.spared(x0: Float, y0: Float, x1: Float, y1: Float, radius: Float): List<Stretch>? {
+        val back = at.inverse() ?: return null
+        val path = trace.points
+        val reach = radius * row.size / width + row.size / 2
+        val left = spared(path, back.x(x0, y0), back.y(x0, y0), back.x(x1, y1), back.y(x1, y1), reach)
+        if (left.singleOrNull() == Stretch(0.0, path.size / 2 - 1.0)) return null
+        // Or rubbing would leave dots.
+        return left.filter { path.lengthOf(it) > row.size / 2 }
+    }
+
+    private fun Mark.cut(part: Stretch): Mark {
+        val (inputs, began) = trace.inputs.part(part)
+        val piece = row.copy(id = newId(), inputs = inputs.bytes(), changedAt = now(), recordedAt = row.recordedAt?.plus(began))
+        return Mark(piece, Trace(inputs), ink, left, top)
     }
 
     fun finishRubbing(keep: Boolean) {
         val gone = rubbed.values.toList()
+        val left = pieces.toMap()
         rubbed.clear()
-        if (keep && gone.isNotEmpty()) return commit(InkChange(removed = gone.map { it.row }))
+        pieces.clear()
+        if (keep && gone.isNotEmpty()) return commit(InkChange(removed = gone.map { it.row }, added = left.values.map { it.row }), left)
         for (m in gone) m.reach?.let(onTouched)
         onChange()
     }
@@ -668,7 +659,7 @@ class PageEditor(
             val fit = when {
                 it.kind == StrokeKind.Pen -> color
                 color == StrokeRow.AUTO -> it.color
-                else -> (color and 0xFFFFFF) or (0x66 shl 24)
+                else -> (color and 0xFFFFFF) or SEE_THROUGH
             }
             it.copy(color = fit, changedAt = now())
         }

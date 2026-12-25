@@ -1,5 +1,7 @@
 package io.github.pwpp08.notes.ui.page
 
+import android.graphics.Paint
+import android.graphics.Path
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +41,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
@@ -51,6 +54,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
@@ -80,14 +84,18 @@ import io.github.pwpp08.notes.pdf.PdfPages
 import io.github.pwpp08.notes.reading.Language
 import io.github.pwpp08.notes.reading.LocalReadings
 import io.github.pwpp08.notes.settings.PenButton
+import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Choices
+import io.github.pwpp08.notes.ui.Field
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.MenuButton
 import io.github.pwpp08.notes.ui.MenuItem
+import io.github.pwpp08.notes.ui.NotesDialog
 import io.github.pwpp08.notes.ui.Sheet
 import io.github.pwpp08.notes.ui.Txt
+import io.github.pwpp08.notes.ui.WideButton
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
@@ -118,12 +126,18 @@ fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column 
     /** How wide a page is in the list. In a row, all of it has to fit above its name. */
     fun wide(shape: Bounds, room: Dp) = if (row) minOf(240.dp, (room - 56.dp) * shape.aspect).coerceAtLeast(48.dp) else 188.dp
 
+    var onlyMarked by rememberSaveable { mutableStateOf(false) }
+    val marked = editor.leaves.filter { it.page.bookmark != null }
+    // Without a bookmark there is nothing to choose between.
+    val listed = onlyMarked && marked.isNotEmpty()
+    var marking by remember { mutableStateOf<String?>(null) }
+
     fun LazyListScope.pages(room: Dp) {
         items(move.order(editor.leaves), key = { it.page.id }) { leaf ->
             val held = leaf.page.id == move.held
             val moved = if (held) Modifier.graphicsLayer { if (row) translationX = move.offset else translationY = move.offset } else Modifier.animateItem()
             Box(Modifier.widthIn(max = wide(leaf.bounds, room)).zIndex(if (held) 1f else 0f).then(moved)) {
-                Thumbnail(editor, view.pdf, leaf, leaf.index == current, paper) { view.goTo(leaf.index) }
+                Thumbnail(editor, view.pdf, leaf, leaf.index == current, paper, { marking = leaf.page.id }) { view.goTo(leaf.index) }
             }
         }
         if (!viewer) item(key = NEXT) {
@@ -135,6 +149,18 @@ fun PagesPanel(editor: PageEditor, view: PageView, paper: PaperColors) = Column 
         }
     }
     Txt("Pages", Modifier.padding(8.dp), style = NotesType.bodyStrong)
+    if (marked.isNotEmpty()) Box(Modifier.widthIn(max = 260.dp).padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+        Choices(listOf(false, true), listed, { onlyMarked = it }) { Txt(if (it) "Bookmarks" else "All pages", style = NotesType.caption) }
+    }
+    marking?.let { id ->
+        editor.leaf(id)?.let { BookmarkDialog(it, { marking = null }) { color, name -> editor.setBookmark(id, color, name) } }
+    }
+    if (listed) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+            for (leaf in marked) BookmarkRow(leaf, leaf.index == current) { view.goTo(leaf.index) }
+        }
+        return@Column
+    }
     val drag = Modifier.pointerInput(move, viewer, row) {
         if (!viewer) detectDragGesturesAfterLongPress({ move.start(if (row) it.x else it.y) }, { move.end() }, { move.end() }) { change, by ->
             change.consume()
@@ -180,7 +206,7 @@ private fun NextPage(shape: Bounds, modifier: Modifier, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun Thumbnail(editor: PageEditor, pdf: PdfPages?, leaf: Leaf, on: Boolean, paper: PaperColors, onOpen: () -> Unit) = Column {
+private fun Thumbnail(editor: PageEditor, pdf: PdfPages?, leaf: Leaf, on: Boolean, paper: PaperColors, onMark: () -> Unit, onOpen: () -> Unit) = Column {
     val density = LocalDensity.current.density
     val context = LocalContext.current
     var pictures by remember { mutableIntStateOf(0) }
@@ -201,6 +227,7 @@ private fun Thumbnail(editor: PageEditor, pdf: PdfPages?, leaf: Leaf, on: Boolea
         drawIntoCanvas {
             val v = Viewport(scale, -leaf.bounds.left * scale, -leaf.top * scale)
             painter.page(it.nativeCanvas, leaf, editor.items, editor.marks, v, paper, editor.faces)
+            leaf.page.bookmark?.let { color -> ribbon(color, 14.dp.toPx()) }
         }
     }
     val viewer = LocalRoom.current.viewer
@@ -211,6 +238,7 @@ private fun Thumbnail(editor: PageEditor, pdf: PdfPages?, leaf: Leaf, on: Boolea
         val ink = colors.ink
         val row = LocalRoom.current.panelBelow
         if (!viewer) MenuButton({ open -> IconButton(R.drawable.ic_ellipsis, "$name options", open) }, buildList {
+            add(MenuItem(if (leaf.page.bookmark == null) "Bookmark" else "Change bookmark", R.drawable.ic_bookmark, ink, onMark))
             add(MenuItem("Add page after", R.drawable.ic_file_plus, ink) { editor.addPage(leaf.index) })
             if (leaf.index > 0) add(MenuItem(if (row) "Move left" else "Move up", if (row) R.drawable.ic_arrow_left else R.drawable.ic_arrow_up, ink) { editor.movePage(leaf.index, leaf.index - 1) })
             if (leaf.index < editor.leaves.lastIndex) {
@@ -218,6 +246,48 @@ private fun Thumbnail(editor: PageEditor, pdf: PdfPages?, leaf: Leaf, on: Boolea
             }
             if (editor.leaves.size > 1) add(MenuItem("Delete page", R.drawable.ic_trash_2, colors.red) { editor.deletePage(leaf.index) })
         })
+    }
+}
+
+/** The colors a bookmark can have. */
+private val bookmarkColors = penColors.drop(1).take(5)
+
+/** What a bookmark is called: its own name, or where it is now. */
+private val Leaf.bookmarkName get() = page.bookmarkName ?: "Page ${index + 1}"
+
+private fun DrawScope.ribbon(color: Int, wide: Float) = drawIntoCanvas {
+    val path = Path().apply { ribbon(size.width - 1.8f * wide, 0f, wide, 1.7f * wide) }
+    it.nativeCanvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).also { paint -> paint.color = color })
+}
+
+@Composable
+private fun BookmarkRow(leaf: Leaf, on: Boolean, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button).background(if (on) colors.key else Color.Transparent)
+        .clickable(role = Role.Button, onClick = onClick).padding(end = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Canvas(Modifier.size(34.dp, 26.dp)) { leaf.page.bookmark?.let { ribbon(it, 14.dp.toPx()) } }
+    Txt(leaf.bookmarkName, Modifier.weight(1f))
+    if (leaf.page.bookmarkName != null) Txt("${leaf.index + 1}", style = NotesType.caption, color = colors.ink3)
+}
+
+/** Gives a page a bookmark, changes it or takes it away. */
+@Composable
+private fun BookmarkDialog(leaf: Leaf, onClose: () -> Unit, onDone: (color: Int?, name: String?) -> Unit) {
+    val old = leaf.page
+    var name by rememberSaveable { mutableStateOf(old.bookmarkName.orEmpty()) }
+    var color by rememberSaveable { mutableIntStateOf(old.bookmark ?: bookmarkColors[0]) }
+    NotesDialog(if (old.bookmark == null) "Add bookmark" else "Change bookmark", onClose) {
+        Field("Name", name, "Page ${leaf.index + 1}") { name = it }
+        Row { for (c in bookmarkColors) ColorDot(c, c == color, Modifier.weight(1f)) { color = c } }
+        WideButton(if (old.bookmark == null) "Add" else "Save", {
+            onDone(color, name)
+            onClose()
+        })
+        if (old.bookmark != null) Button("Remove bookmark", {
+            onDone(null, null)
+            onClose()
+        }, icon = R.drawable.ic_trash_2)
     }
 }
 

@@ -50,11 +50,25 @@ data class QuizTypes(val all: Set<QuizMode>) {
     }
 }
 
+/** Colors a person picked for themselves, in the order they were added. */
+data class Palette(val colors: List<Int> = emptyList()) {
+    val isFull get() = colors.size >= MOST
+
+    operator fun plus(color: Int) = if (color in colors || isFull) this else Palette(colors + color)
+    operator fun minus(color: Int) = Palette(colors - color)
+    override fun toString() = colors.joinToString(",")
+
+    companion object {
+        const val MOST = 12
+        fun of(text: String) = Palette(text.split(',').mapNotNull { it.trim().toIntOrNull() }.distinct().take(MOST))
+    }
+}
+
 /** Which app plays a video that is tapped. */
 enum class VideoApp(val label: String) { Automatic("Automatic"), Morphe("Morphe"), YouTube("YouTube"), Notes("In Notes") }
 
 /**
- * What the person has chosen on the Settings screen. Screens that read a choice are drawn again
+ * What the person has chosen on the Settings screen and in the menus of the pens. Screens that read a choice are drawn again
  * when it changes. A new choice takes one line here and a row in SettingsScreen; it is then
  * remembered and goes along in backups.
  */
@@ -78,6 +92,23 @@ class Settings(private val saved: SharedPreferences) {
     /** Nothing until someone asks for it, since the button is easily pressed by accident. */
     var penButtonTwice by choice("penButtonTwice", PenButton.Write, PenButton::of)
     var pressure by choice("pressure", Pressure.Normal) { name -> Pressure.entries.find { it.name == name } }
+
+    /** Their own colors, beside those that every pen and highlighter offers. */
+    var penColors by choice("penColors", Palette(), Palette::of)
+    var highlighterColors by choice("highlighterColors", Palette(), Palette::of)
+
+    /** Keeps highlighter at the height where it came down. */
+    var keepLevel by switch("keepLevel", false)
+
+    /** How much a shaky hand is smoothed, from 0 for not at all to 1. */
+    var steadiness by choice("steadiness", 0f) { it.toFloatOrNull()?.takeIf { much -> much in 0f..1f } }
+
+    /** Whether the eraser takes only what it touches, instead of whole strokes. */
+    var erasesParts by switch("erasesParts", false)
+    var onlyHighlighter by switch("onlyHighlighter", false)
+
+    /** How far the eraser reaches around the pen, in dp. */
+    var eraserSize by choice("eraserSize", 9f) { it.toFloatOrNull()?.takeIf { size -> size in 2f..60f } }
 
     /** The paper a new notebook starts with. */
     var paper by choice("newPaper", Paper.Grid) { name -> Paper.entries.find { it.name == name } }

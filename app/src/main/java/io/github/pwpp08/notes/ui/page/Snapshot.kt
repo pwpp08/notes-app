@@ -83,6 +83,12 @@ suspend fun pictureOf(context: Context, editor: PageEditor, type: DocType, area:
     }
 }
 
+/** The color of what lies at a point of the document, as it is on white paper. */
+suspend fun colorAt(view: PageView, x: Float, y: Float): Int {
+    val picture = pictureOf(view, Bounds(x - 1.5f, y - 1.5f, x + 1.5f, y + 1.5f))
+    return picture.getPixel(picture.width / 2, picture.height / 2) or (0xFF shl 24)
+}
+
 private suspend fun printOf(pdf: PdfPages, page: Int, leaf: Leaf, area: Bounds, scale: Float): Backdrop? {
     val on = leaf.printed
     val part = Bounds(maxOf(on.left, area.left), maxOf(on.top, area.top), minOf(on.right, area.right), minOf(on.bottom, area.bottom))

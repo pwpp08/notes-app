@@ -4,17 +4,13 @@ import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
@@ -23,10 +19,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -106,7 +99,6 @@ import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.LocalGoToSource
 import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.MenuItem
-import io.github.pwpp08.notes.ui.Toggle
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.menuFor
@@ -117,7 +109,6 @@ import io.github.pwpp08.notes.ui.panel.rememberSidePanel
 import io.github.pwpp08.notes.ui.theme.LocalNotesColors
 import io.github.pwpp08.notes.ui.theme.NotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
-import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.ui.widgets.WidgetLayer
 import io.github.pwpp08.notes.ui.widgets.WidgetTools
 import io.github.pwpp08.notes.ui.widgets.rememberWidgets
@@ -445,6 +436,11 @@ private fun Page(
                         val dp = it.resources.displayMetrics.density
                         it.keepClear((tools.clearTop + if (tabbed) TABS else 0f) * dp, tools.clearBottom * dp + bar + under)
                         it.penButton = penButton
+                        it.onDrop = { x, y ->
+                            val kind = tools.dropper
+                            tools.dropper = null
+                            if (kind != null) scope.launch { tools.dropped = kind to colorAt(it, x, y) }
+                        }
                         it.moment = listening.voice::moment
                         // Ink lies on top of cards and pictures.
                         it.onTap = { x, y -> if (!listening.jump(x, y, 12 * dp / it.viewport.scale)) editor.itemAt(x, y)?.let(::openCard) }
@@ -489,6 +485,7 @@ private fun Page(
                 if (doc.type == DocType.Canvas) ToolButton("Add notebook", R.drawable.ic_book_plus, choosing) { choosing = true }
                 PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage, penButton, onPenButton, tools, doc)
             }
+            if (tools.dropper != null) Hint("Tap a color on the page.", Modifier.align(Alignment.BottomCenter).padding(bottom = tools.clearBottom.dp))
             if (tools.tool == Tool.Ask && !reading) view?.let {
                 val pdfs = LocalPdfs.current
                 AskTray(it, tools, onSend = { action, picture, ring ->
@@ -602,85 +599,22 @@ internal fun ToolButton(
 /** A pen on the toolbar. A second tap opens its presets. */
 @Composable
 internal fun PenTool(label: String, icon: Int, tool: Tool, kind: StrokeKind, tools: Tools, onPick: (Tool) -> Unit) = Box {
+    // A color that was taken off the page goes back to the menu that asked for it.
     var open by remember { mutableStateOf(false) }
+    LaunchedEffect(tools.dropped) { if (tools.dropped?.first == kind) open = true }
     val on = tools.tool == tool
     ToolButton(label, icon, on, tint = tools.current(kind).color.shown()) { if (on) open = true else onPick(tool) }
     if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
-        PenMenu(label, kind, tools)
+        PenMenu(label, kind, tools) {
+            open = false
+            tools.dropper = kind
+        }
     }
 }
 
 /** The color as it looks on this paper, solid even for highlighter. */
 @Composable
 internal fun Int.shown() = if (this == StrokeRow.AUTO) colors.ink else Color(this).copy(alpha = 1f)
-
-@Composable
-private fun PenMenu(label: String, kind: StrokeKind, tools: Tools) = Column(
-    Modifier.padding(8.dp).tray().width(292.dp).clip(NotesShapes.control).background(colors.surface)
-        .verticalScroll(rememberScrollState()).padding(12.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-) {
-    val current = tools.current(kind)
-    Txt("$label presets", style = NotesType.caption, color = colors.ink3)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        tools.presets(kind).forEachIndexed { i, preset ->
-            val on = i == tools.chosen(kind)
-            Box(
-                Modifier.weight(1f).height(48.dp).clip(NotesShapes.button)
-                    .background(if (on) colors.panel else colors.surface)
-                    .border(if (on) 1.5.dp else 1.dp, if (on) colors.ink2 else colors.line, NotesShapes.button)
-                    .clickable(role = Role.RadioButton) { tools.choose(kind, i) }
-                    .semantics {
-                        contentDescription = "$label ${i + 1}"
-                        selected = on
-                    }
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) { Box(Modifier.fillMaxWidth().height(preset.size.dp.coerceIn(2.dp, 20.dp)).background(preset.color.shown(), CircleShape)) }
-        }
-    }
-    Txt("Color", style = NotesType.caption, color = colors.ink3)
-    Row {
-        for (color in if (kind == StrokeKind.Pen) penColors else highlighterColors) {
-            ColorDot(color, color == current.color, Modifier.weight(1f)) { tools.change(kind, current.copy(color = color)) }
-        }
-    }
-    Txt("Thickness", style = NotesType.caption, color = colors.ink3)
-    Row {
-        for (size in if (kind == StrokeKind.Pen) penSizes else highlighterSizes) {
-            val on = size == current.size
-            Box(
-                Modifier.weight(1f).height(48.dp).clip(NotesShapes.button)
-                    .background(if (on) colors.panel else colors.surface)
-                    .clickable(role = Role.RadioButton) { tools.change(kind, current.copy(size = size)) }
-                    .semantics {
-                        contentDescription = "Thickness $size"
-                        selected = on
-                    },
-                contentAlignment = Alignment.Center,
-            ) { Box(Modifier.size((size * if (kind == StrokeKind.Pen) 2 else 1).dp).background(colors.ink, CircleShape)) }
-        }
-    }
-    Toggle("Write with a finger", tools.fingerWrites, onChange = tools::letFingerWrite)
-}
-
-private val colorNames = mapOf(
-    StrokeRow.AUTO to "Black or white", 0x0088FF to "Blue", 0xFF383C to "Red", 0x34C759 to "Green",
-    0xFF8D28 to "Orange", 0x6D5BFF to "Violet", 0xFF2D55 to "Pink", 0xFFD60A to "Yellow",
-)
-
-@Composable
-private fun ColorDot(color: Int, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
-    modifier.height(48.dp).clip(NotesShapes.button).clickable(role = Role.RadioButton, onClick = onClick)
-        .semantics {
-            contentDescription = colorNames[color and 0xFFFFFF] ?: "Color"
-            selected = on
-        },
-    contentAlignment = Alignment.Center,
-) {
-    if (on) Box(Modifier.size(32.dp).border(1.5.dp, colors.ink2, CircleShape))
-    Box(Modifier.size(24.dp).background(color.shown(), CircleShape))
-}
 
 /** Above a box on the page, [above] away from it, or below it when there is no room under [clear] pixels at the top. */
 internal fun Modifier.nextTo(box: Bounds, above: Dp, clear: Float = 0f) = layout { measurable, limits ->
@@ -705,7 +639,7 @@ private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageV
     FlowRow(
         Modifier.align(Alignment.TopStart).nextTo(box, 56.dp, view.clearTop).tray().clip(NotesShapes.control).background(colors.surface),
     ) {
-        if (selection.hasInk) for (color in penColors) ColorDot(color, false, Modifier.width(40.dp)) { editor.recolor(color) }
+        if (selection.hasInk) for (color in penColors + tools.choices.penColors.colors) ColorDot(color, false, Modifier.width(40.dp)) { editor.recolor(color) }
         val goToSource = LocalGoToSource.current
         editor.items.find { it.id == selection.ids.singleOrNull() }?.takeIf { Goal.of(it) != null }?.let { item ->
             ToolButton("Go to source", R.drawable.ic_square_arrow_out_up_right, false) { goToSource(item) }

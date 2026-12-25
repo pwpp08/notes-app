@@ -62,6 +62,20 @@ class UpgradeTest : TabletTest() {
         assertEquals(1L, noted)
     }
 
+    @Test fun inkWithoutALookIsKeptAndPagesCanBeMarked() = runBlocking<Unit> {
+        made(16) { db ->
+            db.run("INSERT INTO spaces (id, name, createdAt, changedAt) VALUES ('s', 'Egyetem', 1, 1)")
+            db.run("INSERT INTO pages (id, docId, position, createdAt, changedAt) VALUES ('p', 'a', 0, 1, 1)")
+        }
+        store().ready()
+        val page = database.ink().pages("a").single()
+        assertNull(page.bookmark)
+        database.ink().putPages(listOf(page.copy(bookmark = 5, bookmarkName = "Limits", changedAt = 2)))
+        assertEquals("Limits", database.ink().pages("a").single().bookmarkName)
+        val noted = RoomTables(database).read { db -> db.first("SELECT COUNT(*) FROM sync_rows WHERE tbl = 'pages' AND id = 'p'") { it.getLong(0) } }
+        assertEquals(1L, noted)
+    }
+
     @Test fun decksOfTheFirstReleaseAreKept() = runBlocking<Unit> {
         made(13) { db ->
             db.run("INSERT INTO spaces (id, name, createdAt, changedAt) VALUES ('s', 'Egyetem', 1, 1)")

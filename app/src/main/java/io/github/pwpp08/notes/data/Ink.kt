@@ -25,6 +25,10 @@ data class Page(
     val margin: Float? = null,
     /** Which page of the document's PDF this is, from 0. Null for a page of plain paper. */
     val pdfPage: Int? = null,
+    /** The color of its bookmark, ARGB, or null for none. */
+    val bookmark: Int? = null,
+    /** What the bookmark is called. Null for the page's number, which changes when pages move. */
+    val bookmarkName: String? = null,
 )
 
 enum class Paper(val label: String) { Grid("Squared"), Lines("Lined"), Dots("Dotted"), Blank("Blank") }
@@ -33,6 +37,22 @@ enum class Paper(val label: String) { Grid("Squared"), Lines("Lined"), Dots("Dot
 enum class Orientation(val label: String) { Portrait("Portrait"), Landscape("Landscape") }
 
 enum class StrokeKind { Pen, Highlighter }
+
+/**
+ * What a pen's line looks like when it is not the ordinary one. Saved by [key] and not by name, and
+ * a key from a newer version is read as the ordinary pen, which is also what older versions draw.
+ */
+enum class Look(val key: String, val label: String) {
+    Fountain("fountain", "Fountain"), Brush("brush", "Brush"), Pencil("pencil", "Pencil"),
+    Dashed("dashed", "Dashed"), Dotted("dotted", "Dotted");
+
+    /** An ordinary pen whose line has gaps. */
+    val broken get() = this == Dashed || this == Dotted
+
+    companion object {
+        fun of(key: String?) = entries.find { it.key == key }
+    }
+}
 
 /** Moves a point: x' = a·x + b·y + c and y' = d·x + e·y + f. */
 data class Affine(
@@ -47,6 +67,13 @@ data class Affine(
         next.a * a + next.b * d, next.a * b + next.b * e, next.a * c + next.b * f + next.c,
         next.d * a + next.e * d, next.d * b + next.e * e, next.d * c + next.e * f + next.f,
     )
+
+    /** What takes it back, or null when it squeezes everything flat. */
+    fun inverse(): Affine? {
+        val det = a * e - b * d
+        if (det == 0f || !det.isFinite()) return null
+        return Affine(e / det, -b / det, (b * f - c * e) / det, -d / det, a / det, (c * d - a * f) / det)
+    }
 
     companion object {
         fun move(dx: Float, dy: Float) = Affine(c = dx, f = dy)
@@ -81,9 +108,23 @@ class StrokeRow(
     /** What was being recorded when the pen went down, and how far into it, in milliseconds. Copies keep both. */
     val recording: String? = null,
     val recordedAt: Long? = null,
+    /** The key of a [Look], or null for the ordinary pen. */
+    val look: String? = null,
+    /**
+     * The sticky note this was written on, by its id. The place is measured from the page all the
+     * same. When there is no such note, this is ink of the page: no stroke may ever be out of sight.
+     */
+    val onItem: String? = null,
 ) {
-    fun copy(id: String = this.id, pageId: String = this.pageId, z: Long = this.z, color: Int = this.color, place: Affine = this.place, changedAt: Long) =
-        StrokeRow(id, pageId, z, kind, color, size, place, inputs, changedAt, recording, recordedAt)
+    /** Every column has to be passed on here, or a stroke forgets it when it is moved. */
+    fun copy(
+        id: String = this.id, pageId: String = this.pageId, z: Long = this.z, color: Int = this.color, place: Affine = this.place,
+        inputs: ByteArray = this.inputs, changedAt: Long, recordedAt: Long? = this.recordedAt, onItem: String? = this.onItem,
+    ) = StrokeRow(id, pageId, z, kind, color, size, place, inputs, changedAt, recording, recordedAt, look, onItem)
+
+    /** Whether nothing about it differs from [o], as when it comes back from another tablet unchanged. */
+    fun same(o: StrokeRow) = changedAt == o.changedAt && pageId == o.pageId && z == o.z && color == o.color && size == o.size &&
+        kind == o.kind && look == o.look && onItem == o.onItem && place == o.place && inputs.contentEquals(o.inputs)
 
     companion object {
         const val AUTO = 0
