@@ -3,6 +3,7 @@ package io.github.pwpp08.notes.update
 import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.edit
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,7 +93,7 @@ class Updates(
                 }
             } catch (e: IOException) {
                 Log.i(TAG, "Could not look for a new version", e)
-                _state.value = before.copy(message = if (asked) "Could not look for a new version. Check that you are online and try again." else before.message)
+                _state.value = before.copy(message = if (asked) tr("Could not look for a new version. Check that you are online and try again.") else before.message)
                 // A tablet that has just woken up needs a moment to find its Wi-Fi.
                 if (!asked && ++failed <= 5) scope.launch {
                     delay(tryAgainAfter)
@@ -103,7 +104,7 @@ class Updates(
             looked = now()
             failed = 0
             when {
-                newest == null || newest.version <= current -> _state.value = State(message = if (asked) "You have the newest version." else null)
+                newest == null || newest.version <= current -> _state.value = State(message = if (asked) tr("You have the newest version.") else null)
                 withContext(Dispatchers.IO) { isHere(newest) } -> ready(newest)
                 freeNetwork() -> fetchNow(newest)
                 else -> _state.value = State(Step.Found, newest, offer = !putOff(newest))
@@ -141,7 +142,7 @@ class Updates(
             throw e
         } catch (e: IOException) {
             Log.i(TAG, "Could not fetch version ${update.version}", e)
-            _state.value = State(Step.Found, update, message = "The download stopped. Check that you are online and try again.")
+            _state.value = State(Step.Found, update, message = tr("The download stopped. Check that you are online and try again."))
         }
     }
 
@@ -165,7 +166,7 @@ class Updates(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Could not hand over version ${update.version}", e)
-                installed("The update could not be installed. Try again.")
+                installed(tr("The update could not be installed. Try again."))
             }
         }
     }

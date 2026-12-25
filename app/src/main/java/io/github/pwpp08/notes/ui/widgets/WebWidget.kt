@@ -59,6 +59,7 @@ import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 
 /**
  * A small browser. The sites are shown as they are, ads and all: YouTube's terms and those of
@@ -79,13 +80,13 @@ fun WebWidget(widgets: DocWidgets, row: WidgetRow) {
     LaunchedEffect(row.shown) { if (row.shown) web.view?.onResume() else web.view?.onPause() }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(R.drawable.ic_arrow_left, "Back", { web.goBack() }, tint = if (web.back) colors.ink else colors.disabled, iconSize = 18.dp)
-            IconButton(R.drawable.ic_arrow_right, "Forward", { web.goForward() }, tint = if (web.forward) colors.ink else colors.disabled, iconSize = 18.dp)
+            IconButton(R.drawable.ic_arrow_left, tr("Back"), { web.goBack() }, tint = if (web.back) colors.ink else colors.disabled, iconSize = 18.dp)
+            IconButton(R.drawable.ic_arrow_right, tr("Forward"), { web.goForward() }, tint = if (web.forward) colors.ink else colors.disabled, iconSize = 18.dp)
             AddressField(web, row, youTube, Modifier.weight(1f))
             if (app != null && Videos.isYouTube(web.url)) {
-                IconButton(R.drawable.ic_square_arrow_out_up_right, "Open in ${Videos.nameOf(app)}", { web.onVideo(web.url) }, iconSize = 18.dp)
+                IconButton(R.drawable.ic_square_arrow_out_up_right, tr("Open in {0}", Videos.nameOf(app)), { web.onVideo(web.url) }, iconSize = 18.dp)
             }
-            IconButton(R.drawable.ic_rotate_cw, "Load again", { web.retry() }, iconSize = 18.dp)
+            IconButton(R.drawable.ic_rotate_cw, tr("Load again"), { web.retry() }, iconSize = 18.dp)
         }
         Box(Modifier.fillMaxWidth().height(2.dp)) {
             if (web.progress < 1) Box(Modifier.fillMaxWidth(web.progress).fillMaxHeight().background(row.color.color()))
@@ -97,9 +98,9 @@ fun WebWidget(widgets: DocWidgets, row: WidgetRow) {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Txt("This page did not load.", style = NotesType.bodyStrong)
-                Txt("Check the connection and try again.", style = NotesType.caption, color = colors.ink3)
-                Button("Try again", { web.retry() })
+                Txt(tr("This page did not load."), style = NotesType.bodyStrong)
+                Txt(tr("Check the connection and try again."), style = NotesType.caption, color = colors.ink3)
+                Button(tr("Try again"), { web.retry() })
             }
         }
     }
@@ -109,7 +110,7 @@ fun WebWidget(widgets: DocWidgets, row: WidgetRow) {
 private fun AddressField(web: WebState, row: WidgetRow, youTube: Boolean, modifier: Modifier) {
     val focus = LocalFocusManager.current
     var typed by remember { mutableStateOf<TextFieldValue?>(null) }
-    val hint = if (youTube) "Search YouTube" else "Search or type an address"
+    val hint = if (youTube) tr("Search YouTube") else tr("Search or type an address")
     BasicTextField(
         typed ?: TextFieldValue(if (youTube) "" else Address.site(web.url)), { if (typed != null) typed = it },
         modifier.semantics { contentDescription = hint }.onFocusChanged {

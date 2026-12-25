@@ -1,0 +1,1172 @@
+That email and password don't match.	Az e-mail-cím és a jelszó nem illik össze.	E-Mail und Passwort passen nicht zusammen.	El correo y la contraseña no coinciden.	L'e-mail et le mot de passe ne correspondent pas.
+Too many tries. Wait a minute and try again.	Túl sok próbálkozás. Várj egy percet, és próbáld újra.	Zu viele Versuche. Warte eine Minute und versuche es noch einmal.	Demasiados intentos. Espera un minuto y prueba otra vez.	Trop d'essais. Attends une minute et réessaie.
+Signing in didn't work. Try again in a minute.	A bejelentkezés nem sikerült. Próbáld újra egy perc múlva.	Die Anmeldung hat nicht geklappt. Versuche es in einer Minute noch einmal.	No se pudo iniciar sesión. Prueba otra vez en un minuto.	La connexion n'a pas marché. Réessaie dans une minute.
+Joining didn't work. Try again in a minute.	A csatlakozás nem sikerült. Próbáld újra egy perc múlva.	Der Beitritt hat nicht geklappt. Versuche es in einer Minute noch einmal.	No fue posible unirse. Prueba otra vez en un minuto.	L'inscription n'a pas marché. Réessaie dans une minute.
+The tutor's server is not answering. Try again in a minute.	A tutor szervere nem válaszol. Próbáld újra egy perc múlva.	Der Server des Tutors antwortet nicht. Versuche es in einer Minute noch einmal.	El servidor del tutor no responde. Prueba otra vez en un minuto.	Le serveur du tuteur ne répond pas. Réessaie dans une minute.
+Account	Fiók	Konto	Cuenta	Compte
+Sign out	Kijelentkezés	Abmelden	Cerrar sesión	Se déconnecter
+{0} of {1} questions used this month	{0} / {1} kérdés ebben a hónapban	{0} von {1} Fragen in diesem Monat gestellt	{0} de {1} preguntas usadas este mes	{0} questions sur {1} utilisées ce mois-ci
+Join with an invite	Csatlakozás meghívóval	Mit Einladung beitreten	Unirse con invitación	Rejoindre avec une invitation
+Sign in	Bejelentkezés	Anmelden	Iniciar sesión	Se connecter
+Join	Csatlakozás	Beitreten	Unirse	Rejoindre
+Your name	A neved	Dein Name	Tu nombre	Ton nom
+Email	E-mail	E-Mail	Correo	E-mail
+Password, 8 characters or more	Jelszó, legalább 8 karakter	Passwort, mindestens 8 Zeichen	Contraseña, 8 caracteres o más	Mot de passe, 8 caractères ou plus
+Password	Jelszó	Passwort	Contraseña	Mot de passe
+Invite code	Meghívókód	Einladungscode	Código de invitación	Code d'invitation
+I am 18 or older	Elmúltam 18 éves	Ich bin mindestens 18	Tengo 18 años o más	J'ai 18 ans ou plus
+Your notes are then copied to the app's server. What you ask the tutor goes to Google's Gemini, so leave out anything private.	A jegyzeteid ezután az alkalmazás szerverére másolódnak. Amit a tutortól kérdezel, a Google Geminihez kerül, ezért bizalmas dolgot ne írj bele.	Deine Notizen werden dann auf den Server der App kopiert. Was du den Tutor fragst, geht an Googles Gemini, also lass Privates weg.	Tus notas se copian entonces en el servidor de la aplicación. Lo que preguntas al tutor va a Gemini, de Google, así que no incluyas nada privado.	Tes notes sont alors copiées sur le serveur de l'application. Ce que tu demandes au tuteur va à Gemini de Google, alors n'y mets rien de privé.
+What is stored and shared	Mit tárolunk és osztunk meg	Was gespeichert und geteilt wird	Qué se guarda y se comparte	Ce qui est stocké et partagé
+Next#tutor	Tovább	Weiter	Siguiente paso	Suite
+Plan the next steps from here.	Tervezd meg innen a következő lépéseket.	Plane von hier aus die nächsten Schritte.	Planea los siguientes pasos desde aquí.	Prévois les étapes suivantes à partir d'ici.
+Find	Keresés	Finden	Buscar	Trouver
+Look for videos and papers on this.	Keress ehhez videókat és tanulmányokat.	Suche Videos und Artikel dazu.	Busca vídeos y artículos sobre esto.	Cherche des vidéos et des articles à ce sujet.
+Explain	Magyarázat	Erklären	Explicar	Expliquer
+Explain this step by step.	Magyarázd el ezt lépésről lépésre.	Erkläre das Schritt für Schritt.	Explica esto paso a paso.	Explique ceci étape par étape.
+Check	Ellenőrzés	Prüfen	Comprobar	Vérifier
+Check this for mistakes.	Nézd meg, van-e ebben hiba.	Prüfe das auf Fehler.	Comprueba si hay errores en esto.	Vérifie s'il y a des erreurs.
+Send whole page	Egész oldal küldése	Ganze Seite senden	Enviar toda la página	Envoyer toute la page
+Send {0}	Küldés: {0}	Senden: {0}	Enviar: {0}	Envoyer : {0}
+Circle first	Előbb karikázz be valamit	Erst etwas einkreisen	Primero rodea algo	Entoure d'abord quelque chose
+There is no handwriting here yet.	Itt még nincs kézírás.	Hier ist noch keine Handschrift.	Aquí todavía no hay nada escrito a mano.	Il n'y a pas encore d'écriture ici.
+1 new flashcard	1 új kártya	1 neue Karteikarte	1 tarjeta nueva	1 nouvelle carte
+{0} new flashcards	{0} új kártya	{0} neue Karteikarten	{0} tarjetas nuevas	{0} nouvelles cartes
+Automatic flashcards	Automatikus kártyák	Automatische Karteikarten	Tarjetas automáticas	Cartes automatiques
+Look	Megnézem	Ansehen	Ver	Voir
+On	Be	An	Sí	Activé
+Off	Ki	Aus	No	Désactivé
+Flashcards from these notes	Kártyák ezekből a jegyzetekből	Karteikarten aus diesen Notizen	Tarjetas de estas notas	Cartes tirées de ces notes
+Make flashcards automatically	Kártyák készítése automatikusan	Karteikarten automatisch erstellen	Crear tarjetas automáticamente	Créer des cartes automatiquement
+Once you have written enough and stop for two minutes, the pages with new writing go to the tutor. At most once a day for each document and {0} times a month. You choose which cards to keep.	Ha eleget írtál, és két percre megállsz, az új írást tartalmazó oldalak a tutorhoz kerülnek. Dokumentumonként legfeljebb naponta egyszer, és havonta {0} alkalommal. Te döntöd el, melyik kártyákat tartod meg.	Wenn du genug geschrieben hast und zwei Minuten pausierst, gehen die Seiten mit neuer Schrift an den Tutor. Höchstens einmal am Tag je Dokument und {0}-mal im Monat. Du entscheidest, welche Karten du behältst.	Cuando has escrito bastante y paras dos minutos, las páginas con texto nuevo van al tutor. Como mucho una vez al día por documento y {0} veces al mes. Tú eliges qué tarjetas conservar.	Quand tu as assez écrit et que tu t'arrêtes deux minutes, les pages avec du nouveau vont au tuteur. Au plus une fois par jour et par document, et {0} fois par mois. Tu choisis les cartes à garder.
+Keep 1 card	1 kártya megtartása	1 Karte behalten	Conservar 1 tarjeta	Garder 1 carte
+Keep {0} cards	{0} kártya megtartása	{0} Karten behalten	Conservar {0} tarjetas	Garder {0} cartes
+Make some now	Készítsen most	Jetzt welche erstellen	Crear algunas ahora	En créer maintenant
+There was nothing new to make cards from.	Nem volt új anyag, amiből kártya készülhetne.	Es gab nichts Neues für Karten.	No había nada nuevo para hacer tarjetas.	Il n'y avait rien de nouveau pour faire des cartes.
+Front#card	Előlap	Vorderseite	Anverso	Recto
+Question	Kérdés	Frage	Pregunta	Question
+Back#card	Hátlap	Rückseite	Reverso	Verso
+Answer	Válasz	Antwort	Respuesta	Réponse
+Done editing	Szerkesztés kész	Bearbeiten beenden	Terminar de editar	Terminer la modification
+Edit this card	Kártya szerkesztése	Diese Karte bearbeiten	Editar esta tarjeta	Modifier cette carte
+Drop this card	Kártya eldobása	Diese Karte verwerfen	Descartar esta tarjeta	Écarter cette carte
+Keep this card	Kártya megtartása	Diese Karte behalten	Conservar esta tarjeta	Garder cette carte
+What your tutor learned	Mit tanult meg a tutorod	Was dein Tutor gelernt hat	Lo que aprendió tu tutor	Ce que ton tuteur a appris
+Use this in answers and flashcards	Használja válaszokhoz és kártyákhoz	In Antworten und Karteikarten nutzen	Usar en respuestas y tarjetas	Utiliser dans les réponses et les cartes
+Worked out from what you ask, which flashcards you keep and which you forget. The tutor gets only the sentences below, with each question.	Abból derül ki, hogy mit kérdezel, melyik kártyákat tartod meg, és melyeket felejted el. A tutor csak az alábbi mondatokat kapja meg, minden kérdéssel együtt.	Abgeleitet aus deinen Fragen, den Karten, die du behältst, und denen, die du vergisst. Der Tutor bekommt nur die Sätze unten, mit jeder Frage.	Se deduce de lo que preguntas, de las tarjetas que conservas y de las que olvidas. El tutor solo recibe las frases de abajo, con cada pregunta.	Déduit de tes questions, des cartes que tu gardes et de celles que tu oublies. Le tuteur ne reçoit que les phrases ci-dessous, avec chaque question.
+Nothing yet. It takes a few weeks of questions and flashcards.	Még semmi. Néhány hétnyi kérdés és kártya kell hozzá.	Noch nichts. Es braucht ein paar Wochen mit Fragen und Karteikarten.	Nada todavía. Hacen falta unas semanas de preguntas y tarjetas.	Rien encore. Il faut quelques semaines de questions et de cartes.
+Change: {0}	Módosítás: {0}	Ändern: {0}	Cambiar: {0}	Modifier : {0}
+Remove: {0}	Eltávolítás: {0}	Entfernen: {0}	Quitar: {0}	Retirer : {0}
+Tell your tutor something	Mondj valamit a tutorodnak	Sag deinem Tutor etwas	Cuéntale algo a tu tutor	Dis quelque chose à ton tuteur
+Change	Módosítás	Ändern	Cambiar	Modifier
+I have an exam in May	Májusban vizsgám lesz	Ich habe im Mai eine Prüfung	Tengo un examen en mayo	J'ai un examen en mai
+Save	Mentés	Speichern	Guardar	Enregistrer
+Erase everything	Minden törlése	Alles löschen	Borrar todo	Tout effacer
+Erase everything?	Törlöd az egészet?	Alles löschen?	¿Borrar todo?	Tout effacer ?
+This forgets everything here, your own sentences too. Flashcards and conversations stay.	Ez mindent elfelejt, ami itt van, a saját mondataidat is. A kártyák és a beszélgetések megmaradnak.	Das vergisst alles hier, auch deine eigenen Sätze. Karteikarten und Gespräche bleiben.	Esto olvida todo lo de aquí, también tus propias frases. Las tarjetas y las conversaciones se quedan.	Tout ce qui est ici est oublié, tes phrases aussi. Les cartes et les conversations restent.
+Erase	Törlés	Löschen	Borrar	Effacer
+The tutor isn't connected to its server yet.	A tutor még nincs a szerveréhez kapcsolva.	Der Tutor ist noch nicht mit seinem Server verbunden.	El tutor aún no está conectado a su servidor.	Le tuteur n'est pas encore relié à son serveur.
+No connection to the tutor. Check that you are online and try again.	Nincs kapcsolat a tutorral. Nézd meg, van-e internet, és próbáld újra.	Keine Verbindung zum Tutor. Prüfe, ob du online bist, und versuche es noch einmal.	No hay conexión con el tutor. Comprueba que tienes internet y prueba otra vez.	Pas de connexion au tuteur. Vérifie que tu es en ligne et réessaie.
+File	Fájl	Datei	Archivo	Fichier
+The tutor can read PDFs, pictures, text, Word and PowerPoint.	A tutor PDF-et, képet, szöveget, Wordöt és PowerPointot tud olvasni.	Der Tutor kann PDFs, Bilder, Text, Word und PowerPoint lesen.	El tutor puede leer PDF, imágenes, texto, Word y PowerPoint.	Le tuteur peut lire les PDF, les images, le texte, Word et PowerPoint.
+That file is larger than 20 MB.	Ez a fájl nagyobb 20 MB-nál.	Die Datei ist größer als 20 MB.	Ese archivo ocupa más de 20 MB.	Ce fichier dépasse 20 Mo.
+definitions	definíciók	Definitionen	definiciones	des définitions
+formulas	képletek	Formeln	fórmulas	des formules
+the steps of a method	egy módszer lépései	die Schritte einer Methode	los pasos de un método	les étapes d'une méthode
+worked examples	kidolgozott példák	durchgerechnete Beispiele	ejemplos resueltos	des exemples résolus
+reasons why something holds	indoklások	Begründungen	razones de por qué algo se cumple	les raisons pour lesquelles quelque chose est vrai
+You mostly ask for {0} when you circle something.	Többnyire ezt kéred, amikor bekarikázol valamit: {0}.	Meistens wählst du {0}, wenn du etwas einkreist.	Casi siempre pides {0} cuando rodeas algo.	Tu demandes surtout « {0} » quand tu entoures quelque chose.
+You often have another question after {0}, so a bit more detail there helps.	Gyakran van még kérdésed ezután: {0}. Itt jól jön egy kicsit több részlet.	Nach {0} hast du oft noch eine Frage, etwas mehr Ausführlichkeit hilft dort.	Sueles tener otra pregunta después de {0}, así que ahí ayuda un poco más de detalle.	Tu as souvent une autre question après « {0} », un peu plus de détail y aide donc.
+You like flashcards about {0}.	Szereted az ilyen kártyákat: {0}.	Du magst Karteikarten dieser Art: {0}.	Te gustan las tarjetas sobre {0}.	Tu aimes les cartes de ce type : {0}.
+You drop most flashcards about {0}.	Az ilyen kártyák többségét eldobod: {0}.	Karteikarten dieser Art verwirfst du meistens: {0}.	Descartas la mayoría de las tarjetas sobre {0}.	Tu écartes la plupart des cartes de ce type : {0}.
+You prefer flashcards with short answers, about {0}.	A rövid válaszú kártyákat szereted, nagyjából {0}.	Du bevorzugst Karteikarten mit kurzen Antworten, etwa {0}.	Prefieres tarjetas con respuestas cortas, de unas {0}.	Tu préfères les cartes aux réponses courtes, environ {0}.
+You prefer flashcards with fuller answers, about {0}.	A bővebb válaszú kártyákat szereted, nagyjából {0}.	Du bevorzugst Karteikarten mit ausführlicheren Antworten, etwa {0}.	Prefieres tarjetas con respuestas más completas, de unas {0}.	Tu préfères les cartes aux réponses plus complètes, environ {0}.
+You often forget flashcards about {0}, so smaller steps help there.	Gyakran elfelejted az ilyen kártyákat: {0}. Itt a kisebb lépések segítenek.	Karteikarten dieser Art vergisst du oft: {0}. Kleinere Schritte helfen dort.	Olvidas a menudo las tarjetas sobre {0}, así que ahí ayudan pasos más pequeños.	Tu oublies souvent les cartes de ce type : {0}. De plus petites étapes y aident.
+1 word	1 szó	1 Wort	1 palabra	1 mot
+{0} words	{0} szó	{0} Wörter	{0} palabras	{0} mots
+Make flashcards	Kártyák készítése	Karteikarten erstellen	Crear tarjetas	Créer des cartes
+There was nothing here to make cards from.	Itt nem volt miből kártyát készíteni.	Hier war nichts, woraus Karten werden könnten.	Aquí no había nada para hacer tarjetas.	Il n'y avait rien ici pour faire des cartes.
+Try again	Újra	Noch einmal	Probar otra vez	Réessayer
+Leave this card out	Kártya kihagyása	Diese Karte weglassen	Omitir esta tarjeta	Laisser cette carte
+Add 1 card	1 kártya hozzáadása	1 Karte hinzufügen	Añadir 1 tarjeta	Ajouter 1 carte
+Add {0} cards	{0} kártya hozzáadása	{0} Karten hinzufügen	Añadir {0} tarjetas	Ajouter {0} cartes
+Sign in first.	Előbb jelentkezz be.	Melde dich zuerst an.	Primero inicia sesión.	Connecte-toi d'abord.
+The key could not be saved on this device.	A kulcsot nem sikerült menteni ezen az eszközön.	Der Schlüssel konnte auf diesem Gerät nicht gespeichert werden.	No se pudo guardar la clave en este dispositivo.	La clé n'a pas pu être enregistrée sur cet appareil.
+Your own Gemini key	Saját Gemini-kulcs	Dein eigener Gemini-Schlüssel	Tu propia clave de Gemini	Ta propre clé Gemini
+Your key is in use on this device. The tutor and transcribing use your own limit at Google.	A kulcsod ezen az eszközön használatban van. A tutor és az átírás a saját Google-keretedet használja.	Dein Schlüssel wird auf diesem Gerät benutzt. Tutor und Transkription nutzen dein eigenes Limit bei Google.	Tu clave se usa en este dispositivo. El tutor y la transcripción usan tu propio límite en Google.	Ta clé est utilisée sur cet appareil. Le tuteur et la transcription utilisent ta propre limite chez Google.
+With a key of your own, the tutor and transcribing use your own limit at Google. Make one with your own Google account and copy it here.	Saját kulccsal a tutor és az átírás a saját Google-keretedet használja. Készíts egyet a Google-fiókoddal, és másold ide.	Mit einem eigenen Schlüssel nutzen Tutor und Transkription dein eigenes Limit bei Google. Erstelle einen mit deinem Google-Konto und kopiere ihn hierher.	Con una clave propia, el tutor y la transcripción usan tu propio límite en Google. Créala con tu cuenta de Google y cópiala aquí.	Avec ta propre clé, le tuteur et la transcription utilisent ta propre limite chez Google. Crées-en une avec ton compte Google et copie-la ici.
+Get a key from Google	Kulcs kérése a Google-től	Schlüssel bei Google holen	Obtener una clave de Google	Obtenir une clé de Google
+Another key	Másik kulcs	Anderer Schlüssel	Otra clave	Une autre clé
+Your key	A kulcsod	Dein Schlüssel	Tu clave	Ta clé
+It is kept encrypted on this device only, so enter it on each of yours. It goes along with what you ask and is not kept on the app's server. Signing out removes it.	Titkosítva, csak ezen az eszközön tároljuk, ezért mindegyik eszközödön add meg. A kérdéseiddel együtt megy, és az alkalmazás szervere nem őrzi meg. Kijelentkezéskor törlődik.	Er bleibt verschlüsselt nur auf diesem Gerät, gib ihn also auf jedem deiner Geräte ein. Er geht mit deinen Fragen mit und bleibt nicht auf dem Server der App. Beim Abmelden wird er entfernt.	Se guarda cifrada solo en este dispositivo, así que introdúcela en cada uno de los tuyos. Acompaña a lo que preguntas y no se guarda en el servidor de la aplicación. Al cerrar sesión se borra.	Elle est gardée chiffrée sur cet appareil seulement, saisis-la donc sur chacun des tiens. Elle accompagne tes questions et n'est pas conservée sur le serveur de l'application. Se déconnecter la supprime.
+Remove my key	Kulcsom eltávolítása	Meinen Schlüssel entfernen	Quitar mi clave	Supprimer ma clé
+Personality	Személyiség	Persönlichkeit	Personalidad	Personnalité
+Custom	Egyéni	Eigenes	Personalizado	Personnalisé
+Outcome	Cél	Ziel	Resultado	Objectif
+Tutor	Tutor	Tutor	Tutor	Tuteur
+Clear and to the point	Világos és lényegre törő	Klar und auf den Punkt	Claro y al grano	Clair et précis
+Guide	Kísérő	Begleiter	Guía	Guide
+Asks questions until you find it yourself	Addig kérdez, amíg magadtól rájössz	Stellt Fragen, bis du es selbst findest	Pregunta hasta que lo encuentras tú	Pose des questions jusqu'à ce que tu trouves
+Curious, patient and thoughtful	Kíváncsi, türelmes és figyelmes	Neugierig, geduldig und bedacht	Curioso, paciente y atento	Curieux, patient et attentif
+Teach through questions	Tanítás kérdésekkel	Mit Fragen lehren	Enseñar con preguntas	Enseigner par des questions
+Lead me to the answer with one short question at a time. Give the answer only when I ask for it.	Vezess a válaszhoz egyszerre egy rövid kérdéssel. A választ csak akkor mondd meg, ha kérem.	Führe mich mit je einer kurzen Frage zur Antwort. Gib die Antwort nur, wenn ich darum bitte.	Llévame a la respuesta con una pregunta corta cada vez. Da la respuesta solo cuando la pida.	Mène-moi à la réponse avec une courte question à la fois. Ne donne la réponse que si je la demande.
+Learning goals	Tanulási célok	Lernziele	Objetivos de aprendizaje	Objectifs d'apprentissage
+I can reason it out on my own	Magamtól le tudom vezetni	Ich kann es selbst herleiten	Puedo razonarlo por mi cuenta	Je sais le raisonner seul
+Sprint	Sprint	Sprint	Sprint	Sprint
+The short version, for the night before	A rövid változat, vizsga előtti estére	Die kurze Fassung für den Abend davor	La versión corta, para la noche de antes	La version courte, pour la veille
+Quick and direct	Gyors és egyenes	Schnell und direkt	Rápido y directo	Rapide et direct
+Summarise fast	Gyors összefoglalás	Schnell zusammenfassen	Resumir rápido	Résumer vite
+Say the most useful thing in as few words as possible. Use short bullets.	A lehető legkevesebb szóval mondd el a leghasznosabbat. Rövid pontokat használj.	Sag das Nützlichste mit so wenig Worten wie möglich. Nutze kurze Stichpunkte.	Di lo más útil con las menos palabras posibles. Usa puntos cortos.	Dis le plus utile en aussi peu de mots que possible. Utilise de courtes puces.
+I grasp the core idea quickly	Gyorsan megértem a lényeget	Ich verstehe den Kern schnell	Capto rápido la idea central	Je saisis vite l'idée centrale
+Deep Dive	Mélymerülés	Tieftauchgang	A fondo	En profondeur
+Builds it up from first principles	Az alapelvektől építi fel	Baut es von den Grundlagen her auf	Lo construye desde los principios básicos	Le construit à partir des principes de base
+Calm, precise and thorough	Nyugodt, pontos és alapos	Ruhig, genau und gründlich	Tranquilo, preciso y minucioso	Calme, précis et rigoureux
+Explain step by step	Magyarázat lépésről lépésre	Schritt für Schritt erklären	Explicar paso a paso	Expliquer étape par étape
+Build the topic up from first principles. Name the rule behind every step.	Építsd fel a témát az alapelvektől. Minden lépésnél nevezd meg a szabályt.	Baue das Thema von den Grundlagen her auf. Nenne die Regel hinter jedem Schritt.	Construye el tema desde los principios básicos. Nombra la regla de cada paso.	Construis le sujet à partir des principes de base. Nomme la règle derrière chaque étape.
+I understand why it works, not only how	Azt is értem, miért működik, nem csak azt, hogyan	Ich verstehe, warum es funktioniert, nicht nur wie	Entiendo por qué funciona, no solo cómo	Je comprends pourquoi ça marche, pas seulement comment
+Not described yet	Még nincs leírva	Noch nicht beschrieben	Sin descripción todavía	Pas encore décrit
+That doesn't look like a Gemini key. Copy it again, all of it.	Ez nem úgy néz ki, mint egy Gemini-kulcs. Másold ki újra, az egészet.	Das sieht nicht nach einem Gemini-Schlüssel aus. Kopiere ihn noch einmal, vollständig.	Eso no parece una clave de Gemini. Cópiala otra vez, entera.	Cela ne ressemble pas à une clé Gemini. Copie-la à nouveau, en entier.
+New tutor	Új tutor	Neuer Tutor	Tutor nuevo	Nouveau tuteur
+Warm, patient and calm	Kedves, türelmes és nyugodt	Warmherzig, geduldig und ruhig	Cercano, paciente y tranquilo	Chaleureux, patient et calme
+The cards came back incomplete. Try again with less material.	A kártyák hiányosan érkeztek. Próbáld újra kevesebb anyaggal.	Die Karten kamen unvollständig an. Versuche es mit weniger Stoff.	Las tarjetas llegaron incompletas. Prueba con menos material.	Les cartes sont arrivées incomplètes. Réessaie avec moins de contenu.
+That is too much for one table. Take a smaller piece.	Ez túl sok egy táblázathoz. Válassz kisebb részt.	Das ist zu viel für eine Tabelle. Nimm ein kleineres Stück.	Es demasiado para una tabla. Toma un trozo más pequeño.	C'est trop pour un seul tableau. Prends un morceau plus petit.
+The page could not be read. Try again.	Az oldalt nem sikerült elolvasni. Próbáld újra.	Die Seite konnte nicht gelesen werden. Versuche es noch einmal.	No se pudo leer la página. Prueba otra vez.	La page n'a pas pu être lue. Réessaie.
+The corrections came back incomplete. Try again.	A javítások hiányosan érkeztek. Próbáld újra.	Die Korrekturen kamen unvollständig an. Versuche es noch einmal.	Las correcciones llegaron incompletas. Prueba otra vez.	Les corrections sont arrivées incomplètes. Réessaie.
+{0}: circled notes	{0}: bekarikázott jegyzet	{0}: eingekreiste Notizen	{0}: notas rodeadas	{0} : notes entourées
+Sign in to ask	Jelentkezz be a kérdezéshez	Zum Fragen anmelden	Inicia sesión para preguntar	Connecte-toi pour demander
+Your tutor reads what you circle and answers here.	A tutorod elolvassa, amit bekarikázol, és itt válaszol.	Dein Tutor liest, was du einkreist, und antwortet hier.	Tu tutor lee lo que rodeas y responde aquí.	Ton tuteur lit ce que tu entoures et répond ici.
+Circle something	Karikázz be valamit	Kreise etwas ein	Rodea algo	Entoure quelque chose
+Pick the tutor tool, draw a ring around a step and choose Next, Find, Explain or Check. Or ask below.	Válaszd a tutor eszközt, karikázz be egy lépést, és válassz: Tovább, Keresés, Magyarázat vagy Ellenőrzés. Vagy kérdezz lent.	Nimm das Tutor-Werkzeug, kreise einen Schritt ein und wähle Weiter, Finden, Erklären oder Prüfen. Oder frage unten.	Elige la herramienta del tutor, rodea un paso y elige Siguiente paso, Buscar, Explicar o Comprobar. O pregunta abajo.	Choisis l'outil du tuteur, entoure une étape et choisis Suite, Trouver, Expliquer ou Vérifier. Ou demande ci-dessous.
+What {0} reads	Amit {0} olvas	Was {0} liest	Lo que lee {0}	Ce que lit {0}
+Slides, tutorials and solutions for this document. Every answer takes them into account.	Diák, feladatsorok és megoldások ehhez a dokumentumhoz. Minden válasz figyelembe veszi őket.	Folien, Übungen und Lösungen zu diesem Dokument. Jede Antwort berücksichtigt sie.	Diapositivas, ejercicios y soluciones de este documento. Cada respuesta los tiene en cuenta.	Diapos, exercices et corrigés pour ce document. Chaque réponse en tient compte.
+Conversations	Beszélgetések	Gespräche	Conversaciones	Conversations
+Choose a tutor	Tutor választása	Tutor wählen	Elegir un tutor	Choisir un tuteur
+Build your own	Saját tutor készítése	Eigenen bauen	Crear el tuyo	Créer le tien
+1 context file	1 forrásfájl	1 Kontextdatei	1 archivo de contexto	1 fichier de contexte
+{0} context files	{0} forrásfájl	{0} Kontextdateien	{0} archivos de contexto	{0} fichiers de contexte
+New conversation	Új beszélgetés	Neues Gespräch	Conversación nueva	Nouvelle conversation
+AI can make mistakes. It sees the open page.	Az AI tévedhet. A megnyitott oldalt látja.	KI kann Fehler machen. Sie sieht die offene Seite.	La IA puede equivocarse. Ve la página abierta.	L'IA peut se tromper. Elle voit la page ouverte.
+What you circled	Amit bekarikáztál	Was du eingekreist hast	Lo que rodeaste	Ce que tu as entouré
+Thought for {0}s	{0} másodpercig gondolkodott	{0} s nachgedacht	Pensó {0} s	A réfléchi {0} s
+Copy	Másolás	Kopieren	Copiar	Copier
+Add a context file	Forrásfájl hozzáadása	Kontextdatei hinzufügen	Añadir un archivo de contexto	Ajouter un fichier de contexte
+Ask anything	Kérdezz bármit	Frag irgendetwas	Pregunta lo que quieras	Demande ce que tu veux
+Stop	Leállítás	Stopp	Detener	Arrêter
+Send	Küldés	Senden	Enviar	Envoyer
+Nothing asked about this document yet.	Erről a dokumentumról még nem kérdeztél.	Zu diesem Dokument wurde noch nichts gefragt.	Aún no has preguntado nada sobre este documento.	Rien n'a encore été demandé sur ce document.
+Delete {0}	{0} törlése	{0} löschen	Eliminar {0}	Supprimer {0}
+Only {0} files fit here, so some were left out.	Csak {0} fájl fér ide, ezért néhány kimaradt.	Hier passen nur {0} Dateien, einige wurden weggelassen.	Aquí solo caben {0} archivos, así que algunos se quedaron fuera.	Seuls {0} fichiers tiennent ici, certains ont donc été laissés.
+Remove {0}	{0} eltávolítása	{0} entfernen	Quitar {0}	Retirer {0}
+Add file	Fájl hozzáadása	Datei hinzufügen	Añadir archivo	Ajouter un fichier
+PDF, picture, text, Word or PowerPoint, up to 20 MB.	PDF, kép, szöveg, Word vagy PowerPoint, legfeljebb 20 MB.	PDF, Bild, Text, Word oder PowerPoint, bis 20 MB.	PDF, imagen, texto, Word o PowerPoint, hasta 20 MB.	PDF, image, texte, Word ou PowerPoint, jusqu'à 20 Mo.
+Sign in to use the tutor.	A tutor használatához jelentkezz be.	Melde dich an, um den Tutor zu nutzen.	Inicia sesión para usar el tutor.	Connecte-toi pour utiliser le tuteur.
+The tutor is not answering. Try again in a minute.	A tutor nem válaszol. Próbáld újra egy perc múlva.	Der Tutor antwortet nicht. Versuche es in einer Minute noch einmal.	El tutor no responde. Prueba otra vez en un minuto.	Le tuteur ne répond pas. Réessaie dans une minute.
+The server can't use your own key yet. Try again later.	A szerver még nem tudja használni a saját kulcsodat. Próbáld újra később.	Der Server kann deinen eigenen Schlüssel noch nicht nutzen. Versuche es später noch einmal.	El servidor aún no puede usar tu propia clave. Prueba más tarde.	Le serveur ne peut pas encore utiliser ta propre clé. Réessaie plus tard.
+The tutor can't answer that one.	Erre a tutor nem tud válaszolni.	Das kann der Tutor nicht beantworten.	El tutor no puede responder a eso.	Le tuteur ne peut pas répondre à cela.
+The answer was too long and stops here.	A válasz túl hosszú lett, itt véget ér.	Die Antwort wurde zu lang und endet hier.	La respuesta era demasiado larga y termina aquí.	La réponse était trop longue et s'arrête ici.
+The tutor stopped here.	A tutor itt megállt.	Der Tutor hat hier aufgehört.	El tutor se detuvo aquí.	Le tuteur s'est arrêté ici.
+The tutor had no answer. Try again.	A tutornak nem volt válasza. Próbáld újra.	Der Tutor hatte keine Antwort. Versuche es noch einmal.	El tutor no tuvo respuesta. Prueba otra vez.	Le tuteur n'avait pas de réponse. Réessaie.
+The connection was lost, so the answer stops here.	Megszakadt a kapcsolat, ezért a válasz itt véget ér.	Die Verbindung ging verloren, deshalb endet die Antwort hier.	Se perdió la conexión, así que la respuesta termina aquí.	La connexion a été perdue, la réponse s'arrête donc ici.
+Build topics up step by step from first principles	Építs fel minden témát lépésenként az alapelvektől	Themen Schritt für Schritt von den Grundlagen her aufbauen	Construir los temas paso a paso desde los principios básicos	Construire les sujets étape par étape à partir des principes de base
+I can solve last year's exam on my own	Egyedül megoldom a tavalyi vizsgát	Ich kann die Prüfung vom letzten Jahr allein lösen	Puedo resolver solo el examen del año pasado	Je sais résoudre seul l'examen de l'an dernier
+AI Tutors	AI-tutorok	KI-Tutoren	Tutores de IA	Tuteurs IA
+What it learned	Amit megtanult	Was er gelernt hat	Lo que aprendió	Ce qu'il a appris
+Choose one in the chat beside a page, or build your own.	Válassz egyet az oldal melletti csevegésben, vagy készíts sajátot.	Wähle einen im Chat neben einer Seite oder baue deinen eigenen.	Elige uno en el chat junto a una página, o crea el tuyo.	Choisis-en un dans la discussion à côté d'une page, ou crée le tien.
+Ready-made	Kész	Fertig dabei	Ya hecho	Prêt à l'emploi
+All tutors	Minden tutor	Alle Tutoren	Todos los tutores	Tous les tuteurs
+Add	Hozzáadás	Hinzufügen	Añadir	Ajouter
+More	Továbbiak	Mehr	Más	Plus
+Name and picture	Név és kép	Name und Bild	Nombre e imagen	Nom et image
+Make a copy	Másolat készítése	Kopie erstellen	Hacer una copia	Faire une copie
+Delete	Törlés	Löschen	Eliminar	Supprimer
+Make it your own	Tedd a sajátoddá	Zu deinem machen	Hacerlo tuyo	En faire le tien
+Change name and picture	Név és kép módosítása	Name und Bild ändern	Cambiar nombre e imagen	Changer le nom et l'image
+Tap to describe	Koppints a leíráshoz	Zum Beschreiben tippen	Toca para describir	Touche pour décrire
+Files	Fájlok	Dateien	Archivos	Fichiers
+Course files	Tananyagok	Kursdateien	Archivos del curso	Fichiers du cours
+Tap to add slides or solutions	Koppints diák vagy megoldások hozzáadásához	Tippe, um Folien oder Lösungen hinzuzufügen	Toca para añadir diapositivas o soluciones	Touche pour ajouter des diapos ou des corrigés
+{0} reads these for every document.	{0} ezeket minden dokumentumnál elolvassa.	{0} liest diese bei jedem Dokument.	{0} los lee en cada documento.	{0} les lit pour chaque document.
+Delete {0}?	Törlöd: {0}?	{0} löschen?	¿Eliminar {0}?	Supprimer {0} ?
+The tutor and its files go for good. Conversations stay.	A tutor és a fájljai végleg törlődnek. A beszélgetések megmaradnak.	Der Tutor und seine Dateien sind dann endgültig weg. Gespräche bleiben.	El tutor y sus archivos se eliminan para siempre. Las conversaciones se quedan.	Le tuteur et ses fichiers disparaissent pour de bon. Les conversations restent.
+Title	Cím	Titel	Título	Titre
+What the tutor should do	Mit tegyen a tutor	Was der Tutor tun soll	Qué debe hacer el tutor	Ce que le tuteur doit faire
+Remove	Eltávolítás	Entfernen	Quitar	Retirer
+Name	Név	Name	Nombre	Nom
+English	Angol	Englisch	Inglés	Anglais
+Hungarian	Magyar	Ungarisch	Húngaro	Hongrois
+{0} needs internet once	{0}: ehhez egyszer internet kell.	{0} braucht einmal Internet.	{0} necesita internet una vez.	{0} : il faut Internet une fois.
+Search in this PDF	Keresés ebben a PDF-ben	In diesem PDF suchen	Buscar en este PDF	Chercher dans ce PDF
+Search in this {0}	Keresés itt: {0}	Hier suchen: {0}	Buscar aquí: {0}	Chercher ici : {0}
+Cannot be read	Nem olvasható	Nicht lesbar	No se puede leer	Illisible
+Reading {0} of {1}	{0} / {1} beolvasva	{0} von {1} gelesen	Leyendo {0} de {1}	Lecture de {0} sur {1}
+Not found	Nincs találat	Nicht gefunden	No encontrado	Introuvable
+Previous	Előző	Zurück	Anterior	Précédent
+Next	Következő	Weiter	Siguiente	Suivant
+Close search	Keresés bezárása	Suche schließen	Cerrar búsqueda	Fermer la recherche
+Keep the answer {0}	Válasz megtartása: {0}	Ergebnis {0} behalten	Conservar el resultado {0}	Garder le résultat {0}
+To text	Szöveggé	Zu Text	A texto	En texte
+No writing could be read here.	Itt nem sikerült írást olvasni.	Hier konnte keine Schrift gelesen werden.	Aquí no se pudo leer nada escrito.	Aucune écriture n'a pu être lue ici.
+Correct what was misread.	Javítsd, ami félre lett olvasva.	Verbessere, was falsch gelesen wurde.	Corrige lo que se leyó mal.	Corrige ce qui a été mal lu.
+What was read	Amit olvastunk	Was gelesen wurde	Lo que se leyó	Ce qui a été lu
+Replace	Csere	Ersetzen	Reemplazar	Remplacer
+Copy each sentence the way you normally write. This shows how well your handwriting is read, and search learns which of your letters get mixed up. Your writing stays on this device.	Másold le a mondatokat úgy, ahogy írni szoktál. Kiderül, mennyire olvasható a kézírásod, a keresés pedig megtanulja, melyik betűidet lehet összekeverni. Az írásod ezen az eszközön marad.	Schreibe jeden Satz so ab, wie du sonst schreibst. Das zeigt, wie gut deine Handschrift gelesen wird, und die Suche lernt, welche deiner Buchstaben verwechselt werden. Deine Schrift bleibt auf diesem Gerät.	Copia cada frase como escribes normalmente. Así se ve lo bien que se lee tu letra, y la búsqueda aprende qué letras tuyas se confunden. Lo que escribes se queda en este dispositivo.	Recopie chaque phrase comme tu écris d'habitude. On voit ainsi si ton écriture est bien lue, et la recherche apprend quelles lettres sont confondues. Ton écriture reste sur cet appareil.
+{0} could not be downloaded. It is needed once, about 20 MB.	{0}: nem sikerült letölteni. Egyszer kell, körülbelül 20 MB.	{0} konnte nicht geladen werden. Es wird einmal gebraucht, etwa 20 MB.	No se pudo descargar {0}. Hace falta una vez, unos 20 MB.	Impossible de télécharger {0}. Il le faut une fois, environ 20 Mo.
+Start over	Újrakezdés	Von vorn	Empezar de nuevo	Recommencer
+Finish	Befejezés	Beenden	Terminar	Terminer
+Next sentence	Következő mondat	Nächster Satz	Frase siguiente	Phrase suivante
+Write the sentence on the lines first.	Előbb írd a mondatot a vonalakra.	Schreibe den Satz zuerst auf die Linien.	Primero escribe la frase en las líneas.	Écris d'abord la phrase sur les lignes.
+That could not be read. Try once more.	Ezt nem sikerült elolvasni. Próbáld még egyszer.	Das konnte nicht gelesen werden. Versuche es noch einmal.	No se pudo leer. Prueba una vez más.	Impossible à lire. Essaie encore une fois.
+Search finds {0} of your {1} words	A keresés a(z) {1} szavadból {0} szót talál meg	Die Suche findet {0} deiner {1} Wörter	La búsqueda encuentra {0} de tus {1} palabras	La recherche trouve {0} de tes {1} mots
+{0} were read letter for letter, accents included.	{0} szót betűre pontosan olvasott, ékezetekkel együtt.	{0} wurden Buchstabe für Buchstabe richtig gelesen, mit Akzenten.	{0} se leyeron letra por letra, con acentos.	{0} ont été lus lettre pour lettre, accents compris.
+Read differently	Másképp olvasva	Anders gelesen	Leído de otra forma	Lu autrement
+Not read	Nem olvasta	Nicht gelesen	No leído	Pas lu
+Still found	Így is megtalálható	Trotzdem gefunden	Se encuentra igual	Trouvé quand même
+Again	Újra	Nochmal	Otra vez	Encore
+Done	Kész	Fertig	Listo	Terminé
+Create {0}	Létrehozás: {0}	{0} erstellen	Crear {0}	Créer : {0}
+Pages, one below the other	Oldalak egymás alatt	Seiten untereinander	Páginas, una debajo de otra	Des pages, l'une sous l'autre
+One endless sheet, without pages	Egyetlen végtelen lap, oldalak nélkül	Ein endloses Blatt ohne Seiten	Una hoja sin fin, sin páginas	Une feuille sans fin, sans pages
+Save in	Mentés helye	Speichern in	Guardar en	Enregistrer dans
+Choose where to save	Mentés helyének kiválasztása	Speicherort wählen	Elegir dónde guardar	Choisir où enregistrer
+Create	Létrehozás	Erstellen	Crear	Créer
+Add to canvas	Hozzáadás a vászonhoz	Zur Leinwand hinzufügen	Añadir al lienzo	Ajouter au canevas
+New notebook	Új füzet	Neues Notizbuch	Cuaderno nuevo	Nouveau carnet
+Saved beside this canvas	A vászon mellé mentve	Neben dieser Leinwand gespeichert	Se guarda junto a este lienzo	Enregistré à côté de ce canevas
+Already in this space	Már ebben a térben van	Schon in diesem Bereich	Ya en este espacio	Déjà dans cet espace
+Move here	Áthelyezés ide	Hierher verschieben	Mover aquí	Déplacer ici
+{0} items	{0} elem	{0} Elemente	{0} elementos	{0} éléments
+Delete for good?	Végleg törlöd?	Endgültig löschen?	¿Eliminar para siempre?	Supprimer pour de bon ?
+This deletes {0} and everything inside. It cannot be undone.	Ez törli: {0}, mindennel együtt, ami benne van. Nem vonható vissza.	Das löscht {0} mit allem darin. Es lässt sich nicht rückgängig machen.	Esto elimina {0} y todo lo que contiene. No se puede deshacer.	Cela supprime {0} et tout son contenu. C'est définitif.
+Create Folder	Mappa létrehozása	Ordner erstellen	Crear carpeta	Créer un dossier
+Enter name	Add meg a nevét	Name eingeben	Escribe un nombre	Saisir un nom
+Color	Szín	Farbe	Color	Couleur
+OK	OK	OK	OK	OK
+Unpin	Rögzítés feloldása	Loslösen	Desfijar	Détacher
+Pin	Rögzítés	Anheften	Fijar	Épingler
+Rename	Átnevezés	Umbenennen	Cambiar nombre	Renommer
+Change picture	Kép cseréje	Bild ändern	Cambiar imagen	Changer l'image
+Move	Áthelyezés	Verschieben	Mover	Déplacer
+Export	Exportálás	Exportieren	Exportar	Exporter
+Export as PDF	Exportálás PDF-ként	Als PDF exportieren	Exportar como PDF	Exporter en PDF
+Attach a PDF	PDF csatolása	PDF anhängen	Adjuntar un PDF	Joindre un PDF
+Move to trash	Áthelyezés a kukába	In den Papierkorb	Mover a la papelera	Mettre à la corbeille
+This device is full. Make some room, or what you write may not be saved.	Az eszköz megtelt. Szabadíts fel helyet, különben lehet, hogy nem mentődik, amit írsz.	Dieses Gerät ist voll. Schaffe Platz, sonst wird vielleicht nicht gespeichert, was du schreibst.	Este dispositivo está lleno. Libera espacio o puede que no se guarde lo que escribes.	Cet appareil est plein. Fais de la place, sinon ce que tu écris risque de ne pas être enregistré.
+That picture could not be opened.	Ezt a képet nem sikerült megnyitni.	Das Bild konnte nicht geöffnet werden.	No se pudo abrir esa imagen.	Cette image n'a pas pu être ouverte.
+Nothing on this device opens that page.	Ezen az eszközön semmi nem nyitja meg ezt az oldalt.	Nichts auf diesem Gerät öffnet diese Seite.	Nada en este dispositivo abre esa página.	Rien sur cet appareil n'ouvre cette page.
+The document this came from is no longer in your library.	A dokumentum, amelyből ez származik, már nincs a könyvtáradban.	Das Dokument, aus dem das stammt, ist nicht mehr in deiner Bibliothek.	El documento del que viene esto ya no está en tu biblioteca.	Le document d'où cela vient n'est plus dans ta bibliothèque.
+Finish your recording first.	Előbb fejezd be a felvételt.	Beende zuerst deine Aufnahme.	Termina primero la grabación.	Termine d'abord ton enregistrement.
+Create Space	Tér létrehozása	Bereich erstellen	Crear espacio	Créer un espace
+Somebody	Valaki	Jemand	Alguien	Quelqu'un
+Beside the menu	A menü mellett	Neben dem Menü	Junto al menú	À côté du menu
+Undo	Visszavonás	Rückgängig	Deshacer	Annuler
+Close	Bezárás	Schließen	Cerrar	Fermer
+On this device	Ezen az eszközön	Auf diesem Gerät	En este dispositivo	Sur cet appareil
+Your notes, PDFs, recordings and flashcards are kept here. You can use them without an account. Handwriting is read here too, not online. If you use Android's own backup, it can keep a copy in your Google account while your notes take up less than 25 MB.	A jegyzeteid, PDF-jeid, felvételeid és kártyáid itt vannak. Fiók nélkül is használhatod őket. A kézírást is itt olvassuk, nem az interneten. Ha használod az Android saját biztonsági mentését, az másolatot tarthat a Google-fiókodban, amíg a jegyzeteid 25 MB-nál kevesebbet foglalnak.	Deine Notizen, PDFs, Aufnahmen und Karteikarten liegen hier. Du kannst sie ohne Konto benutzen. Auch Handschrift wird hier gelesen, nicht online. Wenn du Androids eigene Sicherung nutzt, kann sie eine Kopie in deinem Google-Konto aufbewahren, solange deine Notizen weniger als 25 MB belegen.	Tus notas, PDF, grabaciones y tarjetas se guardan aquí. Puedes usarlos sin cuenta. La escritura a mano también se lee aquí, no en internet. Si usas la copia de seguridad de Android, puede guardar una copia en tu cuenta de Google mientras tus notas ocupen menos de 25 MB.	Tes notes, PDF, enregistrements et cartes sont gardés ici. Tu peux les utiliser sans compte. L'écriture est lue ici aussi, pas en ligne. Si tu utilises la sauvegarde d'Android, elle peut garder une copie dans ton compte Google tant que tes notes font moins de 25 Mo.
+When you sign in	Amikor bejelentkezel	Wenn du dich anmeldest	Cuando inicias sesión	Quand tu te connectes
+Your notes, pictures, PDFs, recordings, flashcards and chats with the tutor are copied to the app's server in Frankfurt, so that your other devices get them. Your name and email address are kept there too. The person who runs the server could open them. Backup and sync has a button that deletes your account and everything in it from the server.	A jegyzeteid, képeid, PDF-jeid, felvételeid, kártyáid és a tutorral folytatott beszélgetéseid az alkalmazás frankfurti szerverére másolódnak, hogy a többi eszközöd is megkapja őket. A neved és az e-mail-címed is ott van. Aki a szervert üzemelteti, meg tudná nyitni őket. A Mentés és szinkronizálás alatt van egy gomb, amely a fiókodat és minden benne lévőt töröl a szerverről.	Deine Notizen, Bilder, PDFs, Aufnahmen, Karteikarten und Gespräche mit dem Tutor werden auf den Server der App in Frankfurt kopiert, damit deine anderen Geräte sie bekommen. Auch dein Name und deine E-Mail-Adresse liegen dort. Wer den Server betreibt, könnte sie öffnen. Unter Sicherung und Sync gibt es einen Knopf, der dein Konto mit allem darin vom Server löscht.	Tus notas, imágenes, PDF, grabaciones, tarjetas y conversaciones con el tutor se copian al servidor de la aplicación en Fráncfort, para que lleguen a tus otros dispositivos. Tu nombre y tu correo también se guardan allí. Quien gestiona el servidor podría abrirlos. En Copia y sincronización hay un botón que elimina del servidor tu cuenta y todo lo que contiene.	Tes notes, images, PDF, enregistrements, cartes et discussions avec le tuteur sont copiés sur le serveur de l'application à Francfort, pour que tes autres appareils les reçoivent. Ton nom et ton adresse e-mail y sont aussi. La personne qui gère le serveur pourrait les ouvrir. Sauvegarde et synchro contient un bouton qui supprime du serveur ton compte et tout son contenu.
+When you write together	Amikor együtt írtok	Wenn ihr zusammen schreibt	Cuando escribís juntos	Quand vous écrivez ensemble
+A page you share goes to the server with all that is written and placed on it, except recordings, other documents and where a snapshot is from. Whoever has its code and an account can read it, change it and keep a copy, and sees the name you use in the app. Stop sharing deletes it from there. So do 30 days in which nobody writes on it.	A megosztott oldal a szerverre kerül mindennel, amit ráírtak és rátettek, kivéve a felvételeket, a más dokumentumokat és azt, honnan származik egy kivágás. Akinek megvan a kódja és van fiókja, elolvashatja, módosíthatja, másolatot tarthat róla, és látja az alkalmazásban használt nevedet. A megosztás leállítása onnan törli. Akkor is törlődik, ha 30 napig senki nem ír rá.	Eine geteilte Seite geht mit allem, was darauf geschrieben und abgelegt ist, an den Server, außer Aufnahmen, anderen Dokumenten und der Herkunft eines Ausschnitts. Wer den Code und ein Konto hat, kann sie lesen, ändern und eine Kopie behalten und sieht den Namen, den du in der App benutzt. Teilen beenden löscht sie dort. Ebenso 30 Tage, in denen niemand darauf schreibt.	Una página que compartes va al servidor con todo lo escrito y colocado en ella, salvo grabaciones, otros documentos y de dónde viene un recorte. Quien tenga su código y una cuenta puede leerla, cambiarla y quedarse una copia, y ve el nombre que usas en la aplicación. Dejar de compartir la elimina de allí. También 30 días sin que nadie escriba en ella.	Une page que tu partages va sur le serveur avec tout ce qui y est écrit et posé, sauf les enregistrements, les autres documents et l'origine d'une capture. Qui a son code et un compte peut la lire, la modifier et en garder une copie, et voit le nom que tu utilises dans l'application. Arrêter le partage la supprime de là. Trente jours sans que personne n'y écrive aussi.
+When you ask the tutor	Amikor a tutort kérdezed	Wenn du den Tutor fragst	Cuando preguntas al tutor	Quand tu demandes au tuteur
+What you circled or typed goes to Google's Gemini by way of the server. So do the pages around it, the name of the document, the conversation, the files you gave the tutor and what it learned about how you study. You can leave out the whole page when you ask. 	Amit bekarikáztál vagy beírtál, a szerveren keresztül a Google Geminihez megy. Ugyanígy a környező oldalak, a dokumentum neve, a beszélgetés, a tutornak adott fájlok, és amit a tanulási szokásaidról megtudott. Kérdezéskor kihagyhatod az egész oldalt. 	Was du eingekreist oder getippt hast, geht über den Server an Googles Gemini. Ebenso die Seiten drumherum, der Name des Dokuments, das Gespräch, die Dateien, die du dem Tutor gegeben hast, und was er darüber gelernt hat, wie du lernst. Die ganze Seite kannst du beim Fragen weglassen. 	Lo que rodeaste o escribiste va a Gemini, de Google, a través del servidor. También las páginas de alrededor, el nombre del documento, la conversación, los archivos que diste al tutor y lo que aprendió sobre cómo estudias. Al preguntar puedes dejar fuera la página entera. 	Ce que tu as entouré ou tapé va à Gemini de Google en passant par le serveur. Les pages autour aussi, le nom du document, la conversation, les fichiers donnés au tuteur et ce qu'il a appris de ta façon d'étudier. Tu peux ne pas envoyer la page entière quand tu demandes. 
+When you make a table or chart digital, that picture and the words in it go there. Where you turned on automatic flashcards, the pages you write go there by themselves.	Ha egy táblázatot vagy diagramot digitálissá teszel, az a kép és a benne lévő szavak oda kerülnek. Ahol bekapcsoltad az automatikus kártyákat, az írt oldalaid maguktól mennek oda.	Wenn du eine Tabelle oder ein Diagramm digital machst, gehen das Bild und die Wörter darin dorthin. Wo du automatische Karteikarten eingeschaltet hast, gehen deine beschriebenen Seiten von selbst dorthin.	Cuando conviertes una tabla o un gráfico en digital, esa imagen y sus palabras van allí. Donde activaste las tarjetas automáticas, las páginas que escribes van allí solas.	Quand tu rends numérique un tableau ou un graphique, cette image et ses mots y vont. Là où tu as activé les cartes automatiques, les pages que tu écris y vont toutes seules.
+When you scan paper	Amikor papírt szkennelsz	Wenn du Papier scannst	Cuando escaneas papel	Quand tu numérises du papier
+Photos of paper are turned into ink on this device. Only if you choose your handwriting for a scan while you are signed in, the photo goes to Gemini by way of the server, to be read. Without an account it is read on this device. Your handwriting is learned from your notes on this device and never leaves it for that.	A papírról készült fotókból ezen az eszközön lesz tinta. A fotó csak akkor megy a szerveren keresztül a Geminihez, hogy elolvassa, ha bejelentkezve a saját kézírásodat választod a szkenneléshez. Fiók nélkül ezen az eszközön olvassuk be. A kézírásodat az itteni jegyzeteidből tanuljuk meg, és ehhez soha nem hagyja el az eszközt.	Fotos von Papier werden auf diesem Gerät zu Tinte. Nur wenn du angemeldet bist und für einen Scan deine Handschrift wählst, geht das Foto über den Server an Gemini, um gelesen zu werden. Ohne Konto wird es auf diesem Gerät gelesen. Deine Handschrift wird aus deinen Notizen auf diesem Gerät gelernt und verlässt es dafür nie.	Las fotos de papel se convierten en tinta en este dispositivo. Solo si eliges tu letra para un escaneo con la sesión iniciada, la foto va a Gemini a través del servidor para que la lea. Sin cuenta se lee en este dispositivo. Tu letra se aprende de tus notas en este dispositivo y nunca sale de él para eso.	Les photos de papier deviennent de l'encre sur cet appareil. La photo ne va à Gemini, en passant par le serveur, que si tu choisis ton écriture pour une numérisation en étant connecté. Sans compte, elle est lue sur cet appareil. Ton écriture est apprise de tes notes sur cet appareil et ne le quitte jamais pour cela.
+When you transcribe	Amikor átíratsz	Wenn du transkribierst	Cuando transcribes	Quand tu transcris
+The recording goes to Gemini, but only after you tap Transcribe. The sound is deleted there once the text is ready. To correct misheard words, the text then goes there once more, with the name of the document, your handwriting as text and the print on the PDF pages you wrote on while recording.	A felvétel a Geminihez kerül, de csak miután az Átírás gombra koppintasz. A hangot ott töröljük, amint kész a szöveg. A félrehallott szavak javításához a szöveg még egyszer odamegy a dokumentum nevével, a kézírásoddal szövegként, és azoknak a PDF-oldalaknak a szövegével, amelyekre felvétel közben írtál.	Die Aufnahme geht an Gemini, aber erst, wenn du auf Transkribieren tippst. Der Ton wird dort gelöscht, sobald der Text fertig ist. Um falsch gehörte Wörter zu verbessern, geht der Text noch einmal dorthin, mit dem Namen des Dokuments, deiner Handschrift als Text und dem Gedruckten auf den PDF-Seiten, auf die du beim Aufnehmen geschrieben hast.	La grabación va a Gemini, pero solo después de que toques Transcribir. El sonido se elimina allí en cuanto el texto está listo. Para corregir palabras mal oídas, el texto va allí otra vez con el nombre del documento, tu escritura como texto y lo impreso en las páginas PDF en las que escribiste mientras grababas.	L'enregistrement va à Gemini, mais seulement après que tu as touché Transcrire. Le son y est supprimé dès que le texte est prêt. Pour corriger les mots mal entendus, le texte y retourne une fois, avec le nom du document, ton écriture en texte et l'imprimé des pages PDF où tu as écrit pendant l'enregistrement.
+If you use your own Gemini key	Ha saját Gemini-kulcsot használsz	Wenn du deinen eigenen Gemini-Schlüssel nutzt	Si usas tu propia clave de Gemini	Si tu utilises ta propre clé Gemini
+The key is kept encrypted on this device and is in no backup. It goes to Google by way of the server with each question and recording, and the server does not keep it. What you ask then counts as yours at Google, under your own Google account. Signing out removes the key.	A kulcsot titkosítva, ezen az eszközön tároljuk, és egyik biztonsági mentésben sincs benne. Minden kérdéssel és felvétellel a szerveren keresztül a Google-höz megy, a szerver nem őrzi meg. Amit kérdezel, az a Google-nél a te fiókodhoz számít. Kijelentkezéskor a kulcs törlődik.	Der Schlüssel bleibt verschlüsselt auf diesem Gerät und ist in keiner Sicherung. Er geht mit jeder Frage und Aufnahme über den Server an Google, und der Server behält ihn nicht. Was du fragst, zählt dann bei Google als deins, unter deinem eigenen Konto. Beim Abmelden wird der Schlüssel entfernt.	La clave se guarda cifrada en este dispositivo y no está en ninguna copia de seguridad. Va a Google a través del servidor con cada pregunta y grabación, y el servidor no la conserva. Lo que preguntas cuenta entonces como tuyo en Google, en tu propia cuenta. Al cerrar sesión la clave se borra.	La clé est gardée chiffrée sur cet appareil et n'est dans aucune sauvegarde. Elle va à Google par le serveur avec chaque question et enregistrement, et le serveur ne la garde pas. Ce que tu demandes compte alors comme venant de toi chez Google, sous ton propre compte. Se déconnecter supprime la clé.
+What Google does with it	Mit kezd vele a Google	Was Google damit macht	Qué hace Google con ello	Ce que Google en fait
+Google keeps questions and answers for up to 55 days to look for misuse, and files for two days. It does not train its AI with them when the app is used in the EU. Leave out anything private.	A Google a kérdéseket és válaszokat legfeljebb 55 napig őrzi, hogy visszaéléseket keressen, a fájlokat két napig. Ha az alkalmazást az EU-ban használják, nem tanítja velük az AI-t. Bizalmas dolgot ne írj bele.	Google behält Fragen und Antworten bis zu 55 Tage, um nach Missbrauch zu suchen, und Dateien zwei Tage. Wird die App in der EU benutzt, trainiert es seine KI nicht damit. Lass Privates weg.	Google guarda las preguntas y respuestas hasta 55 días para buscar abusos, y los archivos dos días. No entrena su IA con ellos cuando la aplicación se usa en la UE. No incluyas nada privado.	Google garde les questions et réponses jusqu'à 55 jours pour repérer les abus, et les fichiers deux jours. Il n'entraîne pas son IA avec quand l'application est utilisée dans l'UE. N'y mets rien de privé.
+What else goes out	Mi megy még ki	Was sonst noch hinausgeht	Qué más sale	Ce qui sort d'autre
+The app asks GitHub for new versions. Web pages and videos load from their own sites, as in a browser. Google's handwriting reader and paper scanner report how well they work, but not what you write or scan. There are no ads and nobody follows what you do. A crash report goes out only when you share it.	Az alkalmazás a GitHubon keresi az új verziókat. A weboldalak és videók a saját helyükről töltődnek be, mint egy böngészőben. A Google kézírás-olvasója és papírszkennere jelenti, hogy mennyire működik jól, de azt nem, hogy mit írsz vagy szkennelsz. Nincsenek reklámok, és senki nem követi, mit csinálsz. Összeomlási jelentés csak akkor megy ki, ha megosztod.	Die App fragt GitHub nach neuen Versionen. Webseiten und Videos laden von ihren eigenen Seiten, wie in einem Browser. Googles Handschrifterkennung und Papierscanner melden, wie gut sie arbeiten, aber nicht, was du schreibst oder scannst. Es gibt keine Werbung, und niemand verfolgt, was du tust. Ein Absturzbericht geht nur hinaus, wenn du ihn teilst.	La aplicación pregunta a GitHub por versiones nuevas. Las páginas web y los vídeos se cargan de sus propios sitios, como en un navegador. El lector de escritura y el escáner de papel de Google informan de lo bien que funcionan, pero no de lo que escribes o escaneas. No hay anuncios y nadie sigue lo que haces. Un informe de fallo solo sale cuando lo compartes.	L'application demande à GitHub les nouvelles versions. Les pages web et les vidéos se chargent depuis leurs propres sites, comme dans un navigateur. Le lecteur d'écriture et le scanner de papier de Google signalent s'ils marchent bien, mais pas ce que tu écris ou numérises. Il n'y a pas de publicité et personne ne suit ce que tu fais. Un rapport de plantage ne part que si tu le partages.
+Settings	Beállítások	Einstellungen	Ajustes	Réglages
+Search	Keresés	Suche	Buscar	Recherche
+Handwriting test	Kézírásteszt	Handschrifttest	Prueba de escritura	Test d'écriture
+This item is no longer in your library.	Ez az elem már nincs a könyvtáradban.	Dieses Element ist nicht mehr in deiner Bibliothek.	Este elemento ya no está en tu biblioteca.	Cet élément n'est plus dans ta bibliothèque.
+Home	Kezdőlap	Start	Inicio	Accueil
+Recents	Legutóbbiak	Zuletzt	Recientes	Récents
+Trash	Kuka	Papierkorb	Papelera	Corbeille
+Flashcards	Kártyák	Karteikarten	Tarjetas	Cartes
+Review	Ismétlés	Wiederholen	Repaso	Révision
+Quiz	Kvíz	Quiz	Test	Quiz
+Back to {0}	Vissza: {0}	Zurück: {0}	Volver: {0}	Retour : {0}
+Open sidebar	Oldalsáv megnyitása	Seitenleiste öffnen	Abrir barra lateral	Ouvrir la barre latérale
+New Canvas	Új vászon	Neue Leinwand	Lienzo nuevo	Nouveau canevas
+New Notebook	Új jegyzetfüzet	Neues Notizbuch	Cuaderno nuevo	Nouveau carnet
+Import file	Fájl importálása	Datei importieren	Importar archivo	Importer un fichier
+Scan paper	Papír szkennelése	Papier scannen	Escanear papel	Numériser du papier
+Join a shared page	Belépés megosztott oldalra	Geteilter Seite beitreten	Unirse a una página compartida	Rejoindre une page partagée
+View all	Összes	Alle ansehen	Ver todo	Tout voir
+Documents you open will show up here.	Itt jelennek meg a megnyitott dokumentumaid.	Dokumente, die du öffnest, erscheinen hier.	Aquí aparecerán los documentos que abras.	Les documents que tu ouvres apparaîtront ici.
+Good morning	Jó reggelt	Guten Morgen	Buenos días	Bonjour
+Good afternoon	Jó napot	Guten Tag	Buenas tardes	Bon après-midi
+Good evening	Jó estét	Guten Abend	Buenas noches	Bonsoir
+Edited {0}	Szerkesztve: {0}	Bearbeitet {0}	Editado {0}	Modifié {0}
+More about {0}	Továbbiak: {0}	Mehr zu {0}	Más sobre {0}	Plus sur {0}
+just now	az imént	gerade eben	ahora mismo	à l'instant
+{0}m ago	{0} perce	vor {0} Min.	hace {0} min	il y a {0} min
+{0}h ago	{0} órája	vor {0} Std.	hace {0} h	il y a {0} h
+{0}d ago	{0} napja	vor {0} T.	hace {0} d	il y a {0} j
+{0}w ago	{0} hete	vor {0} Wo.	hace {0} sem.	il y a {0} sem.
+Search for	Mit keresel	Suchen nach	Qué buscar	Rechercher
+Search names and notes	Keresés nevekben és jegyzetekben	Namen und Notizen durchsuchen	Buscar en nombres y notas	Chercher dans les noms et les notes
+In your notes	A jegyzeteidben	In deinen Notizen	En tus notas	Dans tes notes
+{0} Until then, handwriting in it is not searched.	{0} Addig a benne lévő kézírásban nem keresünk.	{0} Bis dahin wird Handschrift darin nicht durchsucht.	{0} Hasta entonces no se busca en lo escrito a mano en ese idioma.	{0} D'ici là, l'écriture dans cette langue n'est pas cherchée.
+, {0} more	, még {0}	, {0} weitere	, {0} más	, {0} de plus
+Empty trash	Kuka ürítése	Papierkorb leeren	Vaciar papelera	Vider la corbeille
+The trash is empty.	A kuka üres.	Der Papierkorb ist leer.	La papelera está vacía.	La corbeille est vide.
+Moved to the trash {0}	Kukába téve: {0}	In den Papierkorb gelegt {0}	Movido a la papelera {0}	Mis à la corbeille {0}
+Restore	Visszaállítás	Wiederherstellen	Restaurar	Restaurer
+Delete {0} for good	{0} végleges törlése	{0} endgültig löschen	Eliminar {0} para siempre	Supprimer {0} pour de bon
+All Items	Minden elem	Alle Elemente	Todos los elementos	Tous les éléments
+Folders	Mappák	Ordner	Carpetas	Dossiers
+Canvases	Vásznak	Leinwände	Lienzos	Canevas
+Notebooks	Füzetek	Notizbücher	Cuadernos	Carnets
+PDFs	PDF-ek	PDFs	PDF	PDF
+New	Új	Neu	Nuevo	Nouveau
+Folder	Mappa	Ordner	Carpeta	Dossier
+Canvas	Vászon	Leinwand	Lienzo	Canevas
+Notebook	Füzet	Notizbuch	Cuaderno	Carnet
+Nothing here yet. Tap New to add a folder or a document.	Itt még nincs semmi. Koppints az Új gombra mappa vagy dokumentum hozzáadásához.	Hier ist noch nichts. Tippe auf Neu, um einen Ordner oder ein Dokument hinzuzufügen.	Aquí no hay nada todavía. Toca Nuevo para añadir una carpeta o un documento.	Rien ici pour l'instant. Touche Nouveau pour ajouter un dossier ou un document.
+No {0} here.	Itt nincsenek {0}.	Keine {0} hier.	Aquí no hay {0}.	Pas de {0} ici.
+1 item	1 elem	1 Element	1 elemento	1 élément
+Notes	Jegyzetek	Notizen	Notas	Notes
+Close sidebar	Oldalsáv bezárása	Seitenleiste schließen	Cerrar barra lateral	Fermer la barre latérale
+New Document	Új dokumentum	Neues Dokument	Documento nuevo	Nouveau document
+Pinned	Rögzítve	Angeheftet	Fijados	Épinglés
+Spaces	Terek	Bereiche	Espacios	Espaces
+New space	Új tér	Neuer Bereich	Espacio nuevo	Nouvel espace
+You	Te	Du	Tú	Toi
+Your notes stay here	A jegyzeteid itt maradnak	Deine Notizen bleiben hier	Tus notas se quedan aquí	Tes notes restent ici
+They are kept on this device. They go online only when you sign in to sync them.	Ezen az eszközön vannak. Csak akkor kerülnek az internetre, ha bejelentkezel, hogy szinkronizáld őket.	Sie liegen auf diesem Gerät. Online gehen sie nur, wenn du dich anmeldest, um sie zu synchronisieren.	Se guardan en este dispositivo. Solo salen a internet cuando inicias sesión para sincronizarlas.	Elles sont gardées sur cet appareil. Elles ne vont en ligne que si tu te connectes pour les synchroniser.
+Write with the pen	Írj a tollal	Schreibe mit dem Stift	Escribe con el lápiz	Écris avec le stylet
+A finger moves the page. Scribble over a word to delete it.	Az ujjad az oldalt mozgatja. Firkálj át egy szót a törléshez.	Ein Finger bewegt die Seite. Kritzle über ein Wort, um es zu löschen.	Un dedo mueve la página. Garabatea sobre una palabra para borrarla.	Un doigt déplace la page. Gribouille sur un mot pour l'effacer.
+Circle to ask	Karikázz be, és kérdezz	Einkreisen und fragen	Rodea para preguntar	Entoure pour demander
+Tap Ask tutor, circle a problem and get the next step. This needs an invite.	Koppints a Tutor kérdezése gombra, karikázz be egy feladatot, és megkapod a következő lépést. Ehhez meghívó kell.	Tippe auf Tutor fragen, kreise eine Aufgabe ein und erhalte den nächsten Schritt. Dafür brauchst du eine Einladung.	Toca Preguntar al tutor, rodea un problema y recibe el paso siguiente. Hace falta una invitación.	Touche Demander au tuteur, entoure un problème et reçois l'étape suivante. Il faut une invitation.
+Read your notes	Olvasd a jegyzeteidet	Lies deine Notizen	Lee tus notas	Lis tes notes
+Sign in to see what you wrote on your tablet.	Jelentkezz be, hogy lásd, mit írtál a táblagépeden.	Melde dich an, um zu sehen, was du auf dem Tablet geschrieben hast.	Inicia sesión para ver lo que escribiste en la tableta.	Connecte-toi pour voir ce que tu as écrit sur ta tablette.
+Study your flashcards	Tanuld a kártyáidat	Lerne mit deinen Karteikarten	Estudia tus tarjetas	Étudie tes cartes
+A few minutes a day, wherever you are.	Napi pár perc, bárhol is vagy.	Ein paar Minuten am Tag, wo immer du bist.	Unos minutos al día, estés donde estés.	Quelques minutes par jour, où que tu sois.
+Welcome to Notes	Üdv a Notesban	Willkommen bei Notes	Te damos la bienvenida a Notes	Bienvenue dans Notes
+Shown in the greeting	Ez jelenik meg a köszöntésben	Erscheint in der Begrüßung	Aparece en el saludo	Affiché dans le message d'accueil
+Start	Kezdés	Los	Empezar	Commencer
+That piece could not be saved.	Ezt a részt nem sikerült menteni.	Dieses Stück konnte nicht gespeichert werden.	No se pudo guardar ese trozo.	Ce morceau n'a pas pu être enregistré.
+Piece being moved	Mozgatott rész	Stück wird verschoben	Trozo en movimiento	Morceau déplacé
+Choose another document	Másik dokumentum választása	Anderes Dokument wählen	Elegir otro documento	Choisir un autre document
+Read a document beside this one, and drag pieces of it over.	Olvass egy dokumentumot emellett, és húzz át belőle részeket.	Lies ein Dokument neben diesem und ziehe Stücke davon herüber.	Lee un documento junto a este y arrastra trozos suyos aquí.	Lis un document à côté de celui-ci et fais-en glisser des morceaux.
+New file	Új fájl	Neue Datei	Archivo nuevo	Nouveau fichier
+Attached to this {0}	Ide csatolva: {0}	Hier angehängt: {0}	Adjunto aquí: {0}	Joint ici : {0}
+Attached	Csatolva	Angehängt	Adjuntos	Joints
+From your library	A könyvtáradból	Aus deiner Bibliothek	De tu biblioteca	De ta bibliothèque
+Page of {0}	Oldal innen: {0}	Seite aus {0}	Página de {0}	Page de {0}
+This PDF is still on its way to this device.	Ez a PDF még úton van erre az eszközre.	Dieses PDF ist noch auf dem Weg zu diesem Gerät.	Este PDF aún está de camino a este dispositivo.	Ce PDF est encore en route vers cet appareil.
+Add to page	Hozzáadás az oldalhoz	Zur Seite hinzufügen	Añadir a la página	Ajouter à la page
+Hold a picture or table and drag it to your page. Or draw a box around it with the pen.	Tarts nyomva egy képet vagy táblázatot, és húzd az oldaladra. Vagy rajzolj köré keretet a tollal.	Halte ein Bild oder eine Tabelle und ziehe sie auf deine Seite. Oder ziehe mit dem Stift einen Rahmen darum.	Mantén pulsada una imagen o tabla y arrástrala a tu página. O dibuja un marco alrededor con el lápiz.	Appuie longuement sur une image ou un tableau et fais-le glisser sur ta page. Ou trace un cadre autour avec le stylet.
+This document was deleted	Ezt a dokumentumot törölték	Dieses Dokument wurde gelöscht	Este documento se eliminó	Ce document a été supprimé
+In the trash	A kukában van	Im Papierkorb	En la papelera	Dans la corbeille
+This recording was deleted	Ezt a felvételt törölték	Diese Aufnahme wurde gelöscht	Esta grabación se eliminó	Cet enregistrement a été supprimé
+Open {0}	Megnyitás: {0}	{0} öffnen	Abrir {0}	Ouvrir {0}
+Page	Oldal	Seite	Página	Page
+Document	Dokumentum	Dokument	Documento	Document
+Website	Weboldal	Website	Sitio web	Site web
+Link	Hivatkozás	Link	Enlace	Lien
+Change link	Hivatkozás módosítása	Link ändern	Cambiar enlace	Modifier le lien
+Page number	Oldalszám	Seitenzahl	Número de página	Numéro de page
+1 to {0}	1 és {0} között	1 bis {0}	De 1 a {0}	De 1 à {0}
+Bookmarks	Könyvjelzők	Lesezeichen	Marcadores	Signets
+Page {0}	{0}. oldal	Seite {0}	Página {0}	Page {0}
+Link to this page	Hivatkozás erre az oldalra	Mit dieser Seite verlinken	Enlazar a esta página	Lier à cette page
+Nothing was found.	Nincs találat.	Nichts gefunden.	No se encontró nada.	Rien n'a été trouvé.
+Address	Cím	Adresse	Dirección	Adresse
+Link to this website	Hivatkozás erre a weboldalra	Mit dieser Website verlinken	Enlazar a este sitio web	Lier à ce site web
+Map	Térkép	Karte	Mapa	Carte
+Low	Alacsony	Niedrig	Bajo	Bas
+Medium	Közepes	Mittel	Medio	Moyen
+High	Magas	Hoch	Alto	Haut
+More tools	További eszközök	Weitere Werkzeuge	Más herramientas	Plus d'outils
+Text	Szöveg	Text	Texto	Texte
+Sticky note	Cetli	Haftnotiz	Nota	Note
+Tape	Szalag	Klebeband	Cinta	Ruban
+Table	Táblázat	Tabelle	Tabla	Tableau
+Ruler	Vonalzó	Lineal	Regla	Règle
+Image	Kép	Bild	Imagen	Image
+Height	Magasság	Höhe	Altura	Hauteur
+{0} tape	Szalag: {0}	Band: {0}	Cinta: {0}	Ruban : {0}
+{0} paper	Papír: {0}	Papier: {0}	Papel: {0}	Papier : {0}
+Rows and columns	Sorok és oszlopok	Zeilen und Spalten	Filas y columnas	Lignes et colonnes
+Search in {0}	Keresés itt: {0}	In {0} suchen	Buscar en {0}	Chercher dans {0}
+Documents	Dokumentumok	Dokumente	Documentos	Documents
+Pages	Oldalak	Seiten	Páginas	Pages
+Read beside	Olvasás mellette	Daneben lesen	Leer al lado	Lire à côté
+Recordings	Felvételek	Aufnahmen	Grabaciones	Enregistrements
+The snapshot could not be taken.	A kivágást nem sikerült elkészíteni.	Der Ausschnitt konnte nicht aufgenommen werden.	No se pudo hacer el recorte.	La capture n'a pas pu être prise.
+This link leads nowhere.	Ez a hivatkozás nem vezet sehova.	Dieser Link führt nirgendwohin.	Este enlace no lleva a ninguna parte.	Ce lien ne mène nulle part.
+Writing together has ended. The page stays with you.	A közös írás véget ért. Az oldal nálad marad.	Das gemeinsame Schreiben ist beendet. Die Seite bleibt bei dir.	Se acabó escribir juntos. La página se queda contigo.	L'écriture à plusieurs est terminée. La page reste chez toi.
+The page this leads to is no longer there.	Az oldal, ahová ez vezet, már nincs meg.	Die Seite, auf die das führt, gibt es nicht mehr.	La página a la que lleva esto ya no existe.	La page où cela mène n'existe plus.
+Ask the tutor	Tutor kérdezése	Den Tutor fragen	Preguntar al tutor	Demander au tuteur
+Record	Felvétel	Aufnehmen	Grabar	Enregistrer le son
+Side panel	Oldalpanel	Seitenbereich	Panel lateral	Panneau latéral
+Add notebook	Füzet hozzáadása	Notizbuch hinzufügen	Añadir cuaderno	Ajouter un carnet
+Write together	Írás együtt	Zusammen schreiben	Escribir juntos	Écrire ensemble
+Tap a color on the page.	Koppints egy színre az oldalon.	Tippe auf eine Farbe auf der Seite.	Toca un color de la página.	Touche une couleur sur la page.
+Cover all	Mind letakarása	Alles abdecken	Tapar todo	Tout cacher
+Snapshot copied. Tap Paste here or in any other note.	Kivágás másolva. Koppints a Beillesztésre itt vagy bármelyik másik jegyzetben.	Ausschnitt kopiert. Tippe hier oder in einer anderen Notiz auf Einfügen.	Recorte copiado. Toca Pegar aquí o en cualquier otra nota.	Capture copiée. Touche Coller ici ou dans une autre note.
+Open note	Cetli kinyitása	Notiz öffnen	Abrir nota	Ouvrir la note
+Fold away	Összehajtás	Zuklappen	Plegar	Replier
+Cover	Letakarás	Abdecken	Tapar	Cacher
+Look under it	Megnézem alatta	Darunter schauen	Mirar debajo	Regarder dessous
+Edit text	Szöveg szerkesztése	Text bearbeiten	Editar texto	Modifier le texte
+Open link	Hivatkozás megnyitása	Link öffnen	Abrir enlace	Ouvrir le lien
+Go to source	Ugrás a forráshoz	Zur Quelle	Ir al origen	Aller à la source
+Edit values	Értékek szerkesztése	Werte bearbeiten	Editar valores	Modifier les valeurs
+Make digital	Digitálissá tétel	Digital machen	Hacer digital	Rendre numérique
+Crop	Vágás	Zuschneiden	Recortar	Rogner
+Duplicate	Kettőzés	Duplizieren	Duplicar	Dupliquer
+All pages	Minden oldal	Alle Seiten	Todas las páginas	Toutes les pages
+Add page	Oldal hozzáadása	Seite hinzufügen	Añadir página	Ajouter une page
+{0} options	Lehetőségek: {0}	Optionen: {0}	Opciones: {0}	Options : {0}
+Bookmark	Könyvjelző	Lesezeichen	Marcador	Signet
+Change bookmark	Könyvjelző módosítása	Lesezeichen ändern	Cambiar marcador	Modifier le signet
+Add page after	Oldal hozzáadása mögé	Seite danach hinzufügen	Añadir página después	Ajouter une page après
+Move left	Balra	Nach links	Mover a la izquierda	Déplacer à gauche
+Move up	Fel	Nach oben	Subir	Monter
+Move right	Jobbra	Nach rechts	Mover a la derecha	Déplacer à droite
+Move down	Le	Nach unten	Bajar	Descendre
+Delete page	Oldal törlése	Seite löschen	Eliminar página	Supprimer la page
+Add bookmark	Könyvjelző hozzáadása	Lesezeichen hinzufügen	Añadir marcador	Ajouter un signet
+Remove bookmark	Könyvjelző eltávolítása	Lesezeichen entfernen	Quitar marcador	Retirer le signet
+Paper	Papír	Papier	Papel	Papier
+Margins	Margók	Ränder	Márgenes	Marges
+Desk	Asztal	Tisch	Mesa	Bureau
+Handwriting is in	A kézírás nyelve	Handschrift ist auf	Idioma de la escritura	Langue de l'écriture
+Close the list	Lista bezárása	Liste schließen	Cerrar la lista	Fermer la liste
+Open the list	Lista megnyitása	Liste öffnen	Abrir la lista	Ouvrir la liste
+Open#state	Nyitva	Offen	Abierto	Ouvert
+Closed	Zárva	Geschlossen	Cerrado	Fermé
+Button on the pen	Gomb a tollon	Taste am Stift	Botón del lápiz	Bouton du stylet
+Choose what the button does here	Válaszd ki, mit csináljon itt a gomb	Wähle, was die Taste hier tut	Elige qué hace el botón aquí	Choisis ce que fait le bouton ici
+As in Settings	Mint a Beállításokban	Wie in den Einstellungen	Como en Ajustes	Comme dans Réglages
+Only here	Csak itt	Nur hier	Solo aquí	Ici seulement
+Back	Vissza	Zurück	Atrás	Retour
+this notebook and its PDFs	ez a füzet és a PDF-jei	dieses Notizbuch und seine PDFs	este cuaderno y sus PDF	ce carnet et ses PDF
+this document only	csak ez a dokumentum	nur dieses Dokument	solo este documento	ce document seulement
+Hold it while the pen touches the page. This is for {0}.	Tartsd nyomva, amíg a toll az oldalhoz ér. Erre vonatkozik: {0}.	Halte sie, während der Stift die Seite berührt. Das gilt für: {0}.	Mantenlo pulsado mientras el lápiz toca la página. Vale para {0}.	Garde-le appuyé pendant que le stylet touche la page. Cela vaut pour {0}.
+Use Settings: {0}	Beállítások szerint: {0}	Wie Einstellungen: {0}	Usar Ajustes: {0}	Selon Réglages : {0}
+{0} presets	Mentett beállítások: {0}	Vorgaben: {0}	Preajustes: {0}	Préréglages : {0}
+Kind	Fajta	Art	Tipo	Type
+Pen	Toll	Stift	Pluma	Stylo
+Line	Vonal	Linie	Línea	Trait
+{0} line	Vonal: {0}	Linie: {0}	Línea: {0}	Trait : {0}
+Solid	Folytonos	Durchgezogen	Continua	Plein
+Thickness	Vastagság	Stärke	Grosor	Épaisseur
+Thickness {0}	Vastagság: {0}	Stärke {0}	Grosor {0}	Épaisseur {0}
+Steadier lines	Nyugodtabb vonalak	Ruhigere Linien	Líneas más firmes	Traits plus stables
+Keep level	Vízszintesen tartás	Waagerecht halten	Mantener horizontal	Garder horizontal
+Write with a finger	Írás ujjal	Mit dem Finger schreiben	Escribir con un dedo	Écrire avec un doigt
+Your colors	Saját színeid	Deine Farben	Tus colores	Tes couleurs
+Add a color	Szín hozzáadása	Farbe hinzufügen	Añadir un color	Ajouter une couleur
+Your color	A színed	Deine Farbe	Tu color	Ta couleur
+Take a color from the page	Szín átvétele az oldalról	Farbe von der Seite nehmen	Tomar un color de la página	Prendre une couleur de la page
+Brightness	Fényerő	Helligkeit	Brillo	Luminosité
+Code	Kód	Code	Código	Code
+This cannot be seen on every paper.	Ez nem minden papíron látszik.	Das ist nicht auf jedem Papier zu sehen.	Esto no se ve en todos los papeles.	Cela ne se voit pas sur tous les papiers.
+Use black or white	Fekete vagy fehér legyen	Schwarz oder Weiß nehmen	Usar negro o blanco	Utiliser le noir ou le blanc
+Add color	Szín hozzáadása	Farbe hinzufügen	Añadir color	Ajouter la couleur
+Color wheel	Színkör	Farbkreis	Rueda de color	Roue des couleurs
+Black or white	Fekete vagy fehér	Schwarz oder Weiß	Negro o blanco	Noir ou blanc
+Blue	Kék	Blau	Azul	Bleu
+Red	Piros	Rot	Rojo	Rouge
+Green	Zöld	Grün	Verde	Vert
+Orange	Narancs	Orange	Naranja	Orange
+Violet	Lila	Violett	Violeta	Violet
+Pink	Rózsaszín	Rosa	Rosa	Rose
+Yellow	Sárga	Gelb	Amarillo	Jaune
+Only highlighter	Csak szövegkiemelő	Nur Textmarker	Solo marcador	Surligneur seulement
+Eraser	Radír	Radierer	Borrador	Gomme
+Erases	Mit töröl	Radiert	Borra	Efface
+What it touches	Amihez hozzáér	Was er berührt	Lo que toca	Ce qu'elle touche
+Whole strokes	Egész vonásokat	Ganze Striche	Trazos enteros	Des traits entiers
+Size	Méret	Größe	Tamaño	Taille
+Small	Kicsi	Klein	Pequeño	Petit
+Large	Nagy	Groß	Grande	Grand
+{0} eraser	Radír: {0}	Radierer: {0}	Borrador: {0}	Gomme : {0}
+Notes and PDF side by side	Jegyzet és PDF egymás mellett	Notizen und PDF nebeneinander	Notas y PDF lado a lado	Notes et PDF côte à côte
+Attached PDFs	Csatolt PDF-ek	Angehängte PDFs	PDF adjuntos	PDF joints
+Keep a book or a task sheet at hand in this notebook, one tap away from your notes.	Tarts kéznél egy könyvet vagy feladatlapot ebben a füzetben, egy koppintásra a jegyzeteidtől.	Halte ein Buch oder Aufgabenblatt in diesem Notizbuch bereit, einen Tipp von deinen Notizen entfernt.	Ten a mano un libro o una hoja de ejercicios en este cuaderno, a un toque de tus notas.	Garde un livre ou une feuille d'exercices sous la main dans ce carnet, à une touche de tes notes.
+Tap a tab to switch. Hold it to take a quick look, and let go to be back.	Koppints egy fülre a váltáshoz. Tartsd nyomva, ha csak belenéznél, és engedd el a visszatéréshez.	Tippe auf einen Reiter, um zu wechseln. Halte ihn für einen kurzen Blick und lass los, um zurück zu sein.	Toca una pestaña para cambiar. Mantenla pulsada para echar un vistazo y suelta para volver.	Touche un onglet pour changer. Garde-le appuyé pour jeter un coup d'œil, et relâche pour revenir.
+Take {0} off	{0} levétele	{0} abnehmen	Quitar {0}	Enlever {0}
+Saved beside this notebook	A füzet mellé mentve	Neben diesem Notizbuch gespeichert	Se guarda junto a este cuaderno	Enregistré à côté de ce carnet
+Move toolbar	Eszköztár mozgatása	Werkzeugleiste verschieben	Mover barra de herramientas	Déplacer la barre d'outils
+Snapshot	Kivágás	Ausschnitt	Recorte	Capture
+Highlighter	Szövegkiemelő	Textmarker	Marcador	Surligneur
+Lasso	Lasszó	Lasso	Lazo	Lasso
+Paste	Beillesztés	Einfügen	Pegar	Coller
+Redo	Mégis	Wiederholen	Rehacer	Rétablir
+To the left	Balra	Nach links	A la izquierda	À gauche
+To the right	Jobbra	Nach rechts	A la derecha	À droite
+To the top	Felülre	Nach oben	Arriba	En haut
+To the bottom	Alulra	Nach unten	Abajo	En bas
+Change width	Szélesség módosítása	Breite ändern	Cambiar ancho	Changer la largeur
+Smaller text	Kisebb szöveg	Kleinerer Text	Texto más pequeño	Texte plus petit
+Larger text	Nagyobb szöveg	Größerer Text	Texto más grande	Texte plus grand
+Bold	Félkövér	Fett	Negrita	Gras
+Search documents	Keresés a dokumentumokban	Dokumente durchsuchen	Buscar documentos	Chercher des documents
+Empty	Üres	Leer	Vacío	Vide
+Created {0}	Létrehozva: {0}	Erstellt am {0}	Creado el {0}	Créé le {0}
+Close side panel	Oldalpanel bezárása	Seitenbereich schließen	Cerrar panel lateral	Fermer le panneau latéral
+Resize side panel	Oldalpanel átméretezése	Größe des Seitenbereichs ändern	Cambiar tamaño del panel lateral	Redimensionner le panneau latéral
+Resize side panel sideways	Oldalpanel átméretezése oldalra	Seitenbereich seitlich vergrößern	Cambiar ancho del panel lateral	Redimensionner le panneau latéral en largeur
+Resize side panel both ways	Oldalpanel átméretezése mindkét irányba	Seitenbereich in beide Richtungen vergrößern	Cambiar ancho y alto del panel lateral	Redimensionner le panneau latéral dans les deux sens
+That file could not be opened.	Ezt a fájlt nem sikerült megnyitni.	Die Datei konnte nicht geöffnet werden.	No se pudo abrir ese archivo.	Ce fichier n'a pas pu être ouvert.
+Choose a PDF or picture to read beside your notes.	Válassz egy PDF-et vagy képet, amit a jegyzeteid mellett olvasnál.	Wähle ein PDF oder Bild, um es neben deinen Notizen zu lesen.	Elige un PDF o una imagen para leer junto a tus notas.	Choisis un PDF ou une image à lire à côté de tes notes.
+Choose a file	Fájl választása	Datei wählen	Elegir un archivo	Choisir un fichier
+This file is not on this device yet.	Ez a fájl még nincs ezen az eszközön.	Diese Datei ist noch nicht auf diesem Gerät.	Este archivo aún no está en este dispositivo.	Ce fichier n'est pas encore sur cet appareil.
+Choose another file	Másik fájl választása	Andere Datei wählen	Elegir otro archivo	Choisir un autre fichier
+This file cannot be shown. It may be locked or damaged.	Ezt a fájlt nem lehet megjeleníteni. Lehet, hogy zárolt vagy sérült.	Diese Datei kann nicht angezeigt werden. Vielleicht ist sie gesperrt oder beschädigt.	No se puede mostrar este archivo. Puede estar bloqueado o dañado.	Ce fichier ne peut pas être affiché. Il est peut-être verrouillé ou endommagé.
+Formula {0}	{0}. képlet	Formel {0}	Fórmula {0}	Formule {0}
+Add another	Még egy hozzáadása	Weitere hinzufügen	Añadir otra	En ajouter une autre
+Remove formula {0}	{0}. képlet eltávolítása	Formel {0} entfernen	Quitar fórmula {0}	Retirer la formule {0}
+Graph	Grafikon	Graph	Gráfica	Graphe
+Back to the middle	Vissza középre	Zurück zur Mitte	Volver al centro	Revenir au centre
+focus {0}/4	fókusz {0}/4	Fokus {0}/4	enfoque {0}/4	concentration {0}/4
+long break	hosszú szünet	lange Pause	descanso largo	longue pause
+break	szünet	Pause	descanso	pause
+Pause timer	Időzítő szüneteltetése	Timer anhalten	Pausar temporizador	Mettre le minuteur en pause
+Start timer	Időzítő indítása	Timer starten	Iniciar temporizador	Lancer le minuteur
+Focus for {0} minutes instead	Inkább {0} perc fókusz	Stattdessen {0} Minuten Fokus	Enfocarse {0} minutos en su lugar	Se concentrer plutôt {0} minutes
+Skip to the next turn	Ugrás a következő körre	Zur nächsten Runde	Pasar al siguiente turno	Passer au tour suivant
+Start this turn again	Kör újrakezdése	Diese Runde neu beginnen	Empezar este turno otra vez	Recommencer ce tour
+Pause	Szünet	Pause	Pausar	Pause
+Nothing to do yet. Tap + to add something.	Még nincs teendő. Koppints a + jelre, ha felvennél egyet.	Noch nichts zu tun. Tippe auf +, um etwas hinzuzufügen.	Nada que hacer todavía. Toca + para añadir algo.	Rien à faire pour l'instant. Touche + pour ajouter quelque chose.
+Add to-do	Teendő hozzáadása	Aufgabe hinzufügen	Añadir tarea	Ajouter une tâche
+Not done: {0}	Nincs kész: {0}	Nicht erledigt: {0}	Sin hacer: {0}	Pas fait : {0}
+Done: {0}	Kész: {0}	Erledigt: {0}	Hecho: {0}	Fait : {0}
+To-do	Teendők	Aufgaben	Tareas	À faire
+to the power of	hatványon	hoch	elevado a	puissance
+square root	négyzetgyök	Quadratwurzel	raíz cuadrada	racine carrée
+squared	négyzeten	zum Quadrat	al cuadrado	au carré
+one over	egy per	eins durch	uno entre	un sur
+factorial	faktoriális	Fakultät	factorial	factorielle
+Clear	Törlés	Löschen	Borrar	Effacer
+plus or minus	plusz vagy mínusz	plus oder minus	más o menos	plus ou moins
+percent	százalék	Prozent	por ciento	pour cent
+divided by	osztva	geteilt durch	dividido entre	divisé par
+times	szorozva	mal	por	fois
+minus	mínusz	minus	menos	moins
+plus	plusz	plus	más	plus
+equals	egyenlő	gleich	igual a	égale
+Delete last digit	Utolsó számjegy törlése	Letzte Ziffer löschen	Borrar la última cifra	Effacer le dernier chiffre
+point	tizedesvessző	Komma	coma	virgule
+pi	pi	Pi	pi	pi
+Angles in degrees	Szögek fokban	Winkel in Grad	Ángulos en grados	Angles en degrés
+Angles in radians	Szögek radiánban	Winkel im Bogenmaß	Ángulos en radianes	Angles en radians
+Result {0}	Eredmény: {0}	Ergebnis {0}	Resultado {0}	Résultat {0}
+Forward	Előre	Vorwärts	Adelante	Suivant
+Open in {0}	Megnyitás itt: {0}	In {0} öffnen	Abrir en {0}	Ouvrir dans {0}
+Load again	Újratöltés	Neu laden	Cargar otra vez	Recharger
+This page did not load.	Ez az oldal nem töltődött be.	Diese Seite wurde nicht geladen.	Esta página no se cargó.	Cette page ne s'est pas chargée.
+Check the connection and try again.	Ellenőrizd a kapcsolatot, és próbáld újra.	Prüfe die Verbindung und versuche es noch einmal.	Comprueba la conexión y prueba otra vez.	Vérifie la connexion et réessaie.
+Search YouTube	Keresés a YouTube-on	YouTube durchsuchen	Buscar en YouTube	Chercher sur YouTube
+Search or type an address	Keress, vagy írj be egy címet	Suchen oder Adresse eingeben	Busca o escribe una dirección	Cherche ou saisis une adresse
+Widgets put away	Elrakott widgetek	Weggelegte Widgets	Widgets guardados	Widgets rangés
+Bring back {0}	{0} visszahozása	{0} zurückholen	Recuperar {0}	Ramener {0}
+All widgets	Minden widget	Alle Widgets	Todos los widgets	Tous les widgets
+Timer	Időzítő	Timer	Temporizador	Minuteur
+Focus and rest in turns	Fókusz és pihenés felváltva	Fokus und Pause im Wechsel	Enfoque y descanso por turnos	Concentration et repos en alternance
+A short list to tick off	Rövid lista, amit kipipálhatsz	Eine kurze Liste zum Abhaken	Una lista corta para ir marcando	Une courte liste à cocher
+Calculator	Számológép	Taschenrechner	Calculadora	Calculatrice
+Simple or scientific	Egyszerű vagy tudományos	Einfach oder wissenschaftlich	Sencilla o científica	Simple ou scientifique
+Browser	Böngésző	Browser	Navegador	Navigateur
+Any website	Bármilyen weboldal	Jede Website	Cualquier sitio web	N'importe quel site
+Watch while you write	Nézd írás közben	Beim Schreiben ansehen	Míralo mientras escribes	Regarde pendant que tu écris
+A PDF or picture to look at	Egy PDF vagy kép, amit nézhetsz	Ein PDF oder Bild zum Ansehen	Un PDF o una imagen para mirar	Un PDF ou une image à regarder
+Draw functions of x	x függvényeinek rajzolása	Funktionen von x zeichnen	Dibujar funciones de x	Tracer des fonctions de x
+Review beside your notes	Ismételj a jegyzeteid mellett	Neben deinen Notizen wiederholen	Repasa junto a tus notas	Révise à côté de tes notes
+Hide {0}	{0} elrejtése	{0} ausblenden	Ocultar {0}	Masquer {0}
+Show {0}	{0} megjelenítése	{0} einblenden	Mostrar {0}	Afficher {0}
+Add widget	Widget hozzáadása	Widget hinzufügen	Añadir widget	Ajouter un widget
+{0} widget	Widget: {0}	Widget: {0}	Widget: {0}	Widget : {0}
+Enlarge {0}	{0} nagyítása	{0} vergrößern	Ampliar {0}	Agrandir {0}
+Resize {0}	{0} átméretezése	Größe von {0} ändern	Cambiar tamaño de {0}	Redimensionner {0}
+ from the left	 balról	 von links	 desde la izquierda	 par la gauche
+Dock {0}	{0} rögzítése oldalra	{0} andocken	Acoplar {0}	Ancrer {0}
+Undock {0}	{0} leválasztása	{0} abdocken	Desacoplar {0}	Détacher {0}
+Fewer keys	Kevesebb gomb	Weniger Tasten	Menos teclas	Moins de touches
+More keys	Több gomb	Mehr Tasten	Más teclas	Plus de touches
+Shrink {0}	{0} kicsinyítése	{0} verkleinern	Reducir {0}	Réduire {0}
+Expand {0}	{0} kibontása	{0} ausklappen	Expandir {0}	Déployer {0}
+To the page	Az oldalra	Auf die Seite	A la página	Sur la page
+To the side	Oldalra	An den Rand	Al lado	Sur le côté
+Change color	Szín módosítása	Farbe ändern	Cambiar color	Changer la couleur
+Hide	Elrejtés	Ausblenden	Ocultar	Masquer
+Remove {0}?	Eltávolítod: {0}?	{0} entfernen?	¿Quitar {0}?	Retirer {0} ?
+What is in it will be gone for good. Hide keeps it for later.	Ami benne van, végleg elvész. Az Elrejtés megőrzi későbbre.	Der Inhalt ist dann endgültig weg. Ausblenden hebt ihn für später auf.	Lo que contiene se perderá para siempre. Ocultar lo guarda para después.	Son contenu disparaîtra pour de bon. Masquer le garde pour plus tard.
+Keep	Megtartás	Behalten	Conservar	Garder
+Frame for the snapshot	A kivágás kerete	Rahmen für den Ausschnitt	Marco del recorte	Cadre de la capture
+Cancel	Mégse	Abbrechen	Cancelar	Annuler
+Put on page	Az oldalra teszem	Auf die Seite legen	Poner en la página	Mettre sur la page
+The recording of this was deleted.	Ennek a felvételét törölték.	Die Aufnahme dazu wurde gelöscht.	La grabación de esto se eliminó.	L'enregistrement de ceci a été supprimé.
+Stop recording first.	Előbb állítsd le a felvételt.	Beende zuerst die Aufnahme.	Detén primero la grabación.	Arrête d'abord l'enregistrement.
+This recording is still on its way to this device.	Ez a felvétel még úton van erre az eszközre.	Diese Aufnahme ist noch auf dem Weg zu diesem Gerät.	Esta grabación aún está de camino a este dispositivo.	Cet enregistrement est encore en route vers cet appareil.
+Pause {0}	{0} szüneteltetése	{0} anhalten	Pausar {0}	Mettre {0} en pause
+Play {0}	{0} lejátszása	{0} abspielen	Reproducir {0}	Lire {0}
+No recordings yet	Még nincs felvétel	Noch keine Aufnahmen	Aún no hay grabaciones	Pas encore d'enregistrement
+Record while you write. Afterwards, tap a word on the page to hear what was said when you wrote it.	Vedd fel a hangot írás közben. Utána koppints egy szóra az oldalon, és meghallgathatod, mi hangzott el, amikor leírtad.	Nimm auf, während du schreibst. Tippe danach auf ein Wort auf der Seite, um zu hören, was gesagt wurde, als du es geschrieben hast.	Graba mientras escribes. Después toca una palabra de la página para oír lo que se dijo cuando la escribiste.	Enregistre pendant que tu écris. Ensuite, touche un mot de la page pour entendre ce qui se disait quand tu l'as écrit.
+Correct text	Szöveg javítása	Text korrigieren	Corregir texto	Corriger le texte
+Show corrected	Javítva mutatom	Korrigiert zeigen	Mostrar corregido	Afficher corrigé
+Show as heard	Ahogy elhangzott	Wie gehört zeigen	Mostrar como se oyó	Afficher tel qu'entendu
+All recordings	Minden felvétel	Alle Aufnahmen	Todas las grabaciones	Tous les enregistrements
+Play recording	Felvétel lejátszása	Aufnahme abspielen	Reproducir grabación	Lire l'enregistrement
+Delete recording?	Törlöd a felvételt?	Aufnahme löschen?	¿Eliminar grabación?	Supprimer l'enregistrement ?
+This deletes the sound and its text for good. What you wrote stays.	Ez végleg törli a hangot és a szövegét. Amit írtál, megmarad.	Das löscht den Ton und seinen Text endgültig. Was du geschrieben hast, bleibt.	Esto elimina para siempre el sonido y su texto. Lo que escribiste se queda.	Cela supprime le son et son texte pour de bon. Ce que tu as écrit reste.
+Recording now	Felvétel folyik	Aufnahme läuft	Grabando ahora	Enregistrement en cours
+Not saved yet, or still on its way to this device	Még nincs mentve, vagy még úton van erre az eszközre	Noch nicht gespeichert oder noch auf dem Weg zu diesem Gerät	Aún sin guardar o de camino a este dispositivo	Pas encore enregistré, ou encore en route vers cet appareil
+More for {0}	Továbbiak: {0}	Mehr für {0}	Más para {0}	Plus pour {0}
+Show on page	Megmutatom az oldalon	Auf der Seite zeigen	Mostrar en la página	Montrer sur la page
+No speech was found.	Nem hallatszott beszéd.	Keine Sprache gefunden.	No se encontró voz.	Aucune parole n'a été trouvée.
+ Part {0} of {1}.	 {0}. rész, összesen {1}.	 Teil {0} von {1}.	 Parte {0} de {1}.	 Partie {0} sur {1}.
+The text was not checked for misheard words. {0}	A szöveget nem ellenőriztük félrehallott szavakra. {0}	Der Text wurde nicht auf falsch gehörte Wörter geprüft. {0}	No se revisó si hay palabras mal oídas en el texto. {0}	Le texte n'a pas été vérifié pour les mots mal entendus. {0}
+Transcribe the rest	A többi átírása	Den Rest transkribieren	Transcribir el resto	Transcrire le reste
+Transcribe	Átírás	Transkribieren	Transcribir	Transcrire
+This sends the recording to Google, which turns it into text. What is on the pages you wrote on meanwhile goes along, to correct misheard words.	Ez elküldi a felvételt a Google-nek, ahol szöveg lesz belőle. Amit közben az oldalakra írtál, vele megy, hogy a félrehallott szavakat ki lehessen javítani.	Das schickt die Aufnahme an Google, das sie in Text umwandelt. Was auf den Seiten steht, auf die du dabei geschrieben hast, geht mit, um falsch gehörte Wörter zu verbessern.	Esto envía la grabación a Google, que la convierte en texto. Lo que hay en las páginas en las que escribiste mientras tanto va también, para corregir palabras mal oídas.	Cela envoie l'enregistrement à Google, qui le transforme en texte. Le contenu des pages où tu as écrit pendant ce temps part avec, pour corriger les mots mal entendus.
+Sign in to turn recordings into text.	Jelentkezz be, hogy a felvételekből szöveg legyen.	Melde dich an, um Aufnahmen in Text umzuwandeln.	Inicia sesión para convertir grabaciones en texto.	Connecte-toi pour transformer les enregistrements en texte.
+Turning recordings into text isn't working right now. Try again later.	A felvételek átírása most nem működik. Próbáld újra később.	Aufnahmen in Text umzuwandeln klappt gerade nicht. Versuche es später noch einmal.	Ahora mismo no se pueden convertir grabaciones en texto. Prueba más tarde.	La transcription ne marche pas pour l'instant. Réessaie plus tard.
+Google is taking too long. Try again later.	A Google túl sokáig dolgozik. Próbáld újra később.	Google braucht zu lange. Versuche es später noch einmal.	Google tarda demasiado. Prueba más tarde.	Google met trop de temps. Réessaie plus tard.
+The recording stopped by itself. What came before is saved.	A felvétel magától leállt. Ami előtte volt, megvan.	Die Aufnahme hat von selbst aufgehört. Was davor kam, ist gespeichert.	La grabación se detuvo sola. Lo anterior está guardado.	L'enregistrement s'est arrêté tout seul. Ce qui précède est enregistré.
+The microphone could not be used. Is another app recording?	A mikrofont nem lehetett használni. Másik alkalmazás vesz fel éppen?	Das Mikrofon konnte nicht benutzt werden. Nimmt eine andere App auf?	No se pudo usar el micrófono. ¿Está grabando otra aplicación?	Le micro n'a pas pu être utilisé. Une autre application enregistre-t-elle ?
+This recording could not be turned into text. Try again.	Ebből a felvételből nem sikerült szöveget készíteni. Próbáld újra.	Diese Aufnahme konnte nicht in Text umgewandelt werden. Versuche es noch einmal.	No se pudo convertir esta grabación en texto. Prueba otra vez.	Cet enregistrement n'a pas pu être transformé en texte. Réessaie.
+Something went wrong. Try again.	Valami nem sikerült. Próbáld újra.	Etwas ist schiefgegangen. Versuche es noch einmal.	Algo salió mal. Prueba otra vez.	Quelque chose n'a pas marché. Réessaie.
+Notes may not use the microphone. You can allow it in Android's settings, under Apps.	A Notes nem használhatja a mikrofont. Az Android beállításaiban, az Alkalmazások alatt engedélyezheted.	Notes darf das Mikrofon nicht benutzen. Du kannst es in Androids Einstellungen unter Apps erlauben.	Notes no puede usar el micrófono. Puedes permitirlo en los ajustes de Android, en Aplicaciones.	Notes n'a pas le droit d'utiliser le micro. Tu peux l'autoriser dans les réglages d'Android, sous Applications.
+Recording saved	Felvétel mentve	Aufnahme gespeichert	Grabación guardada	Enregistrement terminé
+Recorded so far	Eddig felvéve	Bisher aufgenommen	Grabado hasta ahora	Enregistré jusqu'ici
+Go on recording	Felvétel folytatása	Weiter aufnehmen	Seguir grabando	Reprendre l'enregistrement
+Pause recording	Felvétel szüneteltetése	Aufnahme anhalten	Pausar grabación	Mettre l'enregistrement en pause
+Stop recording	Felvétel leállítása	Aufnahme beenden	Detener grabación	Arrêter l'enregistrement
+Play	Lejátszás	Abspielen	Reproducir	Lire
+Back 10 seconds	Vissza 10 másodperccel	10 Sekunden zurück	Atrás 10 segundos	Reculer de 10 secondes
+Change speed	Sebesség módosítása	Tempo ändern	Cambiar velocidad	Changer la vitesse
+Close player	Lejátszó bezárása	Player schließen	Cerrar reproductor	Fermer le lecteur
+Place in the recording	Hely a felvételben	Stelle in der Aufnahme	Punto de la grabación	Position dans l'enregistrement
+Recording	Felvétel	Aufnahme	Grabación	Enregistrement
+Tap to go back to your notes.	Koppints, és visszajutsz a jegyzeteidhez.	Tippe, um zu deinen Notizen zurückzukehren.	Toca para volver a tus notas.	Touche pour revenir à tes notes.
+Notes closed by itself	A Notes magától bezárult	Notes hat sich von selbst geschlossen	Notes se cerró solo	Notes s'est fermé tout seul
+Sorry about that. What you wrote is saved. This report helps to find out why, and nobody gets it unless you share it. Send it to the person who gave you Notes.	Elnézést. Amit írtál, megvan. Ez a jelentés segít kideríteni az okát, és senki nem kapja meg, hacsak meg nem osztod. Küldd el annak, akitől a Notest kaptad.	Das tut uns leid. Was du geschrieben hast, ist gespeichert. Dieser Bericht hilft, den Grund zu finden, und niemand bekommt ihn, wenn du ihn nicht teilst. Schicke ihn der Person, von der du Notes hast.	Lo sentimos. Lo que escribiste está guardado. Este informe ayuda a saber por qué, y nadie lo recibe si no lo compartes. Envíalo a quien te dio Notes.	Désolé. Ce que tu as écrit est enregistré. Ce rapport aide à comprendre pourquoi, et personne ne le reçoit si tu ne le partages pas. Envoie-le à la personne qui t'a donné Notes.
+Share the report	Jelentés megosztása	Bericht teilen	Compartir el informe	Partager le rapport
+Notes crash report	Notes összeomlási jelentés	Absturzbericht von Notes	Informe de fallo de Notes	Rapport de plantage de Notes
+Delete the report	Jelentés törlése	Bericht löschen	Eliminar el informe	Supprimer le rapport
+Android blocked the update. On a Samsung, turn off Auto Blocker in Settings, under Security and privacy, and try again.	Az Android letiltotta a frissítést. Samsungon kapcsold ki az Automatikus letiltást a Beállításokban, a Biztonság és adatvédelem alatt, és próbáld újra.	Android hat das Update blockiert. Schalte auf einem Samsung in den Einstellungen unter Sicherheit und Datenschutz die automatische Sperre aus und versuche es noch einmal.	Android bloqueó la actualización. En un Samsung, desactiva el bloqueador automático en Ajustes, en Seguridad y privacidad, y prueba otra vez.	Android a bloqué la mise à jour. Sur un Samsung, désactive le blocage automatique dans Paramètres, sous Sécurité et confidentialité, et réessaie.
+There is not enough free space for the update.	Nincs elég szabad hely a frissítéshez.	Für das Update ist nicht genug Platz frei.	No hay espacio libre suficiente para la actualización.	Il n'y a pas assez de place libre pour la mise à jour.
+This update does not fit the version on this device.	Ez a frissítés nem illik az eszközön lévő verzióhoz.	Dieses Update passt nicht zur Version auf diesem Gerät.	Esta actualización no encaja con la versión de este dispositivo.	Cette mise à jour ne va pas avec la version de cet appareil.
+The update could not be installed. Try again.	A frissítést nem sikerült telepíteni. Próbáld újra.	Das Update konnte nicht installiert werden. Versuche es noch einmal.	No se pudo instalar la actualización. Prueba otra vez.	La mise à jour n'a pas pu être installée. Réessaie.
+Updates	Frissítések	Updates	Actualizaciones	Mises à jour
+A new version is here	Itt az új verzió	Eine neue Version ist da	Hay una versión nueva	Une nouvelle version est là
+Version {0}. You have {1}.	{0}. verzió. Neked a(z) {1}. van meg.	Version {0}. Du hast {1}.	Versión {0}. Tienes la {1}.	Version {0}. Tu as la {1}.
+Version {0}	{0}. verzió	Version {0}	Versión {0}	Version {0}
+Download, {0} MB	Letöltés, {0} MB	Herunterladen, {0} MB	Descargar, {0} MB	Télécharger, {0} Mo
+Later	Később	Später	Más tarde	Plus tard
+Downloading, {0} of 100%	Letöltés, {0} / 100%	Wird geladen, {0} von 100 %	Descargando, {0} de 100 %	Téléchargement, {0} sur 100 %
+Notes closes for a moment while it is replaced. Your notes stay. Open it again afterwards.	A Notes egy pillanatra bezárul, amíg kicseréljük. A jegyzeteid megmaradnak. Utána nyisd meg újra.	Notes schließt sich kurz, während es ersetzt wird. Deine Notizen bleiben. Öffne es danach wieder.	Notes se cierra un momento mientras se reemplaza. Tus notas se quedan. Ábrelo otra vez después.	Notes se ferme un instant pendant son remplacement. Tes notes restent. Rouvre-le ensuite.
+Android asks once whether Notes may install its own updates. Turn the switch on and come back.	Az Android egyszer megkérdezi, hogy a Notes telepítheti-e a saját frissítéseit. Kapcsold be, és gyere vissza.	Android fragt einmal, ob Notes seine eigenen Updates installieren darf. Schalte es ein und komm zurück.	Android pregunta una vez si Notes puede instalar sus propias actualizaciones. Activa el interruptor y vuelve.	Android demande une fois si Notes peut installer ses propres mises à jour. Active l'interrupteur et reviens.
+Update now	Frissítés most	Jetzt aktualisieren	Actualizar ahora	Mettre à jour
+Open the setting	Beállítás megnyitása	Einstellung öffnen	Abrir el ajuste	Ouvrir le réglage
+Could not look for a new version. Check that you are online and try again.	Nem sikerült új verziót keresni. Nézd meg, van-e internet, és próbáld újra.	Die Suche nach einer neuen Version hat nicht geklappt. Prüfe, ob du online bist, und versuche es noch einmal.	No se pudo buscar una versión nueva. Comprueba que tienes internet y prueba otra vez.	Impossible de chercher une nouvelle version. Vérifie que tu es en ligne et réessaie.
+You have the newest version.	A legújabb verziód van.	Du hast die neueste Version.	Tienes la versión más reciente.	Tu as la dernière version.
+The download stopped. Check that you are online and try again.	A letöltés leállt. Nézd meg, van-e internet, és próbáld újra.	Der Download hat aufgehört. Prüfe, ob du online bist, und versuche es noch einmal.	La descarga se detuvo. Comprueba que tienes internet y prueba otra vez.	Le téléchargement s'est arrêté. Vérifie que tu es en ligne et réessaie.
+Recordings and other documents on it stay with you.	A rajta lévő felvételek és más dokumentumok nálad maradnak.	Aufnahmen und andere Dokumente darauf bleiben bei dir.	Las grabaciones y otros documentos que contiene se quedan contigo.	Les enregistrements et autres documents qui s'y trouvent restent chez toi.
+Others enter this code under Join a shared page:	Mások a Belépés megosztott oldalra alatt írják be ezt a kódot:	Andere geben diesen Code unter Geteilter Seite beitreten ein:	Los demás escriben este código en Unirse a una página compartida:	Les autres saisissent ce code sous Rejoindre une page partagée :
+Code {0}	Kód: {0}	Code {0}	Código {0}	Code {0}
+Get a code	Kód kérése	Code holen	Obtener un código	Obtenir un code
+Send the code	Kód küldése	Code senden	Enviar el código	Envoyer le code
+Stop sharing	Megosztás leállítása	Teilen beenden	Dejar de compartir	Arrêter le partage
+Leave	Kilépés	Verlassen	Salir	Quitter
+The page is too full to share more. What you write now stays on this device.	Az oldal túl tele van ahhoz, hogy többet megossz. Amit most írsz, ezen az eszközön marad.	Die Seite ist zu voll, um mehr zu teilen. Was du jetzt schreibst, bleibt auf diesem Gerät.	La página está demasiado llena para compartir más. Lo que escribas ahora se queda en este dispositivo.	La page est trop pleine pour partager plus. Ce que tu écris maintenant reste sur cet appareil.
+The others can't be reached. You can go on writing, and it is sent later.	A többieket nem lehet elérni. Írhatsz tovább, később elküldjük.	Die anderen sind nicht erreichbar. Du kannst weiterschreiben, es wird später gesendet.	No se puede contactar con los demás. Puedes seguir escribiendo y se envía más tarde.	Les autres sont injoignables. Tu peux continuer à écrire, ce sera envoyé plus tard.
+Nobody else is here right now.	Most senki más nincs itt.	Gerade ist sonst niemand hier.	Ahora no hay nadie más aquí.	Personne d'autre n'est ici en ce moment.
+Here now: {0}	Most itt van: {0}	Gerade hier: {0}	Aquí ahora: {0}	Ici en ce moment : {0}
+Writing together needs an account, for you and for the others.	A közös íráshoz fiók kell, neked és a többieknek is.	Zum gemeinsamen Schreiben braucht ihr ein Konto, du und die anderen.	Para escribir juntos hace falta una cuenta, para ti y para los demás.	Pour écrire ensemble, il faut un compte, pour toi et pour les autres.
+Whoever shares the page finds its code under Write together.	Aki megosztja az oldalt, az Írás együtt alatt találja a kódját.	Wer die Seite teilt, findet ihren Code unter Zusammen schreiben.	Quien comparte la página encuentra su código en Escribir juntos.	Qui partage la page trouve son code sous Écrire ensemble.
+There is no shared page with this code. It may have ended.	Nincs megosztott oldal ezzel a kóddal. Lehet, hogy már véget ért.	Es gibt keine geteilte Seite mit diesem Code. Vielleicht ist sie beendet.	No hay ninguna página compartida con este código. Puede que haya terminado.	Aucune page partagée n'a ce code. Elle est peut-être terminée.
+There is no connection. Try again later.	Nincs kapcsolat. Próbáld újra később.	Es gibt keine Verbindung. Versuche es später noch einmal.	No hay conexión. Prueba más tarde.	Il n'y a pas de connexion. Réessaie plus tard.
+You share 10 pages already. Stop sharing one of them first.	Már 10 oldalt megosztasz. Előbb állítsd le az egyiket.	Du teilst schon 10 Seiten. Beende zuerst das Teilen einer davon.	Ya compartes 10 páginas. Deja de compartir una primero.	Tu partages déjà 10 pages. Arrête d'abord d'en partager une.
+This page is too full to share.	Ez az oldal túl tele van a megosztáshoz.	Diese Seite ist zu voll zum Teilen.	Esta página está demasiado llena para compartirla.	Cette page est trop pleine pour être partagée.
+The server could not do this.	A szervernek ez nem sikerült.	Der Server konnte das nicht tun.	El servidor no pudo hacerlo.	Le serveur n'a pas pu le faire.
+This is not an Anki deck. Pick a file that ends in .apkg or .colpkg.	Ez nem Anki-pakli. Válassz .apkg vagy .colpkg végű fájlt.	Das ist kein Anki-Stapel. Wähle eine Datei, die auf .apkg oder .colpkg endet.	Esto no es un mazo de Anki. Elige un archivo que termine en .apkg o .colpkg.	Ce n'est pas un paquet Anki. Choisis un fichier qui finit par .apkg ou .colpkg.
+This Anki file is damaged.	Ez az Anki-fájl sérült.	Diese Anki-Datei ist beschädigt.	Este archivo de Anki está dañado.	Ce fichier Anki est endommagé.
+There was nothing new in this file.	Nem volt új ebben a fájlban.	In dieser Datei war nichts Neues.	No había nada nuevo en este archivo.	Il n'y avait rien de nouveau dans ce fichier.
+ in {0} decks.	 {0} pakliban.	 in {0} Stapeln.	 en {0} mazos.	 dans {0} paquets.
+Your {0} came along, so cards keep their place.	Velük jött {0} is, így a kártyák a helyükön maradnak.	Deine Lernstände sind dabei ({0}), die Karten behalten also ihren Platz.	Vino también tu historial ({0}), así que las tarjetas conservan su lugar.	Ton historique est venu avec ({0}), les cartes gardent donc leur place.
+{0} could not be read.	{0} nem volt olvasható.	{0} nicht lesbar.	No se pudo leer: {0}.	Illisible : {0}.
+Sounds were left out.	A hangok kimaradtak.	Töne wurden weggelassen.	Los sonidos se dejaron fuera.	Les sons ont été laissés de côté.
+There are no cards in this file.	Ebben a fájlban nincsenek kártyák.	In dieser Datei sind keine Karten.	No hay tarjetas en este archivo.	Il n'y a pas de cartes dans ce fichier.
+The Anki file could not be read or written. It may be damaged, or the device may be full.	Az Anki-fájlt nem sikerült olvasni vagy írni. Lehet, hogy sérült, vagy megtelt az eszköz.	Die Anki-Datei konnte nicht gelesen oder geschrieben werden. Vielleicht ist sie beschädigt oder das Gerät voll.	No se pudo leer o escribir el archivo de Anki. Puede estar dañado o el dispositivo puede estar lleno.	Le fichier Anki n'a pas pu être lu ou écrit. Il est peut-être endommagé, ou l'appareil est plein.
+1 card	1 kártya	1 Karte	1 tarjeta	1 carte
+{0} cards	{0} kártya	{0} Karten	{0} tarjetas	{0} cartes
+1 earlier review	1 korábbi ismétlés	1 frühere Wiederholung	1 repaso anterior	1 révision antérieure
+{0} earlier reviews	{0} korábbi ismétlés	{0} frühere Wiederholungen	{0} repasos anteriores	{0} révisions antérieures
+1 picture	1 kép	1 Bild	1 imagen	1 image
+{0} pictures	{0} kép	{0} Bilder	{0} imágenes	{0} images
+New cards per day	Új kártyák naponta	Neue Karten pro Tag	Tarjetas nuevas al día	Nouvelles cartes par jour
+Every new card comes back several times in its first week, so 20 a day grows to about 150 reviews.	Minden új kártya többször visszajön az első héten, így a napi 20-ból nagyjából 150 ismétlés lesz.	Jede neue Karte kommt in ihrer ersten Woche mehrmals wieder, aus 20 am Tag werden also etwa 150 Wiederholungen.	Cada tarjeta nueva vuelve varias veces en su primera semana, así que 20 al día llegan a unos 150 repasos.	Chaque nouvelle carte revient plusieurs fois la première semaine, 20 par jour donnent donc environ 150 révisions.
+Add cards	Kártyák hozzáadása	Karten hinzufügen	Añadir tarjetas	Ajouter des cartes
+Edit card	Kártya szerkesztése	Karte bearbeiten	Editar tarjeta	Modifier la carte
+Wrong options	Rossz válaszok	Falsche Antworten	Opciones incorrectas	Mauvaises réponses
+One on each line, for multiple choice	Soronként egy, a feleletválasztóshoz	Eine je Zeile, für Multiple Choice	Una por línea, para opción múltiple	Une par ligne, pour le choix multiple
+Add card	Kártya hozzáadása	Karte hinzufügen	Añadir tarjeta	Ajouter la carte
+Write wrong options	Rossz válaszok írása	Falsche Antworten schreiben	Escribir opciones incorrectas	Écrire de mauvaises réponses
+{0} added	{0} hozzáadva	{0} hinzugefügt	Añadido: {0}	Ajouté : {0}
+Resume	Folytatás	Fortsetzen	Reanudar	Reprendre
+Star	Csillag	Stern	Estrella	Étoile
+Unstar	Csillag levétele	Stern entfernen	Quitar estrella	Retirer l'étoile
+Delete this card?	Törlöd ezt a kártyát?	Diese Karte löschen?	¿Eliminar esta tarjeta?	Supprimer cette carte ?
+This cannot be undone. Your streak stays.	Nem vonható vissza. A sorozatod megmarad.	Das lässt sich nicht rückgängig machen. Deine Serie bleibt.	No se puede deshacer. Tu racha se queda.	C'est définitif. Ta série reste.
+Add picture to {0}	Kép hozzáadása ide: {0}	Bild hinzufügen: {0}	Añadir imagen: {0}	Ajouter une image : {0}
+Remove picture from {0}	Kép eltávolítása innen: {0}	Bild entfernen: {0}	Quitar imagen: {0}	Retirer l'image : {0}
+Picture	Kép	Bild	Imagen	Image
+Import	Importálás	Importieren	Importar	Importer
+From Anki	Ankiból	Aus Anki	De Anki	Depuis Anki
+From Gizmo	Gizmóból	Aus Gizmo	De Gizmo	Depuis Gizmo
+New deck	Új pakli	Neuer Stapel	Mazo nuevo	Nouveau paquet
+Decks	Paklik	Stapel	Mazos	Paquets
+Quiz all decks	Kvíz minden pakliból	Quiz mit allen Stapeln	Test de todos los mazos	Quiz sur tous les paquets
+Create Deck	Pakli létrehozása	Stapel erstellen	Crear mazo	Créer un paquet
+New from your notes	Új a jegyzeteidből	Neu aus deinen Notizen	Nuevas de tus notas	Nouveau, tiré de tes notes
+{0} to keep or drop	{0} vár döntésre	{0} zum Behalten oder Verwerfen	{0} por conservar o descartar	{0} à garder ou écarter
+Daily review	Napi ismétlés	Tägliche Wiederholung	Repaso diario	Révision du jour
+Get your revision in today	Ismételj ma is	Wiederhole heute noch	Haz tu repaso de hoy	Fais ta révision aujourd'hui
+Make a deck or import one to begin	Kezdésnek készíts vagy importálj egy paklit	Erstelle oder importiere einen Stapel, um zu beginnen	Crea o importa un mazo para empezar	Crée ou importe un paquet pour commencer
+All done for today	Mára kész	Für heute alles erledigt	Todo listo por hoy	Tout est fait pour aujourd'hui
+ due	 esedékes	 fällig	 pendientes	 à revoir
+{0} due	{0} esedékes	{0} fällig	{0} pendientes	{0} à revoir
+Streak	Sorozat	Serie	Racha	Série
+Safe for today	Mára megvan	Für heute sicher	A salvo por hoy	Assurée pour aujourd'hui
+Keep today alive	Tartsd életben ma is	Halte sie heute am Leben	Mantenla viva hoy	Garde-la en vie aujourd'hui
+Review a card to start	Ismételj egy kártyát a kezdéshez	Wiederhole eine Karte, um zu beginnen	Repasa una tarjeta para empezar	Révise une carte pour commencer
+Studied	Tanulva	Gelernt	Estudiado	Étudié
+Today	Ma	Heute	Hoy	Aujourd'hui
+Reviews done	Kész ismétlések	Wiederholungen erledigt	Repasos hechos	Révisions faites
+Reviews done, {0} left	Kész ismétlések, még {0}	Wiederholungen erledigt, noch {0}	Repasos hechos, quedan {0}	Révisions faites, {0} restantes
+Retention	Megtartás	Behalten	Retención	Rétention
+Shows once cards come back another day	Akkor látszik, ha a kártyák egy másik napon visszajönnek	Erscheint, sobald Karten an einem anderen Tag wiederkommen	Aparece cuando las tarjetas vuelven otro día	S'affiche quand des cartes reviennent un autre jour
+Cards you still knew, last 30 days	Kártyák, amelyeket még tudtál, elmúlt 30 nap	Karten, die du noch wusstest, letzte 30 Tage	Tarjetas que aún sabías, últimos 30 días	Cartes que tu savais encore, 30 derniers jours
+Activity	Aktivitás	Aktivität	Actividad	Activité
+{0} in the last {1}	{0} az elmúlt időszakban: {1}	{0} in den letzten {1}	{0} en este tiempo: {1}	{0} sur cette durée : {1}
+Card reviews in the last {0}: {1}	Kártyaismétlések az elmúlt időszakban, {0}: {1}	Kartenwiederholungen in den letzten {0}: {1}	Repasos de tarjetas, últimas {0}: {1}	Révisions de cartes, sur {0} : {1}
+New per day	Új naponta	Neue pro Tag	Nuevas al día	Nouvelles par jour
+Export to Anki	Exportálás Ankiba	Nach Anki exportieren	Exportar a Anki	Exporter vers Anki
+Delete deck	Pakli törlése	Stapel löschen	Eliminar mazo	Supprimer le paquet
+Search {0} cards	Keresés {0} kártyában	{0} Karten durchsuchen	Buscar en {0} tarjetas	Chercher dans {0} cartes
+No cards yet. Tap Add card, or circle something in your notes with the lasso and pick Flashcard.	Még nincs kártya. Koppints a Kártya hozzáadása gombra, vagy karikázz be valamit a jegyzeteidben a lasszóval, és válaszd a Kártyát.	Noch keine Karten. Tippe auf Karte hinzufügen, oder kreise in deinen Notizen etwas mit dem Lasso ein und wähle Karteikarte.	Aún no hay tarjetas. Toca Añadir tarjeta, o rodea algo en tus notas con el lazo y elige Tarjeta.	Pas encore de cartes. Touche Ajouter la carte, ou entoure quelque chose dans tes notes avec le lasso et choisis Carte.
+Delete this deck?	Törlöd ezt a paklit?	Diesen Stapel löschen?	¿Eliminar este mazo?	Supprimer ce paquet ?
+Edit	Szerkesztés	Bearbeiten	Editar	Modifier
+Paused	Szünetel	Angehalten	En pausa	En pause
+New#card	Új	Neu	Nueva	Nouvelle
+Due	Esedékes	Fällig	Pendiente	À revoir
+In {0}	{0} múlva	In {0}	En {0}	Dans {0}
+Deck	Pakli	Stapel	Mazo	Paquet
+Working on the cards. A large deck can take a minute.	Dolgozunk a kártyákon. Egy nagy pakli egy percig is eltarthat.	Die Karten werden bearbeitet. Ein großer Stapel kann eine Minute dauern.	Trabajando en las tarjetas. Un mazo grande puede tardar un minuto.	Travail sur les cartes. Un grand paquet peut prendre une minute.
+1 day	1 nap	1 Tag	1 día	1 jour
+{0} days	{0} nap	{0} Tage	{0} días	{0} jours
+1 card review	1 kártyaismétlés	1 Kartenwiederholung	1 repaso de tarjeta	1 révision de carte
+{0} card reviews	{0} kártyaismétlés	{0} Kartenwiederholungen	{0} repasos de tarjetas	{0} révisions de cartes
+1 week	1 hét	1 Woche	1 semana	1 semaine
+{0} weeks	{0} hét	{0} Wochen	{0} semanas	{0} semaines
+1 review	1 ismétlés	1 Wiederholung	1 repaso	1 révision
+{0} reviews	{0} ismétlés	{0} Wiederholungen	{0} repasos	{0} révisions
+No decks yet. Circle something with the lasso and pick Flashcard.	Még nincs pakli. Karikázz be valamit a lasszóval, és válaszd a Kártyát.	Noch keine Stapel. Kreise etwas mit dem Lasso ein und wähle Karteikarte.	Aún no hay mazos. Rodea algo con el lazo y elige Tarjeta.	Pas encore de paquets. Entoure quelque chose avec le lasso et choisis Carte.
+All decks	Minden pakli	Alle Stapel	Todos los mazos	Tous les paquets
+Imported cards	Importált kártyák	Importierte Karten	Tarjetas importadas	Cartes importées
+No cards were found in there. Each one needs a front and a back.	Nem találtunk benne kártyát. Mindegyiknek kell előlap és hátlap.	Darin wurden keine Karten gefunden. Jede braucht eine Vorder- und eine Rückseite.	No se encontraron tarjetas ahí. Cada una necesita anverso y reverso.	Aucune carte n'y a été trouvée. Il faut un recto et un verso à chacune.
+That file could not be read.	Ezt a fájlt nem sikerült elolvasni.	Die Datei konnte nicht gelesen werden.	No se pudo leer ese archivo.	Ce fichier n'a pas pu être lu.
+Import from Gizmo	Importálás Gizmóból	Aus Gizmo importieren	Importar de Gizmo	Importer depuis Gizmo
+In Gizmo, open the deck in your browser, tap the three dots, then Print, then Save as PDF.	A Gizmóban nyisd meg a paklit a böngésződben, koppints a három pontra, aztán a Print, majd a Save as PDF gombra.	Öffne den Stapel in Gizmo im Browser, tippe auf die drei Punkte, dann auf Print und dann auf Save as PDF.	En Gizmo, abre el mazo en tu navegador, toca los tres puntos, luego Print y luego Save as PDF.	Dans Gizmo, ouvre le paquet dans ton navigateur, touche les trois points, puis Print, puis Save as PDF.
+Choose PDF or CSV	PDF vagy CSV választása	PDF oder CSV wählen	Elegir PDF o CSV	Choisir un PDF ou CSV
+Or paste cards	Vagy illeszd be a kártyákat	Oder Karten einfügen	O pega las tarjetas	Ou colle des cartes
+Cards	Kártyák	Karten	Tarjetas	Cartes
+One per line: front, comma, back	Soronként egy: előlap, vessző, hátlap	Eine je Zeile: Vorderseite, Komma, Rückseite	Una por línea: anverso, coma, reverso	Une par ligne : recto, virgule, verso
+Look at the cards	Kártyák megnézése	Karten ansehen	Ver las tarjetas	Voir les cartes
+Check the cards	Kártyák ellenőrzése	Karten prüfen	Revisar las tarjetas	Vérifier les cartes
+{0} without an answer in the file: left out, and listed at the end.	{0} válasz nélkül a fájlban: kimaradt, a végén felsorolva.	{0} ohne Antwort in der Datei: weggelassen und am Ende aufgelistet.	{0} sin respuesta en el archivo: fuera, y en la lista del final.	{0} sans réponse dans le fichier : laissé de côté, et listé à la fin.
+Without an answer	Válasz nélkül	Ohne Antwort	Sin respuesta	Sans réponse
+Add {0}	{0} hozzáadása	{0} hinzufügen	Añadir {0}	Ajouter {0}
+Flashcard	Kártya	Karteikarte	Tarjeta	Carte
+Circle the answer, then tap Flashcard	Karikázd be a választ, aztán koppints a Kártyára	Kreise die Antwort ein und tippe dann auf Karteikarte	Rodea la respuesta y luego toca Tarjeta	Entoure la réponse, puis touche Carte
+Discard flashcard	Kártya elvetése	Karteikarte verwerfen	Descartar tarjeta	Abandonner la carte
+New flashcard	Új kártya	Neue Karteikarte	Tarjeta nueva	Nouvelle carte
+Circle the answer	Karikázd be a választ	Kreise die Antwort ein	Rodea la respuesta	Entoure la réponse
+Or type the answer above.	Vagy írd be fent a választ.	Oder tippe die Antwort oben ein.	O escribe la respuesta arriba.	Ou saisis la réponse ci-dessus.
+Choose a deck	Pakli választása	Stapel wählen	Elegir un mazo	Choisir un paquet
+New deck: {0}	Új pakli: {0}	Neuer Stapel: {0}	Mazo nuevo: {0}	Nouveau paquet : {0}
+Multiple choice	Feleletválasztós	Multiple Choice	Opción múltiple	Choix multiple
+True or false	Igaz vagy hamis	Wahr oder falsch	Verdadero o falso	Vrai ou faux
+Typing	Beírás	Eintippen	Escribir	Saisie
+Ordering	Sorba rendezés	Ordnen	Ordenar	Mise en ordre
+Matching pairs	Párosítás	Paare finden	Emparejar	Paires à relier
+Mixed	Vegyes	Gemischt	Mixto	Mélange
+True	Igaz	Wahr	Verdadero	Vrai
+False	Hamis	Falsch	Falso	Faux
+Undo last answer	Utolsó válasz visszavonása	Letzte Antwort zurücknehmen	Deshacer la última respuesta	Annuler la dernière réponse
+Quiz settings	Kvíz beállításai	Quiz-Einstellungen	Ajustes del test	Réglages du quiz
+Close test	Teszt bezárása	Test schließen	Cerrar examen	Fermer le test
+Close quiz	Kvíz bezárása	Quiz schließen	Cerrar test	Fermer le quiz
+Show answer	Válasz mutatása	Antwort zeigen	Mostrar respuesta	Afficher la réponse
+Didn't know	Nem tudtam	Nicht gewusst	No la sabía	Je ne savais pas
+Knew it	Tudtam	Gewusst	La sabía	Je savais
+Think of the answer first, then look at the options.	Előbb gondolj a válaszra, aztán nézd meg a lehetőségeket.	Überlege dir erst die Antwort und sieh dir dann die Auswahl an.	Piensa primero la respuesta y luego mira las opciones.	Pense d'abord à la réponse, puis regarde les choix.
+{0} done, {1} right	{0} kész, {1} jó	{0} fertig, {1} richtig	{0} hechas, {1} bien	{0} faites, {1} justes
+Stop telling me	Ne mondd többet	Nicht mehr sagen	No decírmelo más	Ne plus me le dire
+Close this line	Sor bezárása	Diese Zeile schließen	Cerrar esta línea	Fermer cette ligne
+Continue	Tovább	Weiter	Continuar	Continuer
+Skip	Kihagyás	Überspringen	Saltar	Passer
+Don't know	Nem tudom	Weiß ich nicht	No lo sé	Je ne sais pas
+Show options	Lehetőségek mutatása	Auswahl zeigen	Mostrar opciones	Afficher les choix
+Type the answer	Írd be a választ	Tippe die Antwort ein	Escribe la respuesta	Saisis la réponse
+Pick the answer	Válaszd ki a választ	Wähle die Antwort	Elige la respuesta	Choisis la réponse
+True or false?	Igaz vagy hamis?	Wahr oder falsch?	¿Verdadero o falso?	Vrai ou faux ?
+Tap them in the right order	Koppints rájuk a helyes sorrendben	Tippe sie in der richtigen Reihenfolge an	Tócalos en el orden correcto	Touche-les dans le bon ordre
+Tap two that belong together	Koppints két összetartozóra	Tippe zwei an, die zusammengehören	Toca dos que vayan juntos	Touches-en deux qui vont ensemble
+Your answer	A válaszod	Deine Antwort	Tu respuesta	Ta réponse
+No place yet	Még nincs helye	Noch kein Platz	Sin lugar todavía	Pas encore de place
+Place {0}	{0}. hely	Platz {0}	Lugar {0}	Place {0}
+Right, but look at the spelling	Jó, de nézd meg a helyesírást	Richtig, aber achte auf die Schreibweise	Bien, pero mira la ortografía	Juste, mais regarde l'orthographe
+Right	Jó	Richtig	Bien	Juste
+Not right	Nem jó	Nicht richtig	No es correcto	Pas juste
+I was right	Nekem volt igazam	Ich hatte recht	Yo tenía razón	J'avais raison
+On the card	A kártyán	Auf der Karte	En la tarjeta	Sur la carte
+{0} of {1} right	{0} / {1} jó	{0} von {1} richtig	{0} de {1} bien	{0} sur {1} justes
+No cards were left.	Nem maradt kártya.	Es sind keine Karten übrig.	No quedaron tarjetas.	Il ne restait plus de cartes.
+Your streak is {0}.	A sorozatod: {0}.	Deine Serie: {0}.	Tu racha: {0}.	Ta série : {0}.
+Repeat what I missed	Elhibázottak ismétlése	Verpasstes wiederholen	Repetir lo que fallé	Refaire ce que j'ai raté
+To look at again	Érdemes újra megnézni	Noch einmal ansehen	Para mirar otra vez	À revoir encore
+Close review	Ismétlés bezárása	Wiederholung schließen	Cerrar repaso	Fermer la révision
+Active decks	Aktív paklik	Aktive Stapel	Mazos activos	Paquets actifs
+Daily Review	Napi ismétlés	Tägliche Wiederholung	Repaso diario	Révision du jour
+Undo last grade	Utolsó értékelés visszavonása	Letzte Bewertung zurücknehmen	Deshacer la última nota	Annuler la dernière note
+Card before	Előző kártya	Vorherige Karte	Tarjeta anterior	Carte précédente
+Card after	Következő kártya	Nächste Karte	Tarjeta siguiente	Carte suivante
+All cards	Minden kártya	Alle Karten	Todas las tarjetas	Toutes les cartes
+{0}, back in {1}	{0}, újra: {1}	{0}, wieder in {1}	{0}, vuelve en {1}	{0}, revient dans {1}
+Show the question	Kérdés mutatása	Frage zeigen	Mostrar la pregunta	Afficher la question
+Show the answer	Válasz mutatása	Antwort zeigen	Mostrar la respuesta	Afficher la réponse
+Flip	Megfordítás	Umdrehen	Girar	Retourner
+Pause card	Kártya szüneteltetése	Karte anhalten	Pausar tarjeta	Mettre la carte en pause
+Done for today	Mára kész	Für heute fertig	Listo por hoy	Fini pour aujourd'hui
+ this time.	 volt most.	 dieses Mal.	 esta vez.	 cette fois.
+Nothing is due right now.	Most semmi sem esedékes.	Gerade ist nichts fällig.	Ahora no hay nada pendiente.	Rien n'est à revoir en ce moment.
+See all cards	Összes kártya megnézése	Alle Karten ansehen	Ver todas las tarjetas	Voir toutes les cartes
+{0}m	{0} p	{0} Min.	{0} min	{0} min
+{0}d	{0} nap	{0} T.	{0} d	{0} j
+{0}mo	{0} hó	{0} Mon.	{0} mes.	{0} mois
+{0}y	{0} év	{0} J.	{0} a	{0} an(s)
+Turn the card over and grade yourself	Fordítsd meg a kártyát, és értékeld magad	Drehe die Karte um und bewerte dich selbst	Gira la tarjeta y ponte nota	Retourne la carte et note-toi
+Pick one of four	Válassz négyből egyet	Wähle eine von vier	Elige una de cuatro	Choisis-en une sur quatre
+Is this the answer?	Ez a válasz?	Ist das die Antwort?	¿Es esta la respuesta?	Est-ce la réponse ?
+Write the answer yourself	Írd le magad a választ	Schreibe die Antwort selbst	Escribe tú la respuesta	Écris toi-même la réponse
+Put steps in their order	Tedd sorba a lépéseket	Bringe Schritte in ihre Reihenfolge	Pon los pasos en su orden	Mets les étapes dans l'ordre
+Find what belongs together	Találd meg az összetartozókat	Finde, was zusammengehört	Encuentra lo que va junto	Trouve ce qui va ensemble
+A bit of everything that fits	Mindenből egy kicsi, ami illik	Von allem etwas, das passt	Un poco de todo lo que encaje	Un peu de tout ce qui convient
+Which cards	Melyik kártyák	Welche Karten	Qué tarjetas	Quelles cartes
+Nothing is due right now. Choose All to practise anyway.	Most semmi sem esedékes. Ha mégis gyakorolnál, válaszd az Összeset.	Gerade ist nichts fällig. Wähle Alle, um trotzdem zu üben.	Ahora no hay nada pendiente. Elige Todas para practicar igualmente.	Rien n'est à revoir en ce moment. Choisis Toutes pour t'exercer quand même.
+There are no cards here yet.	Itt még nincsenek kártyák.	Hier sind noch keine Karten.	Aquí aún no hay tarjetas.	Il n'y a pas encore de cartes ici.
+No card has a star yet. Tap the star beside a card to collect it here.	Még egyik kártyán sincs csillag. Koppints a kártya melletti csillagra, hogy ide gyűjtsd.	Noch hat keine Karte einen Stern. Tippe auf den Stern neben einer Karte, um sie hier zu sammeln.	Ninguna tarjeta tiene estrella todavía. Toca la estrella junto a una tarjeta para reunirla aquí.	Aucune carte n'a encore d'étoile. Touche l'étoile à côté d'une carte pour la mettre ici.
+How to ask	Hogyan kérdezzen	Wie gefragt wird	Cómo preguntar	Comment interroger
+Quick recall	Gyors felidézés	Schnelles Abrufen	Recuerdo rápido	Rappel rapide
+Shows the answer after each card. Cards that are due get their grade, others are only practice.	Minden kártya után mutatja a választ. Az esedékes kártyák értékelést kapnak, a többi csak gyakorlás.	Zeigt die Antwort nach jeder Karte. Fällige Karten werden bewertet, andere sind nur Übung.	Muestra la respuesta después de cada tarjeta. Las pendientes reciben su nota, las demás son solo práctica.	Montre la réponse après chaque carte. Les cartes à revoir sont notées, les autres ne sont que de l'exercice.
+Start quiz	Kvíz indítása	Quiz starten	Empezar test	Lancer le quiz
+Start quiz with {0}	Kvíz indítása: {0}	Quiz starten mit {0}	Empezar test con {0}	Lancer le quiz avec {0}
+Practice test	Próbateszt	Übungstest	Examen de práctica	Test d'entraînement
+No answers until the end, then your score and what you missed. It never changes when cards come back.	A végéig nincs válasz, utána jön az eredményed és amit elhibáztál. Soha nem változtat azon, mikor jönnek vissza a kártyák.	Keine Antworten bis zum Ende, dann dein Ergebnis und was du verpasst hast. Er ändert nie, wann Karten wiederkommen.	Sin respuestas hasta el final; luego tu resultado y lo que fallaste. Nunca cambia cuándo vuelven las tarjetas.	Pas de réponses avant la fin, puis ton score et ce que tu as raté. Il ne change jamais le retour des cartes.
+Questions	Kérdések	Fragen	Preguntas	Questions
+All	Összes	Alle	Todas	Toutes
+Start test	Teszt indítása	Test starten	Empezar examen	Lancer le test
+Continue at {0} of {1}	Folytatás: {0} / {1}	Weiter bei {0} von {1}	Continuar en {0} de {1}	Reprendre à {0} sur {1}
+Needs a back that is a numbered list	Számozott lista kell hozzá a hátlapon	Braucht eine Rückseite mit nummerierter Liste	Necesita un reverso con una lista numerada	Il faut un verso avec une liste numérotée
+Needs three short cards, or a back of pairs	Három rövid kártya kell hozzá, vagy párok a hátlapon	Braucht drei kurze Karten oder eine Rückseite mit Paaren	Necesita tres tarjetas cortas o un reverso con parejas	Il faut trois cartes courtes, ou un verso avec des paires
+{0} of {1} cards fit	{0} illik a {1} kártyából	{0} von {1} Karten passen	{0} de {1} tarjetas encajan	{0} cartes sur {1} conviennent
+{0} of {1}, the rest as flashcards	{0} / {1}, a többi sima kártyaként	{0} von {1}, der Rest als Karteikarten	{0} de {1}, el resto como tarjetas	{0} sur {1}, le reste en cartes
+Hide options until I ask	Lehetőségek rejtése, amíg nem kérem	Auswahl verbergen, bis ich frage	Ocultar opciones hasta que las pida	Cacher les choix jusqu'à ma demande
+Think of the answer first. Practice tests always show them.	Előbb gondolj a válaszra. A próbatesztek mindig mutatják őket.	Überlege dir erst die Antwort. Übungstests zeigen die Auswahl immer.	Piensa primero la respuesta. Los exámenes de práctica siempre las muestran.	Pense d'abord à la réponse. Les tests d'entraînement les montrent toujours.
+Allow spelling mistakes	Elgépelés engedélyezése	Schreibfehler erlauben	Permitir faltas de ortografía	Autoriser les fautes de frappe
+Off, capitals and accents have to be right too	Ki, a nagybetűknek és ékezeteknek is stimmelniük kell	Aus, auch Großschreibung und Akzente müssen stimmen	No, las mayúsculas y los acentos también deben estar bien	Désactivé, majuscules et accents doivent aussi être justes
+Wrong letters allowed in an answer. Short words are allowed fewer, numbers none.	Ennyi rossz betű lehet egy válaszban. Rövid szavaknál kevesebb, számoknál egy sem.	So viele falsche Buchstaben darf eine Antwort haben. Kurze Wörter weniger, Zahlen keine.	Letras mal permitidas en una respuesta. Las palabras cortas admiten menos, los números ninguna.	Lettres fausses permises dans une réponse. Moins pour les mots courts, aucune pour les nombres.
+Say how it is going, in a line at the top	Egy sor fent arról, hogy állsz	Oben in einer Zeile sagen, wie es läuft	Decir cómo va, en una línea arriba	Dire où tu en es, dans une ligne en haut
+Never	Soha	Nie	Nunca	Jamais
+Every {0}	{0} kérdésenként	Alle {0}	Cada {0}	Toutes les {0}
+In a mixed quiz	Vegyes kvízben	In einem gemischten Quiz	En un test mixto	Dans un quiz mélangé
+A true statement shows the answer, so this trains recall least	Egy igaz állítás megmutatja a választ, ezért ez edzi legkevésbé a felidézést	Eine wahre Aussage zeigt die Antwort, deshalb trainiert das den Abruf am wenigsten	Una frase verdadera muestra la respuesta, así que esto entrena menos la memoria	Une phrase vraie montre la réponse, c'est donc ce qui entraîne le moins la mémoire
+How to ask, from this card on	Hogyan kérdezzen ettől a kártyától	Wie ab dieser Karte gefragt wird	Cómo preguntar, desde esta tarjeta	Comment interroger, à partir de cette carte
+Select	Kijelölés	Auswählen	Seleccionar	Sélectionner
+Highlight	Kiemelés	Markieren	Resaltar	Surligner
+Pen 1	1. toll	Stift 1	Pluma 1	Stylo 1
+Pen 2	2. toll	Stift 2	Pluma 2	Stylo 2
+Pen 3	3. toll	Stift 3	Pluma 3	Stylo 3
+Ask tutor	Tutor kérdezése	Tutor fragen	Preguntar al tutor	Demander au tuteur
+Move page	Oldal mozgatása	Seite bewegen	Mover página	Déplacer la page
+Switch PDF	PDF váltása	PDF wechseln	Cambiar de PDF	Changer de PDF
+Nothing	Semmi	Nichts	Nada	Rien
+Light#pressure	Enyhe	Leicht	Suave	Léger
+Normal	Normál	Normal	Normal	Normal
+Strong	Erős	Stark	Fuerte	Fort
+Automatic	Automatikus	Automatisch	Automático	Automatique
+In Notes	A Notesban	In Notes	En Notes	Dans Notes
+Backup and sync	Mentés és szinkronizálás	Sicherung und Sync	Copia y sincronización	Sauvegarde et synchro
+Look#section	Megjelenés	Aussehen	Aspecto	Apparence
+Theme	Téma	Design	Tema	Thème
+How dark the dark theme is	Milyen sötét legyen a sötét téma	Wie dunkel das dunkle Design ist	Cuánto oscurece el tema oscuro	À quel point le thème sombre est sombre
+Soft gray	Lágy szürke	Weiches Grau	Gris suave	Gris doux
+Pure black	Teljesen fekete	Reines Schwarz	Negro puro	Noir pur
+White paper in the dark theme	Fehér papír a sötét témában	Weißes Papier im dunklen Design	Papel blanco en el tema oscuro	Papier blanc dans le thème sombre
+Pages stay white with dark ink	Az oldalak fehérek maradnak, sötét tintával	Seiten bleiben weiß mit dunkler Tinte	Las páginas siguen blancas con tinta oscura	Les pages restent blanches avec une encre foncée
+Pen and gestures	Toll és mozdulatok	Stift und Gesten	Lápiz y gestos	Stylet et gestes
+Scribble to delete	Firka a törléshez	Zum Löschen kritzeln	Garabatear para borrar	Gribouiller pour effacer
+Scribble over a word, line or shape with the pen to remove it	Firkálj át a tollal egy szót, vonalat vagy alakzatot, és eltűnik	Kritzle mit dem Stift über ein Wort, eine Linie oder Form, um sie zu entfernen	Garabatea con el lápiz sobre una palabra, línea o forma para quitarla	Gribouille avec le stylet sur un mot, un trait ou une forme pour l'enlever
+Solve written sums	Leírt számítások megoldása	Geschriebene Rechnungen lösen	Resolver cuentas escritas	Résoudre les calculs écrits
+Write a sum that ends in = to see the answer behind it. Tap the answer to keep it	Írj egy =-re végződő számítást, és mögötte megjelenik az eredmény. Koppints rá, ha megtartanád	Schreibe eine Rechnung, die mit = endet, und dahinter steht das Ergebnis. Tippe darauf, um es zu behalten	Escribe una cuenta que acabe en = para ver el resultado detrás. Toca el resultado para conservarlo	Écris un calcul qui finit par = pour voir le résultat derrière. Touche le résultat pour le garder
+Hold for a clean shape	Tartsd a szép alakzathoz	Halten für eine saubere Form	Mantener para una forma limpia	Maintenir pour une forme nette
+Keep the pen still after drawing a circle, a line or a rectangle	Ne mozdítsd a tollat, miután kört, vonalat vagy téglalapot rajzoltál	Halte den Stift still, nachdem du einen Kreis, eine Linie oder ein Rechteck gezeichnet hast	Deja quieto el lápiz después de dibujar un círculo, una línea o un rectángulo	Garde le stylet immobile après avoir tracé un cercle, un trait ou un rectangle
+Off, a finger moves the page	Ki, az ujjad az oldalt mozgatja	Aus, ein Finger bewegt die Seite	No, un dedo mueve la página	Désactivé, un doigt déplace la page
+Tap with two fingers to undo	Két ujjas koppintás: visszavonás	Mit zwei Fingern tippen: rückgängig	Tocar con dos dedos para deshacer	Toucher à deux doigts pour annuler
+Tap with three fingers to redo	Három ujjas koppintás: mégis	Mit drei Fingern tippen: wiederholen	Tocar con tres dedos para rehacer	Toucher à trois doigts pour rétablir
+While the button on the pen is held	Amíg a toll gombját nyomva tartod	Während die Taste am Stift gehalten wird	Mientras mantienes el botón del lápiz	Pendant que le bouton du stylet est tenu
+Any document can have its own: open it and tap Paper on the toolbar.	Minden dokumentumnak lehet sajátja: nyisd meg, és koppints az eszköztáron a Papírra.	Jedes Dokument kann seine eigene haben: öffne es und tippe in der Werkzeugleiste auf Papier.	Cada documento puede tener el suyo: ábrelo y toca Papel en la barra de herramientas.	Chaque document peut avoir le sien : ouvre-le et touche Papier dans la barre d'outils.
+When the button is pressed twice	A gomb dupla megnyomásakor	Wenn die Taste zweimal gedrückt wird	Cuando se pulsa el botón dos veces	Quand on appuie deux fois sur le bouton
+Hold the pen just above the page and press twice. Do it again to go back to what you had. If Samsung's menu opens instead, turn this off on the tablet: Settings > Advanced features > S Pen > Air command > Open Air command with Pen button.	Tartsd a tollat kicsivel az oldal fölé, és nyomd meg kétszer. Ismételd meg, ha visszatérnél az előzőhöz. Ha helyette a Samsung menüje nyílik meg, kapcsold ki a táblagépen: Beállítások > Speciális funkciók > S Pen > Légi parancs > Légi parancs megnyitása tollgombbal.	Halte den Stift knapp über die Seite und drücke zweimal. Mach es noch einmal, um zum Vorigen zurückzukehren. Öffnet sich stattdessen das Menü von Samsung, schalte es am Tablet aus: Einstellungen > Erweiterte Funktionen > S Pen > Air Command > Air Command mit Stifttaste öffnen.	Mantén el lápiz justo encima de la página y pulsa dos veces. Hazlo otra vez para volver a lo que tenías. Si en su lugar se abre el menú de Samsung, desactívalo en la tableta: Ajustes > Funciones avanzadas > S Pen > Comando aéreo > Abrir comando aéreo con el botón del lápiz.	Tiens le stylet juste au-dessus de la page et appuie deux fois. Recommence pour revenir à ce que tu avais. Si le menu de Samsung s'ouvre à la place, désactive-le sur la tablette : Paramètres > Fonctions avancées > S Pen > Raccourcis Air Command > Ouvrir Air Command avec le bouton du stylet.
+Pressing harder makes new lines thicker	Erősebb nyomástól vastagabbak az új vonalak	Stärkeres Drücken macht neue Linien dicker	Al apretar más, las líneas nuevas son más gruesas	Appuyer plus fort épaissit les nouveaux traits
+Handwriting	Kézírás	Handschrift	Escritura a mano	Écriture
+Copy a few sentences to see how well your handwriting is read. Search learns from it too.	Másolj le néhány mondatot, és kiderül, mennyire olvasható a kézírásod. A keresés is tanul belőle.	Schreibe ein paar Sätze ab, um zu sehen, wie gut deine Handschrift gelesen wird. Auch die Suche lernt daraus.	Copia unas frases para ver lo bien que se lee tu letra. La búsqueda también aprende de ello.	Recopie quelques phrases pour voir si ton écriture est bien lue. La recherche en apprend aussi.
+Paper of new notebooks	Új füzetek papírja	Papier neuer Notizbücher	Papel de los cuadernos nuevos	Papier des nouveaux carnets
+Toolbar	Eszköztár	Werkzeugleiste	Barra de herramientas	Barre d'outils
+Videos	Videók	Videos	Vídeos	Vidéos
+Open YouTube videos in	YouTube-videók megnyitása itt	YouTube-Videos öffnen in	Abrir vídeos de YouTube en	Ouvrir les vidéos YouTube dans
+Open beside my notes	Megnyitás a jegyzeteim mellett	Neben meinen Notizen öffnen	Abrir junto a mis notas	Ouvrir à côté de mes notes
+Asks Android for a split screen	Osztott képernyőt kér az Androidtól	Bittet Android um einen geteilten Bildschirm	Pide a Android una pantalla dividida	Demande un écran partagé à Android
+Tutor and transcribing	Tutor és átírás	Tutor und Transkription	Tutor y transcripción	Tuteur et transcription
+They use your own Gemini key, and with it your own limit at Google.	A saját Gemini-kulcsodat használják, és vele a saját Google-keretedet.	Sie nutzen deinen eigenen Gemini-Schlüssel und damit dein eigenes Limit bei Google.	Usan tu propia clave de Gemini y, con ella, tu propio límite en Google.	Ils utilisent ta propre clé Gemini, et avec elle ta propre limite chez Google.
+They use the app's key, which everybody shares. With your own Gemini key you have a limit to yourself.	Az alkalmazás kulcsát használják, amelyen mindenki osztozik. Saját Gemini-kulccsal saját kereted van.	Sie nutzen den Schlüssel der App, den sich alle teilen. Mit einem eigenen Gemini-Schlüssel hast du ein Limit für dich allein.	Usan la clave de la aplicación, que todos comparten. Con tu propia clave de Gemini tienes un límite para ti.	Ils utilisent la clé de l'application, que tout le monde partage. Avec ta propre clé Gemini, tu as une limite rien qu'à toi.
+Your Gemini key	A Gemini-kulcsod	Dein Gemini-Schlüssel	Tu clave de Gemini	Ta clé Gemini
+Use your own Gemini key	Saját Gemini-kulcs használata	Eigenen Gemini-Schlüssel nutzen	Usar tu propia clave de Gemini	Utiliser ta propre clé Gemini
+Privacy and help	Adatvédelem és segítség	Datenschutz und Hilfe	Privacidad y ayuda	Confidentialité et aide
+Crash report	Összeomlási jelentés	Absturzbericht	Informe de fallo	Rapport de plantage
+You have version {0}. New ones are fetched over Wi-Fi and offered on Home.	A(z) {0}. verziód van. Az újakat Wi-Fin töltjük le, és a Kezdőlapon kínáljuk fel.	Du hast Version {0}. Neue werden über WLAN geholt und auf der Startseite angeboten.	Tienes la versión {0}. Las nuevas se descargan por wifi y se ofrecen en Inicio.	Tu as la version {0}. Les nouvelles sont récupérées en Wi-Fi et proposées sur l'accueil.
+Check for updates	Frissítések keresése	Nach Updates suchen	Buscar actualizaciones	Chercher des mises à jour
+Videos play in the YouTube widget.	A videók a YouTube-widgetben játszódnak le.	Videos laufen im YouTube-Widget.	Los vídeos se ven en el widget de YouTube.	Les vidéos passent dans le widget YouTube.
+Videos open in Morphe.	A videók a Morphe-ban nyílnak meg.	Videos öffnen sich in Morphe.	Los vídeos se abren en Morphe.	Les vidéos s'ouvrent dans Morphe.
+Videos open in YouTube. Once Morphe is installed, they open there.	A videók a YouTube-ban nyílnak meg. Ha a Morphe telepítve lesz, ott.	Videos öffnen sich in YouTube. Sobald Morphe installiert ist, öffnen sie sich dort.	Los vídeos se abren en YouTube. Cuando Morphe esté instalado, se abrirán allí.	Les vidéos s'ouvrent dans YouTube. Une fois Morphe installé, elles s'ouvriront là.
+Videos open in YouTube.	A videók a YouTube-ban nyílnak meg.	Videos öffnen sich in YouTube.	Los vídeos se abren en YouTube.	Les vidéos s'ouvrent dans YouTube.
+Neither Morphe nor YouTube is installed, so videos play in the YouTube widget.	Sem a Morphe, sem a YouTube nincs telepítve, ezért a videók a YouTube-widgetben játszódnak le.	Weder Morphe noch YouTube ist installiert, deshalb laufen Videos im YouTube-Widget.	Ni Morphe ni YouTube están instalados, así que los vídeos se ven en el widget de YouTube.	Ni Morphe ni YouTube n'est installé, les vidéos passent donc dans le widget YouTube.
+{0} is not installed, so videos play in the YouTube widget.	{0} nincs telepítve, ezért a videók a YouTube-widgetben játszódnak le.	{0} ist nicht installiert, deshalb laufen Videos im YouTube-Widget.	{0} no está instalado, así que los vídeos se ven en el widget de YouTube.	{0} n'est pas installé, les vidéos passent donc dans le widget YouTube.
+Your notes	A jegyzeteid	Deine Notizen	Tus notas	Tes notes
+This Goodnotes file is damaged or from a version that cannot be read yet. In Goodnotes, export it as a PDF and import that.	Ez a Goodnotes-fájl sérült, vagy olyan verzióból való, amelyet még nem tudunk olvasni. Exportáld a Goodnotesban PDF-ként, és azt importáld.	Diese Goodnotes-Datei ist beschädigt oder aus einer Version, die noch nicht gelesen werden kann. Exportiere sie in Goodnotes als PDF und importiere das.	Este archivo de Goodnotes está dañado o es de una versión que aún no se puede leer. En Goodnotes, expórtalo como PDF e importa ese.	Ce fichier Goodnotes est endommagé ou vient d'une version pas encore lisible. Dans Goodnotes, exporte-le en PDF et importe-le.
+That file could not be opened as a Goodnotes document.	Ezt a fájlt nem sikerült Goodnotes-dokumentumként megnyitni.	Die Datei konnte nicht als Goodnotes-Dokument geöffnet werden.	No se pudo abrir ese archivo como documento de Goodnotes.	Ce fichier n'a pas pu être ouvert comme document Goodnotes.
+This Goodnotes file is too large to import.	Ez a Goodnotes-fájl túl nagy az importáláshoz.	Diese Goodnotes-Datei ist zu groß zum Importieren.	Este archivo de Goodnotes es demasiado grande para importarlo.	Ce fichier Goodnotes est trop gros pour être importé.
+1 thing in it could not be brought along.	1 dolgot nem sikerült áthozni belőle.	1 Teil darin konnte nicht mitgebracht werden.	1 cosa que contiene no se pudo traer.	1 élément qu'il contient n'a pas pu être repris.
+{0} things could not be brought along.	{0} dolgot nem sikerült áthozni belőle.	{0} Teile darin konnten nicht mitgebracht werden.	{0} cosas que contiene no se pudieron traer.	{0} éléments qu'il contient n'ont pas pu être repris.
+{0} files imported.	{0} fájl importálva.	{0} Dateien importiert.	{0} archivos importados.	{0} fichiers importés.
+{0} of {1} files imported.	{0} / {1} fájl importálva.	{0} von {1} Dateien importiert.	{0} de {1} archivos importados.	{0} fichiers importés sur {1}.
+There are no notes in that file that Notes can read.	Ebben a fájlban nincs olyan jegyzet, amelyet a Notes olvasni tud.	In dieser Datei sind keine Notizen, die Notes lesen kann.	En ese archivo no hay notas que Notes pueda leer.	Il n'y a dans ce fichier aucune note que Notes puisse lire.
+That file could not be read. It may be damaged, or the device may be full.	Ezt a fájlt nem sikerült elolvasni. Lehet, hogy sérült, vagy megtelt az eszköz.	Die Datei konnte nicht gelesen werden. Vielleicht ist sie beschädigt oder das Gerät voll.	No se pudo leer ese archivo. Puede estar dañado o el dispositivo puede estar lleno.	Ce fichier n'a pas pu être lu. Il est peut-être endommagé, ou l'appareil est plein.
+That file may not be read.	Ezt a fájlt nem szabad olvasni.	Diese Datei darf nicht gelesen werden.	No hay permiso para leer ese archivo.	Ce fichier ne peut pas être lu, faute d'autorisation.
+This is a whole OneNote notebook in one file. In OneNote, export its sections one by one and import those.	Ez egy teljes OneNote-jegyzetfüzet egyetlen fájlban. Exportáld a szakaszait a OneNote-ban egyenként, és azokat importáld.	Das ist ein ganzes OneNote-Notizbuch in einer Datei. Exportiere in OneNote die Abschnitte einzeln und importiere diese.	Es un bloc de OneNote entero en un archivo. En OneNote, exporta sus secciones una a una e importa esas.	C'est un bloc-notes OneNote entier dans un seul fichier. Dans OneNote, exporte ses sections une par une et importe-les.
+This only lists the sections of a OneNote notebook. Pick the files that end with .one.	Ez csak felsorolja egy OneNote-jegyzetfüzet szakaszait. Válaszd a .one végű fájlokat.	Das listet nur die Abschnitte eines OneNote-Notizbuchs auf. Wähle die Dateien, die auf .one enden.	Esto solo enumera las secciones de un bloc de OneNote. Elige los archivos que acaban en .one.	Ceci ne fait que lister les sections d'un bloc-notes OneNote. Choisis les fichiers qui finissent par .one.
+That file could not be opened. It may be damaged.	Ezt a fájlt nem sikerült megnyitni. Lehet, hogy sérült.	Die Datei konnte nicht geöffnet werden. Vielleicht ist sie beschädigt.	No se pudo abrir ese archivo. Puede estar dañado.	Ce fichier n'a pas pu être ouvert. Il est peut-être endommagé.
+That file could not be opened as a Notability note.	Ezt a fájlt nem sikerült Notability-jegyzetként megnyitni.	Die Datei konnte nicht als Notability-Notiz geöffnet werden.	No se pudo abrir ese archivo como nota de Notability.	Ce fichier n'a pas pu être ouvert comme note Notability.
+This Notability note is too large to import.	Ez a Notability-jegyzet túl nagy az importáláshoz.	Diese Notability-Notiz ist zu groß zum Importieren.	Esta nota de Notability es demasiado grande para importarla.	Cette note Notability est trop grosse pour être importée.
+Samsung note	Samsung-jegyzet	Samsung-Notiz	nota de Samsung	note Samsung
+Goodnotes file	Goodnotes-fájl	Goodnotes-Datei	archivo de Goodnotes	fichier Goodnotes
+Notability note	Notability-jegyzet	Notability-Notiz	nota de Notability	note Notability
+OneNote section	OneNote-szakasz	OneNote-Abschnitt	sección de OneNote	section OneNote
+That {0} could not be read. It may be damaged, or the device may be full.	Nem sikerült elolvasni: {0}. Lehet, hogy sérült, vagy megtelt az eszköz.	Nicht lesbar: {0}. Vielleicht ist die Datei beschädigt oder das Gerät voll.	No se pudo leer: {0}. Puede estar dañado o el dispositivo puede estar lleno.	Lecture impossible : {0}. Le fichier est peut-être endommagé, ou l'appareil est plein.
+This {0} is too large to import.	Túl nagy az importáláshoz: {0}.	Zu groß zum Importieren: {0}.	Demasiado grande para importar: {0}.	Trop gros pour être importé : {0}.
+That file could not be opened as a OneNote section.	Ezt a fájlt nem sikerült OneNote-szakaszként megnyitni.	Die Datei konnte nicht als OneNote-Abschnitt geöffnet werden.	No se pudo abrir ese archivo como sección de OneNote.	Ce fichier n'a pas pu être ouvert comme section OneNote.
+There are no pages in that OneNote section.	Ebben a OneNote-szakaszban nincsenek oldalak.	In diesem OneNote-Abschnitt sind keine Seiten.	No hay páginas en esa sección de OneNote.	Il n'y a pas de pages dans cette section OneNote.
+This OneNote section is damaged or from a version that cannot be read yet. In OneNote, save it as a PDF and import that.	Ez a OneNote-szakasz sérült, vagy olyan verzióból való, amelyet még nem tudunk olvasni. Mentsd el a OneNote-ban PDF-ként, és azt importáld.	Dieser OneNote-Abschnitt ist beschädigt oder aus einer Version, die noch nicht gelesen werden kann. Speichere ihn in OneNote als PDF und importiere das.	Esta sección de OneNote está dañada o es de una versión que aún no se puede leer. En OneNote, guárdala como PDF e importa ese.	Cette section OneNote est endommagée ou vient d'une version pas encore lisible. Dans OneNote, enregistre-la en PDF et importe-le.
+This OneNote section has a password. Take the password off in OneNote, then export it again.	Ennek a OneNote-szakasznak jelszava van. Vedd le róla a OneNote-ban, és exportáld újra.	Dieser OneNote-Abschnitt hat ein Passwort. Entferne es in OneNote und exportiere ihn noch einmal.	Esta sección de OneNote tiene contraseña. Quítala en OneNote y expórtala otra vez.	Cette section OneNote a un mot de passe. Retire-le dans OneNote, puis exporte-la à nouveau.
+This Notability note is damaged or from a version that cannot be read yet. In Notability, export it as a PDF and import that.	Ez a Notability-jegyzet sérült, vagy olyan verzióból való, amelyet még nem tudunk olvasni. Exportáld a Notabilityben PDF-ként, és azt importáld.	Diese Notability-Notiz ist beschädigt oder aus einer Version, die noch nicht gelesen werden kann. Exportiere sie in Notability als PDF und importiere das.	Esta nota de Notability está dañada o es de una versión que aún no se puede leer. En Notability, expórtala como PDF e importa ese.	Cette note Notability est endommagée ou vient d'une version pas encore lisible. Dans Notability, exporte-la en PDF et importe-le.
+That file could not be opened as a Samsung note.	Ezt a fájlt nem sikerült Samsung-jegyzetként megnyitni.	Die Datei konnte nicht als Samsung-Notiz geöffnet werden.	No se pudo abrir ese archivo como nota de Samsung.	Ce fichier n'a pas pu être ouvert comme note Samsung.
+This Samsung note is damaged or from a version that cannot be read yet. In Samsung Notes, save it as a PDF and import that.	Ez a Samsung-jegyzet sérült, vagy olyan verzióból való, amelyet még nem tudunk olvasni. Mentsd el a Samsung Notesban PDF-ként, és azt importáld.	Diese Samsung-Notiz ist beschädigt oder aus einer Version, die noch nicht gelesen werden kann. Speichere sie in Samsung Notes als PDF und importiere das.	Esta nota de Samsung está dañada o es de una versión que aún no se puede leer. En Samsung Notes, guárdala como PDF e importa ese.	Cette note Samsung est endommagée ou vient d'une version pas encore lisible. Dans Samsung Notes, enregistre-la en PDF et importe-le.
+This Samsung note is too large to import.	Ez a Samsung-jegyzet túl nagy az importáláshoz.	Diese Samsung-Notiz ist zu groß zum Importieren.	Esta nota de Samsung es demasiado grande para importarla.	Cette note Samsung est trop grosse pour être importée.
+Imported note	Importált jegyzet	Importierte Notiz	Nota importada	Note importée
+Squared	Kockás	Kariert	Cuadros	Quadrillé
+Lined	Vonalas	Liniert	Rayado	Ligné
+Dotted	Pontozott	Gepunktet	Punteado	Pointillé
+Blank	Sima	Blanko	En blanco	Uni
+Portrait	Álló	Hochformat	Vertical	Portrait
+Landscape	Fekvő	Querformat	Horizontal	Paysage
+Fountain	Töltőtoll	Füller	Pluma estilográfica	Plume
+Brush	Ecset	Pinsel	Pincel	Pinceau
+Pencil	Ceruza	Bleistift	Lápiz	Crayon
+Dashed	Szaggatott	Gestrichelt	Discontinua	Tirets
+Plain	Sima	Schlicht	Liso	Simple
+Sky	Égkék	Himmelblau	Cielo	Ciel
+Amber	Borostyán	Bernstein	Ámbar	Ambre
+System	Rendszer	System	Sistema	Système
+Light	Világos	Hell	Claro	Clair
+Dark	Sötét	Dunkel	Oscuro	Sombre
+Space	Tér	Bereich	Espacio	Espace
+Untitled {0}	Névtelen {0}	{0} ohne Titel	{0} sin título	{0} sans titre
+My Space	Saját tér	Mein Bereich	Mi espacio	Mon espace
+As on paper	Mint a papíron	Wie auf dem Papier	Como en el papel	Comme sur le papier
+My handwriting	Saját kézírásom	Meine Handschrift	Mi letra	Mon écriture
+That photo could not be opened.	Ezt a fotót nem sikerült megnyitni.	Das Foto konnte nicht geöffnet werden.	No se pudo abrir esa foto.	Cette photo n'a pas pu être ouverte.
+Those photos could not be opened.	Ezeket a fotókat nem sikerült megnyitni.	Die Fotos konnten nicht geöffnet werden.	No se pudieron abrir esas fotos.	Ces photos n'ont pas pu être ouvertes.
+The paper	A papír	Das Papier	El papel	Le papier
+Your page	Az oldalad	Deine Seite	Tu página	Ta page
+Page before	Előző oldal	Vorherige Seite	Página anterior	Page précédente
+Next page	Következő oldal	Nächste Seite	Página siguiente	Page suivante
+The strokes and colors of the paper, as ink you can edit.	A papír vonásai és színei szerkeszthető tintaként.	Die Striche und Farben vom Papier, als Tinte, die du bearbeiten kannst.	Los trazos y colores del papel, como tinta que puedes editar.	Les traits et couleurs du papier, en encre modifiable.
+There is too little of your handwriting to learn from. Write a page or two in Notes, or copy the sentences of the handwriting test in Settings.	Túl kevés a kézírásod ahhoz, hogy tanuljunk belőle. Írj egy-két oldalt a Notesban, vagy másold le a kézírásteszt mondatait a Beállításokban.	Es gibt zu wenig von deiner Handschrift, um daraus zu lernen. Schreibe ein oder zwei Seiten in Notes oder schreibe die Sätze des Handschrifttests in den Einstellungen ab.	Hay muy poca letra tuya para aprender de ella. Escribe una o dos páginas en Notes, o copia las frases de la prueba de escritura en Ajustes.	Il y a trop peu de ton écriture pour l'apprendre. Écris une ou deux pages dans Notes, ou recopie les phrases du test d'écriture dans Réglages.
+No writing was found, so everything stays as on paper.	Nem találtunk írást, ezért minden olyan marad, mint a papíron.	Es wurde keine Schrift gefunden, also bleibt alles wie auf dem Papier.	No se encontró escritura, así que todo queda como en el papel.	Aucune écriture n'a été trouvée, tout reste donc comme sur le papier.
+All {0} words are in your handwriting.	Mind a {0} szó a te kézírásoddal van.	Alle {0} Wörter sind in deiner Handschrift.	Las {0} palabras están con tu letra.	Les {0} mots sont dans ton écriture.
+{0} of {1} words are in your handwriting. The others stay as on paper, because a letter is missing or the word was not clear.	{0} / {1} szó van a te kézírásoddal. A többi olyan marad, mint a papíron, mert hiányzik egy betű, vagy nem volt tiszta a szó.	{0} von {1} Wörtern sind in deiner Handschrift. Die anderen bleiben wie auf dem Papier, weil ein Buchstabe fehlt oder das Wort nicht klar war.	{0} de {1} palabras están con tu letra. Las demás quedan como en el papel, porque falta una letra o la palabra no estaba clara.	{0} mots sur {1} sont dans ton écriture. Les autres restent comme sur le papier, car une lettre manque ou le mot n'était pas clair.
+ Check them against the photo.	 Hasonlítsd össze őket a fotóval.	 Vergleiche sie mit dem Foto.	 Compáralas con la foto.	 Vérifie-les avec la photo.
+Read on this device	Olvasás ezen az eszközön	Auf diesem Gerät lesen	Leer en este dispositivo	Lire sur cet appareil
+1 photo could not be opened.	1 fotót nem sikerült megnyitni.	1 Foto konnte nicht geöffnet werden.	No se pudo abrir 1 foto.	1 photo n'a pas pu être ouverte.
+{0} photos could not be opened.	{0} fotót nem sikerült megnyitni.	{0} Fotos konnten nicht geöffnet werden.	No se pudieron abrir {0} fotos.	{0} photos n'ont pas pu être ouvertes.
+{0} is still being downloaded, about 20 MB. Try again in a minute, or sign in.	{0}: még tart a letöltés, körülbelül 20 MB. Próbáld újra egy perc múlva, vagy jelentkezz be.	{0} wird noch geladen, etwa 20 MB. Versuche es in einer Minute noch einmal oder melde dich an.	{0} aún se está descargando, unos 20 MB. Prueba otra vez en un minuto o inicia sesión.	{0} : téléchargement en cours, environ 20 Mo. Réessaie dans une minute, ou connecte-toi.
+Scanned notes	Szkennelt jegyzet	Gescannte Notizen	Notas escaneadas	Notes numérisées
+Bars	Oszlopok	Balken	Barras	Barres
+Lines	Vonalak	Linien	Líneas	Lignes
+Pie	Kör	Kreis	Circular	Camembert
+There is no table or simple chart in this picture.	Ezen a képen nincs táblázat vagy egyszerű diagram.	In diesem Bild ist keine Tabelle und kein einfaches Diagramm.	En esta imagen no hay una tabla ni un gráfico sencillo.	Il n'y a ni tableau ni graphique simple sur cette image.
+The picture	A kép	Das Bild	La imagen	L'image
+Some values were estimated from the picture. Check them before you rely on them.	Néhány értéket a képről becsültünk. Ellenőrizd őket, mielőtt számítasz rájuk.	Einige Werte wurden aus dem Bild geschätzt. Prüfe sie, bevor du dich darauf verlässt.	Algunos valores se estimaron a partir de la imagen. Revísalos antes de fiarte de ellos.	Certaines valeurs ont été estimées d'après l'image. Vérifie-les avant de t'y fier.
+Compare the values with the picture before you rely on them.	Hasonlítsd össze az értékeket a képpel, mielőtt számítasz rájuk.	Vergleiche die Werte mit dem Bild, bevor du dich darauf verlässt.	Compara los valores con la imagen antes de fiarte de ellos.	Compare les valeurs avec l'image avant de t'y fier.
+No title	Nincs cím	Kein Titel	Sin título	Pas de titre
+Unit	Mértékegység	Einheit	Unidad	Unité
+None	Nincs	Keine	Ninguna	Aucune
+Values	Értékek	Werte	Valores	Valeurs
+Column {0}	{0}. oszlop	Spalte {0}	Columna {0}	Colonne {0}
+Row {0}, column {1}	{0}. sor, {1}. oszlop	Zeile {0}, Spalte {1}	Fila {0}, columna {1}	Ligne {0}, colonne {1}
+Remove row {0}	{0}. sor eltávolítása	Zeile {0} entfernen	Quitar fila {0}	Retirer la ligne {0}
+Make column {0} narrower	{0}. oszlop keskenyítése	Spalte {0} schmaler machen	Estrechar columna {0}	Rétrécir la colonne {0}
+Make column {0} wider	{0}. oszlop szélesítése	Spalte {0} breiter machen	Ensanchar columna {0}	Élargir la colonne {0}
+Remove column {0}	{0}. oszlop eltávolítása	Spalte {0} entfernen	Quitar columna {0}	Retirer la colonne {0}
+Add row	Sor hozzáadása	Zeile hinzufügen	Añadir fila	Ajouter une ligne
+Add column	Oszlop hozzáadása	Spalte hinzufügen	Añadir columna	Ajouter une colonne
+Empty rows and columns are left out.	Az üres sorok és oszlopok kimaradnak.	Leere Zeilen und Spalten werden weggelassen.	Las filas y columnas vacías se dejan fuera.	Les lignes et colonnes vides sont laissées de côté.
+Replace the picture	Kép lecserélése	Bild ersetzen	Reemplazar la imagen	Remplacer l'image
+Show the picture again	Kép visszaállítása	Bild wieder zeigen	Mostrar la imagen otra vez	Afficher à nouveau l'image
+Preview	Előnézet	Vorschau	Vista previa	Aperçu
+Values estimated from a picture	Képről becsült értékek	Aus einem Bild geschätzte Werte	Valores estimados a partir de una imagen	Valeurs estimées d'après une image
+Series {0}	{0}. adatsor	Reihe {0}	Serie {0}	Série {0}
+This is not a Notes backup.	Ez nem a Notes biztonsági mentése.	Das ist keine Sicherung von Notes.	Esto no es una copia de seguridad de Notes.	Ce n'est pas une sauvegarde de Notes.
+This backup is damaged or incomplete. Your notes were not changed.	Ez a biztonsági mentés sérült vagy hiányos. A jegyzeteid nem változtak.	Diese Sicherung ist beschädigt oder unvollständig. Deine Notizen wurden nicht geändert.	Esta copia está dañada o incompleta. Tus notas no se cambiaron.	Cette sauvegarde est endommagée ou incomplète. Tes notes n'ont pas été modifiées.
+This backup comes from a newer version of the app. Update the app first.	Ez a biztonsági mentés az alkalmazás újabb verziójából való. Előbb frissítsd az alkalmazást.	Diese Sicherung stammt aus einer neueren Version der App. Aktualisiere zuerst die App.	Esta copia es de una versión más nueva de la aplicación. Actualiza primero la aplicación.	Cette sauvegarde vient d'une version plus récente. Mets d'abord l'application à jour.
+Backup	Biztonsági mentés	Sicherung	Copia de seguridad	Sauvegarde
+One file with every note, picture and PDF. Keep it on your computer or in Google Drive, and open it here to get everything back.	Egyetlen fájl minden jegyzettel, képpel és PDF-fel. Tedd a számítógépedre vagy a Google Drive-ra, és nyisd meg itt, ha mindent vissza szeretnél kapni.	Eine Datei mit allen Notizen, Bildern und PDFs. Bewahre sie auf deinem Computer oder in Google Drive auf und öffne sie hier, um alles zurückzubekommen.	Un archivo con todas las notas, imágenes y PDF. Guárdalo en tu ordenador o en Google Drive y ábrelo aquí para recuperarlo todo.	Un seul fichier avec toutes les notes, images et PDF. Garde-le sur ton ordinateur ou dans Google Drive, et ouvre-le ici pour tout récupérer.
+Last backup: {0}	Utolsó mentés: {0}	Letzte Sicherung: {0}	Última copia: {0}	Dernière sauvegarde : {0}
+No backup yet	Még nincs biztonsági mentés	Noch keine Sicherung	Aún no hay copia	Pas encore de sauvegarde
+Save a backup	Biztonsági mentés készítése	Sicherung speichern	Guardar una copia	Enregistrer une sauvegarde
+Notes backup {0}.zip	Notes biztonsági mentés {0}.zip	Notes Sicherung {0}.zip	Notes copia {0}.zip	Notes sauvegarde {0}.zip
+Restore from a backup	Visszaállítás biztonsági mentésből	Aus einer Sicherung wiederherstellen	Restaurar de una copia	Restaurer une sauvegarde
+Undo the last restore	Utolsó visszaállítás visszavonása	Letzte Wiederherstellung rückgängig machen	Deshacer la última restauración	Annuler la dernière restauration
+Restore this backup?	Visszaállítod ezt a mentést?	Diese Sicherung wiederherstellen?	¿Restaurar esta copia?	Restaurer cette sauvegarde ?
+1 document	1 dokumentum	1 Dokument	1 documento	1 document
+{0} documents	{0} dokumentum	{0} Dokumente	{0} documentos	{0} documents
+Saved {0}, with {1}.	Mentve: {0}, benne {1}.	Gespeichert {0}, mit {1}.	Guardada {0}, con {1}.	Enregistrée {0}, avec {1}.
+ Your other devices will change too.	 A többi eszközöd is változni fog.	 Auch deine anderen Geräte ändern sich.	 Tus otros dispositivos también cambiarán.	 Tes autres appareils changeront aussi.
+It replaces all notes on this device.{0} What is here now is kept aside, so you can undo this.	Lecseréli az összes jegyzetet ezen az eszközön.{0} Ami most itt van, félretesszük, így visszavonhatod.	Das ersetzt alle Notizen auf diesem Gerät.{0} Was jetzt hier ist, wird aufgehoben, du kannst es also rückgängig machen.	Reemplaza todas las notas de este dispositivo.{0} Lo que hay ahora se guarda aparte, así que puedes deshacerlo.	Elle remplace toutes les notes de cet appareil.{0} Ce qui s'y trouve est mis de côté, tu peux donc revenir en arrière.
+Sync	Szinkronizálás	Sync	Sincronización	Synchro
+Sign in to have the same notes on all your devices.	Jelentkezz be, és minden eszközödön ugyanazok a jegyzetek lesznek.	Melde dich an, um auf allen Geräten dieselben Notizen zu haben.	Inicia sesión para tener las mismas notas en todos tus dispositivos.	Connecte-toi pour avoir les mêmes notes sur tous tes appareils.
+Everything is synced. Last checked {0}.	Minden szinkronizálva. Utoljára ellenőrizve: {0}.	Alles ist synchronisiert. Zuletzt geprüft {0}.	Todo está sincronizado. Última comprobación: {0}.	Tout est synchronisé. Dernière vérification : {0}.
+No connection. You can keep writing, and it syncs once you are back online.	Nincs kapcsolat. Írhatsz tovább, és szinkronizálunk, ha újra van internet.	Keine Verbindung. Du kannst weiterschreiben, synchronisiert wird, sobald du wieder online bist.	Sin conexión. Puedes seguir escribiendo y se sincroniza cuando vuelva internet.	Pas de connexion. Tu peux continuer à écrire, la synchro se fera une fois en ligne.
+The notes on this device belong to another account. Adding them puts them in the account you are signed in to now.	Az ezen az eszközön lévő jegyzetek egy másik fiókhoz tartoznak. Ha hozzáadod őket, abba a fiókba kerülnek, amelybe most be vagy jelentkezve.	Die Notizen auf diesem Gerät gehören zu einem anderen Konto. Fügst du sie hinzu, kommen sie in das Konto, bei dem du jetzt angemeldet bist.	Las notas de este dispositivo son de otra cuenta. Si las añades, pasan a la cuenta en la que has iniciado sesión.	Les notes de cet appareil appartiennent à un autre compte. Les ajouter les met dans le compte où tu es connecté.
+Syncing did not work. Your notes are safe on this device.	A szinkronizálás nem sikerült. A jegyzeteid ezen az eszközön biztonságban vannak.	Die Synchronisierung hat nicht geklappt. Deine Notizen sind auf diesem Gerät sicher.	No se pudo sincronizar. Tus notas están a salvo en este dispositivo.	La synchro n'a pas marché. Tes notes sont en sécurité sur cet appareil.
+Add them to this account	Hozzáadás ehhez a fiókhoz	Zu diesem Konto hinzufügen	Añadirlas a esta cuenta	Les ajouter à ce compte
+Sync now	Szinkronizálás most	Jetzt synchronisieren	Sincronizar ahora	Synchroniser
+Delete account	Fiók törlése	Konto löschen	Eliminar cuenta	Supprimer le compte
+Delete your account?	Törlöd a fiókodat?	Dein Konto löschen?	¿Eliminar tu cuenta?	Supprimer ton compte ?
+This deletes your account and every synced note from the server. It cannot be undone. The notes on this device stay, and stop syncing.	Ez törli a fiókodat és minden szinkronizált jegyzetet a szerverről. Nem vonható vissza. Az ezen az eszközön lévő jegyzetek megmaradnak, de nem szinkronizálódnak tovább.	Das löscht dein Konto und jede synchronisierte Notiz vom Server. Es lässt sich nicht rückgängig machen. Die Notizen auf diesem Gerät bleiben und werden nicht mehr synchronisiert.	Esto elimina del servidor tu cuenta y todas las notas sincronizadas. No se puede deshacer. Las notas de este dispositivo se quedan y dejan de sincronizarse.	Cela supprime du serveur ton compte et toutes les notes synchronisées. C'est définitif. Les notes de cet appareil restent et ne sont plus synchronisées.
+The account could not be deleted. Check your connection and try again.	A fiókot nem sikerült törölni. Ellenőrizd a kapcsolatot, és próbáld újra.	Das Konto konnte nicht gelöscht werden. Prüfe deine Verbindung und versuche es noch einmal.	No se pudo eliminar la cuenta. Comprueba la conexión y prueba otra vez.	Le compte n'a pas pu être supprimé. Vérifie ta connexion et réessaie.
+ {0} not on this device yet, so save another backup later.	 {0} még nincs ezen az eszközön, ezért később készíts újabb mentést.	 {0} noch nicht auf diesem Gerät, speichere also später noch eine Sicherung.	 {0} de camino a este dispositivo, así que guarda otra copia más tarde.	 {0} encore en route vers cet appareil, enregistre donc une autre sauvegarde plus tard.
+Backup saved.{0}	Biztonsági mentés kész.{0}	Sicherung gespeichert.{0}	Copia guardada.{0}	Sauvegarde enregistrée.{0}
+Your notes are back as they were in the backup.	A jegyzeteid újra olyanok, mint a mentésben.	Deine Notizen sind wieder so, wie sie in der Sicherung waren.	Tus notas están otra vez como en la copia.	Tes notes sont de nouveau comme dans la sauvegarde.
+Your notes are back as they were before the restore.	A jegyzeteid újra olyanok, mint a visszaállítás előtt.	Deine Notizen sind wieder so, wie sie vor der Wiederherstellung waren.	Tus notas están otra vez como antes de la restauración.	Tes notes sont de nouveau comme avant la restauration.
+That file could not be used. Check that there is enough space, or choose another place.	Ezt a fájlt nem lehetett használni. Nézd meg, van-e elég hely, vagy válassz másikat.	Die Datei konnte nicht verwendet werden. Prüfe, ob genug Platz ist, oder wähle einen anderen Ort.	No se pudo usar ese archivo. Comprueba que hay espacio o elige otro lugar.	Ce fichier n'a pas pu être utilisé. Vérifie qu'il y a assez de place, ou choisis un autre endroit.
+That did not work. Your notes were not changed.	Ez nem sikerült. A jegyzeteid nem változtak.	Das hat nicht geklappt. Deine Notizen wurden nicht geändert.	No funcionó. Tus notas no se cambiaron.	Cela n'a pas marché. Tes notes n'ont pas été modifiées.
+One file is	Egy fájl	Eine Datei ist	Un archivo está	Un fichier est
+{0} files are	{0} fájl	{0} Dateien sind	{0} archivos están	{0} fichiers sont
+Narrow	Keskeny	Schmal	Estrecho	Étroit
+Wide	Széles	Breit	Ancho	Large
+Everything on the canvas goes on one page.	A vásznon minden egy oldalra kerül.	Alles auf der Leinwand kommt auf eine Seite.	Todo lo del lienzo va en una página.	Tout ce qui est sur le canevas tient sur une page.
+Each page becomes a picture with your writing on it.	Minden oldalból kép lesz, rajta az írásoddal.	Jede Seite wird ein Bild mit deiner Schrift darauf.	Cada página se convierte en una imagen con lo que escribiste.	Chaque page devient une image avec ce que tu as écrit dessus.
+Your writing becomes part of the pages, so every PDF reader shows it.	Az írásod az oldalak része lesz, így minden PDF-olvasó megmutatja.	Deine Schrift wird Teil der Seiten, damit jeder PDF-Reader sie zeigt.	Lo que escribiste pasa a formar parte de las páginas, así que todos los lectores de PDF lo muestran.	Ce que tu as écrit fait partie des pages, tous les lecteurs de PDF l'affichent donc.
+This page	Ez az oldal	Diese Seite	Esta página	Cette page
+With margins	Margókkal	Mit Rändern	Con márgenes	Avec les marges
+Without margins	Margók nélkül	Ohne Ränder	Sin márgenes	Sans les marges
+What is written in the margins is left out.	Ami a margókra került, kimarad.	Was in den Rändern steht, wird weggelassen.	Lo escrito en los márgenes se deja fuera.	Ce qui est écrit dans les marges est laissé de côté.
+That PDF has no pages.	Ennek a PDF-nek nincsenek oldalai.	Dieses PDF hat keine Seiten.	Ese PDF no tiene páginas.	Ce PDF n'a pas de pages.
+That PDF is locked with a password. Save a copy without one first.	Ezt a PDF-et jelszó védi. Előbb ments el egy másolatot jelszó nélkül.	Dieses PDF ist mit einem Passwort gesperrt. Speichere zuerst eine Kopie ohne Passwort.	Ese PDF está bloqueado con contraseña. Guarda primero una copia sin ella.	Ce PDF est verrouillé par un mot de passe. Enregistre d'abord une copie sans mot de passe.
+That file could not be opened as a PDF.	Ezt a fájlt nem sikerült PDF-ként megnyitni.	Die Datei konnte nicht als PDF geöffnet werden.	No se pudo abrir ese archivo como PDF.	Ce fichier n'a pas pu être ouvert comme PDF.
+Looking up this month…	E havi kérdések lekérése…	Dieser Monat wird abgefragt…	Consultando este mes…	Recherche de ce mois-ci…
+One moment…	Egy pillanat…	Einen Moment…	Un momento…	Un instant…
+Reading your notes…	Jegyzeteid olvasása…	Deine Notizen werden gelesen…	Leyendo tus notas…	Lecture de tes notes…
+There is no text in “{0}” to read.	Nincs olvasható szöveg itt: „{0}”.	In „{0}“ ist kein Text zum Lesen.	No hay texto que leer en «{0}».	Il n'y a pas de texte à lire dans « {0} ».
+“{0}” is empty.	Üres: „{0}”.	„{0}“ ist leer.	«{0}» está vacío.	« {0} » est vide.
+“{0}” could not be read.	Nem sikerült elolvasni: „{0}”.	„{0}“ konnte nicht gelesen werden.	No se pudo leer «{0}».	« {0} » n'a pas pu être lu.
+Writing cards…	Kártyák írása…	Karten werden geschrieben…	Escribiendo tarjetas…	Écriture des cartes…
+Trying the key…	Kulcs kipróbálása…	Schlüssel wird ausprobiert…	Probando la clave…	Essai de la clé…
+“{0}” is not on this device yet.	Még nincs ezen az eszközön: „{0}”.	„{0}“ ist noch nicht auf diesem Gerät.	«{0}» aún no está en este dispositivo.	« {0} » n'est pas encore sur cet appareil.
+Reading {0}…	Olvasás: {0}…	{0} wird gelesen…	Leyendo {0}…	Lecture de {0}…
+Thinking…	Gondolkodik…	Denkt nach…	Pensando…	Réflexion…
+Ask anything…	Kérdezz bármit…	Frag irgendetwas…	Pregunta lo que quieras…	Demande ce que tu veux…
+Adding…	Hozzáadás…	Wird hinzugefügt…	Añadiendo…	Ajout…
+Downloading {0}…	Letöltés: {0}…	{0} wird geladen…	Descargando {0}…	Téléchargement de {0}…
+Reading the writing…	Írás olvasása…	Schrift wird gelesen…	Leyendo la escritura…	Lecture de l'écriture…
+Downloading {0}, about 20 MB…	Letöltés: {0}, körülbelül 20 MB…	{0} wird geladen, etwa 20 MB…	Descargando {0}, unos 20 MB…	Téléchargement de {0}, environ 20 Mo…
+Move “{0}”	„{0}” áthelyezése	„{0}“ verschieben	Mover «{0}»	Déplacer « {0} »
+Opening the file…	Fájl megnyitása…	Datei wird geöffnet…	Abriendo el archivo…	Ouverture du fichier…
+Opening {0} files…	{0} fájl megnyitása…	{0} Dateien werden geöffnet…	Abriendo {0} archivos…	Ouverture de {0} fichiers…
+Exporting…	Exportálás…	Wird exportiert…	Exportando…	Export en cours…
+“{0}” was exported.	Exportálva: „{0}”.	„{0}“ wurde exportiert.	«{0}» se exportó.	« {0} » a été exporté.
+“{0}” is in the trash.	A kukába került: „{0}”.	„{0}“ ist im Papierkorb.	«{0}» está en la papelera.	« {0} » est dans la corbeille.
+“{0}” is back.	Újra itt van: „{0}”.	„{0}“ ist wieder da.	«{0}» ha vuelto.	« {0} » est de retour.
+Nothing was found for “{0}”.	Nincs találat erre: „{0}”.	Nichts gefunden für „{0}“.	No se encontró nada para «{0}».	Rien n'a été trouvé pour « {0} ».
+Correcting misheard words…	Félrehallott szavak javítása…	Falsch gehörte Wörter werden verbessert…	Corrigiendo palabras mal oídas…	Correction des mots mal entendus…
+Writing down part {0} of {1}…	Leírás: {0}. rész, összesen {1}…	Teil {0} von {1} wird geschrieben…	Escribiendo la parte {0} de {1}…	Écriture de la partie {0} sur {1}…
+Writing it down… This takes a minute.	Leírás… Ez egy percig tart.	Wird aufgeschrieben… Das dauert eine Minute.	Escribiéndolo… Tarda un minuto.	Mise par écrit… Cela prend une minute.
+Saving…	Mentés…	Wird gespeichert…	Guardando…	Enregistrement…
+Looking for a new version…	Új verzió keresése…	Neue Version wird gesucht…	Buscando una versión nueva…	Recherche d'une nouvelle version…
+Installing… Notes closes by itself. Open it again afterwards.	Telepítés… A Notes magától bezárul. Utána nyisd meg újra.	Wird installiert… Notes schließt sich von selbst. Öffne es danach wieder.	Instalando… Notes se cierra solo. Ábrelo otra vez después.	Installation… Notes se ferme tout seul. Rouvre-le ensuite.
+Others can open “{0}” with a code and write on it with you. They see all of it, and everybody keeps a copy.	Mások egy kóddal megnyithatják ezt: „{0}”, és veled együtt írhatnak rá. Az egészet látják, és mindenkinek marad belőle másolata.	Andere können „{0}“ mit einem Code öffnen und mit dir darauf schreiben. Sie sehen alles davon, und jeder behält eine Kopie.	Otros pueden abrir «{0}» con un código y escribir contigo. Ven todo su contenido, y cada uno se queda una copia.	D'autres peuvent ouvrir « {0} » avec un code et y écrire avec toi. Ils voient tout, et chacun garde une copie.
+Write with me on “{0}” in Notes. The code is {1}	Írj velem a Notesban: „{0}”. A kód {1}	Schreibe mit mir auf „{0}“ in Notes. Der Code ist {1}	Escribe conmigo en «{0}» en Notes. El código es {1}	Écris avec moi sur « {0} » dans Notes. Le code est {1}
+ in “{0}”.	 itt: „{0}”.	 in „{0}“.	 en «{0}».	 dans « {0} ».
+{0} to study • {1} new	{0} tanulnivaló • {1} új	{0} zu lernen • {1} neu	{0} por estudiar • {1} nuevas	{0} à étudier • {1} nouvelles
+ • {0} to study	 • {0} tanulnivaló	 • {0} zu lernen	 • {0} por estudiar	 • {0} à étudier
+{0} • {1} due • {2} new today	{0} • {1} esedékes • {2} új ma	{0} • {1} fällig • {2} neu heute	{0} • {1} pendientes • {2} nuevas hoy	{0} • {1} à revoir • {2} nouvelles aujourd'hui
+No card has “{0}” on it.	Egyik kártyán sincs rajta: „{0}”.	Auf keiner Karte steht „{0}“.	Ninguna tarjeta contiene «{0}».	Aucune carte ne contient « {0} ».
+This deletes “{0}” and its {1}. It cannot be undone. Your streak stays.	Ez törli a paklit: „{0}”, és vele {1}. Nem vonható vissza. A sorozatod megmarad.	Das löscht „{0}“ mit {1}. Es lässt sich nicht rückgängig machen. Deine Serie bleibt.	Esto elimina «{0}» y {1}. No se puede deshacer. Tu racha se queda.	Cela supprime « {0} » et {1}. C'est définitif. Ta série reste.
+“{0}” is saved. Open the file in Anki to import it.	Mentve: „{0}”. Nyisd meg a fájlt az Ankiban az importáláshoz.	„{0}“ ist gespeichert. Öffne die Datei in Anki, um sie zu importieren.	«{0}» está guardado. Abre el archivo en Anki para importarlo.	« {0} » est enregistré. Ouvre le fichier dans Anki pour l'importer.
+Reading…	Olvasás…	Wird gelesen…	Leyendo…	Lecture…
+Tracing the ink…	Tinta követése…	Die Tinte wird nachgezeichnet…	Trazando la tinta…	Tracé de l'encre…
+Learning your handwriting from your notes…	Kézírásod tanulása a jegyzeteidből…	Deine Handschrift wird aus deinen Notizen gelernt…	Aprendiendo tu letra de tus notas…	Apprentissage de ton écriture dans tes notes…
+Gemini is reading the photo…	A Gemini olvassa a fotót…	Gemini liest das Foto…	Gemini está leyendo la foto…	Gemini lit la photo…
+Reading on this device… Gemini reads better, once you sign in.	Olvasás ezen az eszközön… A Gemini jobban olvas, ha bejelentkezel.	Wird auf diesem Gerät gelesen… Gemini liest besser, sobald du dich anmeldest.	Leyendo en este dispositivo… Gemini lee mejor si inicias sesión.	Lecture sur cet appareil… Gemini lit mieux, une fois connecté.
+Drawing…	Rajzolás…	Wird gezeichnet…	Dibujando…	Dessin…
+Reading the values…	Értékek olvasása…	Werte werden gelesen…	Leyendo los valores…	Lecture des valeurs…
+Syncing…	Szinkronizálás…	Wird synchronisiert…	Sincronizando…	Synchronisation…
+Deleting…	Törlés…	Wird gelöscht…	Eliminando…	Suppression…
+Saving your notes…	Jegyzeteid mentése…	Deine Notizen werden gespeichert…	Guardando tus notas…	Enregistrement de tes notes…
+Checking the backup…	Biztonsági mentés ellenőrzése…	Sicherung wird geprüft…	Comprobando la copia…	Vérification de la sauvegarde…
+Restoring…	Visszaállítás…	Wird wiederhergestellt…	Restaurando…	Restauration…
+Going back…	Visszatérés…	Wird zurückgesetzt…	Volviendo atrás…	Retour en arrière…
+“{0}” could not be exported.	Nem sikerült exportálni: „{0}”.	„{0}“ konnte nicht exportiert werden.	No se pudo exportar «{0}».	« {0} » n'a pas pu être exporté.
+“{0}” is too large to export on this device.	Túl nagy az exportáláshoz ezen az eszközön: „{0}”.	„{0}“ ist zu groß, um es auf diesem Gerät zu exportieren.	«{0}» es demasiado grande para exportarlo en este dispositivo.	« {0} » est trop gros pour être exporté sur cet appareil.
+Again#grade	Újra	Nochmal	Otra vez	Encore
+Hard#grade	Nehéz	Schwer	Difícil	Difficile
+Good#grade	Jó	Gut	Bien	Bien
+Easy#grade	Könnyű	Einfach	Fácil	Facile
+Left	Bal	Links	Izquierda	Gauche
+Right#edge	Jobb	Rechts	Derecha	Droite
+Top	Fent	Oben	Arriba	Haut
+Bottom	Lent	Unten	Abajo	Bas
+Language	Nyelv	Sprache	Idioma	Langue
+Like the device	Mint az eszközé	Wie das Gerät	Como el dispositivo	Comme l'appareil
+{0} of {1}	{0} / {1}	{0} von {1}	{0} de {1}	{0} sur {1}
+{0} in {1}	{0}, itt: {1}	{0} in {1}	{0} en {1}	{0} dans {1}
+{0} by {1}	{0} × {1}	{0} mal {1}	{0} por {1}	{0} sur {1}
+{0} min	{0} perc	{0} Min.	{0} min	{0} min
+{0} on {1}	{0}, {1}	{0} am {1}	{0} el {1}	{0} le {1}
+{0} updated	{0} frissítve	{0} aktualisiert	actualizado: {0}	mis à jour : {0}
+ and 	 és 	 und 	 y 	 et 
+Starred	Csillagos	Mit Stern	Con estrella	Avec étoile
+Error	Hiba	Fehler	Error	Erreur
+focus	fókusz	Fokus	enfoque	concentration

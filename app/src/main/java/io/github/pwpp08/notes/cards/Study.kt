@@ -1,5 +1,8 @@
 package io.github.pwpp08.notes.cards
 
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
+
 /** What is left to do today. */
 data class Todo(val due: Int, val new: Int) {
     val total get() = due + new
@@ -7,7 +10,10 @@ data class Todo(val due: Int, val new: Int) {
 }
 
 /** Which cards of a deck to go through. */
-enum class Scope { Due, All, Starred }
+enum class Scope(private val said: String) {
+    Due(english("Due")), All(english("All")), Starred(english("Starred"));
+    val label get() = tr(said)
+}
 
 /** All decks at one moment, and the rules for what comes next. */
 class Study private constructor(

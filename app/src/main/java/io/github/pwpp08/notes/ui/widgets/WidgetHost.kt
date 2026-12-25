@@ -1,6 +1,9 @@
 package io.github.pwpp08.notes.ui.widgets
 
+import android.graphics.Bitmap
 import android.media.RingtoneManager
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,6 +15,7 @@ import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import io.github.pwpp08.notes.R
@@ -25,6 +29,7 @@ import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.panel.PanelTab
 import io.github.pwpp08.notes.ui.panel.SidePanelState
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 
@@ -42,15 +47,15 @@ class WidgetLook(
 
 val WidgetKind.look get() = looks.getValue(this)
 
-private val looks = mapOf(
-    WidgetKind.Timer to WidgetLook("Timer", "Focus and rest in turns", R.drawable.ic_timer, WidgetColor.Blue, 216f, 264f, 200f, 220f),
-    WidgetKind.Todo to WidgetLook("To-do", "A short list to tick off", R.drawable.ic_list_todo, WidgetColor.Orange, 300f, 260f, 220f, 180f),
-    WidgetKind.Calculator to WidgetLook("Calculator", "Simple or scientific", R.drawable.ic_calculator, WidgetColor.Orange, 300f, 520f, 260f, 380f),
-    WidgetKind.Browser to WidgetLook("Browser", "Any website", R.drawable.ic_globe, WidgetColor.Blue, 420f, 480f, 300f, 260f),
-    WidgetKind.YouTube to WidgetLook("YouTube", "Watch while you write", R.drawable.ic_square_play, WidgetColor.Red, 440f, 440f, 300f, 280f),
-    WidgetKind.Document to WidgetLook("Document", "A PDF or picture to look at", R.drawable.ic_file_text, WidgetColor.Green, 420f, 520f, 260f, 260f),
-    WidgetKind.Graph to WidgetLook("Graph", "Draw functions of x", R.drawable.ic_chart_spline, WidgetColor.Green, 440f, 360f, 280f, 300f),
-    WidgetKind.Flashcards to WidgetLook("Flashcards", "Review beside your notes", R.drawable.ic_gallery_vertical_end, WidgetColor.Green, 400f, 440f, 300f, 320f),
+private val looks get() = mapOf(
+    WidgetKind.Timer to WidgetLook(tr("Timer"), tr("Focus and rest in turns"), R.drawable.ic_timer, WidgetColor.Blue, 216f, 264f, 200f, 220f),
+    WidgetKind.Todo to WidgetLook(tr("To-do"), tr("A short list to tick off"), R.drawable.ic_list_todo, WidgetColor.Orange, 300f, 260f, 220f, 180f),
+    WidgetKind.Calculator to WidgetLook(tr("Calculator"), tr("Simple or scientific"), R.drawable.ic_calculator, WidgetColor.Orange, 300f, 520f, 260f, 380f),
+    WidgetKind.Browser to WidgetLook(tr("Browser"), tr("Any website"), R.drawable.ic_globe, WidgetColor.Blue, 420f, 480f, 300f, 260f),
+    WidgetKind.YouTube to WidgetLook("YouTube", tr("Watch while you write"), R.drawable.ic_square_play, WidgetColor.Red, 440f, 440f, 300f, 280f),
+    WidgetKind.Document to WidgetLook(tr("Document"), tr("A PDF or picture to look at"), R.drawable.ic_file_text, WidgetColor.Green, 420f, 520f, 260f, 260f),
+    WidgetKind.Graph to WidgetLook(tr("Graph"), tr("Draw functions of x"), R.drawable.ic_chart_spline, WidgetColor.Green, 440f, 360f, 280f, 300f),
+    WidgetKind.Flashcards to WidgetLook(tr("Flashcards"), tr("Review beside your notes"), R.drawable.ic_gallery_vertical_end, WidgetColor.Green, 400f, 440f, 300f, 320f),
 )
 
 @Composable
@@ -100,7 +105,27 @@ class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
     /** Movable, so that a video plays on while its widget goes into the side panel. */
     private val contents = mutableMapOf<String, @Composable () -> Unit>()
     fun content(id: String) = contents.getOrPut(id) {
-        movableContentOf { widgets[id]?.let { WidgetContent(this, it) } }
+        movableContentOf {
+            widgets[id]?.let {
+                Box(Modifier.fillMaxSize()) {
+                    WidgetContent(this@WidgetHost, it)
+                    if (framing == id) SnapshotFrame(this@WidgetHost, it)
+                }
+            }
+        }
+    }
+
+    /** The one that a snapshot is being taken of. */
+    var framing by mutableStateOf<String?>(null)
+
+    /** Takes a snapshot to the page, or null when it could not be taken. */
+    var onSnapshot: (Bitmap?, WidgetRow) -> Unit = { _, _ -> }
+
+    /** Shows the frame that says which part of a widget goes on the page. */
+    fun frame(id: String) {
+        // Whatever lies over it would be in the picture too.
+        widgets.toFront(id)
+        framing = id
     }
 
     /** The room for floating widgets in dp, set by the layer that draws them. */
@@ -151,6 +176,7 @@ class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
     private fun forget(id: String) {
         if (expanded == id) expanded = null
         minis -= id
+        if (framing == id) framing = null
         if (opened == id) opened = null
     }
 

@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes
 
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.cards.NewCard
 import io.github.pwpp08.notes.data.DocWidgets
+import io.github.pwpp08.notes.data.ImageFiles
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.data.WidgetColor
 import io.github.pwpp08.notes.data.WidgetKind
@@ -202,6 +204,34 @@ class WidgetsTest : TabletTest() {
         press("Enlarge Calculator")
         awaitNode("Resize Calculator")
         awaitNode("Result 7")
+    }
+
+    @Test fun aSnapshotOfAWidgetGoesOnThePage() {
+        openDoc {
+            val graph = add(WidgetKind.Graph, WidgetColor.Green, 60f, 40f, 460f, 420f)
+            change(graph.id) { it.copy(formulas = "y = sin(x)") }
+        }
+        awaitNode("Graph options")
+        press("Graph options")
+        tap("Snapshot")
+        awaitNode("Frame for the snapshot")
+        shot("widget-snapshot-frame")
+        tap("Cancel")
+        compose.waitUntil("the frame to go", 30_000) { count(hasContentDescription("Frame for the snapshot")) == 0 }
+        assertTrue(runBlocking { ink.open("b") }.items.isEmpty())
+
+        press("Graph options")
+        tap("Snapshot")
+        tap("Put on page")
+        compose.waitUntil("the picture to be saved", 30_000) { runBlocking { ink.open("b") }.items.size == 1 }
+        val item = runBlocking { ink.open("b") }.items.single()
+        val picture = BitmapFactory.decodeFile(File(ImageFiles.folder(context), item.image!!).path)
+        val colors = HashSet<Int>()
+        for (x in 0 until picture.width step 3) for (y in 0 until picture.height step 3) colors += picture.getPixel(x, y)
+        assertTrue("it shows the graph and not an empty surface", colors.size > 5)
+        assertTrue("no shade of the frame", colors.any { Color.red(it) > 240 && Color.green(it) > 240 && Color.blue(it) > 240 })
+        press("Hide Graph")
+        shot("widget-snapshot-placed")
     }
 
     @Test fun theStripAtTheSideOpensWidgets() {

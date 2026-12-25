@@ -1,11 +1,13 @@
-package io.github.pwpp08.notes.samsung
+package io.github.pwpp08.notes.imports
 
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -32,40 +34,65 @@ import io.github.pwpp08.notes.pdf.ImportedPdf
 import io.github.pwpp08.notes.pdf.PdfRefused
 import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
 import io.github.pwpp08.notes.ui.page.SHEET_WIDTH
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.util.zip.ZipFile
 
-/** The document made of a Samsung note, and how many things on it had to stay behind. */
-class FromSamsung(val doc: Doc, val leftOut: Int)
+/** The document made of a note from another app, and how many things on it had to stay behind. */
+class BroughtIn(val doc: Doc, val leftOut: Int)
 
-/** Turns a Samsung Notes file into a document with real ink. Throws [SamsungProblem] when it cannot be read. */
-suspend fun LibraryStore.importSamsung(context: Context, from: Uri, name: String, spaceId: String, folderId: String?): FromSamsung =
+/** The apps whose own files can be read, with what their files are called in messages. */
+internal enum class NoteApp(private val said: String) {
+    Samsung(english("Samsung note")), Goodnotes(english("Goodnotes file")), Notability(english("Notability note")), OneNote(english("OneNote section"));
+    val file get() = tr(said)
+}
+
+/** Turns a [file] of another [app] into a document with real ink. Throws [ImportProblem] when it cannot be read. */
+internal suspend fun LibraryStore.importNote(context: Context, file: File, app: NoteApp, name: String, spaceId: String, folderId: String?): BroughtIn =
     withContext(Dispatchers.IO) {
-        val work = File(context.cacheDir, "samsung-${newId()}").apply { mkdirs() }
+        val work = File(context.cacheDir, "import-${newId()}").apply { mkdirs() }
+        suspend fun add(note: OtherNote, open: (String) -> InputStream?) = NoteImport(context, this@importNote, open, work).add(note, name, spaceId, folderId)
         try {
-            val file = File(work, "note.sdocx")
-            val input = context.contentResolver.openInputStream(from) ?: throw IOException("Nothing to read")
-            input.use { i -> file.outputStream().use { i.copyTo(it) } }
-            ZipFile(file).use { zip -> SamsungImport(context, this@importSamsung, zip, work).add(SamsungNote.read(file), name, spaceId, folderId) }
+            if (app == NoteApp.OneNote) readOneNote(file).let { add(it.note, it.open) } else ZipFile(file).use { zip ->
+                val open = { inside: String -> zip.getEntry(inside)?.let(zip::getInputStream) }
+                val note = when (app) {
+                    NoteApp.Goodnotes -> readGoodnotes(zip)
+                    NoteApp.Notability -> readNotability(zip) { pdf -> pdfSizes(File(work, "sizes.pdf").also { to -> open(pdf)?.use { i -> to.outputStream().use { i.copyTo(it) } } }) }
+                    else -> readSamsung(file)
+                }
+                add(note, open)
+            }
         } catch (e: IOException) {
-            Log.w("Samsung", "Not imported", e)
-            throw SamsungProblem("That Samsung note could not be read. It may be damaged, or the device may be full.", e)
-        } catch (e: SecurityException) {
-            Log.w("Samsung", "No access", e)
-            throw SamsungProblem("That file may not be read.", e)
+            Log.w("Import", "Not imported", e)
+            throw ImportProblem(tr("That {0} could not be read. It may be damaged, or the device may be full.", app.file), e)
         } catch (e: OutOfMemoryError) {
-            Log.w("Samsung", "Too large", e)
-            throw SamsungProblem("This Samsung note is too large to import.", e)
+            Log.w("Import", "Too large", e)
+            throw ImportProblem(tr("This {0} is too large to import.", app.file), e)
         } finally {
             work.deleteRecursively()
         }
     }
 
-private class SamsungImport(private val context: Context, private val store: LibraryStore, private val zip: ZipFile, private val work: File) {
+/** Nothing when it is not a PDF that Android can open. */
+private fun pdfSizes(file: File): List<Pair<Float, Float>> = try {
+    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { from ->
+        PdfRenderer(from).use { pdf -> List(pdf.pageCount) { i -> pdf.openPage(i).use { it.width.toFloat() to it.height.toFloat() } } }
+    }
+} catch (e: IOException) {
+    Log.w("Import", "The PDF inside has no sizes", e)
+    emptyList()
+} catch (e: SecurityException) {
+    Log.w("Import", "The PDF inside is locked", e)
+    emptyList()
+}
+
+private class NoteImport(private val context: Context, private val store: LibraryStore, private val open: (String) -> InputStream?, private val work: File) {
     private val images = ImageFiles(context)
     private val kept = ArrayList<StoredImage>()
     private var leftOut = 0
@@ -75,7 +102,7 @@ private class SamsungImport(private val context: Context, private val store: Lib
     private val strokes = ArrayList<StrokeRow>()
     private val items = ArrayList<PlacedItem>()
 
-    suspend fun add(note: SamsungNote, name: String, spaceId: String, folderId: String?): FromSamsung {
+    suspend fun add(note: OtherNote, name: String, spaceId: String, folderId: String?): BroughtIn {
         leftOut = note.leftOut
         var pdf: ImportedPdf? = null
         try {
@@ -85,7 +112,7 @@ private class SamsungImport(private val context: Context, private val store: Lib
                 try {
                     store.pdfs.import(Uri.fromFile(it))
                 } catch (e: PdfRefused) {
-                    Log.w("Samsung", "The PDF inside was refused", e)
+                    Log.w("Import", "The PDF inside was refused", e)
                     leftOut++
                     null
                 }
@@ -95,9 +122,9 @@ private class SamsungImport(private val context: Context, private val store: Lib
                 newId(), spaceId, folderId, note.title.ifEmpty { name }.take(200).replace('\n', ' '),
                 if (pdf == null) DocType.Notebook else DocType.Pdf, createdAt = now, pdf = pdf?.file,
             )
-            // Samsung Notes keeps an empty page at the end, ready to write on.
+            // Some apps keep an empty page at the end, ready to write on.
             for (page in note.pages.dropLastWhile { it.isEmpty }.ifEmpty { note.pages.take(1) }) {
-                fun printed(p: SamsungPrint) = pdf != null && p.file == main && p.page in 0..last
+                fun printed(p: OtherPrint) = pdf != null && p.file == main && p.page in 0..last
                 val others = page.prints.filter { !printed(it) && it.file != main }
                 for (sheet in page.sheets(::printed)) {
                     val scale = scaleOf(sheet)
@@ -112,7 +139,7 @@ private class SamsungImport(private val context: Context, private val store: Lib
             note.body?.let { typed(doc, it) }
             if (pages.isEmpty()) pages += Page(newId(), doc.id, 0, now)
             store.addWhole(doc, pages, strokes, items)
-            return FromSamsung(doc, leftOut)
+            return BroughtIn(doc, leftOut)
         } catch (e: Throwable) {
             // Nothing points at these files, so nobody would ever delete them.
             for (image in kept) File(ImageFiles.folder(context), image.name).delete()
@@ -125,21 +152,21 @@ private class SamsungImport(private val context: Context, private val store: Lib
     }
 
     private fun bring(name: String): File? {
-        val entry = zip.getEntry(name) ?: return null.also { leftOut++ }
-        return File(work, newId()).also { to -> zip.getInputStream(entry).use { i -> to.outputStream().use { i.copyTo(it) } } }
+        val from = open(name) ?: return null.also { leftOut++ }
+        return File(work, newId()).also { to -> from.use { i -> to.outputStream().use { i.copyTo(it) } } }
     }
 
-    /** Page units here for one of Samsung's. Pages of a PDF get the size they have when it is imported by itself. */
-    private fun scaleOf(sheet: SamsungSheet): Float {
+    /** Page units here for one of the other app's. Pages of a PDF get the size they have when it is imported by itself. */
+    private fun scaleOf(sheet: OtherSheet): Float {
         val (w, h) = sheet.area.run { width.toFloat() to height.toFloat() }
         return if (sheet.print != null) SHEET_HEIGHT / maxOf(w, h) else (if (w > h) SHEET_HEIGHT else SHEET_WIDTH) / w
     }
 
-    private fun pageOf(doc: Doc, sheet: SamsungSheet, scale: Float): Page {
+    private fun pageOf(doc: Doc, sheet: OtherSheet, scale: Float): Page {
         val paper = when (sheet.paper) {
-            SamsungPaper.Lines -> Paper.Lines
-            SamsungPaper.Grid -> Paper.Grid
-            SamsungPaper.Dots -> Paper.Dots
+            OtherPaper.Lines -> Paper.Lines
+            OtherPaper.Grid -> Paper.Grid
+            OtherPaper.Dots -> Paper.Dots
             null -> Paper.Blank
         }
         val area = sheet.area
@@ -152,7 +179,7 @@ private class SamsungImport(private val context: Context, private val store: Lib
         )
     }
 
-    private fun stroke(page: Page, sheet: SamsungSheet, scale: Float, s: SamsungStroke) {
+    private fun stroke(page: Page, sheet: OtherSheet, scale: Float, s: OtherStroke) {
         val batch = MutableStrokeInputBatch()
         var (lastX, lastY) = Float.NaN to Float.NaN
         var lastTime = 0L
@@ -169,15 +196,13 @@ private class SamsungImport(private val context: Context, private val store: Lib
             lastTime = time
         }
         val color = if (!s.marker && isPlainInk(s.color, sheet.dark)) StrokeRow.AUTO else s.color
-        // With the pressure curve of the pens here, this comes closest to how thick Samsung draws the same note.
-        val thick = s.size * scale * if (s.pressure == null) 1f else 0.41f
         strokes += StrokeRow(
-            newId(), page.id, strokes.size + 1L, if (s.marker) StrokeKind.Highlighter else StrokeKind.Pen, color, thick.coerceIn(0.5f, 200f),
+            newId(), page.id, strokes.size + 1L, if (s.marker) StrokeKind.Highlighter else StrokeKind.Pen, color, (s.size * scale).coerceIn(0.5f, 200f),
             Affine(), ByteArrayOutputStream().also { batch.encode(it) }.toByteArray(), now,
         )
     }
 
-    private fun place(page: Page, sheet: SamsungSheet, scale: Float, at: Box, turn: Float, image: StoredImage) {
+    private fun place(page: Page, sheet: OtherSheet, scale: Float, at: Box, turn: Float, image: StoredImage) {
         kept += image
         items += PlacedItem(
             newId(), page.id, items.size + 1L, ItemKind.Image,
@@ -187,7 +212,7 @@ private class SamsungImport(private val context: Context, private val store: Lib
         )
     }
 
-    private suspend fun picture(page: Page, sheet: SamsungSheet, scale: Float, p: SamsungPicture) {
+    private suspend fun picture(page: Page, sheet: OtherSheet, scale: Float, p: OtherPicture) {
         val file = bring(p.file) ?: return
         val image = if (p.crop == null) images.add(file) else cut(file, p.crop)
         if (image == null || p.at.width <= 0 || p.at.height <= 0) leftOut++ else place(page, sheet, scale, p.at, p.turn, image)
@@ -197,7 +222,7 @@ private class SamsungImport(private val context: Context, private val store: Lib
         val whole = try {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { d, _, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }
         } catch (e: IOException) {
-            Log.w("Samsung", "A picture could not be read", e)
+            Log.w("Import", "A picture could not be read", e)
             return null
         }
         val left = crop.left.toInt().coerceIn(0, whole.width - 1)
@@ -209,12 +234,12 @@ private class SamsungImport(private val context: Context, private val store: Lib
     private val others = HashMap<String, ImportedPdf?>()
 
     /** Draws a page of a second PDF as a picture. */
-    private suspend fun otherPdf(page: Page, sheet: SamsungSheet, scale: Float, print: SamsungPrint) {
+    private suspend fun otherPdf(page: Page, sheet: OtherSheet, scale: Float, print: OtherPrint) {
         val pdf = others.getOrPut(print.file) {
             try {
                 bring(print.file)?.let { store.pdfs.import(Uri.fromFile(it)) }
             } catch (e: PdfRefused) {
-                Log.w("Samsung", "A PDF inside was refused", e)
+                Log.w("Import", "A PDF inside was refused", e)
                 null
             }
         }
@@ -240,9 +265,9 @@ private class SamsungImport(private val context: Context, private val store: Lib
         return bitmap
     }
 
-    private suspend fun boxed(page: Page, sheet: SamsungSheet, scale: Float, t: SamsungText) {
+    private suspend fun boxed(page: Page, sheet: OtherSheet, scale: Float, t: OtherText) {
         if (t.at.width < 1) return
-        val size = (t.size ?: USUAL_TEXT) / USUAL_TEXT * TEXT_OF_WIDTH * SHEET_WIDTH
+        val size = (t.size ?: TEXT_OF_WIDTH) * SHEET_WIDTH
         val layout = layout(t.text, size, t.at.width.toFloat() * scale)
         val end = fitting(layout, 0, MOST_PIXELS)
         if (end < layout.lineCount) leftOut++
@@ -258,8 +283,8 @@ private class SamsungImport(private val context: Context, private val store: Lib
     }
 
     /** Text typed straight onto the note, which runs from page to page. */
-    private suspend fun typed(doc: Doc, body: SamsungText) {
-        val size = (body.size ?: USUAL_TEXT) / USUAL_TEXT * TEXT_OF_WIDTH * SHEET_WIDTH
+    private suspend fun typed(doc: Doc, body: OtherText) {
+        val size = (body.size ?: TEXT_OF_WIDTH) * SHEET_WIDTH
         val edge = 0.045f * SHEET_WIDTH
         // It would cover the pages of a PDF.
         val plain = pages.filter { it.pdfPage == null }
@@ -292,9 +317,8 @@ private class SamsungImport(private val context: Context, private val store: Lib
 
         /** Pictures are kept at 4096 pixels at most. */
         const val MOST_PIXELS = 4000
-
-        /** Samsung's text size when nobody changed it, and how large that is on a page as wide as 1. */
-        const val USUAL_TEXT = 17f
-        const val TEXT_OF_WIDTH = 0.034f
     }
 }
+
+/** How large text is that nobody chose a size for, on a page as wide as 1. */
+internal const val TEXT_OF_WIDTH = 0.034f

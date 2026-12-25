@@ -48,6 +48,7 @@ import io.github.pwpp08.notes.ui.WideButton
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.launch
 
 /** Signing in, joining with an invite code, or what is left of the month for whoever is signed in. */
@@ -56,12 +57,12 @@ fun AccountDialog(tutor: Tutor, onClose: () -> Unit) {
     val person by tutor.account.person.collectAsState()
     when (val who = person) {
         null -> SignInDialog(tutor.account, onClose)
-        else -> NotesDialog("Account", onClose) {
+        else -> NotesDialog(tr("Account"), onClose) {
             Txt(who.name.ifBlank { who.email }, style = NotesType.bodyStrong)
             if (who.name.isNotBlank()) Txt(who.email, color = colors.ink3)
             MonthLeft(tutor)
             val scope = rememberCoroutineScope()
-            WideButton("Sign out", { scope.launch { tutor.account.signOut() } })
+            WideButton(tr("Sign out"), { scope.launch { tutor.account.signOut() } })
         }
     }
 }
@@ -78,7 +79,7 @@ private fun MonthLeft(tutor: Tutor) {
         }
     }
     Txt(
-        problem ?: usage?.let { "${it.used} of ${it.limit} questions used this month" } ?: "Looking up this month\u2026",
+        problem ?: usage?.let { tr("{0} of {1} questions used this month", it.used, it.limit) } ?: tr("Looking up this month\u2026"),
         color = colors.ink2, maxLines = 3,
     )
     Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(colors.key)) {
@@ -102,16 +103,16 @@ private fun SignInDialog(account: Account, onClose: () -> Unit) {
     var reading by remember { mutableStateOf(false) }
     if (reading) PrivacyDialog { reading = false }
 
-    NotesDialog(if (joining) "Join with an invite" else "Sign in", onClose) {
+    NotesDialog(if (joining) tr("Join with an invite") else tr("Sign in"), onClose) {
         Choices(listOf(false, true), joining, {
             joining = it
             problem = null
-        }) { Txt(if (it) "Join" else "Sign in") }
-        if (joining) Entry("Your name", name, KeyboardType.Text, KeyboardCapitalization.Words) { name = it }
-        Entry("Email", email, KeyboardType.Email) { email = it }
-        Entry(if (joining) "Password, 8 characters or more" else "Password", password, KeyboardType.Password) { password = it }
+        }) { Txt(if (it) tr("Join") else tr("Sign in")) }
+        if (joining) Entry(tr("Your name"), name, KeyboardType.Text, KeyboardCapitalization.Words) { name = it }
+        Entry(tr("Email"), email, KeyboardType.Email) { email = it }
+        Entry(if (joining) tr("Password, 8 characters or more") else tr("Password"), password, KeyboardType.Password) { password = it }
         if (joining) {
-            Entry("Invite code", invite, KeyboardType.Text, KeyboardCapitalization.Characters) { invite = it }
+            Entry(tr("Invite code"), invite, KeyboardType.Text, KeyboardCapitalization.Characters) { invite = it }
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(NotesShapes.button)
                     .clickable(role = Role.Checkbox) { adult = !adult }.semantics { selected = adult },
@@ -123,17 +124,17 @@ private fun SignInDialog(account: Account, onClose: () -> Unit) {
                         .border(1.5.dp, if (adult) colors.action else colors.ink3, NotesShapes.key),
                     contentAlignment = Alignment.Center,
                 ) { if (adult) Icon(R.drawable.ic_check, tint = colors.onAction, size = 16.dp) }
-                Txt("I am 18 or older")
+                Txt(tr("I am 18 or older"))
             }
             Txt(
-                "Your notes are then copied to the app's server. What you ask the tutor goes to Google's Gemini, so leave out anything private.",
+                tr("Your notes are then copied to the app's server. What you ask the tutor goes to Google's Gemini, so leave out anything private."),
                 style = NotesType.caption, color = colors.ink3, maxLines = 4,
             )
-            QuietButton("What is stored and shared") { reading = true }
+            QuietButton(tr("What is stored and shared")) { reading = true }
         }
         problem?.let { Txt(it, color = colors.red, maxLines = 4) }
         val ready = email.isNotBlank() && password.isNotEmpty() && (!joining || (adult && invite.isNotBlank()))
-        WideButton(if (busy) "One moment\u2026" else if (joining) "Join" else "Sign in", {
+        WideButton(if (busy) tr("One moment\u2026") else if (joining) tr("Join") else tr("Sign in"), {
             busy = true
             problem = null
             scope.launch {

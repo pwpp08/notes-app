@@ -1,17 +1,19 @@
-package io.github.pwpp08.notes.samsung
+package io.github.pwpp08.notes.imports
 
-/** A page as it will be here: the part [area] of a Samsung page, on one page of a PDF or on plain paper. */
-class SamsungSheet(
+import io.github.pwpp08.notes.words.tr
+
+/** A page as it will be here: the part [area] of a page in the other app, on one page of a PDF or on plain paper. */
+class OtherSheet(
     val area: Box,
-    val print: SamsungPrint?,
-    val paper: SamsungPaper?,
+    val print: OtherPrint?,
+    val paper: OtherPaper?,
     val dark: Boolean,
-    val strokes: List<SamsungStroke>,
-    val pictures: List<SamsungPicture>,
-    val texts: List<SamsungText>,
+    val strokes: List<OtherStroke>,
+    val pictures: List<OtherPicture>,
+    val texts: List<OtherText>,
 )
 
-private class Placed(val top: Double, val bottom: Double, val stroke: SamsungStroke? = null, val picture: SamsungPicture? = null, val text: SamsungText? = null) {
+private class Placed(val top: Double, val bottom: Double, val stroke: OtherStroke? = null, val picture: OtherPicture? = null, val text: OtherText? = null) {
     val middle get() = (top + bottom) / 2
 }
 
@@ -20,10 +22,10 @@ private class Placed(val top: Double, val bottom: Double, val stroke: SamsungStr
  * whole PDF on one long page. What was written below or between them gets plain paper.
  * [printed] tells which PDF pages can be shown as paper; others are left to the caller.
  */
-fun SamsungPage.sheets(printed: (SamsungPrint) -> Boolean): List<SamsungSheet> {
+fun OtherPage.sheets(printed: (OtherPrint) -> Boolean): List<OtherSheet> {
     val things = strokes.map { Placed(it.y.min().toDouble(), it.y.max().toDouble(), stroke = it) } +
         pictures.map { Placed(it.at.top, it.at.bottom, picture = it) } + texts.map { Placed(it.at.top, it.at.bottom, text = it) }
-    fun sheet(area: Box, print: SamsungPrint?, on: List<Placed>) = SamsungSheet(
+    fun sheet(area: Box, print: OtherPrint?, on: List<Placed>) = OtherSheet(
         area, print, paper, color?.let(::isDark) == true,
         on.mapNotNull { it.stroke }, on.mapNotNull { it.picture }, on.mapNotNull { it.text },
     )
@@ -68,6 +70,6 @@ internal fun isPlainInk(color: Int, darkPaper: Boolean): Boolean {
     return if (darkPaper) parts.min() >= 0xC8 else parts.max() <= 0x40
 }
 
-/** The name Samsung Notes gives a file ends with the date and the time. */
-internal fun nameFrom(file: String) = file.substringAfterLast('/').replace(Regex("\\.sdocx$", RegexOption.IGNORE_CASE), "")
-    .replace(Regex("_\\d{6}_\\d{6}( ?\\(\\d+\\))?$"), "").trim().ifEmpty { "Samsung note" }
+/** A name for the document from that of its file. Samsung Notes ends it with the date and the time. */
+internal fun nameFrom(file: String) = file.substringAfterLast('/').replace(Regex("\\.(sdocx|goodnotes|note|ntb|nbn|one|zip)$", RegexOption.IGNORE_CASE), "")
+    .replace(Regex("_\\d{6}_\\d{6}( ?\\(\\d+\\))?$"), "").trim().ifEmpty { tr("Imported note") }

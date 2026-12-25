@@ -43,7 +43,7 @@ interface SyncServer {
 }
 
 /** The functions in supabase/migrations and supabase/functions/delete-account. */
-class SupabaseServer(private val session: Session) : SyncServer {
+class SupabaseServer(private val session: Session) : Calls(session), SyncServer {
     override suspend fun push(rows: List<RowState>): SyncServer.Pushed {
         val answer = JSONObject(rpc("sync_push", JSONObject().put("p_rows", JSONArray(rows.map { it.toJson() }))))
         val taken = answer.getJSONArray("taken")
@@ -57,8 +57,6 @@ class SupabaseServer(private val session: Session) : SyncServer {
         val rows = JSONArray(rpc("sync_pull", JSONObject().put("p_after", after).put("p_limit", limit)))
         return List(rows.length()) { RowState.of(rows.getJSONObject(it)) }
     }
-
-    private suspend fun rpc(name: String, body: JSONObject) = send("POST", "/rest/v1/rpc/$name", body)
 
     override suspend fun upload(folder: String, name: String, file: File) = call("POST", "/storage/v1/object/files/${path(folder, name)}") { http ->
         http.setRequestProperty("content-type", "application/octet-stream")
@@ -93,15 +91,21 @@ class SupabaseServer(private val session: Session) : SyncServer {
     }
 
     private fun path(folder: String, name: String) = "${session.userId.value ?: throw signedOut()}/$folder/$name"
+}
 
-    private suspend fun send(method: String, path: String, body: JSONObject): String = call(method, path) { http ->
+/** Calls to the server in the name of whoever is signed in. */
+abstract class Calls(private val session: Session) {
+    /** Runs a function of the database. */
+    protected suspend fun rpc(name: String, body: JSONObject) = send("POST", "/rest/v1/rpc/$name", body)
+
+    protected suspend fun send(method: String, path: String, body: JSONObject): String = call(method, path) { http ->
         http.setRequestProperty("content-type", "application/json")
         http.doOutput = true
         http.outputStream.use { it.write(body.toString().toByteArray()) }
         http.answer()
     }
 
-    private suspend fun <R> call(method: String, path: String, use: (HttpURLConnection) -> R): R {
+    protected suspend fun <R> call(method: String, path: String, use: (HttpURLConnection) -> R): R {
         val token = session.token() ?: throw signedOut()
         return withContext(Dispatchers.IO) {
             val http = URL(session.url.trimEnd('/') + path).openConnection() as HttpURLConnection
@@ -118,14 +122,14 @@ class SupabaseServer(private val session: Session) : SyncServer {
         }
     }
 
-    private fun signedOut() = RefusedException(401, "Signed out")
+    protected fun signedOut() = RefusedException(401, "Signed out")
 
-    private fun HttpURLConnection.answer(): String {
+    protected fun HttpURLConnection.answer(): String {
         check()
         return inputStream.use { it.readBytes().decodeToString() }
     }
 
-    private fun HttpURLConnection.check() {
+    protected fun HttpURLConnection.check() {
         val status = responseCode
         if (status in 200..299) return
         val text = errorStream?.use { it.readBytes().decodeToString() }.orEmpty().take(500)

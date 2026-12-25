@@ -3,6 +3,7 @@ package io.github.pwpp08.notes.ai
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,7 +65,7 @@ class OwnKey(private val file: File, private val userId: StateFlow<String?>, sco
     suspend fun get(): Saved? = held.first { it != null }!!.key?.takeIf { it.userId == userId.value }
 
     suspend fun keep(value: String): Unit = turn.withLock {
-        val id = userId.value ?: throw TutorProblem("Sign in first.", signIn = true)
+        val id = userId.value ?: throw TutorProblem(tr("Sign in first."), signIn = true)
         val made = Saved(value, UUID.randomUUID().toString(), id)
         try {
             withContext(Dispatchers.IO) {
@@ -74,7 +75,7 @@ class OwnKey(private val file: File, private val userId: StateFlow<String?>, sco
             }
         } catch (e: Exception) {
             Log.w("OwnKey", "Not saved: ${e.javaClass.name}")
-            throw TutorProblem("The key could not be saved on this device.")
+            throw TutorProblem(tr("The key could not be saved on this device."))
         }
         held.value = Held(made)
     }

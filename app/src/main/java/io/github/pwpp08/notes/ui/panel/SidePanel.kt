@@ -49,6 +49,7 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.page.ToolButton
 import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.theme.NotesShapes
+import io.github.pwpp08.notes.words.tr
 
 /** Which tab of the side panel is open. Anything on the page may open or close it. */
 class SidePanelState(open: String? = null, last: String? = null) {
@@ -181,7 +182,7 @@ private fun SidePanel(state: SidePanelState, tabs: List<PanelTab>, size: PanelSi
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(R.drawable.ic_panel_left_close, "Close side panel", state::close)
+                IconButton(R.drawable.ic_panel_left_close, tr("Close side panel"), state::close)
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     Row(Modifier.clip(NotesShapes.control).background(colors.surface).horizontalScroll(rememberScrollState())) {
                         for (t in tabs) ToolButton(t.label, t.icon, t === tab, tint = t.tint ?: colors.ink) { state.show(t.id) }
@@ -191,14 +192,14 @@ private fun SidePanel(state: SidePanelState, tabs: List<PanelTab>, size: PanelSi
             Box(Modifier.weight(1f).fillMaxWidth()) { key(tab.id) { tab.content() } }
         }
         if (below) {
-            Grip("Resize side panel", Modifier.align(Alignment.TopCenter).fillMaxWidth().height(30.dp).padding(horizontal = 16.dp), size, { _, y -> size.drag(true, 0.dp, -y) }) {
+            Grip(tr("Resize side panel"), Modifier.align(Alignment.TopCenter).fillMaxWidth().height(30.dp).padding(horizontal = 16.dp), size, { _, y -> size.drag(true, 0.dp, -y) }) {
                 Bar(Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp).size(40.dp, 4.dp))
             }
-            Grip("Resize side panel sideways", Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(26.dp).padding(vertical = 16.dp), size, { x, _ -> size.drag(true, x, 0.dp) }) {
+            Grip(tr("Resize side panel sideways"), Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(26.dp).padding(vertical = 16.dp), size, { x, _ -> size.drag(true, x, 0.dp) }) {
                 Bar(Modifier.align(Alignment.CenterStart).padding(start = 3.dp).size(4.dp, 40.dp))
             }
-            Grip("Resize side panel both ways", Modifier.align(Alignment.TopEnd).size(36.dp, 30.dp), size, { x, y -> size.drag(true, x, -y) }) {}
-        } else if (sizable) Grip("Resize side panel", Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(24.dp).padding(vertical = 16.dp), size, { x, _ -> size.drag(false, x, 0.dp) }) {
+            Grip(tr("Resize side panel both ways"), Modifier.align(Alignment.TopEnd).size(36.dp, 30.dp), size, { x, y -> size.drag(true, x, -y) }) {}
+        } else if (sizable) Grip(tr("Resize side panel"), Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(24.dp).padding(vertical = 16.dp), size, { x, _ -> size.drag(false, x, 0.dp) }) {
             Bar(Modifier.align(Alignment.CenterStart).padding(start = 3.dp).size(4.dp, 40.dp))
         }
     }

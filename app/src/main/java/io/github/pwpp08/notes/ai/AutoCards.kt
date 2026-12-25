@@ -10,6 +10,7 @@ import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -137,7 +138,7 @@ class AutoCards(
             if (byItself) return 0
             contents.strokes.groupBy { it.pageId }.entries.sortedByDescending { (_, on) -> on.maxOf { it.changedAt } }.take(PAGES).map { it.key }
         }
-        if (pages.isEmpty()) throw TutorProblem("There is no handwriting here yet.")
+        if (pages.isEmpty()) throw TutorProblem(tr("There is no handwriting here yet."))
         val pictures = picture(doc, contents, pages)
         if (pictures.isEmpty()) return 0
         val made = tutor.makeCards(pages = pictures, avoid = known(doc))

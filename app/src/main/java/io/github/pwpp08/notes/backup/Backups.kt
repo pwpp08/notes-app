@@ -13,6 +13,7 @@ import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.sync.Sync
 import io.github.pwpp08.notes.sync.Tables
 import io.github.pwpp08.notes.ui.page.Tools
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +67,7 @@ class Backups(
     )
     val state: StateFlow<State> = _state.asStateFlow()
 
-    fun saveTo(target: Uri) = work("Saving your notes\u2026") {
+    fun saveTo(target: Uri) = work(tr("Saving your notes\u2026")) {
         val made = File(folder, "new.zip")
         try {
             val summary = write(made)
@@ -79,14 +80,14 @@ class Backups(
                 throw e
             }
             settings.edit { putLong(LAST, summary.createdAt) }
-            val missing = if (summary.missing == 0) "" else " ${files(summary.missing)} not on this device yet, so save another backup later."
-            it.copy(lastSaved = summary.createdAt, message = "Backup saved.$missing")
+            val missing = if (summary.missing == 0) "" else tr(" {0} not on this device yet, so save another backup later.", files(summary.missing))
+            it.copy(lastSaved = summary.createdAt, message = tr("Backup saved.{0}", missing))
         } finally {
             made.delete()
         }
     }
 
-    fun open(source: Uri) = work("Checking the backup\u2026") {
+    fun open(source: Uri) = work(tr("Checking the backup\u2026")) {
         it.copy(opened = context.read(source).use { input -> backup.open(input) })
     }
 
@@ -94,17 +95,17 @@ class Backups(
 
     fun restore() {
         val opened = state.value.opened ?: return
-        work("Restoring\u2026") {
+        work(tr("Restoring\u2026")) {
             write(File(folder, "keep.zip")).let { File(folder, "keep.zip").renameTo(before) }
             putBack(opened)
-            it.copy(opened = null, canGoBack = true, message = "Your notes are back as they were in the backup.")
+            it.copy(opened = null, canGoBack = true, message = tr("Your notes are back as they were in the backup."))
         }
     }
 
-    fun goBack() = work("Going back\u2026") {
+    fun goBack() = work(tr("Going back\u2026")) {
         putBack(before.inputStream().use { input -> backup.open(input) })
         before.delete()
-        it.copy(canGoBack = false, message = "Your notes are back as they were before the restore.")
+        it.copy(canGoBack = false, message = tr("Your notes are back as they were before the restore."))
     }
 
     fun cancel() {
@@ -149,8 +150,8 @@ class Backups(
             } catch (e: Exception) {
                 Log.e("Backups", "$what failed", e)
                 val why = when (e) {
-                    is IOException, is SecurityException -> "That file could not be used. Check that there is enough space, or choose another place."
-                    else -> "That did not work. Your notes were not changed."
+                    is IOException, is SecurityException -> tr("That file could not be used. Check that there is enough space, or choose another place.")
+                    else -> tr("That did not work. Your notes were not changed.")
                 }
                 state.value.copy(opened = null, message = why)
             }
@@ -158,7 +159,7 @@ class Backups(
         }
     }
 
-    private fun files(count: Int) = if (count == 1) "One file is" else "$count files are"
+    private fun files(count: Int) = if (count == 1) tr("One file is") else tr("{0} files are", count)
 
     private companion object {
         const val LAST = "lastBackup"

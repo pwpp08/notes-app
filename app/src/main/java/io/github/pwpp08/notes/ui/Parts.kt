@@ -80,6 +80,7 @@ import io.github.pwpp08.notes.data.awaitHere
 import io.github.pwpp08.notes.ui.theme.LocalNotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -250,7 +251,7 @@ fun NotesDialog(title: String, onClose: () -> Unit, wide: Dp = 420.dp, content: 
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt(title, Modifier.weight(1f), NotesType.cardTitle)
-                IconButton(R.drawable.ic_x, "Close", onClose)
+                IconButton(R.drawable.ic_x, tr("Close"), onClose)
             }
             content()
         }

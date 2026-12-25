@@ -30,6 +30,8 @@ import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.WideButton
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.delay
 
 val LocalPdfs = staticCompositionLocalOf<Pdfs> { error("No PDF folder") }
@@ -80,14 +82,14 @@ fun FirstPage(name: String?, modifier: Modifier = Modifier) {
 private val nightColors = ColorFilter.colorMatrix(ColorMatrix(PdfPages.NIGHT))
 
 /** Extra paper on both sides, in page units. */
-enum class Margin(val label: String, val width: Float) { None("None", 0f), Narrow("Narrow", 140f), Wide("Wide", 300f) }
+enum class Margin(private val said: String, val width: Float) { None(english("None"), 0f), Narrow(english("Narrow"), 140f), Wide(english("Wide"), 300f); val label get() = tr(said) }
 
 /** What was asked for in the [ExportDialog]. Without a [page] it is all of them. */
 data class ExportWish(val doc: String, val format: Format, val margins: Boolean, val page: String?) : java.io.Serializable
 
 /** [page] is the one on the screen, when there are others too. A phone can make pictures as well. */
 @Composable
-fun ExportDialog(doc: Doc, page: String?, onClose: () -> Unit, onExport: (ExportWish) -> Unit) = NotesDialog(if (LocalRoom.current.phone) "Export" else "Export as PDF", onClose) {
+fun ExportDialog(doc: Doc, page: String?, onClose: () -> Unit, onExport: (ExportWish) -> Unit) = NotesDialog(if (LocalRoom.current.phone) tr("Export") else tr("Export as PDF"), onClose) {
     var margins by rememberSaveable { mutableStateOf(true) }
     var format by rememberSaveable { mutableStateOf(Format.PDF) }
     var one by rememberSaveable { mutableStateOf(true) }
@@ -95,17 +97,17 @@ fun ExportDialog(doc: Doc, page: String?, onClose: () -> Unit, onExport: (Export
     val picture = format != Format.PDF
     Txt(
         when {
-            !doc.type.paged -> "Everything on the canvas goes on one page."
-            picture -> "Each page becomes a picture with your writing on it."
-            else -> "Your writing becomes part of the pages, so every PDF reader shows it."
+            !doc.type.paged -> tr("Everything on the canvas goes on one page.")
+            picture -> tr("Each page becomes a picture with your writing on it.")
+            else -> tr("Your writing becomes part of the pages, so every PDF reader shows it.")
         },
         color = colors.ink2, maxLines = 3,
     )
-    if (picture && page != null) Choices(listOf(true, false), one, { one = it }) { Txt(if (it) "This page" else "All pages") }
+    if (picture && page != null) Choices(listOf(true, false), one, { one = it }) { Txt(if (it) tr("This page") else tr("All pages")) }
     if (doc.type == DocType.Pdf) {
-        Txt("Margins", style = NotesType.caption, color = colors.ink3)
-        Choices(listOf(true, false), margins, { margins = it }) { Txt(if (it) "With margins" else "Without margins") }
-        if (!margins) Txt("What is written in the margins is left out.", style = NotesType.caption, color = colors.ink3, maxLines = 2)
+        Txt(tr("Margins"), style = NotesType.caption, color = colors.ink3)
+        Choices(listOf(true, false), margins, { margins = it }) { Txt(if (it) tr("With margins") else tr("Without margins")) }
+        if (!margins) Txt(tr("What is written in the margins is left out."), style = NotesType.caption, color = colors.ink3, maxLines = 2)
     }
-    WideButton("Choose where to save", { onExport(ExportWish(doc.id, format, margins, page.takeIf { picture && one })) })
+    WideButton(tr("Choose where to save"), { onExport(ExportWish(doc.id, format, margins, page.takeIf { picture && one })) })
 }

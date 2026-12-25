@@ -90,6 +90,7 @@ import io.github.pwpp08.notes.ui.page.towardsPage
 import io.github.pwpp08.notes.ui.page.tray
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.launch
 
 /** For the toolbar: a button for every widget to show or put it away, and one to add another. */
@@ -102,7 +103,7 @@ fun WidgetTools(host: WidgetHost) = Along {
         for (row in rows) key(row.id) {
             val on = host.visible(row)
             ToolButton(
-                (if (on) "Hide " else "Show ") + row.name, row.kind.look.icon, on,
+                if (on) tr("Hide {0}", row.name) else tr("Show {0}", row.name), row.kind.look.icon, on,
                 tint = row.color.color().let { if (on) it else it.copy(alpha = .5f) },
             ) { host.toggle(row) }
         }
@@ -114,7 +115,7 @@ fun WidgetTools(host: WidgetHost) = Along {
 private fun AddWidget(host: WidgetHost) = Box {
     var open by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
-    ToolButton("Add widget", R.drawable.ic_grid_2x2_plus, open) {
+    ToolButton(tr("Add widget"), R.drawable.ic_grid_2x2_plus, open) {
         // Or the keyboard would come back over the new widget once the menu closes.
         focus.clearFocus()
         open = true
@@ -273,7 +274,7 @@ private fun FloatingWidget(host: WidgetHost, row: WidgetRow, areaWidth: Float, a
             .background(colors.surface)
             .border(1.5.dp, row.color.color(), shape)
             .handles { host.widgets.toFront(row.id) }
-            .semantics { contentDescription = "${row.name} widget" },
+            .semantics { contentDescription = tr("{0} widget", row.name) },
     ) {
         // Laid out at its full size and drawn smaller, so that a mini widget is a live picture of itself.
         Box(
@@ -292,7 +293,7 @@ private fun FloatingWidget(host: WidgetHost, row: WidgetRow, areaWidth: Float, a
             Modifier.matchParentSize()
                 .clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { host.grow(row.id) }
                 .moves { at -> host.minis[row.id] = at.aside(host.minis.filterKeys { it != row.id }.values.toList(), areaWidth, areaHeight) }
-                .semantics { contentDescription = "Enlarge ${row.name}" },
+                .semantics { contentDescription = tr("Enlarge {0}", row.name) },
         )
         else if (!expanded) {
             if (host.windows) Corner(row, left = true, Modifier.align(Alignment.BottomStart).pulls(fromLeft = true))
@@ -331,7 +332,7 @@ internal fun Modifier.handles(onPress: () -> Unit) = pointerInput(Unit) {
 @Composable
 private fun Corner(row: WidgetRow, left: Boolean, modifier: Modifier) {
     val color = row.color.color()
-    Canvas(modifier.size(32.dp).semantics { contentDescription = "Resize ${row.name}" + if (left) " from the left" else "" }) {
+    Canvas(modifier.size(32.dp).semantics { contentDescription = tr("Resize {0}", row.name) + if (left) tr(" from the left") else "" }) {
         val r = 10.dp.toPx()
         val gap = 1.dp.toPx()
         drawArc(
@@ -348,19 +349,19 @@ private fun WidgetHeader(host: WidgetHost, row: WidgetRow, modifier: Modifier) =
     modifier.fillMaxWidth().height(44.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    if (!row.docked) SmallButton(row, R.drawable.ic_panel_left, "Dock ${row.name}") { host.dock(row.id) }
-    else SmallButton(row, R.drawable.ic_picture_in_picture_2, "Undock ${row.name}") { host.undock(row.id) }
+    if (!row.docked) SmallButton(row, R.drawable.ic_panel_left, tr("Dock {0}", row.name)) { host.dock(row.id) }
+    else SmallButton(row, R.drawable.ic_picture_in_picture_2, tr("Undock {0}", row.name)) { host.undock(row.id) }
     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { WidgetMenu(host, row) }
     when {
         row.kind == WidgetKind.Calculator -> {
             val more = row.scientific != false
-            SmallButton(row, null, if (more) "Fewer keys" else "More keys", if (more) "123" else "f(x)") {
+            SmallButton(row, null, if (more) tr("Fewer keys") else tr("More keys"), if (more) "123" else "f(x)") {
                 host.widgets.change(row.id) { it.copy(scientific = !more) }
             }
         }
         row.docked -> Box(Modifier.width(44.dp))
-        host.expanded == row.id -> SmallButton(row, R.drawable.ic_minimize_2, "Shrink ${row.name}") { host.expanded = null }
-        else -> SmallButton(row, R.drawable.ic_maximize_2, "Expand ${row.name}") { host.expanded = row.id }
+        host.expanded == row.id -> SmallButton(row, R.drawable.ic_minimize_2, tr("Shrink {0}", row.name)) { host.expanded = null }
+        else -> SmallButton(row, R.drawable.ic_maximize_2, tr("Expand {0}", row.name)) { host.expanded = row.id }
     }
 }
 
@@ -382,7 +383,7 @@ private fun WidgetMenu(host: WidgetHost, row: WidgetRow) {
     MenuButton({ open ->
         Box(
             Modifier.height(44.dp).clip(NotesShapes.button).clickable(role = Role.Button, onClick = open)
-                .semantics { contentDescription = "${row.name} options" },
+                .semantics { contentDescription = tr("{0} options", row.name) },
             contentAlignment = Alignment.Center,
         ) {
             Row(
@@ -396,19 +397,21 @@ private fun WidgetMenu(host: WidgetHost, row: WidgetRow) {
         }
     }, buildList {
         val ink = colors.ink
-        if (row.docked) add(MenuItem("To the page", R.drawable.ic_picture_in_picture_2, ink) { host.undock(row.id) })
-        else add(MenuItem("To the side", R.drawable.ic_panel_left, ink) { host.dock(row.id) })
+        if (row.docked) add(MenuItem(tr("To the page"), R.drawable.ic_picture_in_picture_2, ink) { host.undock(row.id) })
+        else add(MenuItem(tr("To the side"), R.drawable.ic_panel_left, ink) { host.dock(row.id) })
+        // A phone only shows a page.
+        if (!host.phone) add(MenuItem(tr("Snapshot"), R.drawable.ic_crop, ink) { host.frame(row.id) })
         val next = WidgetColor.entries[(row.color.ordinal + 1) % WidgetColor.entries.size]
-        add(MenuItem("Change color", row.kind.look.icon, next.color()) { host.widgets.change(row.id) { it.copy(color = next) } })
-        add(MenuItem("Hide", R.drawable.ic_eye_off, ink) { if (host.visible(row)) host.toggle(row) })
-        add(MenuItem("Remove", R.drawable.ic_trash_2, colors.red) {
+        add(MenuItem(tr("Change color"), row.kind.look.icon, next.color()) { host.widgets.change(row.id) { it.copy(color = next) } })
+        add(MenuItem(tr("Hide"), R.drawable.ic_eye_off, ink) { if (host.visible(row)) host.toggle(row) })
+        add(MenuItem(tr("Remove"), R.drawable.ic_trash_2, colors.red) {
             if (host.holdsWork(row)) sure = true else host.remove(row.id)
         })
     })
-    if (sure) NotesDialog("Remove ${row.name}?", { sure = false }) {
-        Txt("What is in it will be gone for good. Hide keeps it for later.", maxLines = 4)
-        WideButton("Remove", { host.remove(row.id) })
-        Button("Keep", { sure = false })
+    if (sure) NotesDialog(tr("Remove {0}?", row.name), { sure = false }) {
+        Txt(tr("What is in it will be gone for good. Hide keeps it for later."), maxLines = 4)
+        WideButton(tr("Remove"), { host.remove(row.id) })
+        Button(tr("Keep"), { sure = false })
     }
 }
 

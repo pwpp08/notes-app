@@ -52,6 +52,7 @@ import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import java.math.BigDecimal
 import java.math.MathContext
 import kotlin.math.abs
@@ -84,7 +85,7 @@ fun GraphWidget(widgets: DocWidgets, row: WidgetRow) = BoxWithConstraints(Modifi
                 Box(Modifier.padding(horizontal = 10.dp).size(12.dp).background(if (text.isBlank()) colors.key else inks[i], CircleShape))
                 BasicTextField(
                     text, { new -> put(fields.toMutableList().also { it[i] = new.replace("\n", "") }) },
-                    Modifier.weight(1f).semantics { contentDescription = "Formula ${i + 1}" },
+                    Modifier.weight(1f).semantics { contentDescription = tr("Formula {0}", i + 1) },
                     singleLine = true,
                     textStyle = NotesType.body.copy(color = if (text.isBlank() || read[i] != null) colors.ink else colors.red),
                     cursorBrush = SolidColor(colors.blue),
@@ -92,13 +93,13 @@ fun GraphWidget(widgets: DocWidgets, row: WidgetRow) = BoxWithConstraints(Modifi
                     keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
                     decorationBox = { input ->
                         Box(contentAlignment = Alignment.CenterStart) {
-                            if (text.isEmpty()) Txt(if (i == 0) "y = sin(x)" else "Add another", color = colors.ink3)
+                            if (text.isEmpty()) Txt(if (i == 0) "y = sin(x)" else tr("Add another"), color = colors.ink3)
                             input()
                         }
                     },
                 )
                 if (text.isNotEmpty()) IconButton(
-                    R.drawable.ic_x, "Remove formula ${i + 1}",
+                    R.drawable.ic_x, tr("Remove formula {0}", i + 1),
                     { put(fields.filterIndexed { at, _ -> at != i }) }, tint = colors.ink3, iconSize = 16.dp,
                 )
             }
@@ -127,7 +128,7 @@ private fun Graph(curves: List<Pair<(Double) -> Double, Color>>, modifier: Modif
     val grid = colors.line
     val axis = colors.ink3
     Canvas(
-        Modifier.fillMaxSize().semantics { contentDescription = "Graph" }.pointerInput(Unit) {
+        Modifier.fillMaxSize().semantics { contentDescription = tr("Graph") }.pointerInput(Unit) {
             detectTransformGestures { middle, pan, zoom, _ ->
                 val old = sight.unit * density
                 val unit = (sight.unit * zoom).coerceIn(1e-4, 1e6)
@@ -142,7 +143,7 @@ private fun Graph(curves: List<Pair<(Double) -> Double, Color>>, modifier: Modif
         paper(sight, thin, grid, axis, measurer, text)
         for ((f, color) in curves) curve(sight, f, color)
     }
-    IconButton(R.drawable.ic_house, "Back to the middle", { sight = Sight() }, Modifier.align(Alignment.TopEnd), tint = colors.ink3, iconSize = 18.dp)
+    IconButton(R.drawable.ic_house, tr("Back to the middle"), { sight = Sight() }, Modifier.align(Alignment.TopEnd), tint = colors.ink3, iconSize = 18.dp)
 }
 
 private fun DrawScope.paper(sight: Sight, thin: Color, grid: Color, axis: Color, measurer: TextMeasurer, style: TextStyle) {

@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.ai
 
+import io.github.pwpp08.notes.words.tr
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -17,7 +18,7 @@ class Backend(val url: String, val key: String) {
 
     /** Opens a call that has not been sent yet. Use on an IO thread. */
     fun open(method: String, path: String, token: String? = null): HttpURLConnection {
-        if (!ready) throw TutorProblem("The tutor isn't connected to its server yet.")
+        if (!ready) throw TutorProblem(tr("The tutor isn't connected to its server yet."))
         return (URL(url + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 15_000
@@ -33,7 +34,7 @@ class Backend(val url: String, val key: String) {
     }
 }
 
-fun offline(e: IOException) = TutorProblem("No connection to the tutor. Check that you are online and try again.", cause = e)
+fun offline(e: IOException) = TutorProblem(tr("No connection to the tutor. Check that you are online and try again."), cause = e)
 
 /** Sends the person's own Gemini key along, for this call only. Never in the address, which servers write down. */
 fun HttpURLConnection.bring(key: OwnKey.Saved?): HttpURLConnection = apply { if (key != null) setRequestProperty("X-Gemini-Key", key.value) }

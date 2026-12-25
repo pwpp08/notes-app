@@ -16,6 +16,7 @@ import io.github.pwpp08.notes.data.Leftovers
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.NotesDatabase
 import io.github.pwpp08.notes.data.OldLibraryFile
+import io.github.pwpp08.notes.data.Spare
 import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.reading.MlKitRecogniser
 import io.github.pwpp08.notes.reading.ReadingDatabase
@@ -24,6 +25,7 @@ import io.github.pwpp08.notes.sync.RoomTables
 import io.github.pwpp08.notes.sync.edits
 import io.github.pwpp08.notes.sync.onScreen
 import io.github.pwpp08.notes.sync.syncWith
+import io.github.pwpp08.notes.together.boardsWith
 import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.update.PackageUpdater
 import io.github.pwpp08.notes.update.Updates
@@ -32,6 +34,7 @@ import io.github.pwpp08.notes.voice.ContextCorrector
 import io.github.pwpp08.notes.voice.GeminiTranscriber
 import io.github.pwpp08.notes.voice.Voice
 import io.github.pwpp08.notes.voice.VoiceService
+import io.github.pwpp08.notes.words.Words
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -43,7 +46,7 @@ class NotesApplication : Application() {
     private val database by lazy { NotesDatabase.open(this) }
     private val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
 
-    val ink by lazy { InkStore(database.ink(), scope) }
+    val ink by lazy { InkStore(database.ink(), scope, spare = Spare(File(noBackupFilesDir, "spare"))) }
     val readings by lazy { Readings(ReadingDatabase.open(this).reading(), database.inkSource(), ink, MlKitRecogniser(), scope) }
     val widgets by lazy { WidgetStore(database.widgets(), File(filesDir, "widgets"), scope) }
     val cards by lazy { CardStore(database.cards(), File(filesDir, "card-pictures"), scope) }
@@ -76,6 +79,8 @@ class NotesApplication : Application() {
     private val sync by lazy { syncWith(AccountSession(account), database, ink, widgets, filesDir) }
     val backups by lazy { Backups(this, RoomTables(database), filesDir, store, ink, widgets, settings, scope, sync, tools) }
 
+    val boards by lazy { boardsWith(AccountSession(account), database, ink, filesDir, scope) }
+
     val updates: Updates by lazy { PackageUpdater.updates(this, settings, scope) }
 
     val crashes by lazy { CrashReports.of(this) }
@@ -84,6 +89,8 @@ class NotesApplication : Application() {
         super.onCreate()
         // First, so that it sees whatever goes wrong below.
         crashes.watch()
+        // Before anything is said. NotesApp follows a change.
+        Words.speech = tools.choices.speech
         scope.launch(Dispatchers.IO) { crashes.lookBack(this@NotesApplication) }
         readings.start()
         sync.start(scope, onScreen(), database.edits())

@@ -52,6 +52,8 @@ import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.ui.theme.darkColors
 import io.github.pwpp08.notes.ui.theme.onWhitePaper
+import io.github.pwpp08.notes.words.Speech
+import io.github.pwpp08.notes.words.tr
 
 /** Everything that can be chosen once for the whole app. Each choice works at once. */
 @Composable
@@ -75,80 +77,85 @@ fun SettingsScreen(
         Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = if (LocalRoom.current.phone) 16.dp else 24.dp).padding(top = 24.dp, bottom = 48.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        Group("You") {
+        Group(tr("You")) {
             var name by rememberSaveable { mutableStateOf(library.userName) }
-            Field("Your name", name, "Shown in the greeting") {
+            Field(tr("Your name"), name, tr("Shown in the greeting")) {
                 name = it
                 onYou(it, library.theme)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button("Account", onAccount)
-                if (onBackup != null) Button("Backup and sync", onBackup)
+                Button(tr("Account"), onAccount)
+                if (onBackup != null) Button(tr("Backup and sync"), onBackup)
             }
         }
-        Group("Look") {
-            Pick("Theme", ThemeChoice.entries, library.theme, { it.label }) { onYou(library.userName, it) }
-            Label("How dark the dark theme is")
-            Slider("How dark the dark theme is", settings.darkness) {
+        Group(tr("Look#section")) {
+            Pick(tr("Theme"), ThemeChoice.entries, library.theme, { it.label }) { onYou(library.userName, it) }
+            Label(tr("How dark the dark theme is"))
+            Slider(tr("How dark the dark theme is"), settings.darkness) {
                 // The design's own dark theme is easy to find again.
                 settings.darkness = if (it in 0.46f..0.54f) 0.5f else it
             }
             Row {
-                Txt("Soft gray", Modifier.weight(1f), NotesType.caption, colors.ink3)
-                Txt("Pure black", style = NotesType.caption, color = colors.ink3)
+                Txt(tr("Soft gray"), Modifier.weight(1f), NotesType.caption, colors.ink3)
+                Txt(tr("Pure black"), style = NotesType.caption, color = colors.ink3)
             }
             Preview(settings)
-            Toggle("White paper in the dark theme", settings.whitePaper, "Pages stay white with dark ink") { settings.whitePaper = it }
+            Toggle(tr("White paper in the dark theme"), settings.whitePaper, tr("Pages stay white with dark ink")) { settings.whitePaper = it }
+            Label(tr("Language"))
+            for (some in (listOf(null) + Speech.entries).chunked(if (LocalRoom.current.phone) 2 else 3)) {
+                Choices(some, Speech.of(settings.language), { settings.language = it?.tag.orEmpty() }) { Txt(it?.itself ?: tr("Like the device")) }
+            }
         }
         // Nothing is written on a phone.
         if (!LocalRoom.current.viewer) {
-            Group("Pen and gestures") {
-                Toggle("Scribble to delete", settings.scribbleDeletes, "Scribble over a word, line or shape with the pen to remove it") { settings.scribbleDeletes = it }
-                Toggle("Hold for a clean shape", settings.holdShapes, "Keep the pen still after drawing a circle, a line or a rectangle") { settings.holdShapes = it }
-                Toggle("Write with a finger", tools.fingerWrites, "Off, a finger moves the page", tools::letFingerWrite)
-                Toggle("Tap with two fingers to undo", settings.twoFingersUndo) { settings.twoFingersUndo = it }
-                Toggle("Tap with three fingers to redo", settings.threeFingersRedo) { settings.threeFingersRedo = it }
+            Group(tr("Pen and gestures")) {
+                Toggle(tr("Scribble to delete"), settings.scribbleDeletes, tr("Scribble over a word, line or shape with the pen to remove it")) { settings.scribbleDeletes = it }
+                Toggle(tr("Solve written sums"), settings.solvesSums, tr("Write a sum that ends in = to see the answer behind it. Tap the answer to keep it")) { settings.solvesSums = it }
+                Toggle(tr("Hold for a clean shape"), settings.holdShapes, tr("Keep the pen still after drawing a circle, a line or a rectangle")) { settings.holdShapes = it }
+                Toggle(tr("Write with a finger"), tools.fingerWrites, tr("Off, a finger moves the page"), tools::letFingerWrite)
+                Toggle(tr("Tap with two fingers to undo"), settings.twoFingersUndo) { settings.twoFingersUndo = it }
+                Toggle(tr("Tap with three fingers to redo"), settings.threeFingersRedo) { settings.threeFingersRedo = it }
                 PenButtonList(
-                    "While the button on the pen is held", PenButton.entries, settings.penButton, tools,
-                    "Any document can have its own: open it and tap Paper on the toolbar.",
+                    tr("While the button on the pen is held"), PenButton.entries, settings.penButton, tools,
+                    tr("Any document can have its own: open it and tap Paper on the toolbar."),
                 ) { settings.penButton = it }
                 PenButtonList(
-                    "When the button is pressed twice", PenButton.entries - PenButton.Move, settings.penButtonTwice, tools,
-                    "Hold the pen just above the page and press twice. Do it again to go back to what you had. If Samsung's menu opens instead, " +
-                        "turn this off on the tablet: Settings > Advanced features > S Pen > Air command > Open Air command with Pen button.",
+                    tr("When the button is pressed twice"), PenButton.entries - PenButton.Move, settings.penButtonTwice, tools,
+                    tr("Hold the pen just above the page and press twice. Do it again to go back to what you had. If Samsung's menu opens instead, " +
+                        "turn this off on the tablet: Settings > Advanced features > S Pen > Air command > Open Air command with Pen button."),
                 ) { settings.penButtonTwice = it }
-                Pick("Pressing harder makes new lines thicker", Pressure.entries, settings.pressure, { it.label }) { settings.pressure = it }
+                Pick(tr("Pressing harder makes new lines thicker"), Pressure.entries, settings.pressure, { it.label }) { settings.pressure = it }
             }
-            if (onWritingTest != null) Group("Handwriting") {
-                Txt("Copy a few sentences to see how well your handwriting is read. Search learns from it too.", color = colors.ink2, maxLines = 3)
-                Row { Button("Handwriting test", onWritingTest) }
+            if (onWritingTest != null) Group(tr("Handwriting")) {
+                Txt(tr("Copy a few sentences to see how well your handwriting is read. Search learns from it too."), color = colors.ink2, maxLines = 3)
+                Row { Button(tr("Handwriting test"), onWritingTest) }
             }
-            Group("Pages") {
-                Pick("Paper of new notebooks", Paper.entries, settings.paper, { it.label }) { settings.paper = it }
-                Pick("Toolbar", Edge.entries, tools.edge, { it.name }, tools::dock)
+            Group(tr("Pages")) {
+                Pick(tr("Paper of new notebooks"), Paper.entries, settings.paper, { it.label }) { settings.paper = it }
+                Pick(tr("Toolbar"), Edge.entries, tools.edge, { it.side }, tools::dock)
             }
-            Group("Videos") {
-                Pick("Open YouTube videos in", VideoApp.entries, settings.videoApp, { it.label }) { settings.videoApp = it }
+            Group(tr("Videos")) {
+                Pick(tr("Open YouTube videos in"), VideoApp.entries, settings.videoApp, { it.label }) { settings.videoApp = it }
                 Txt(videoText(settings), style = NotesType.caption, color = colors.ink3, maxLines = 3)
-                Toggle("Open beside my notes", settings.videoBeside, "Asks Android for a split screen") { settings.videoBeside = it }
+                Toggle(tr("Open beside my notes"), settings.videoBeside, tr("Asks Android for a split screen")) { settings.videoBeside = it }
             }
         }
-        Group("Tutor and transcribing") {
+        Group(tr("Tutor and transcribing")) {
             Txt(
-                if (ownKey) "They use your own Gemini key, and with it your own limit at Google."
-                else "They use the app's key, which everybody shares. With your own Gemini key you have a limit to yourself.",
+                if (ownKey) tr("They use your own Gemini key, and with it your own limit at Google.")
+                else tr("They use the app's key, which everybody shares. With your own Gemini key you have a limit to yourself."),
                 color = colors.ink2, maxLines = 4,
             )
-            Row { Button(if (ownKey) "Your Gemini key" else "Use your own Gemini key", onOwnKey) }
+            Row { Button(if (ownKey) tr("Your Gemini key") else tr("Use your own Gemini key"), onOwnKey) }
         }
-        Group("Privacy and help") {
+        Group(tr("Privacy and help")) {
             // Below each other, since a phone has no room for both in one line.
-            Button("What is stored and shared", onPrivacy)
-            if (onCrash != null) Button("Crash report", onCrash)
+            Button(tr("What is stored and shared"), onPrivacy)
+            if (onCrash != null) Button(tr("Crash report"), onCrash)
         }
-        if (version != null) Group("Updates") {
-            Txt("You have version $version. New ones are fetched over Wi-Fi and offered on Home.", color = colors.ink2, maxLines = 3)
-            Row { Button("Check for updates", onUpdate) }
+        if (version != null) Group(tr("Updates")) {
+            Txt(tr("You have version {0}. New ones are fetched over Wi-Fi and offered on Home.", version), color = colors.ink2, maxLines = 3)
+            Row { Button(tr("Check for updates"), onUpdate) }
         }
     }
 }
@@ -162,12 +169,12 @@ private fun videoText(settings: Settings): String {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { visits++ }
     val app = remember(visits, settings.videoApp) { Videos.appFor(context, settings) }
     return when {
-        settings.videoApp == VideoApp.Notes -> "Videos play in the YouTube widget."
-        app == Videos.MORPHE -> "Videos open in Morphe."
-        app == Videos.YOUTUBE && settings.videoApp == VideoApp.Automatic -> "Videos open in YouTube. Once Morphe is installed, they open there."
-        app == Videos.YOUTUBE -> "Videos open in YouTube."
-        settings.videoApp == VideoApp.Automatic -> "Neither Morphe nor YouTube is installed, so videos play in the YouTube widget."
-        else -> "${settings.videoApp.label} is not installed, so videos play in the YouTube widget."
+        settings.videoApp == VideoApp.Notes -> tr("Videos play in the YouTube widget.")
+        app == Videos.MORPHE -> tr("Videos open in Morphe.")
+        app == Videos.YOUTUBE && settings.videoApp == VideoApp.Automatic -> tr("Videos open in YouTube. Once Morphe is installed, they open there.")
+        app == Videos.YOUTUBE -> tr("Videos open in YouTube.")
+        settings.videoApp == VideoApp.Automatic -> tr("Neither Morphe nor YouTube is installed, so videos play in the YouTube widget.")
+        else -> tr("{0} is not installed, so videos play in the YouTube widget.", settings.videoApp.label)
     }
 }
 
@@ -206,7 +213,7 @@ private fun Preview(settings: Settings) {
                 Icon(R.drawable.ic_eraser, tint = colors.ink3)
             }
             Column(Modifier.weight(1f).height(88.dp).background(colors.paper, NotesShapes.button).padding(12.dp)) {
-                Txt("Your notes", color = colors.pageInk)
+                Txt(tr("Your notes"), color = colors.pageInk)
                 Gap(height = 8.dp)
                 Box(Modifier.width(120.dp).height(3.dp).background(colors.blue, NotesShapes.key))
             }

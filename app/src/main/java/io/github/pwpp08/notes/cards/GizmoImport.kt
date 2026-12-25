@@ -46,6 +46,7 @@ import io.github.pwpp08.notes.ui.WideButton
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,7 +80,7 @@ suspend fun findCards(context: Context, from: Uri): FoundCards = withContext(Dis
     FoundCards(nameOf(name), cards)
 }
 
-private fun nameOf(file: String) = file.substringAfterLast('/').replace(Regex("\\.\\w{2,4}$"), "").trim().ifEmpty { "Imported cards" }
+private fun nameOf(file: String) = file.substringAfterLast('/').replace(Regex("\\.\\w{2,4}$"), "").trim().ifEmpty { tr("Imported cards") }
 
 /** Notes where every piece of text stands. A wide gap in a line begins a new piece. */
 private class PrintReader : PDFTextStripper() {
@@ -128,7 +129,7 @@ internal fun GizmoDialog(store: CardStore, onClose: () -> Unit, onDone: (String)
     var busy by remember { mutableStateOf(false) }
     val pasted = rememberTextFieldState()
     fun take(new: FoundCards) {
-        if (new.cards.isEmpty() && new.unanswered.isEmpty()) problem = "No cards were found in there. Each one needs a front and a back." else found = new
+        if (new.cards.isEmpty() && new.unanswered.isEmpty()) problem = tr("No cards were found in there. Each one needs a front and a back.") else found = new
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { from ->
         if (from != null) scope.launch {
@@ -138,10 +139,10 @@ internal fun GizmoDialog(store: CardStore, onClose: () -> Unit, onDone: (String)
                 take(findCards(context, from))
             } catch (e: IOException) {
                 Log.w("Gizmo", "Not read", e)
-                problem = "That file could not be read."
+                problem = tr("That file could not be read.")
             } catch (e: SecurityException) {
                 Log.w("Gizmo", "No access", e)
-                problem = "That file could not be read."
+                problem = tr("That file could not be read.")
             } finally {
                 busy = false
             }
@@ -152,41 +153,41 @@ internal fun GizmoDialog(store: CardStore, onClose: () -> Unit, onDone: (String)
         CheckCardsDialog(store, cards, onClose, onDone)
         return
     }
-    NotesDialog("Import from Gizmo", onClose) {
-        Txt("In Gizmo, open the deck in your browser, tap the three dots, then Print, then Save as PDF.", color = colors.ink2, maxLines = 4)
-        WideButton(if (busy) "Reading\u2026" else "Choose PDF or CSV", { open.launch(arrayOf("application/pdf", "text/*", "application/csv", "application/vnd.ms-excel")) }, !busy)
-        Txt("Or paste cards", style = NotesType.caption, color = colors.ink3)
+    NotesDialog(tr("Import from Gizmo"), onClose) {
+        Txt(tr("In Gizmo, open the deck in your browser, tap the three dots, then Print, then Save as PDF."), color = colors.ink2, maxLines = 4)
+        WideButton(if (busy) tr("Reading\u2026") else tr("Choose PDF or CSV"), { open.launch(arrayOf("application/pdf", "text/*", "application/csv", "application/vnd.ms-excel")) }, !busy)
+        Txt(tr("Or paste cards"), style = NotesType.caption, color = colors.ink3)
         BasicTextField(
             pasted,
-            Modifier.fillMaxWidth().semantics { contentDescription = "Cards" },
+            Modifier.fillMaxWidth().semantics { contentDescription = tr("Cards") },
             textStyle = NotesType.body.copy(color = colors.ink),
             cursorBrush = SolidColor(colors.blue),
             lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
             decorator = { input ->
                 Box(Modifier.border(1.dp, colors.line, NotesShapes.button).heightIn(min = 72.dp).padding(12.dp)) {
-                    if (pasted.text.isEmpty()) Txt("One per line: front, comma, back", color = colors.ink3)
+                    if (pasted.text.isEmpty()) Txt(tr("One per line: front, comma, back"), color = colors.ink3)
                     input()
                 }
             },
         )
         problem?.let { Txt(it, style = NotesType.caption, color = colors.ink2, maxLines = 3) }
-        if (pasted.text.isNotBlank()) WideButton("Look at the cards", {
+        if (pasted.text.isNotBlank()) WideButton(tr("Look at the cards"), {
             problem = null
-            take(FoundCards("Imported cards", cardsFromText(pasted.text.toString())))
+            take(FoundCards(tr("Imported cards"), cardsFromText(pasted.text.toString())))
         })
     }
 }
 
 /** Shows what was found, to leave out what is wrong, and adds the rest to a deck. */
 @Composable
-internal fun CheckCardsDialog(store: CardStore, found: FoundCards, onClose: () -> Unit, onDone: (String) -> Unit) = NotesDialog("Check the cards", onClose) {
+internal fun CheckCardsDialog(store: CardStore, found: FoundCards, onClose: () -> Unit, onDone: (String) -> Unit) = NotesDialog(tr("Check the cards"), onClose) {
     val study by store.study.collectAsState()
     val decks = study?.decks ?: return@NotesDialog
     var cards by remember { mutableStateOf(found.cards) }
     var deckId by remember { mutableStateOf(decks.find { it.name == found.name }?.id) }
     LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (found.unanswered.isNotEmpty()) item {
-            Txt("${counted(found.unanswered.size, "card")} without an answer in the file: left out, and listed at the end.", color = colors.ink2, maxLines = 3)
+            Txt(tr("{0} without an answer in the file: left out, and listed at the end.", counted(found.unanswered.size, "card")), color = colors.ink2, maxLines = 3)
         }
         itemsIndexed(cards) { i, card ->
             Row(Modifier.fillMaxWidth().border(1.dp, colors.line, NotesShapes.control).padding(start = 14.dp, top = 2.dp, bottom = 12.dp)) {
@@ -194,14 +195,14 @@ internal fun CheckCardsDialog(store: CardStore, found: FoundCards, onClose: () -
                     CardText(card.front, NotesType.bodyStrong)
                     CardText(card.back, NotesType.body)
                 }
-                IconButton(R.drawable.ic_x, "Leave this card out", { cards = cards.filterIndexed { n, _ -> n != i } }, tint = colors.ink3, iconSize = 18.dp)
+                IconButton(R.drawable.ic_x, tr("Leave this card out"), { cards = cards.filterIndexed { n, _ -> n != i } }, tint = colors.ink3, iconSize = 18.dp)
             }
         }
-        if (found.unanswered.isNotEmpty()) item { Txt("Without an answer", style = NotesType.caption, color = colors.ink3) }
+        if (found.unanswered.isNotEmpty()) item { Txt(tr("Without an answer"), style = NotesType.caption, color = colors.ink3) }
         items(found.unanswered) { Txt(it, color = colors.ink3, maxLines = 6) }
     }
     DeckPicker(decks, found.name, deckId) { deckId = it }
-    WideButton("Add ${counted(cards.size, "card")}", {
+    WideButton(tr("Add {0}", counted(cards.size, "card")), {
         store.work {
             val deck = deckId ?: addDeck(found.name).id
             onDone(addNew(deck, cards).summary())

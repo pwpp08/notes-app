@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.core.content.res.ResourcesCompat
+import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.Library
@@ -52,7 +54,7 @@ class Previews(private val store: InkStore, private val tools: Tools, private va
         for (item in face.items) item.image?.let { images.awaited(it, maxOf(item.width, item.height) * at.scale) }
         withContext(Dispatchers.Default) {
             Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
-                Painter(context.resources.displayMetrics.density, ImagePainter(images) {}).cards.picture(Canvas(it), face, at)
+                Painter(context.resources.displayMetrics.density, ImagePainter(images) {}, ResourcesCompat.getFont(context, R.font.space_grotesk)).cards.picture(Canvas(it), face, at)
             }
         }.also { kept.put(Look(doc.id, colors, width, height), it) }
     }

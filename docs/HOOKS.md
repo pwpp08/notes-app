@@ -2,6 +2,18 @@
 
 For anyone adding a feature on a branch. `main` always builds. Start with [AGENTS.md](../AGENTS.md) if you are new here, and add to this page whatever the next one has to know.
 
+## Words
+
+The app speaks five languages. Every text a person sees or hears read out is written in English inside `tr("…")`, and has a line in `app/src/main/resources/words.tsv`: English, Hungarian, German, Spanish, French, with a tab between them. `WordsTest` fails when a line is missing, is no longer used or has other holes.
+
+- What changes goes in holes: `tr("Page {0}", n)`, never `"Page $n"` or two pieces put together. Other languages put it elsewhere, and add endings to words, so keep names apart from the rest ("Törlöd: {0}?").
+- One and many are two texts. `counted(n, "card")` in `ReviewPane.kt` says both.
+- **Never keep a translated text** in a top-level `val`, an enum or a `remember`, or it stays in the old language. Write `val … get() = tr(…)`; an enum keeps `english("…")` and says it in `label`.
+- Where one English word is two elsewhere, tell them apart after a `#`, which is never shown: `tr("Back#card")`.
+- Inside a sentence use `inSentence()`, not `lowercase()`: German keeps its capitals.
+- Compare and save names of constants, never texts. Prompts, logs and messages for developers stay English without `tr`.
+- Tests run in English. Look at a new screen in German too, which is the longest; `LanguageTest` takes pictures.
+
 ## Database
 
 - The model lives in `data/Library.kt` (spaces, folders, docs) and `data/Ink.kt` (pages, strokes, placed items).
@@ -9,6 +21,7 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - **Do not add a name to an enum that is saved in a synced table, such as `ItemKind`.** Room throws when it reads a name it does not know, so a device with an older version would crash once the row is synced to it. Use a new nullable column on an existing kind, and check what the older version shows then.
 - A new table of your own: add the entity and a DAO, raise `version` by one and add an `AutoMigration`. Two branches will pick the same number; whoever merges second renumbers. The build publishes the new layout as `<n>.json`; check it in under `app/schemas`. After a run on a branch it lies on `shots-<your-branch>`, and a build on your own machine writes it there by itself. Add a test to `UpgradeTest` that fills the last version people were given and opens it. Prefix tables that can be rebuilt or stay on the tablet with `local_`.
 - Deleting removes children by their parent's id. Never "whatever has no parent".
+- `Spare` keeps 16 MB aside and gives them back when the device is about to be full; `InkStore` then tries again until the ink is saved. `InkStore.full` says so to the screen. A new writer of something that cannot be made again should do the same (`isFull()`).
 - Files go in a named folder under `filesDir`, are named by `newId()` and are never rewritten. There are `images`, `pdfs`, `pictures` (of spaces), `card-pictures`, `widgets`, `context` (of tutors) and `recordings`. What belongs to one device, such as the sign-in, goes in `noBackupFilesDir`; what can be made again goes in `cacheDir`.
 
 ## Backup and sync
@@ -20,6 +33,15 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - A migration that uses `DROP COLUMN` by hand fails on the triggers. Room's own migrations are fine.
 - `InkStore.arrived` goes up when pages, ink or items came from elsewhere; an open page takes them in with `PageEditor.takeOver`. `WidgetStore.arrived` does the same for widgets and to-dos, with `DocWidgets.reload`.
 - Whatever holds rows in memory needs such a signal, or its next save puts old values over the other tablet's. Rows shown from a Room `Flow` need nothing.
+
+## Writing together
+
+`together/` shares one document between accounts. Nothing that draws, moves or undoes knows about it.
+
+- `SharedRows` finds what to send by comparing `sync_rows.changed` with `sync_shared`, two of the tables `ChangeLog.setUp` makes. A new column on `pages`, `strokes` or `items` goes along by itself.
+- **A new column that is private, or names another document or a recording, belongs in `SharedRows.private`.** A new kind of item needs something in `image` or `data`, or it counts as a card of the owner's own and stays behind.
+- **What comes in is from another person's device.** `fits` turns down what would keep the page from opening: check a new column there if a wrong value could.
+- `Boards.follow` runs while a page is on screen. The server's functions are in `supabase/migrations/20261225160000_boards.sql`. `FakeBoards` stands in for them, and `BoardTest` runs against both.
 
 ## The open document
 
@@ -57,6 +79,30 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - `tools.toolbarAt` is where the toolbar lies, in pixels in that same `Box`; keep out of it. It can be on any edge (`tools.edge`).
 - Over the page of a notebook with attached PDFs lie its tabs (`Switcher.kt`), `TABS` dp high below `tools.clearTop`. `tools.flip` goes from the notes to the PDF that was open last, or back; it is null when there is none. `Actions.flip` goes to a certain one.
 - A document on a page is drawn from its `Face`, in `ui/page/Cards.kt`. `rememberFaces` reads faces and reads them again after `InkStore.saved` or a change in the library; `editor.faces` holds them. A face inside a face has a name only, so nothing shows itself without end.
+
+## Pens and what moves them
+
+- `brush()` in `ui/page/Brushes.kt` makes every pen from `StrokeKind`, color, size and `Look`. **Never change a family there once people have it:** ink is shaped anew each time it is drawn, so old notes would change. Add a `Look` instead. A name that is not known reads as null, the ordinary pen.
+- A column on strokes has to be passed on by hand in `StrokeRow.copy` and compared in `StrokeRow.same`, since `StrokeRow` is no data class.
+- `Mark.reach` says where a stroke is drawn again. A pen that gets more than twice as thick as chosen needs its own `Look.widest`, or it leaves crumbs.
+- The pencil's grain is a texture that every renderer and the wet layer are given (`Grain.kt`); without it the line is smooth and nothing says why. Below Android 14 the library draws tiled textures only.
+- To move the points of the pen, write a `Guide` (`Guides.kt`). It gets each point once and in order. Set `foresees` to false when guessed points would confuse it. `Rest` sees the points as the hand made them.
+- Whoever makes new strokes of old ones passes on `look`, `onItem`, the recording and its moment, as `StrokeInputBatch.part` in `Cutting.kt` and `PageEditor.rub` do.
+
+## Text, notes, tape and links
+
+- `Extra` in `data/Extras.kt` is what an item of kind `Image` is when its `data` says so: `Words`, `Sticky`, `Tape` or `Link`. Ask with `item.extra`. `Digital.of` answers null for all of them. A new one is a class there, a `layer`, a branch in `Painter` and one in `PdfExport`.
+- Layers from below: paper, items of layer 0, ink of the page, sticky notes each with its own ink and links, words on notes, tape. `Layers` sorts them; `PageView`, `Painter.page`, `pictureOf` and `PdfExport` all go by it. `PageView.above` is the cache for what lies over the ink.
+
+  ![Order of the layers](tools/order.png)
+
+- Ink on a note names it in `StrokeRow.onItem`, and words and links on it in `on`. Move, copy and delete them in the same step; `editor.thingsOn(id)` and `inkOn(id)` find them. **When the note is not there, draw them as part of the page.** The link is left out of `Synced.links` on purpose, which would clear the ink of a note deleted elsewhere.
+- `editor.isAway(...)` says that something lies on a folded note, where nobody can see or touch it.
+- `editor.open` holds the tape that was tapped. Pictures for the tutor, cards and exports leave tape out; thumbnails show it. Search calls `editor.uncover(area)`.
+- `Typing` saves again and again without a step to undo and makes one step at the end (`editor.making`, `made`). `Tools.finishWriting()` saves it too. Undo and redo go through `tools.undo(editor)` and `tools.redo(editor)`, which ask what is being typed first.
+- Text is laid out in page units by `TextPainter`, so it breaks at the same words at every zoom and in the PDF.
+- Older versions need a picture in `items.image`. `drawForOlder` makes it once, when a change is done.
+- `Digital.blank` marks a table made by hand, whose empty rows and columns stay.
 
 ## Beside the page
 
@@ -114,7 +160,7 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 
 ## The rest
 
-- Tools: the toolbar is in `Toolbar.kt`; add a `ToolButton` in the group passed as `more` in `PageScreen.kt`. Put a new one at the end: anywhere before "Side panel" pushes that out of sight on a tablet that lies, and `KeyboardTest` and `BackupSyncTest` then fail. Trays open with `Popup(towardsPage(), ...)`.
+- Tools: the toolbar is in `Toolbar.kt`; add a `ToolButton` in the group passed as `more` in `PageScreen.kt`. Put a new one behind "More tools" or at the end: anywhere before "Side panel" pushes that out of sight on a tablet that lies, and `KeyboardTest` and `BackupSyncTest` then fail. Trays open with `Popup(towardsPage(), ...)`.
 - Places in the app: `Place` and `Screen` in `ui/NotesApp.kt` and `ui/Screens.kt`. All moves go through `go`, which finishes the last stroke first.
 - Look: only colors, type and shapes from `ui/theme`. Icons are Lucide, 20dp, one drawable each. Touch areas are 48dp.
 - Build minutes are limited, so compile on your own machine when you can. On GitHub, run only the tests you need: start the Build workflow on your branch with `only` set to a test class (the command is at the top of `.github/workflows/build.yml`). The full run comes when a branch is joined to `main`.

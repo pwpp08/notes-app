@@ -46,6 +46,7 @@ import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.page.paperOf
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -78,7 +79,7 @@ fun WritingTest(readings: Readings, fingerWrites: Boolean, onDone: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Txt(
-            "Copy each sentence the way you normally write. This shows how well your handwriting is read, and search learns which of your letters get mixed up. Your writing stays on this device.",
+            tr("Copy each sentence the way you normally write. This shows how well your handwriting is read, and search learns which of your letters get mixed up. Your writing stays on this device."),
             Modifier.padding(top = 24.dp).widthIn(max = 720.dp), color = colors.ink2, maxLines = 8,
         )
         Box(Modifier.widthIn(max = 360.dp)) { Choices(Language.entries, language, { language = it }) { Txt(it.label) } }
@@ -94,10 +95,10 @@ private fun Sentences(language: Language, readings: Readings, fingerWrites: Bool
     when (states[language]) {
         Getting.Ready -> Unit
         Getting.Failed -> {
-            Txt("${language.label} could not be downloaded. It is needed once, about 20 MB.", color = colors.ink2, maxLines = 2)
-            return Button("Try again", { asked++ })
+            Txt(tr("{0} could not be downloaded. It is needed once, about 20 MB.", language.label), color = colors.ink2, maxLines = 2)
+            return Button(tr("Try again"), { asked++ })
         }
-        else -> return Txt("Downloading ${language.label}, about 20 MB\u2026", color = colors.ink2)
+        else -> return Txt(tr("Downloading {0}, about 20 MB\u2026", language.label), color = colors.ink2)
     }
 
     val all = sentences.getValue(language)
@@ -109,7 +110,7 @@ private fun Sentences(language: Language, readings: Readings, fingerWrites: Bool
     val scope = rememberCoroutineScope()
     if (at == all.size) return Result(scores, onAgain = { at = 0; scores = emptyList() }, onDone)
 
-    Txt("${at + 1} of ${all.size}", style = NotesType.caption, color = colors.ink3)
+    Txt(tr("{0} of {1}", at + 1, all.size), style = NotesType.caption, color = colors.ink3)
     Txt(all[at], style = NotesType.greeting, maxLines = 3)
     key(at, tries) {
         val context = LocalContext.current
@@ -132,13 +133,13 @@ private fun Sentences(language: Language, readings: Readings, fingerWrites: Bool
             it.editor.setInk(ink)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button("Start over", { if (!busy) tries++ })
-            Button(if (at == all.lastIndex) "Finish" else "Next sentence", {
+            Button(tr("Start over"), { if (!busy) tries++ })
+            Button(if (at == all.lastIndex) tr("Finish") else tr("Next sentence"), {
                 pad.finishWriting()
                 val rows = pad.editor.marks.map { it.row }
                 if (busy) return@Button
                 if (rows.isEmpty()) {
-                    trouble = "Write the sentence on the lines first."
+                    trouble = tr("Write the sentence on the lines first.")
                     return@Button
                 }
                 busy = true
@@ -150,7 +151,7 @@ private fun Sentences(language: Language, readings: Readings, fingerWrites: Bool
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        trouble = "That could not be read. Try once more."
+                        trouble = tr("That could not be read. Try once more.")
                     } finally {
                         busy = false
                     }
@@ -164,22 +165,22 @@ private fun Sentences(language: Language, readings: Readings, fingerWrites: Bool
 @Composable
 private fun Result(scores: List<Score>, onAgain: () -> Unit, onDone: () -> Unit) {
     val words = scores.sumOf { it.words.size }
-    Txt("Search finds ${scores.sumOf { it.findable }} of your $words words", style = NotesType.greeting, maxLines = 2)
-    Txt("${scores.sumOf { it.exact }} were read letter for letter, accents included.", color = colors.ink2, maxLines = 2)
+    Txt(tr("Search finds {0} of your {1} words", scores.sumOf { it.findable }, words), style = NotesType.greeting, maxLines = 2)
+    Txt(tr("{0} were read letter for letter, accents included.", scores.sumOf { it.exact }), color = colors.ink2, maxLines = 2)
     val wrong = scores.flatMap { it.words }.filter { !it.exact }
     if (wrong.isNotEmpty()) Column(
         Modifier.widthIn(max = 560.dp).fillMaxWidth().border(1.dp, colors.line, NotesShapes.panel).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Txt("Read differently", style = NotesType.caption, color = colors.ink3)
+        Txt(tr("Read differently"), style = NotesType.caption, color = colors.ink3)
         for (word in wrong) Row {
             Txt(word.meant, Modifier.weight(1f))
-            Txt(word.read ?: "Not read", Modifier.weight(1f), color = colors.ink2)
-            Txt(if (word.findable) "Still found" else "", Modifier.weight(1f), color = colors.ink3)
+            Txt(word.read ?: tr("Not read"), Modifier.weight(1f), color = colors.ink2)
+            Txt(if (word.findable) tr("Still found") else "", Modifier.weight(1f), color = colors.ink3)
         }
     }
     Row(Modifier.padding(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button("Again", onAgain)
-        Button("Done", onDone, primary = true)
+        Button(tr("Again"), onAgain)
+        Button(tr("Done"), onDone, primary = true)
     }
 }

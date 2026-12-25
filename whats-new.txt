@@ -1,5 +1,19 @@
+Notes now speaks Hungarian, German, Spanish and French too. It follows your device, or choose one in Settings under Look.
+Write on one page with friends: tap Write together on the toolbar and send them the code. Everybody sees what the others write and keeps a copy.
+Put part of a website or any other widget on your page: tap the widget's name, then Snapshot, and pull the frame where you want it.
+Bring your notes from Goodnotes, Notability and OneNote with you: Import file takes their own files, and the ink stays ink you can erase and recolor.
+Write with a fountain pen, a brush or a pencil, and draw dashed and dotted lines. Tap the pen twice to choose.
+Pick any color, take one from the page, and keep your favorites.
+Steadier lines for a shaky hand: a slider in the pen's menu.
+Keep level makes every highlight straight. Tap the highlighter twice.
+Rub out only what you touch, in three sizes, or only highlighter. Tap the eraser twice.
+More tools on the toolbar has text boxes, sticky notes, tape to hide answers, tables and a ruler. Image is there now too.
+Circle a word to link it to a page, a document or a website, or to turn handwriting into typed text.
+Write a sum that ends in = and the answer appears. Tap it to keep it.
+Bookmark pages with a name and a color, and find them in the pages panel.
 Draw a curve over the axes of a graph, and the axes stay. Before, a steep curve could count as scribbling and delete them.
 Undo always takes back the newest thing, also right after writing or while erasing.
+A full device no longer costs you a stroke: Notes says so, and saves what you wrote as soon as there is room.
 Transcripts correct themselves: misheard words are fixed to fit your notes and slides. Show as heard brings back the first version, and Correct text does the same for older transcripts.
 The highlighter's icon is black like the others. Tap it twice to see its colors.
 Read a PDF beside your notes: tap the two columns next to the tabs. Hold a chart, picture or table there and drag it into your note, or draw a box around any other piece.

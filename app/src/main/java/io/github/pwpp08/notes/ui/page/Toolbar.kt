@@ -57,6 +57,7 @@ import io.github.pwpp08.notes.ui.MenuItem
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.theme.NotesShapes
+import io.github.pwpp08.notes.words.tr
 
 /** The edge the toolbar is on, for whatever is inside it. */
 internal val LocalEdge = compositionLocalOf { Edge.Right }
@@ -123,7 +124,7 @@ internal fun Toolbar(editor: PageEditor, tools: Tools, canPaste: Boolean, onPast
                 }
                 .clip(NotesShapes.control)
                 .clickable(role = Role.Button, onClick = open)
-                .semantics { contentDescription = "Move toolbar" },
+                .semantics { contentDescription = tr("Move toolbar") },
             contentAlignment = Alignment.Center,
         ) { Icon(if (edge.upright) R.drawable.ic_grip_horizontal else R.drawable.ic_grip_vertical, tint = colors.ink3) }
     }, Edge.entries.filter { it != edge }.map { to -> MenuItem(to.label, to.icon, colors.ink) { tools.dock(to) } }, towardsPage())
@@ -206,22 +207,22 @@ private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste:
     val phone = LocalRoom.current.phone
 
     @Composable
-    fun Snapshot() = ToolButton("Snapshot", R.drawable.ic_scan, tools.tool == Tool.Snapshot) { pick(Tool.Snapshot) }
+    fun Snapshot() = ToolButton(tr("Snapshot"), R.drawable.ic_scan, tools.tool == Tool.Snapshot) { pick(Tool.Snapshot) }
 
     if (!phone) Group(first)
     Group {
-        PenTool("Pen", R.drawable.ic_pen_tool, Tool.Pen, StrokeKind.Pen, tools, ::pick)
-        PenTool("Highlighter", R.drawable.ic_highlighter, Tool.Highlighter, StrokeKind.Highlighter, tools, ::pick)
-        ToolButton("Eraser", R.drawable.ic_eraser, tools.tool == Tool.Eraser) { pick(Tool.Eraser) }
-        ToolButton("Lasso", R.drawable.ic_lasso, tools.tool == Tool.Lasso) { pick(Tool.Lasso) }
+        PenTool(tr("Pen"), R.drawable.ic_pen_tool, Tool.Pen, StrokeKind.Pen, tools, ::pick)
+        PenTool(tr("Highlighter"), R.drawable.ic_highlighter, Tool.Highlighter, StrokeKind.Highlighter, tools, ::pick)
+        EraserTool(tools, ::pick)
+        ToolButton(tr("Lasso"), R.drawable.ic_lasso, tools.tool == Tool.Lasso) { pick(Tool.Lasso) }
         if (!phone) Snapshot()
     }
     if (canPaste) Group {
-        ToolButton("Paste", R.drawable.ic_clipboard_paste, false, onClick = onPaste)
+        ToolButton(tr("Paste"), R.drawable.ic_clipboard_paste, false, onClick = onPaste)
     }
     Group {
-        ToolButton("Undo", R.drawable.ic_undo_2, false, enabled = editor.history.canUndo) { tools.undo(editor) }
-        ToolButton("Redo", R.drawable.ic_redo_2, false, enabled = editor.history.canRedo) { tools.redo(editor) }
+        ToolButton(tr("Undo"), R.drawable.ic_undo_2, false, enabled = tools.typing?.canUndo ?: editor.history.canUndo) { tools.undo(editor) }
+        ToolButton(tr("Redo"), R.drawable.ic_redo_2, false, enabled = tools.typing?.canRedo ?: editor.history.canRedo) { tools.redo(editor) }
     }
     if (phone) Group {
         Snapshot()

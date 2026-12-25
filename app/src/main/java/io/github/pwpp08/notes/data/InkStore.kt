@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -20,6 +21,7 @@ class InkStore(
     private val dao: InkDao,
     scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
+    private val spare: Spare? = null,
 ) {
     private val queue = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private val touched = mutableMapOf<String, Long>()
@@ -29,8 +31,27 @@ class InkStore(
     /** The id of each document that has just changed on disk, for whoever shows it elsewhere. */
     val saved: SharedFlow<String> = written
 
+    private val _full = MutableStateFlow(false)
+
+    /** The device has no room left. What was drawn waits in here until there is some. */
+    val full: StateFlow<Boolean> = _full.asStateFlow()
+
+    /** Tries again until it is on disk. Everything after it waits, so the order stays. */
+    private suspend fun untilSaved(write: suspend () -> Unit) {
+        while (true) try {
+            return write()
+        } catch (e: Exception) {
+            if (!e.isFull()) throw e
+            _full.value = true
+            if (spare?.give() != true) delay(RETRY)
+        }
+    }
+
     init {
-        scope.launch { for (write in queue) write() }
+        scope.launch {
+            _full.value = spare?.check() == true
+            for (write in queue) write()
+        }
     }
 
     class Contents(val pages: List<Page>, val strokes: List<StrokeRow>, val items: List<PlacedItem>)
@@ -70,13 +91,14 @@ class InkStore(
 
     fun save(docId: String, change: InkChange) {
         queue.trySend {
-            dao.apply(change)
+            untilSaved { dao.apply(change) }
             written.tryEmit(docId)
             // "Edited" on the cards needs no better than half a minute.
             if (now() - (touched[docId] ?: 0) > 30_000) {
                 touched[docId] = now()
-                dao.touchDoc(docId, now())
-            }
+                untilSaved { dao.touchDoc(docId, now()) }
+                _full.value = spare?.check() == true
+            } else if (_full.value) _full.value = spare?.check() == true
         }
     }
 
@@ -84,5 +106,9 @@ class InkStore(
         val done = CompletableDeferred<Unit>()
         queue.trySend { done.complete(Unit) }
         done.await()
+    }
+
+    private companion object {
+        const val RETRY = 2_000L
     }
 }

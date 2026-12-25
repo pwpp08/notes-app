@@ -5,6 +5,7 @@ import io.github.pwpp08.notes.data.LibraryDao
 import io.github.pwpp08.notes.data.Rows
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.flow.first
 
 /**
@@ -55,6 +56,6 @@ fun repaired(rows: Rows, gone: Set<String>, now: Long, newSpace: () -> Space): R
 
 suspend fun LibraryDao.repair(gone: Set<String>, now: Long = System.currentTimeMillis()) {
     val rows = Rows(spaces().first(), folders().first(), docs().first())
-    val changed = repaired(rows, gone, now) { Space(newId(), "My Space", createdAt = now) }
+    val changed = repaired(rows, gone, now) { Space(newId(), tr("My Space"), createdAt = now) }
     if (changed.spaces.isNotEmpty() || changed.folders.isNotEmpty() || changed.docs.isNotEmpty()) save(changed)
 }

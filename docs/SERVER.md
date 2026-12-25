@@ -23,6 +23,7 @@ All have `verify_jwt = false` in `config.toml` because each checks by itself who
 - `voice_jobs`: who started which transcription, so that nobody fetches another person's text.
 - `invites`: code and uses left.
 - `sync_heads`, `sync_rows`: everybody's own rows, as the app sent them. The server does not know the app's tables, so a new table in the app needs nothing here.
+- `boards`, `board_people`, `board_rows`, `board_files`: documents that several people write on, pictures included. Nobody can read these tables directly; the functions `board_*` check who takes part. 10 boards for each person, 20 people and 40 MB for each board. One that was not changed for 30 days goes when anybody starts a new one.
 - The private bucket `files`: pictures, PDFs and recordings, in a folder for each person, up to 50 MB each.
 
 ## Secrets
@@ -46,6 +47,7 @@ In the app's settings people can enter a Gemini key of their own. The tutor, aut
 `ui/Privacy.kt` in the app tells people where their notes go. Keep it true to this page. Its lines rest on:
 
 - Sync starts on signing in and copies every table and file but those that begin with `local_`, chats with the tutor included. They are encrypted on the way, but the owner of the project can read them.
+- A shared page is on the server until its owner stops sharing or 30 days pass. Whoever has the code and an account can read and change it.
 - `ask` and `transcribe` keep no questions, answers or sound, only counts. `transcribe` deletes the sound at Google when the text is fetched. Files for the tutor stay at Google for 48 hours.
 - Google keeps questions and answers for [55 days](https://ai.google.dev/gemini-api/docs/usage-policies) against misuse, and in the EU does not improve its products with them, on the free tier either ([terms](https://ai.google.dev/gemini-api/terms)).
 - A photo of paper goes to `ask` only when somebody signed in picks their own handwriting for it. It is not kept.

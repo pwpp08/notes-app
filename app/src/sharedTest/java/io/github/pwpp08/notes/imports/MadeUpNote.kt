@@ -1,4 +1,4 @@
-package io.github.pwpp08.notes.samsung
+package io.github.pwpp08.notes.imports
 
 import java.io.ByteArrayOutputStream
 import java.io.File

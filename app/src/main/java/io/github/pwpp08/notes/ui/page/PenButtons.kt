@@ -31,6 +31,7 @@ import io.github.pwpp08.notes.ui.WideButton
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 
 private val PenButton.icon
     get() = when (this) {
@@ -69,8 +70,8 @@ fun PenButtonList(title: String, options: List<PenButton>, chosen: PenButton, to
     var open by rememberSaveable { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(NotesShapes.button)
-            .clickable(onClickLabel = if (open) "Close the list" else "Open the list", role = Role.DropdownList) { open = !open }
-            .semantics { stateDescription = if (open) "Open" else "Closed" },
+            .clickable(onClickLabel = if (open) tr("Close the list") else tr("Open the list"), role = Role.DropdownList) { open = !open }
+            .semantics { stateDescription = if (open) tr("Open#state") else tr("Closed") },
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -93,10 +94,10 @@ fun PenButtonList(title: String, options: List<PenButton>, chosen: PenButton, to
 /** What the button does in this document, and whether that is its own choice. Opens [PenButtonPage]. */
 @Composable
 internal fun PenButtonRow(own: PenButton?, tools: Tools, onOpen: () -> Unit) {
-    Txt("Button on the pen", style = NotesType.caption, color = colors.ink3)
+    Txt(tr("Button on the pen"), style = NotesType.caption, color = colors.ink3)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(NotesShapes.button)
-            .clickable(onClickLabel = "Choose what the button does here", role = Role.Button, onClick = onOpen).padding(horizontal = 8.dp),
+            .clickable(onClickLabel = tr("Choose what the button does here"), role = Role.Button, onClick = onOpen).padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -104,7 +105,7 @@ internal fun PenButtonRow(own: PenButton?, tools: Tools, onOpen: () -> Unit) {
         Picture(now, tools)
         Column(Modifier.weight(1f)) {
             Txt(now.label)
-            Txt(if (own == null) "As in Settings" else "Only here", style = NotesType.caption, color = colors.ink3)
+            Txt(if (own == null) tr("As in Settings") else tr("Only here"), style = NotesType.caption, color = colors.ink3)
         }
         Icon(R.drawable.ic_arrow_right, tint = colors.ink3, size = 16.dp)
     }
@@ -114,11 +115,11 @@ internal fun PenButtonRow(own: PenButton?, tools: Tools, onOpen: () -> Unit) {
 @Composable
 internal fun PenButtonPage(own: PenButton?, tools: Tools, onChoose: (PenButton?) -> Unit, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(R.drawable.ic_arrow_left, "Back", onBack)
-        Txt("Button on the pen", style = NotesType.bodyStrong)
+        IconButton(R.drawable.ic_arrow_left, tr("Back"), onBack)
+        Txt(tr("Button on the pen"), style = NotesType.bodyStrong)
     }
-    val where = if (tools.flip != null) "this notebook and its PDFs" else "this document only"
-    Txt("Hold it while the pen touches the page. This is for $where.", style = NotesType.caption, color = colors.ink3, maxLines = 3)
+    val where = if (tools.flip != null) tr("this notebook and its PDFs") else tr("this document only")
+    Txt(tr("Hold it while the pen touches the page. This is for {0}.", where), style = NotesType.caption, color = colors.ink3, maxLines = 3)
     PenButtonTiles(PenButton.entries.filter { it != PenButton.Flip || tools.flip != null || own == it }, own ?: tools.choices.penButton, tools, 3, onChoose)
-    if (own != null) WideButton("Use Settings: ${tools.choices.penButton.label}", { onChoose(null) })
+    if (own != null) WideButton(tr("Use Settings: {0}", tools.choices.penButton.label), { onChoose(null) })
 }

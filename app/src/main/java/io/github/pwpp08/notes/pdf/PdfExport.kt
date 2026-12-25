@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.ColorUtils
 import androidx.ink.geometry.MutableVec
 import com.tom_roush.harmony.awt.AWTColor
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -20,19 +22,31 @@ import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.util.Matrix
+import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.ItemKind
+import io.github.pwpp08.notes.data.Link
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.PlacedItem
+import io.github.pwpp08.notes.data.Sticky
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.data.Tape
+import io.github.pwpp08.notes.data.Words
+import io.github.pwpp08.notes.data.extra
+import io.github.pwpp08.notes.data.layer
+import io.github.pwpp08.notes.data.stacking
 import io.github.pwpp08.notes.digital.Digital
 import io.github.pwpp08.notes.digital.DigitalLook
 import io.github.pwpp08.notes.digital.DigitalPainter
 import io.github.pwpp08.notes.ui.page.Bounds
+import io.github.pwpp08.notes.ui.page.FOLD_SHADE
+import io.github.pwpp08.notes.ui.page.Layers
 import io.github.pwpp08.notes.ui.page.Leaf
 import io.github.pwpp08.notes.ui.page.Mark
+import io.github.pwpp08.notes.ui.page.TextPainter
+import io.github.pwpp08.notes.ui.page.corner
 import io.github.pwpp08.notes.ui.page.wholeOf
 import java.io.File
 import java.io.OutputStream
@@ -61,6 +75,7 @@ fun toPdf(crop: Bounds, turn: Int, width: Float, height: Float): Affine {
  */
 class PdfExport(private val context: Context, private val images: File) {
     private val tables by lazy { DigitalPainter(context) }
+    private val texts by lazy { TextPainter(ResourcesCompat.getFont(context, R.font.space_grotesk)) }
 
     /** How see-through ink is, written once for all strokes that share it. */
     private val looks = mutableMapOf<Pair<Int, Boolean>, PDExtendedGraphicsState>()
@@ -130,9 +145,23 @@ class PdfExport(private val context: Context, private val images: File) {
                 out.fill()
             }
             if (paper != null) print(out, paper, whole)
-            for (item in items) picture(pdf, out, item)
+            for (item in items) if (item.layer == 0) picture(pdf, out, item)
             val marks = strokes.map { Mark.of(it, Color.BLACK) }.sortedWith(compareBy({ it.row.kind == StrokeKind.Pen }, { it.row.z }))
-            for (mark in marks) ink(out, mark)
+            val layers = Layers(items.sortedWith(stacking), marks)
+            for (mark in layers.page) ink(out, mark)
+            // Tape is for studying in the app, so what it hides is in the PDF.
+            for (item in layers.over) when (val extra = item.extra) {
+                is Sticky -> {
+                    note(out, item, extra)
+                    for (mark in layers.on(item.id)) ink(out, mark)
+                }
+                is Link -> {
+                    out.setNonStrokingColor(AWTColor(0x00, 0x88, 0xFF))
+                    shape(out, item, listOf(0f to item.height - 2, item.width to item.height - 2, item.width to item.height, 0f to item.height))
+                }
+                is Words -> picture(pdf, out, item)
+                is Tape, null -> Unit
+            }
         }
     }
 
@@ -172,13 +201,38 @@ class PdfExport(private val context: Context, private val images: File) {
         }
     }
 
+    /** Fills a shape on an item, whose points are measured from its corner before it is turned. */
+    private fun shape(out: PDPageContentStream, item: PlacedItem, points: List<Pair<Float, Float>>) {
+        val turned = Affine.rotate(item.turn, item.x + item.width / 2, item.y + item.height / 2)
+        points.forEachIndexed { i, (px, py) ->
+            val x = turned.x(item.x + px, item.y + py)
+            val y = turned.y(item.x + px, item.y + py)
+            if (i == 0) out.moveTo(x, y) else out.lineTo(x, y)
+        }
+        out.closePath()
+        out.fill()
+    }
+
+    private fun note(out: PDPageContentStream, item: PlacedItem, note: Sticky) {
+        val corner = note.corner(item.width, item.height)
+        fun color(argb: Int) = out.setNonStrokingColor(AWTColor(Color.red(argb), Color.green(argb), Color.blue(argb)))
+        val (w, h) = item.width to item.height
+        color(note.color.light)
+        shape(out, item, listOf(0f to 0f, w - corner to 0f, w to corner, w to h, 0f to h))
+        color(ColorUtils.blendARGB(note.color.light, Color.BLACK, FOLD_SHADE))
+        shape(out, item, listOf(w - corner to 0f, w - corner to corner, w to corner))
+    }
+
     private fun picture(pdf: PDDocument, out: PDPageContentStream, item: PlacedItem) {
-        val values = item.data?.let(Digital::of)
-        if (values != null) {
+        val words = item.extra as? Words
+        val values = if (words == null) item.data?.let(Digital::of) else null
+        if (values != null || words != null) {
             // As a picture, sharp enough for print: the PDF would need every letter's font otherwise.
             val by = 3f.coerceAtMost(3000 / maxOf(item.width, item.height))
             val drawn = Bitmap.createBitmap((item.width * by).toInt().coerceAtLeast(1), (item.height * by).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-            tables.draw(Canvas(drawn), values, Bounds(0f, 0f, drawn.width.toFloat(), drawn.height.toFloat()), DigitalLook(night = false, Color.WHITE, 0xFFD9D9D9.toInt()))
+            val box = Bounds(0f, 0f, drawn.width.toFloat(), drawn.height.toFloat())
+            if (words != null) texts.draw(Canvas(drawn), words, box, item.width, if (words.color == StrokeRow.AUTO) Color.BLACK else words.color)
+            if (values != null) tables.draw(Canvas(drawn), values, box, DigitalLook(night = false, Color.WHITE, 0xFFD9D9D9.toInt()))
             val turned = Affine.rotate(item.turn, item.x + item.width / 2, item.y + item.height / 2)
             val at = Affine(item.width, 0f, item.x, 0f, -item.height, item.y + item.height).then(turned)
             out.drawImage(LosslessFactory.createFromImage(pdf, drawn), Matrix(at.a, at.d, at.b, at.e, at.c, at.f))

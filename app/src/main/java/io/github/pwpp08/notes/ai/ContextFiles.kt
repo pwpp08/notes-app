@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.words.tr
 import org.w3c.dom.Element
 import org.xml.sax.SAXException
 import java.io.File
@@ -25,7 +26,7 @@ val contextTypes = arrayOf("application/pdf", "image/png", "image/jpeg", "image/
 /** Copies a chosen file into [folder]. Word and PowerPoint become plain text, which is all Gemini can read of them. */
 fun copyIn(context: Context, from: Uri, folder: File, ownerId: String, now: Long): ContextFile {
     val name = context.contentResolver.query(from, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-        ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: from.lastPathSegment?.substringAfterLast('/') ?: "File"
+        ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: from.lastPathSegment?.substringAfterLast('/') ?: tr("File")
     // Some apps hand over a file without saying what it is.
     val given = context.contentResolver.getType(from)?.takeIf { it != "application/octet-stream" }
         ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()).orEmpty()
@@ -38,21 +39,21 @@ fun copyIn(context: Context, from: Uri, folder: File, ownerId: String, now: Long
         val type = when {
             given == WORD || given == SLIDES -> {
                 val text = officeText(file)
-                if (text.isBlank()) throw TutorProblem("There is no text in \u201C$name\u201D to read.")
+                if (text.isBlank()) throw TutorProblem(tr("There is no text in \u201C{0}\u201D to read.", name))
                 file.writeText(text)
                 "text/plain"
             }
             given.startsWith("text/") -> "text/plain"
             given in contextTypes -> given
-            else -> throw TutorProblem("The tutor can read PDFs, pictures, text, Word and PowerPoint.")
+            else -> throw TutorProblem(tr("The tutor can read PDFs, pictures, text, Word and PowerPoint."))
         }
-        if (file.length() == 0L) throw TutorProblem("\u201C$name\u201D is empty.")
+        if (file.length() == 0L) throw TutorProblem(tr("\u201C{0}\u201D is empty.", name))
         return ContextFile(id, ownerId, name.take(200), type, file.length(), createdAt = now)
     } catch (e: Exception) {
         file.delete()
         throw when (e) {
             is TutorProblem -> e
-            is IOException, is SecurityException, is SAXException -> TutorProblem("\u201C$name\u201D could not be read.", cause = e)
+            is IOException, is SecurityException, is SAXException -> TutorProblem(tr("\u201C{0}\u201D could not be read.", name), cause = e)
             else -> e
         }
     }
@@ -62,7 +63,7 @@ private class Limited(source: InputStream) : FilterInputStream(source) {
     private var left = MAX_FILE
     override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also {
         left -= maxOf(it, 0)
-        if (left < 0) throw TutorProblem("That file is larger than 20 MB.")
+        if (left < 0) throw TutorProblem(tr("That file is larger than 20 MB."))
     }
 }
 

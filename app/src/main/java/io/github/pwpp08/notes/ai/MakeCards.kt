@@ -36,10 +36,11 @@ import io.github.pwpp08.notes.ui.WideButton
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 
 /** Turns an answer, and what was circled for it, into flashcards. A new deck is named after [doc]. */
 @Composable
-fun MakeCardsDialog(tutor: Tutor, doc: Doc, text: String, picture: ByteArray?, onClose: () -> Unit) = NotesDialog("Make flashcards", onClose) {
+fun MakeCardsDialog(tutor: Tutor, doc: Doc, text: String, picture: ByteArray?, onClose: () -> Unit) = NotesDialog(tr("Make flashcards"), onClose) {
     val store = LocalCards.current
     val learning = LocalAutoCards.current.learning
     val title = doc.name
@@ -50,7 +51,7 @@ fun MakeCardsDialog(tutor: Tutor, doc: Doc, text: String, picture: ByteArray?, o
     LaunchedEffect(attempt) {
         problem = null
         try {
-            made = tutor.makeCards(picture, text).ifEmpty { throw TutorProblem("There was nothing here to make cards from.") }
+            made = tutor.makeCards(picture, text).ifEmpty { throw TutorProblem(tr("There was nothing here to make cards from.")) }
         } catch (e: TutorProblem) {
             problem = e
         }
@@ -61,11 +62,11 @@ fun MakeCardsDialog(tutor: Tutor, doc: Doc, text: String, picture: ByteArray?, o
     val failed = problem
     if (failed != null) {
         Txt(failed.message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, maxLines = 6)
-        WideButton("Try again", { attempt++ })
+        WideButton(tr("Try again"), { attempt++ })
         return@NotesDialog
     }
     if (cards == null || decks == null) {
-        Txt("Writing cards\u2026", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink3)
+        Txt(tr("Writing cards\u2026"), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink3)
         return@NotesDialog
     }
     var deckId by remember { mutableStateOf(store.usualDeck(decks, title)) }
@@ -75,14 +76,14 @@ fun MakeCardsDialog(tutor: Tutor, doc: Doc, text: String, picture: ByteArray?, o
                 CardText(card.front, NotesType.bodyStrong)
                 CardText(card.back, NotesType.body)
             }
-            IconButton(R.drawable.ic_x, "Leave this card out", {
+            IconButton(R.drawable.ic_x, tr("Leave this card out"), {
                 made = cards - card
                 left = left + card
             }, tint = colors.ink3, iconSize = 18.dp)
         }
     }
     DeckPicker(decks, title, deckId) { deckId = it }
-    WideButton(if (cards.size == 1) "Add 1 card" else "Add ${cards.size} cards", {
+    WideButton(if (cards.size == 1) tr("Add 1 card") else tr("Add {0} cards", cards.size), {
         store.work {
             val deck = deckId ?: addDeck(title).id
             lastDeck = deck

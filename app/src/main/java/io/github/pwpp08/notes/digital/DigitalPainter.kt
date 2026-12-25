@@ -20,6 +20,7 @@ import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.ui.page.Bounds
+import io.github.pwpp08.notes.words.tr
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -48,6 +49,9 @@ private const val EDGE = 10f
 private const val CELL_X = 14f
 private const val CELL_Y = 9f
 private const val WIDEST = 240f
+
+/** The lowest row of a table made by hand, which leaves room for handwriting. */
+private const val BLANK_ROW = 44f
 private const val CHART_WIDTH = 520f
 private const val PLOT_HEIGHT = 230f
 
@@ -133,7 +137,7 @@ class DigitalPainter(font: Typeface?) {
         drawRoundRect(x + 1, y - 5, x + 11, y + 5, 3.5f, 3.5f, line)
     }
 
-    private val roughly = "Values estimated from a picture"
+    private val roughly get() = tr("Values estimated from a picture")
 
     private inner class Table(val widths: List<Float>, val cells: List<List<StaticLayout>>, val heights: List<Float>)
 
@@ -141,14 +145,16 @@ class DigitalPainter(font: Typeface?) {
         val all = listOf(of.columns) + of.rows
         fun paint(r: Int, c: Int) = if (r == 0) label else if (c == 0) strong else plain
         var widths = of.columns.indices.map { c ->
-            all.withIndex().maxOf { (r, row) -> paint(r, c).measureText(row[c]) }.coerceIn(24f, WIDEST) + 1
+            // A table to write in is as wide as it was made, and what is typed goes on in the next line.
+            if (of.blank) of.widths[c]
+            else all.withIndex().maxOf { (r, row) -> paint(r, c).measureText(row[c]) }.coerceIn(24f, WIDEST) + 1
         }
         // A little wider rather than a title in many lines.
         val short = minOf(head.measureText(of.title) + 2 * CELL_X + 2, 340f) - (widths.sum() + 2 * CELL_X * widths.size)
         if (short > 0) widths = widths.map { it + short / widths.size }
         val numbers = of.columns.indices.map { it > 0 && it in of.numeric }
         val cells = all.mapIndexed { r, row -> row.mapIndexed { c, text -> broken(text, paint(r, c), widths[c], numbers[c]) } }
-        return Table(widths, cells, cells.map { row -> row.maxOf { it.height } + 2 * CELL_Y })
+        return Table(widths, cells, cells.map { row -> maxOf(row.maxOf { it.height } + 2 * CELL_Y, if (of.blank) BLANK_ROW else 0f) })
     }
 
     private fun Table.wide() = widths.sum() + 2 * CELL_X * widths.size
@@ -173,6 +179,16 @@ class DigitalPainter(font: Typeface?) {
                 line.color = look.line
                 line.strokeWidth = 1f
                 canvas.drawLine(EDGE + CELL_X, y, width - EDGE - CELL_X, y, line)
+            }
+            if (of.blank) {
+                // Columns are told apart by what stands in them, which here may be nothing.
+                var x = EDGE
+                line.color = look.line
+                line.strokeWidth = 1f
+                for (w in table.widths.dropLast(1)) {
+                    x += w + 2 * CELL_X
+                    canvas.drawLine(x, EDGE + titled(title), x, y, line)
+                }
             }
             if (of.rough) canvas.drawText(roughly, EDGE + CELL_X, y + 18, small)
         }
@@ -201,7 +217,7 @@ class DigitalPainter(font: Typeface?) {
         private val of: Digital,
         private val title: StaticLayout? = heading(of, CHART_WIDTH - 2 * PAD),
         private val names: List<List<Pair<Int, String>>> =
-            if (of.kind == DigitalKind.Pie || of.numeric.size < 2) emptyList() else legend(of.numeric.map { of.columns[it].ifEmpty { "Series $it" } }, CHART_WIDTH - 2 * PAD),
+            if (of.kind == DigitalKind.Pie || of.numeric.size < 2) emptyList() else legend(of.numeric.map { of.columns[it].ifEmpty { tr("Series {0}", it) } }, CHART_WIDTH - 2 * PAD),
         /** Below the title, then below the unit, then below the names of the series. */
         private val under: Float = PAD + (title?.height ?: 0),
         private val named: Float = under + if (of.unit.isEmpty()) 0f else 22f,

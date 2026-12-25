@@ -1,13 +1,19 @@
 package io.github.pwpp08.notes
 
+import androidx.compose.ui.geometry.Offset
 import io.github.pwpp08.notes.data.WidgetColor
 import io.github.pwpp08.notes.data.WidgetKind
 import io.github.pwpp08.notes.data.WidgetRow
+import io.github.pwpp08.notes.ui.page.Bounds
+import io.github.pwpp08.notes.ui.page.Hold
 import io.github.pwpp08.notes.ui.widgets.Address
 import io.github.pwpp08.notes.ui.widgets.Calculator
 import io.github.pwpp08.notes.ui.widgets.Formula
 import io.github.pwpp08.notes.ui.widgets.Frame
 import io.github.pwpp08.notes.ui.widgets.Pomodoro
+import io.github.pwpp08.notes.ui.widgets.drawn
+import io.github.pwpp08.notes.ui.widgets.holdAt
+import io.github.pwpp08.notes.ui.widgets.movedIn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,6 +23,18 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 class WidgetTest {
+    @Test fun theFrameOfASnapshotStaysOnTheWidget() {
+        val all = Bounds(0f, 0f, 400f, 300f)
+        val frame = Bounds(100f, 100f, 200f, 200f)
+        assertEquals(Hold.Middle, frame.holdAt(150f, 150f, 24f))
+        assertEquals(Hold.Edge(-1, -1), frame.holdAt(90f, 95f, 24f))
+        assertEquals(Hold.Edge(1, 0), frame.holdAt(205f, 150f, 24f))
+        assertEquals(null, frame.holdAt(300f, 150f, 24f))
+        assertEquals(Bounds(300f, 0f, 400f, 100f), frame.movedIn(all, 900f, -900f))
+        assertEquals("drawn towards the corner above", Bounds(0f, 50f, 120f, 200f), drawn(Offset(120f, 200f), Offset(-30f, 50f), all, 32f))
+        assertEquals("a tap at the edge", Bounds(368f, 268f, 400f, 300f), drawn(Offset(400f, 300f), Offset(400f, 300f), all, 32f))
+    }
+
     private fun after(keys: String, degrees: Boolean = true) =
         Calculator().apply { this.degrees = degrees; keys.split(' ').forEach(::press) }.display
 
