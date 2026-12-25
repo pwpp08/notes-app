@@ -25,9 +25,9 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Correcting transcripts (branch `claude/project-thread-1tzqdi`) needs `ask` deployed with its new action `transcript` **before** the release. The actions there were are unchanged, so it can be deployed at any time. Until then the app says that the text was not checked.
+Correcting transcripts (branch `claude/project-thread-1tzqdi`, pull request 27) waits on its branch. Its server part is live already: **until it is joined, do not deploy `ask` from `main` or `next`**, which would take the correction away again.
 
-The live server functions were deployed from commit `4549b68` (`ask` version 6, `transcribe` version 4) and answer the questions of the versions before 1.0.362 too.
+Live are `ask` version 7, from commit `d2845d6`, and `transcribe` version 4, from `4549b68`. They answer the questions of the versions before 1.0.362 too.
 
 ## Chosen and not started
 
