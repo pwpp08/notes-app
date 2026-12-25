@@ -1,86 +1,27 @@
-package io.github.pwpp08.notes.samsung
+package io.github.pwpp08.notes.imports
 
 import java.io.File
 import java.io.IOException
 import java.nio.BufferUnderflowException
 import java.util.zip.ZipFile
 
-/** Why a note could not be read, in words for the person. */
-class SamsungProblem(message: String, cause: Throwable? = null) : Exception(message, cause) {
-    companion object {
-        internal fun unknownLayout(cause: Throwable? = null) =
-            SamsungProblem("This Samsung note is damaged or from a version that cannot be read yet. In Samsung Notes, save it as a PDF and import that.", cause)
-    }
-}
-
-data class Box(val left: Double, val top: Double, val right: Double, val bottom: Double) {
-    val width get() = right - left
-    val height get() = bottom - top
-}
-
-/** Everything below is in Samsung's own measure, from the top left corner of the page. */
-class SamsungNote(
-    val title: String,
-    /** Typed text that runs down the pages. */
-    val body: SamsungText?,
-    val pages: List<SamsungPage>,
-    /** Things on the pages that this reader does not know, such as sound recordings. */
-    val leftOut: Int,
-) {
-    companion object
-}
-
-class SamsungPage(
-    val width: Int,
-    val height: Int,
-    val paper: SamsungPaper?,
-    /** ARGB, or null for white. */
-    val color: Int?,
-    val prints: List<SamsungPrint>,
-    val strokes: List<SamsungStroke>,
-    val pictures: List<SamsungPicture>,
-    val texts: List<SamsungText>,
-) {
-    val isEmpty get() = prints.isEmpty() && strokes.isEmpty() && pictures.isEmpty() && texts.isEmpty()
-}
-
-enum class SamsungPaper { Lines, Grid, Dots }
-
-/** A page of a PDF that was written on. [file] is its name in the zip. */
-class SamsungPrint(val file: String, val page: Int, val at: Box)
-
-class SamsungStroke(
-    val x: FloatArray,
-    val y: FloatArray,
-    /** Null when it has the same thickness everywhere. */
-    val pressure: FloatArray?,
-    /** Milliseconds, never going back. */
-    val time: LongArray,
-    val color: Int,
-    val size: Float,
-    val marker: Boolean,
-)
-
-/** [turn] is in degrees, around the middle. [crop] is the part to show, in pixels of the picture. */
-class SamsungPicture(val file: String, val at: Box, val turn: Float, val crop: Box?)
-
-/** [size] is null when nobody changed it. Colors and other styles are not read. */
-class SamsungText(val text: String, val size: Float?, val at: Box, val turn: Float)
-
 /**
  * Reads the file that Samsung Notes makes with "Save as file, Samsung Notes file": a zip with
  * one binary file for each page. Samsung has not published the layout. This follows what
  * github.com/squ1dd13/sdocx2pdf (MIT) and github.com/bxff/samsung-notes-format (MIT) found out.
  */
-fun SamsungNote.Companion.read(file: File): SamsungNote = try {
+fun readSamsung(file: File): OtherNote = try {
     ZipFile(file).use { Reader(it).note() }
 } catch (e: BufferUnderflowException) {
-    throw SamsungProblem.unknownLayout(e)
+    throw unknownSamsung(e)
 } catch (e: IllegalArgumentException) {
-    throw SamsungProblem.unknownLayout(e)
+    throw unknownSamsung(e)
 } catch (e: IOException) {
-    throw SamsungProblem("That file could not be opened as a Samsung note.", e)
+    throw ImportProblem("That file could not be opened as a Samsung note.", e)
 }
+
+internal fun unknownSamsung(cause: Throwable? = null) =
+    ImportProblem("This Samsung note is damaged or from a version that cannot be read yet. In Samsung Notes, save it as a PDF and import that.", cause)
 
 private class Reader(private val zip: ZipFile) {
     private var media = emptyMap<Int, String>()
@@ -88,24 +29,24 @@ private class Reader(private val zip: ZipFile) {
     private var leftOut = 0
 
     private fun bytes(name: String): Bytes? = zip.getEntry(name)?.let { entry ->
-        if (entry.size > MOST) throw SamsungProblem("This Samsung note is too large to import.")
+        if (entry.size > MOST) throw ImportProblem("This Samsung note is too large to import.")
         Bytes(zip.getInputStream(entry).use { from -> from.readBytes() })
     }
 
     private class Things {
-        val strokes = ArrayList<SamsungStroke>()
-        val pictures = ArrayList<SamsungPicture>()
-        val texts = ArrayList<SamsungText>()
+        val strokes = ArrayList<OtherStroke>()
+        val pictures = ArrayList<OtherPicture>()
+        val texts = ArrayList<OtherText>()
     }
 
-    fun note(): SamsungNote {
+    fun note(): OtherNote {
         val names = zip.entries().asSequence().map { it.name }.toList()
         val pageFiles = pageOrder().filter { it in names }.ifEmpty { names.filter { it.endsWith(".page") } }
-        if (pageFiles.isEmpty()) throw SamsungProblem("That file could not be opened as a Samsung note.")
+        if (pageFiles.isEmpty()) throw ImportProblem("That file could not be opened as a Samsung note.")
         media = media()
 
         var title = ""
-        var body: SamsungText? = null
+        var body: OtherText? = null
         val inline = HashMap<Int, Things>()
         bytes("note.note")?.let { from ->
             // Without this file the ink is still worth having.
@@ -118,7 +59,7 @@ private class Reader(private val zip: ZipFile) {
             }
         }
         val pages = pageFiles.mapIndexed { i, name -> page(bytes(name)!!, inline[i]) }
-        return SamsungNote(title, body, pages, leftOut)
+        return OtherNote(title, body, pages, leftOut)
     }
 
     /** One thing that cannot be read is no reason to do without the others. */
@@ -129,7 +70,7 @@ private class Reader(private val zip: ZipFile) {
             leftOut++
         } catch (_: IllegalArgumentException) {
             leftOut++
-        } catch (_: SamsungProblem) {
+        } catch (_: ImportProblem) {
             leftOut++
         }
     }
@@ -143,7 +84,7 @@ private class Reader(private val zip: ZipFile) {
             emptyList()
         } catch (_: IllegalArgumentException) {
             emptyList()
-        } catch (_: SamsungProblem) {
+        } catch (_: ImportProblem) {
             emptyList()
         }
     }
@@ -197,7 +138,7 @@ private class Reader(private val zip: ZipFile) {
         return title to body
     }
 
-    private fun page(from: Bytes, inline: Things?): SamsungPage {
+    private fun page(from: Bytes, inline: Things?): OtherPage {
         val end = from.count()
         val optional = from.count()
         from.flags()
@@ -206,15 +147,15 @@ private class Reader(private val zip: ZipFile) {
         from.skip(4)
         val width = from.i32()
         val height = from.i32()
-        if (width !in 1..100_000 || height !in 1..10_000_000) throw SamsungProblem.unknownLayout()
+        if (width !in 1..100_000 || height !in 1..10_000_000) throw unknownSamsung()
         from.skip(8)
         from.words()
         from.skip(8)
         val version = from.i32()
 
         var color: Int? = null
-        var paper: SamsungPaper? = null
-        val prints = ArrayList<SamsungPrint>()
+        var paper: OtherPaper? = null
+        val prints = ArrayList<OtherPrint>()
         attempt {
             from.at = optional
             if (has(0)) from.skip(32)
@@ -229,12 +170,12 @@ private class Reader(private val zip: ZipFile) {
                 val file = media[from.i32()]
                 val page = from.i32()
                 val at = if (version < 2034) from.box() else from.wholeBox()
-                if (file == null) leftOut++ else prints += SamsungPrint(file, page, at)
+                if (file == null) leftOut++ else prints += OtherPrint(file, page, at)
             }
             if (has(9)) paper = when (from.i32()) {
-                in 1..3 -> SamsungPaper.Lines
-                in 4..6 -> SamsungPaper.Grid
-                in 7..9 -> SamsungPaper.Dots
+                in 1..3 -> OtherPaper.Lines
+                in 4..6 -> OtherPaper.Grid
+                in 7..9 -> OtherPaper.Dots
                 else -> null
             }
         }
@@ -251,13 +192,13 @@ private class Reader(private val zip: ZipFile) {
             from.at = start + size
             repeat(from.count()) {
                 val type = from.u8()
-                if (from.u16() != 0) throw SamsungProblem.unknownLayout()
+                if (from.u16() != 0) throw unknownSamsung()
                 val thing = from.part(from.count())
                 if (!hidden) attempt { things(thing, type, found, null) }
             }
             from.skip(32)
         }
-        return SamsungPage(width, height, paper, color, prints, found.strokes, found.pictures, found.texts)
+        return OtherPage(width, height, paper, color, prints, found.strokes, found.pictures, found.texts)
     }
 
     /**
@@ -307,10 +248,10 @@ private class Reader(private val zip: ZipFile) {
             val part = if (picture.has(1)) from.wholeBox() else null
             // Only a picture that knows its uncut size was cut.
             val crop = part.takeIf { picture.has(17) }
-            if (file == null) leftOut++ else found.pictures += SamsungPicture(file, at, turn, crop?.takeIf { it.width >= 1 && it.height >= 1 })
+            if (file == null) leftOut++ else found.pictures += OtherPicture(file, at, turn, crop?.takeIf { it.width >= 1 && it.height >= 1 })
         } else {
             if (type == 7) for (path in outline) if (path.size > 1) found.strokes += line.drawn(path, arrows = false)
-            if (text != null && text.first.isNotBlank()) found.texts += SamsungText(text.first, text.second, at, turn)
+            if (text != null && text.first.isNotBlank()) found.texts += OtherText(text.first, text.second, at, turn)
         }
         return text?.first
     }
@@ -396,13 +337,13 @@ private class Reader(private val zip: ZipFile) {
             block.close()
         }
 
-        fun drawn(points: List<Pair<Double, Double>>, arrows: Boolean): SamsungStroke {
+        fun drawn(points: List<Pair<Double, Double>>, arrows: Boolean): OtherStroke {
             var all = points
             if (arrows && points.size > 1) {
                 if (ends) all = all + head(all[all.size - 2], all.last())
                 if (starts) all = head(points[1], points[0]).reversed() + all
             }
-            return SamsungStroke(
+            return OtherStroke(
                 FloatArray(all.size) { all[it].first.toFloat() }, FloatArray(all.size) { all[it].second.toFloat() }, null,
                 LongArray(all.size) { 5L * it }, color, width, false,
             )
@@ -417,7 +358,7 @@ private class Reader(private val zip: ZipFile) {
         }
     }
 
-    private fun stroke(from: Bytes): SamsungStroke? {
+    private fun stroke(from: Bytes): OtherStroke? {
         val block = Block(from, 1)
         val packed = block.flags and 1 != 0
         val tilted = block.flags and 4 != 0
@@ -468,7 +409,9 @@ private class Reader(private val zip: ZipFile) {
         // These two always let through what is under them, whatever their color says.
         if ((pen == "Marker4" || pen == "StraightHighlighter") && color ushr 24 > 0x80) color = color and 0xFFFFFF or (0x80 shl 24)
         if (x.any { !it.isFinite() } || y.any { !it.isFinite() } || !size.isFinite() || size <= 0) return null
-        return SamsungStroke(x, y, pressure.takeUnless { even || marker || it.any { p -> !p.isFinite() } }, time, color, size, marker)
+        val pressed = pressure.takeUnless { even || marker || it.any { p -> !p.isFinite() } }
+        // With the pressure curve of the pens here, this comes closest to how thick Samsung draws the same note.
+        return OtherStroke(x, y, pressed, time, color, if (pressed == null) size else 0.41f * size, marker)
     }
 
     /** A sign, then a number with a fixed point. */
@@ -483,7 +426,7 @@ private class Reader(private val zip: ZipFile) {
             val kind = span.i32()
             val start = span.i32()
             span.skip(8)
-            if (kind == 3 && start == 0 && span.left >= 4) size = span.f32().takeIf { it in 4f..200f }
+            if (kind == 3 && start == 0 && span.left >= 4) size = span.f32().takeIf { it in 4f..200f }?.let { it / USUAL_TEXT * TEXT_OF_WIDTH }
         }
         repeat(from.count()) { from.skip(from.u16()) }
         from.skip(16 + 1)
@@ -511,7 +454,7 @@ private class Reader(private val zip: ZipFile) {
     private fun outline(from: Bytes): List<List<Pair<Double, Double>>> {
         val paths = ArrayList<MutableList<Pair<Double, Double>>>()
         fun point() = from.f64() to from.f64()
-        fun path() = paths.lastOrNull() ?: throw SamsungProblem.unknownLayout()
+        fun path() = paths.lastOrNull() ?: throw unknownSamsung()
         fun arc(box: Box, start: Double, sweep: Double) = List(33) { i ->
             val angle = Math.toRadians(start + sweep * i / 32)
             (box.left + box.right) / 2 + box.width / 2 * Math.cos(angle) to (box.top + box.bottom) / 2 + box.height / 2 * Math.sin(angle)
@@ -539,7 +482,7 @@ private class Reader(private val zip: ZipFile) {
                 5 -> arc(from.box(), from.f64(), from.f64()).let { if (paths.isEmpty()) paths += it.toMutableList() else path() += it }
                 6 -> path().let { it += it.first() }
                 7 -> paths += arc(from.box(), 0.0, 360.0).toMutableList()
-                else -> throw SamsungProblem.unknownLayout()
+                else -> throw unknownSamsung()
             }
         }
         return paths
@@ -548,6 +491,9 @@ private class Reader(private val zip: ZipFile) {
     private companion object {
         /** No page comes near this; a larger one would not fit in memory. */
         const val MOST = 100_000_000L
+
+        /** The text size when nobody changed it. */
+        const val USUAL_TEXT = 17f
         const val EOFX = 0x58464F45
     }
 }

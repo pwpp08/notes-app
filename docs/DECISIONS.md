@@ -143,8 +143,10 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Decision | By | Why |
 | --- | --- | --- |
 | Samsung Notes by its own file, `.sdocx` | Agent | It holds real strokes. Its PDF makes handwriting a flat picture |
+| Goodnotes, Notability and OneNote by their own files too | Owner | The ink stays ink. The readers are written from descriptions of the files, no code was taken |
+| A OneNote section becomes one document, page after page | Agent | A section is one file, and people split it more easily than they join it |
 | Gizmo by its printed PDF, a list or pasted text, never by share link | Agent | Its terms forbid automatic access |
-| No code or files from GPL projects that read `.sdocx` | Agent | Only MIT-licensed work was drawn on |
+| No code or files from GPL projects that read other apps' files | Agent | Only MIT-licensed work was drawn on |
 
 ## Welcome, privacy and crash reports
 

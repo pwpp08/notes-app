@@ -94,7 +94,7 @@ import io.github.pwpp08.notes.pdf.PictureExport
 import io.github.pwpp08.notes.reading.LocalReadings
 import io.github.pwpp08.notes.reading.Readings
 import io.github.pwpp08.notes.reading.WritingTest
-import io.github.pwpp08.notes.samsung.importFiles
+import io.github.pwpp08.notes.imports.importFiles
 import io.github.pwpp08.notes.scan.LocalPaperScanner
 import io.github.pwpp08.notes.scan.ScanDialog
 import io.github.pwpp08.notes.scan.addScan
@@ -167,7 +167,7 @@ interface Actions {
     fun open(place: String)
     fun show(goal: Goal)
     fun newDocument(type: DocType)
-    /** PDFs and Samsung notes. */
+    /** PDFs and the notes of other apps. */
     fun importFiles()
     /** Takes photos of paper, for new pages of [into] or a new notebook. */
     fun scanPaper(into: Doc? = null)
@@ -407,7 +407,7 @@ private fun LoadedApp(
             ask = Ask.NewDocument(type, hereSpace, hereFolder?.id)
         }
 
-        // Android does not know the type of a Samsung note, so every file can be picked and the wrong ones are turned down.
+        // Android does not know the types of other apps' notes, so every file can be picked and the wrong ones are turned down.
         override fun importFiles() = importer.launch(arrayOf("*/*"))
 
         override fun scanPaper(into: Doc?) {
