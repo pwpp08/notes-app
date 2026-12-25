@@ -61,6 +61,7 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - `Carry` holds the piece on its way. `Carry.spotOf` says where on the page it would land, `putDown` saves it as an `Image` item with a `SnapshotSource`, in one step to undo. `CarryLayer` draws it above everything, so it is in the `Box` of `PageScreen`, not in the panel.
 - `Stencil` finds pieces and knows nothing of Android. It joins what is close, then the rows between ruled lines, then single words beside those. Its limits (`ASIDE`, `BELOW`, `ROW`, `NAMES`) were set by looking at two scientific papers and `charts.pdf`; the caption of a figure is left out, which the box can put right. `PieceTest` holds the cases.
 - `PlacedItem.data` makes a picture a digital table or chart; `Digital` reads and writes it, `DigitalPainter` draws it. **Read it with `Digital.of`, which returns null for what it does not understand, and show the picture then.** A new kind of chart goes in `DigitalKind`, `Digital.kinds` and `DigitalPainter`, and an older version shows its picture.
+- How tables and charts look is in [DESIGN.md](DESIGN.md). To see a change in `DigitalPainter` within seconds, draw it to a PNG in a plain test with Robolectric: add `org.robolectric:robolectric` and `isIncludeAndroidResources` for the moment, run with `@GraphicsMode(NATIVE)`, and do not commit that.
 - Digital items are never cropped, and `PdfExport` draws them as a picture.
 
 ## Recordings
@@ -68,6 +69,9 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - `voice/Voice.kt` records and keeps recordings, in the app's own scope; `LocalVoice` has it. `voice.moment()` is the point in the recording that something made now belongs to, or null.
 - A stroke knows its moment (`StrokeRow.recording`, `recordedAt`, in milliseconds without the pauses). It is set when the pen goes down and never changes; whoever replaces strokes with others should pass it on, or a tap on them no longer leads anywhere.
 - `Listening` ties the player to the ink: `jump` for a tap, `boxNow` for what is marked while it plays. `wordOf` in `Written.kt` decides which strokes are one word.
+- A small player on the page is a `PlacedItem` with `recording` set. Its look is a `Face` under the recording's id (`PlacedItem.shown`), drawn by `CardPainter.player`, so it is also in thumbnails and exported pictures. `PagePlayers` lies over it with the button and whatever moves. `Listening.place` puts one beside the first word written during the recording.
+- Deleting a recording leaves its players, which then say so; deleting a player leaves the recording.
+- The list shows the recordings of a notebook and of the PDFs attached to it together.
 - `voice.words(recordingId)` gives what was said, with times. `Transcriber` is the one thing to replace for another way of getting it.
 
 ## Quizzes
@@ -87,6 +91,14 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - What the pen's button does is a `PenButton`. A document's own choice (`Doc.penButton`) comes before the one in the settings; the PDFs attached to a notebook follow the notebook. A new one needs a label there, an icon in `ui/page/PenButtons.kt` and its work in `PageView.startJob`. `tools.flip` is what "Switch PDF" calls; it is offered only while that is set. Two quick presses above the page (`penButtonTwice`) are told by `SPen` from the hovering pen and done by `PageView.pressedTwice`.
 - Links to YouTube go through `LocalUriHandler`, which opens them in the app chosen there.
 - Paper and the ink on it can be light in a dark app: use `colors.canvas`, `colors.paper` and `colors.pageInk` for what is on a page, never `colors.page` or `colors.ink`.
+
+## Scanned paper
+
+- `trace(photo, across)` turns a photo into `TracedPage`; `rows` in `Scans.kt` makes strokes of it. Sizes in `Tracer.kt` are set for a sheet 2200 pixels high and scale with `unit`.
+- **Ink that came off paper has `InputToolType.UNKNOWN` in its inputs.** `Readings.written()` skips it, or the app would learn the handwriting of whoever wrote the sheet, or its own copies. Whoever makes new strokes out of old ones passes the tool type on, as `Rest.kt` does; whoever makes ink that the person did not write uses UNKNOWN too.
+- `Hand` is worked out anew for each scan, in under a second, and saved nowhere. It needs 12 letters; a capital counts once it was seen, any other letter after two times. `hand.write(text, seed)` gives strokes standing on 0 with small letters 1 high, or null when a letter is missing.
+- `addScan` for an open notebook saves through `InkStore` and then calls `changedElsewhere()`, so that the open page takes the new pages over the way it does with those of another tablet.
+- The scanner is `LocalPaperScanner`. Google's needs Play services; without them the photo picker opens. Tests put their own there, with a sheet from `MadeUpSheet`. Never use a photo of real notes.
 
 ## Privacy and crash reports
 

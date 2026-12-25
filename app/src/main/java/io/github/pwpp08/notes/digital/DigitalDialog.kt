@@ -107,7 +107,7 @@ fun DigitalDialog(item: PlacedItem, editor: PageEditor, tutor: Tutor, library: L
             problem = e
         }
     }
-    NotesDialog(if (item.data == null) "Make digital" else "Edit values", onClose, width = 640.dp) {
+    NotesDialog(if (item.data == null) "Make digital" else "Edit values", onClose, wide = 640.dp) {
         picture?.let {
             Image(
                 it.asImageBitmap(), "The picture", Modifier.fillMaxWidth().heightIn(max = 200.dp).border(1.dp, colors.line, NotesShapes.button).padding(6.dp),

@@ -26,6 +26,10 @@ internal val privacy = listOf(
         "the files you gave the tutor and what it learned about how you study. You can leave out the whole page when you ask. " +
         "When you make a table or chart digital, that picture and the words in it go there. " +
         "Where you turned on automatic flashcards, the pages you write go there by themselves.",
+    "When you scan paper" to
+        "Photos of paper are turned into ink on this device. Only if you choose your handwriting for a scan while you are signed in, " +
+        "the photo goes to Gemini by way of the server, to be read. Without an account it is read on this device. " +
+        "Your handwriting is learned from your notes on this device and never leaves it for that.",
     "When you transcribe" to
         "The recording goes to Gemini, but only after you tap Transcribe. The sound is deleted there once the text is ready.",
     "What Google does with it" to
@@ -33,7 +37,7 @@ internal val privacy = listOf(
         "Leave out anything private.",
     "What else goes out" to
         "The app asks GitHub for new versions. Web pages and videos load from their own sites, as in a browser. " +
-        "Google's handwriting reader reports how well it works, but not what you write. " +
+        "Google's handwriting reader and paper scanner report how well they work, but not what you write or scan. " +
         "There are no ads and nobody follows what you do. A crash report goes out only when you share it.",
 )
 

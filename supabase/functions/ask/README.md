@@ -4,7 +4,7 @@ Answers "circle to ask" and the chat in the app. The app sends the circled image
 
 `GET ask` says how many of the month's questions are used. `POST ask/file` hands course material to Gemini, which keeps it for 48 hours, and returns the address that later questions name.
 
-With something circled the app also sends `pages`, pictures of the whole page with the ring on it and the one before, `where` the document is in the library, and `context`, the print around it in a PDF. `cards` takes up to four `pages` to make cards from and `avoid`, the questions there are cards for already. `learner` holds what the app noticed about how somebody studies. `figure` reads a table or chart from `image`; `context` is then the print a PDF has at that place. All of these are optional, so older versions of the app keep working.
+With something circled the app also sends `pages`, pictures of the whole page with the ring on it and the one before, `where` the document is in the library, and `context`, the print around it in a PDF. `cards` takes up to four `pages` to make cards from and `avoid`, the questions there are cards for already. `scan` takes a photo of a handwritten sheet as `image` and answers with its lines, `[{box: [top, left, bottom, right], text}]` in thousandths of the photo. `figure` reads a table or chart from `image`; `context` is then the print a PDF has at that place. `learner` holds what the app noticed about how somebody studies. All of these are optional, so older versions of the app keep working.
 
 | Action | Model | Thinking |
 | --- | --- | --- |
@@ -12,6 +12,7 @@ With something circled the app also sends `pages`, pictures of the whole page wi
 | check | `gemini-3.8-flash` | medium |
 | find | `gemini-3.8-flash` with Google Search | low |
 | cards | `gemini-3.5-flash-lite`, fixed JSON shape | low |
+| scan | `gemini-3.8-flash`, fixed JSON shape | low |
 | chat | `gemini-3.5-flash-lite` | medium |
 | figure | `gemini-3.8-flash`, fixed JSON shape | low |
 
@@ -27,4 +28,4 @@ If one model is over its limit or busy, the other one answers. A question that g
 
 Google's terms allow the free tier in the EU only for the developer's own testing. Turn on billing for the key before friends use the app. Users must be 18 or older.
 
-All actions have been tried against the real API on the free tier. `find` with real web search has not, since that needs billing.
+All actions but `scan` have been tried against the real API on the free tier. `find` with real web search has not, since that needs billing.

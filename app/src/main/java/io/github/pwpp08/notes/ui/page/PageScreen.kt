@@ -101,6 +101,7 @@ import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.ui.Actions
 import io.github.pwpp08.notes.ui.AddToCanvasDialog
 import io.github.pwpp08.notes.ui.Ask
+import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.LocalGoToSource
 import io.github.pwpp08.notes.ui.LocalRoom
@@ -122,6 +123,7 @@ import io.github.pwpp08.notes.ui.widgets.WidgetTools
 import io.github.pwpp08.notes.ui.widgets.rememberWidgets
 import io.github.pwpp08.notes.ui.widgets.simpleWidgets
 import io.github.pwpp08.notes.voice.LocalVoice
+import io.github.pwpp08.notes.voice.PagePlayers
 import io.github.pwpp08.notes.voice.RecordingsPanel
 import io.github.pwpp08.notes.voice.VoiceBar
 import io.github.pwpp08.notes.voice.rememberListening
@@ -160,7 +162,7 @@ fun PageScreen(
     // One document can lead straight to another, and nothing of the first may stay.
     key(doc.id) {
         OpenDoc(
-            doc, kept.takeIf { attached.isNotEmpty() }, library, store, widgets, tools, actions, onNotice, onDesk, onLanguage,
+            doc, home, kept.takeIf { attached.isNotEmpty() }, library, store, widgets, tools, actions, onNotice, onDesk, onLanguage,
             // A notebook and its PDFs are used as one, so the way back is under the same button.
             PenButton.of((home ?: doc).penButton), onPenButton, onOpen, onNew,
             tabs = attached.isNotEmpty(),
@@ -175,6 +177,7 @@ fun PageScreen(
 @Composable
 private fun OpenDoc(
     doc: Doc,
+    home: Doc?,
     kept: MutableMap<String, PageEditor>?,
     library: Library,
     store: InkStore,
@@ -242,7 +245,7 @@ private fun OpenDoc(
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk).let { if (phone && desk == Desk.Plain) it.copy(desk = it.thumb) else it }) {
         Box(Modifier.fillMaxSize().padding(top = if (phone) 0.dp else 12.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.desk)) {
             val open = editor
-            if (open != null) Page(doc, open, library, store, widgets, tools, ink, desk, actions, onNotice, onDesk, onLanguage, penButton, onPenButton, onOpen, onNew, tabs, onAttach)
+            if (open != null) Page(doc, home, open, library, store, widgets, tools, ink, desk, actions, onNotice, onDesk, onLanguage, penButton, onPenButton, onOpen, onNew, tabs, onAttach)
             else tools.arriving?.takeIf { it.doc.id == doc.id }?.let { Box(if (phone) Modifier.safeDrawingPadding() else Modifier) { Grown(it, tools) } }
         }
     }
@@ -264,6 +267,7 @@ internal fun paperOf(colors: NotesColors, type: DocType) = PaperColors(
 @Composable
 private fun Page(
     doc: Doc,
+    home: Doc?,
     editor: PageEditor,
     library: Library,
     store: InkStore,
@@ -293,6 +297,8 @@ private fun Page(
     var deck by rememberSaveable { mutableStateOf<String?>(null) }
     val widgets = rememberWidgets(doc.id, widgetStore, side)
     widgets?.kinds = if (viewer) simpleWidgets else WidgetKind.entries
+    // A notebook and its PDFs share one list.
+    val family = remember(home, doc, library) { (home ?: doc).let { listOf(it) + library.attached(it) } }
     val listening = rememberListening(editor, view, onNotice)
     val record = rememberRecord(doc.id, onNotice)
     val live = LocalVoice.current.live
@@ -324,7 +330,7 @@ private fun Page(
         })
         if (!viewer) add(PanelTab("tutor", "Tutor", R.drawable.ic_graduation_cap) { TutorPanel(doc, tutor, Modifier.fillMaxSize()) })
         if (phone) add(PanelTab("cards", "Flashcards", R.drawable.ic_gallery_vertical_end) { FlashcardWidget(LocalCards.current, deck) { deck = it } })
-        if (!viewer) add(PanelTab("recordings", "Recordings", R.drawable.ic_audio_lines) { RecordingsPanel(doc.id, listening, record) })
+        if (!viewer) add(PanelTab("recordings", "Recordings", R.drawable.ic_audio_lines) { RecordingsPanel(family, listening, record) })
         widgets?.let { addAll(it.tabs()) }
     }
     val pictures = rememberPictureTools(view, tools, onNotice)
@@ -336,6 +342,15 @@ private fun Page(
     var growing by remember { mutableStateOf<Growing?>(null) }
 
     fun openCard(item: PlacedItem) {
+        item.recording?.let { id ->
+            // The recording can be of a document that this was copied from, whose list is elsewhere.
+            if (!viewer && editor.faces[id]?.gone == null) scope.launch {
+                if (family.none { it.id == listening.voice.recording(id)?.docId }) return@launch
+                listening.look = id
+                side.show("recordings")
+            }
+            return
+        }
         val shown = library.doc(item.shownDoc ?: return) ?: return
         val face = editor.faces[shown.id]?.takeIf { it.leaf != null } ?: return
         if (growing == null) view?.let { growing = Growing.of(shown, face, item, editor, it.viewport) }
@@ -439,7 +454,10 @@ private fun Page(
             // Beside the toolbar, which stays in reach whatever is open.
             // Or beside the tray, which would cover the corner that changes a widget's size.
             widgets?.let { WidgetLayer(it, if (reading) PaddingValues(end = TRAY - 12.dp) else tools.edge.clear, windows = !viewer) }
-            view?.let { CardButtons(editor, it, ::openCard) }
+            view?.let {
+                CardButtons(editor, it, ::openCard)
+                PagePlayers(editor, it, listening)
+            }
             if (doc.type == DocType.Canvas && !reading) view?.let {
                 // In a corner that the toolbar leaves free.
                 val corner = if (tools.edge == Edge.Left) Alignment.BottomEnd else Alignment.BottomStart
@@ -459,6 +477,7 @@ private fun Page(
                     if (live == null) record() else side.show("recordings")
                 }
                 ToolButton("Image", R.drawable.ic_image, false, onClick = pictures.choose)
+                if (doc.type == DocType.Notebook) ToolButton("Scan paper", R.drawable.ic_scan, false) { actions.scanPaper(doc) }
                 if (tabs.isNotEmpty()) {
                     ToolButton("Side panel", R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
                 }
@@ -691,7 +710,11 @@ private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageV
             ToolButton("Go to source", R.drawable.ic_square_arrow_out_up_right, false) { goToSource(item) }
         }
         editor.items.find { it.id == selection.ids.singleOrNull() }?.takeIf { it.kind == ItemKind.Image }?.let { item ->
-            if (!LocalRoom.current.viewer) ToolButton(if (item.data == null) "Make digital" else "Edit values", if (item.data == null) R.drawable.ic_chart_column else R.drawable.ic_pencil, false) { onValues(item.id) }
+            if (LocalRoom.current.viewer) Unit
+            else if (item.data != null) ToolButton("Edit values", R.drawable.ic_pencil, false) { onValues(item.id) }
+            // A piece of a book may well be a chart, so there the offer is in words. It is never done unasked: each reading counts as a question.
+            else if (item.sourceDoc != null) Button("Make digital", { onValues(item.id) }, Modifier.padding(horizontal = 8.dp), R.drawable.ic_chart_column, primary = true)
+            else ToolButton("Make digital", R.drawable.ic_chart_column, false) { onValues(item.id) }
             if (item.data == null) ToolButton("Crop", R.drawable.ic_crop, editor.cropping) { if (editor.cropping) editor.stopCropping() else editor.startCropping(item.id) }
         }
         ToolButton("Copy", R.drawable.ic_copy, false) { tools.copy(editor.copied()) }

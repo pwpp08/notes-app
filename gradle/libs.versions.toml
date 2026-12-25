@@ -16,6 +16,7 @@ json = "20261213"
 junit = "4.13.2"
 latex = "1.9.1"
 digitalInk = "19.0.0"
+documentScanner = "16.0.0"
 testCore = "1.7.0"
 testExtJunit = "1.3.0"
 testRunner = "1.7.0"
@@ -49,6 +50,7 @@ room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room"
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled-jvm", version.ref = "sqlite" }
 sqlite-framework = { module = "androidx.sqlite:sqlite-framework", version.ref = "sqlite" }
 pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox" }
+document-scanner = { module = "com.google.android.gms:play-services-mlkit-document-scanner", version.ref = "documentScanner" }
 digital-ink = { module = "com.google.mlkit:digital-ink-recognition", version.ref = "digitalInk" }
 
 [plugins]

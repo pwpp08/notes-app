@@ -199,3 +199,14 @@ test("a table or chart is read as data, and only from a picture", () => {
   assert.ok("responseSchema" in request.generationConfig);
   assert.ok(!("responseSchema" in buildRequest({ action: "chat", text: "Hi" }).generationConfig));
 });
+
+test("a scan needs a photo and comes back in a fixed shape", () => {
+  assert.equal(readAsk({ action: "scan", text: "read this" }), "There is nothing to answer.");
+  const ask = readAsk({ action: "scan", image });
+  assert.ok(typeof ask !== "string");
+  const { generationConfig, systemInstruction } = buildRequest(ask);
+  assert.equal(generationConfig.responseMimeType, "application/json");
+  assert.deepEqual(generationConfig.responseSchema?.items.required, ["box", "text"]);
+  // The tutor's style asks for Markdown and LaTeX, which nobody wrote on the paper.
+  assert.doesNotMatch(systemInstruction.parts[0].text, /LaTeX/);
+});

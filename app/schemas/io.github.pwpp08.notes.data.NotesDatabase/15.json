@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 15,
-    "identityHash": "0c25a786a76fb77a5c5d4ae1cd2bdefd",
+    "identityHash": "d4b2c0f4fc1e29eff174a326c74f7abb",
     "entities": [
       {
         "tableName": "spaces",
@@ -395,7 +395,7 @@
       },
       {
         "tableName": "items",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `pageId` TEXT NOT NULL, `z` INTEGER NOT NULL, `kind` TEXT NOT NULL, `x` REAL NOT NULL, `y` REAL NOT NULL, `width` REAL NOT NULL, `height` REAL NOT NULL, `turn` REAL NOT NULL, `image` TEXT, `crop` TEXT, `shownDoc` TEXT, `sourceDoc` TEXT, `sourcePage` TEXT, `sourceArea` TEXT, `sourceUrl` TEXT, `createdAt` INTEGER NOT NULL, `changedAt` INTEGER NOT NULL, `data` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `pageId` TEXT NOT NULL, `z` INTEGER NOT NULL, `kind` TEXT NOT NULL, `x` REAL NOT NULL, `y` REAL NOT NULL, `width` REAL NOT NULL, `height` REAL NOT NULL, `turn` REAL NOT NULL, `image` TEXT, `crop` TEXT, `shownDoc` TEXT, `recording` TEXT, `sourceDoc` TEXT, `sourcePage` TEXT, `sourceArea` TEXT, `sourceUrl` TEXT, `createdAt` INTEGER NOT NULL, `changedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -467,6 +467,11 @@
             "affinity": "TEXT"
           },
           {
+            "fieldPath": "recording",
+            "columnName": "recording",
+            "affinity": "TEXT"
+          },
+          {
             "fieldPath": "sourceDoc",
             "columnName": "sourceDoc",
             "affinity": "TEXT"
@@ -497,11 +502,6 @@
             "columnName": "changedAt",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "data",
-            "columnName": "data",
-            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -1618,7 +1618,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0c25a786a76fb77a5c5d4ae1cd2bdefd')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd4b2c0f4fc1e29eff174a326c74f7abb')"
     ]
   }
 }

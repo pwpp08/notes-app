@@ -13,6 +13,8 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
@@ -244,11 +246,16 @@ abstract class TabletTest {
         }
         compose.setContent {
             val app = @Composable { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards, voice, backups, readings, updates, crashes) }
-            if (upright) DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 1200.dp)), app) else app()
+            CompositionLocalProvider(*provided.toTypedArray()) {
+                if (upright) DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 1200.dp)), app) else app()
+            }
         }
         await(if (first) "Start" else "Recents")
         return store
     }
+
+    /** What a test puts in the place of something outside the app. */
+    protected open val provided: List<ProvidedValue<*>> = emptyList()
 
     /** For tests of recording, which bring their own sound. */
     protected open fun voice(db: NotesDatabase, scope: CoroutineScope) =

@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.Txt
@@ -80,7 +81,7 @@ fun rememberRecord(docId: String, onNotice: (String) -> Unit): () -> Unit {
 fun VoiceBar(listening: Listening, modifier: Modifier) {
     val live = listening.voice.live
     val recording = listening.player.recording
-    if (live == null && recording == null) return
+    if (live == null && recording == null) return Offer(listening, modifier)
     BoxWithConstraints(modifier) {
         val look = Modifier.tray().stopTaps().clip(NotesShapes.control).background(colors.surface)
         // Beside the open panel of an upright tablet the slider needs a line of its own.
@@ -99,6 +100,27 @@ fun VoiceBar(listening: Listening, modifier: Modifier) {
                 End(listening.player)
             }
         }
+    }
+}
+
+/** For a while after a recording ends: whether it should stay on the page as a small player. */
+@Composable
+private fun Offer(listening: Listening, modifier: Modifier) {
+    val ended = listening.ended ?: return
+    LaunchedEffect(ended) {
+        delay(12_000)
+        listening.ended = null
+    }
+    Row(
+        modifier.tray().stopTaps().clip(NotesShapes.control).background(colors.surface).padding(start = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Txt("Recording saved")
+        Button("Put on page", {
+            listening.ended = null
+            listening.place(ended)
+        })
+        IconButton(R.drawable.ic_x, "Close", { listening.ended = null })
     }
 }
 

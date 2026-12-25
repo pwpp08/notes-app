@@ -309,7 +309,7 @@ class PageView(
 
     /** A picture has been read from its file. */
     private fun arrived(image: String) {
-        for (i in editor.items) if (i.image == image || editor.faces[i.shownDoc]?.items.orEmpty().any { it.image == image }) cache.touch(editor.reachOf(i))
+        for (i in editor.items) if (i.image == image || editor.faces[i.shown]?.items.orEmpty().any { it.image == image }) cache.touch(editor.reachOf(i))
         if (cropping) over.invalidate()
     }
 

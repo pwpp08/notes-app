@@ -147,6 +147,14 @@ class BesideTest : TabletTest() {
         // What was dropped can be moved right away, and leads back to its place.
         assertEquals(setOf(item.id), compose.runOnUiThread { notes.editor.selection?.ids })
         assertEquals(1, count(hasContentDescription("Go to source")))
+        tutorServer.figure = """{"kind":"Bars","title":"Electricity in a year","unit":"GWh","columns":["Season","GWh"],"rows":[["Winter","72"],["Spring","40"],["Summer","30"],["Autumn","56"]],"rough":true}"""
+        assertEquals("nothing is asked by itself", 0, tutorServer.asked.size)
+        tap("Make digital")
+        await("Replace the picture")
+        tap("Replace the picture")
+        settle()
+        shot("digital-light")
+        assertEquals(DigitalKind.Bars, Digital.of(awaitItems(1).single().data!!)!!.kind)
     }
 
     @Test fun thePenMarksAPiece() {
@@ -190,7 +198,7 @@ class BesideTest : TabletTest() {
         touch(listOf(reader.at(150f, 712f), notes.at(300f, 260f)), held = true)
         val picture = awaitItems(1).single()
         tutorServer.problem = TutorProblem("The tutor is busy. Try again in a minute.")
-        press("Make digital")
+        tap("Make digital")
         await("The tutor is busy. Try again in a minute.")
         tutorServer.problem = null
         tap("Try again")

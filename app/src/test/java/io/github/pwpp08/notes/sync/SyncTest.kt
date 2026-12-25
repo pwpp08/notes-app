@@ -41,6 +41,9 @@ class SyncTest {
         assertEquals(0, a.waiting() + b.waiting())
     }
 
+    /** Every write puts a tablet's clock on by at least a millisecond, so after many at once it is a little ahead of the real time. */
+    private fun clocksMoveOn() = Thread.sleep(100)
+
     private suspend fun Tablet.note() {
         space("s"); doc("d"); page("p", "d"); stroke("k", "p")
     }
@@ -66,7 +69,7 @@ class SyncTest {
     @Test fun theLaterOfTwoNamesWinsWhoeverSyncsFirst() = two { a, b ->
         a.note(); same(a, b)
         a.sql("UPDATE docs SET name = 'Earlier'")
-        Thread.sleep(5)
+        clocksMoveOn()
         b.sql("UPDATE docs SET name = 'Later'")
         b.run()
         same(a, b)
@@ -76,7 +79,7 @@ class SyncTest {
     @Test fun aMoveAndATurnOfTheSameStrokeNeverMix() = two { a, b ->
         a.note(); same(a, b)
         a.sql("UPDATE strokes SET place_a = 0.5, place_b = 0.5, place_c = 7")
-        Thread.sleep(5)
+        clocksMoveOn()
         b.sql("UPDATE strokes SET place_c = 100")
         same(a, b)
         assertEquals(listOf(1.0, 0.0, 100.0), listOf("a", "b", "c").map { a.one("SELECT place_$it FROM strokes") })

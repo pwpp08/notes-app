@@ -91,7 +91,8 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
 
     /** One item, at [box] in the document before it is turned. */
     fun item(canvas: Canvas, item: PlacedItem, box: Bounds, v: Viewport, colors: PaperColors, faces: Map<String, Face>) = when (item.kind) {
-        ItemKind.Document -> cards.draw(canvas, box, item.turn, v, colors, faces[item.shownDoc])
+        ItemKind.Document -> if (item.recording != null) cards.player(canvas, box, item.turn, v, colors, faces[item.recording])
+        else cards.draw(canvas, box, item.turn, v, colors, faces[item.shownDoc])
         ItemKind.Image -> item.data?.let(::valuesOf)?.let { values(canvas, it, box, item.turn, v, colors) } ?: images?.draw(canvas, item, box, v, colors) ?: Unit
     }
 

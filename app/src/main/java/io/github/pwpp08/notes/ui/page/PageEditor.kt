@@ -243,7 +243,7 @@ class PageEditor(
     /** The same by place. */
     private var index = MarkIndex(marks)
 
-    /** What the documents placed here look like, by their id. [refresh] sets it. */
+    /** What the documents and recordings placed here look like, by their id. [refresh] sets it. */
     var faces by mutableStateOf<Map<String, Face>>(emptyMap())
         private set
 
@@ -302,7 +302,7 @@ class PageEditor(
     fun itemAt(x: Float, y: Float) = items.lastOrNull { boundsOf(it).holds(x, y, it.turn) }
 
     fun refresh(faces: Map<String, Face>) {
-        val changed = items.filter { this.faces[it.shownDoc] !== faces[it.shownDoc] }
+        val changed = items.filter { this.faces[it.shown] !== faces[it.shown] }
         this.faces = faces
         version++
         for (i in changed) onTouched(reachOf(i))

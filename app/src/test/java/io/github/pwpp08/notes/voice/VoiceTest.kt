@@ -3,6 +3,7 @@ package io.github.pwpp08.notes.voice
 import io.github.pwpp08.notes.ui.page.Bounds
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -46,6 +47,21 @@ class VoiceTest {
         assertTrue("dot" in word(letters[0], all))
         assertEquals(word(letters[0], all), word(dot, all))
         assertEquals(listOf("later"), word(later, all))
+    }
+
+    @Test fun aPlayerGoesBesideTheWordWhereThereIsRoom() {
+        val paper = Bounds(0f, 0f, 840f, 1188f)
+        val word = Bounds(100f, 300f, 180f, 330f)
+        fun place(word: Bounds, vararg ink: Bounds) = besides(word, paper) { box -> (ink.toList() + word).any { it.touches(box) } }
+        assertEquals("above", Bounds(100f, 224f, 380f, 288f), place(word))
+        val before = Bounds(90f, 250f, 400f, 280f)
+        assertEquals("right of it, when there are lines above", 192f, place(word, before)!!.left)
+        val row = Bounds(100f, 300f, 800f, 330f)
+        assertTrue("under it, when the line is full", place(row, before, Bounds(90f, 100f, 400f, 240f))!!.top >= 330)
+        val edge = place(Bounds(780f, 300f, 820f, 330f))!!
+        assertTrue("on the paper: $edge", edge.right <= 840)
+        assertTrue(place(Bounds(100f, 10f, 180f, 40f))!!.top >= 0)
+        assertNull("a full page", place(word, paper))
     }
 
     @Test fun distanceIsToTheLineAndNotOnlyToItsPoints() {

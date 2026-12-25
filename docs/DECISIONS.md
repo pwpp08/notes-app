@@ -42,6 +42,8 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | The edges of a piece are found from the empty space around it, on the tablet | Agent | Works offline, at once and in scans. A PDF does not say what is one chart |
 | A piece is a picture that knows its source, like a snapshot | Agent | What it shows never changes when the PDF is written on or deleted |
 | Making a chart digital goes through Gemini, and the values are shown beside the picture before anything is replaced | Agent | Values read from a drawn chart are estimates. The picture is kept and can be shown again |
+| Digital charts look like the app, not like the book or an office program | Owner | "This chart style is ugly, make it prettier and fit our design system" |
+| A dropped piece of a book offers "Make digital" in words, and never does it by itself | Agent | Each reading counts as one of the month's questions, and many pieces are no chart |
 | A digital table is a picture with values (`items.data`), not a new `ItemKind` | Agent | Version 1.0 would crash on a kind it does not know. It shows the picture instead |
 | No NVIDIA models | Agent | The terms of the free trial forbid production use and personal data |
 
@@ -99,11 +101,25 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Hungarian and English, set for each notebook | Owner | |
 | What was read is kept apart in `reading.db`, not synced | Agent | It can be made again |
 
+## Scanned paper
+
+| Decision | By | Why |
+| --- | --- | --- |
+| A scan keeps layout and colors, and can be written anew in the person's handwriting, learned from their notes in the app | Owner | |
+| It becomes ink, not a picture. "As on paper" is the usual choice, "My handwriting" is one tap | Agent | Ink can be erased, moved, searched and recolored. Rewriting can misread a word |
+| Letters are taken from the person's own strokes and joined. No trained model | Agent | Works offline and from about a page of notes. Nothing about the handwriting leaves the device |
+| Words that cannot be written, drawings and formulas stay as on paper | Agent | A gap or a made-up letter would be worse |
+| Gemini reads the sheet when signed in, one question for each | Agent | The reader on the device needs strokes in the order they were written, which paper does not have |
+| Google's document scanner takes the photo | Agent | Finds the edges, straightens, needs no camera permission. It comes with Play services, so the app hardly grows |
+| Not NVIDIA's free models | Agent | Their trial terms forbid production use and personal data (read December 2026) |
+
 ## Recordings
 
 | Decision | By | Why |
 | --- | --- | --- |
 | Tapping a word opens the player at that moment, paused | Agent | Nothing plays aloud in class. With the player open, a tap plays |
+| A recording can stay on the page as a small player, and all of a notebook's are in one list | Owner | It stays with the notes it belongs to |
+| It is offered when a recording ends, and never put there by itself | Agent | The owner asked for it "if you want to" |
 | 48 kbit/s, about 22 MB an hour | Agent | Files over 50 MB, about two hours, do not sync on the free plan |
 
 ## Backup and sync

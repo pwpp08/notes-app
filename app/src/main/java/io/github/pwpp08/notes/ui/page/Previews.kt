@@ -23,6 +23,7 @@ import io.github.pwpp08.notes.pdf.LocalPdfs
 import io.github.pwpp08.notes.pdf.Pdfs
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesColors
+import io.github.pwpp08.notes.voice.Voice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -30,7 +31,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** Small pictures of what is really in a document, for the cards on a phone and its side panel. */
-class Previews(private val store: InkStore, private val tools: Tools) {
+class Previews(private val store: InkStore, private val tools: Tools, private val voice: Voice) {
     private data class Look(val doc: String, val colors: NotesColors, val width: Int, val height: Int)
 
     /** The last picture of each, shown until a newer one is there. */
@@ -45,7 +46,7 @@ class Previews(private val store: InkStore, private val tools: Tools) {
 
     /** The top of the page that was open last, or everything on a canvas. */
     suspend fun make(context: Context, library: Library, pdfs: Pdfs, doc: Doc, colors: NotesColors, width: Int, height: Int): Bitmap = lane.withLock {
-        val face = Faces(context, { library }, store, tools, colors, pdfs).load(doc)
+        val face = Faces(context, { library }, store, tools, colors, pdfs, voice).load(doc)
         val images = Pictures.of(context)
         val at = face.within(Bounds(0f, 0f, width.toFloat(), height.toFloat()))
         for (item in face.items) item.image?.let { images.awaited(it, maxOf(item.width, item.height) * at.scale) }
