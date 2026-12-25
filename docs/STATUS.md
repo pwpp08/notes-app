@@ -23,6 +23,10 @@ Added since, at the owner's wish: recordings tied to handwriting, reading and se
 
 The first release is 1.0: build 300, made from commit `1965dd7`, database version 13. The newest build checked when this was written is 1.0.316, database version 14. The [public page](https://github.com/pwpp08/notes-updates/releases) shows the newest build.
 
+## The next release
+
+It waits for all three of these and then goes out once: recordings as players on the page (pull request 22), scanning paper notes, and pieces of PDFs with digital tables (branch `claude/project-thread-49awny`). They are collected on `next`, which already has the fix for flashcard grades that were taken back (pull request 21). The server function `ask` is deployed once, from the joined code, with the owner's go-ahead.
+
 ## Chosen and not started
 
 The owner chose 17 tools on 25 December 2026: fountain and brush pen, pencil, dashed and dotted lines, any color, steadier lines, a straight highlighter, erasing part of a stroke, erasing only highlighter, tape, solving a written sum, sticky notes, text boxes, tables, a ruler, handwriting to text, bookmarks and links. **[CHOSEN-TOOLS.md](CHOSEN-TOOLS.md) has a drawing and a plan for each, the order, and what other branches already bring.** No code exists for any of them, and nobody is on them yet. Whoever starts one writes the branch here.

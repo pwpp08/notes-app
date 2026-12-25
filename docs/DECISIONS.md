@@ -127,6 +127,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Decision | By | Why |
 | --- | --- | --- |
 | The first release is 1.0, and the download is the APK itself, not a zip | Owner | |
+| What was asked for in one message goes out in one release, once all of it is ready | Owner | Several agents work side by side, and one update is easier to follow than many |
 | Only the first build of a number is called just that, later ones 1.0.312 and so on | Agent | Every green build goes out, and two of them need different names |
 | A separate public page with only the install files, no sign-in | Owner | |
 | Fetched on Wi-Fi by itself, offered on Home only | Agent | |

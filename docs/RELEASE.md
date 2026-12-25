@@ -36,6 +36,10 @@ On the public page the title of a release has the name and its tag is `build-<n>
 
 The signing certificate's SHA-256 starts with `D8:7A:9B:E6`. Check an install file with `apksigner verify --print-certs notes.apk`.
 
+## One release for one request
+
+The owner often asks for several things at once, and they are built side by side. **They go out together: wait until every part is ready, then make one release** (owner, 25 December 2026). Finished parts are collected on the branch `next`, which publishes nothing. Only documents, with `[skip ci]`, go to `main` before that. [STATUS.md](STATUS.md) says what the next release waits for.
+
 ## Joining branches
 
 1. Join the finished branches on one branch, such as `next`, and merge `main` into it. Push with `[skip ci]` until all are in.
