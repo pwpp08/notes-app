@@ -10,7 +10,7 @@ One Supabase project does accounts, sync, the tutor and writing out recordings. 
 
 | Function | Does | Limit |
 | --- | --- | --- |
-| `ask` | Sends questions to Gemini and streams the answer. See its [README](../supabase/functions/ask/README.md) | 1,000 questions a month for each person, or `AI_MONTHLY_LIMIT`. A scanned sheet that is rewritten counts as one |
+| `ask` | Sends questions to Gemini and streams the answer. See its [README](../supabase/functions/ask/README.md) | 1,000 questions a month for each person, or `AI_MONTHLY_LIMIT`. A scanned sheet that is rewritten counts as one, and so do ten minutes of a transcript that are corrected |
 | `transcribe` | Turns recordings into text with `gemini-transcribe-1` | 2,400 minutes a month for each person, or `VOICE_MONTHLY_MINUTES`; 15 minutes and 10 MB for one piece |
 | `join` | Makes an account for an invite code. Asks for 18 or older, as Google's terms do | Uses left on the code |
 | `delete-account` | Removes a person, their rows and their files | |
@@ -49,6 +49,7 @@ In the app's settings people can enter a Gemini key of their own. The tutor, aut
 - `ask` and `transcribe` keep no questions, answers or sound, only counts. `transcribe` deletes the sound at Google when the text is fetched. Files for the tutor stay at Google for 48 hours.
 - Google keeps questions and answers for [55 days](https://ai.google.dev/gemini-api/docs/usage-policies) against misuse, and in the EU does not improve its products with them, on the free tier either ([terms](https://ai.google.dev/gemini-api/terms)).
 - A photo of paper goes to `ask` only when somebody signed in picks their own handwriting for it. It is not kept.
+- Correcting a transcript sends its text, the document's name, the handwriting as text and the print of the pages written on during the recording to `ask`. It follows from tapping Transcribe or Correct text.
 - ML Kit reads handwriting on the device and [sends Google figures about its own work](https://developers.google.com/ml-kit/terms), which its terms ask us to say.
 - Android's own backup takes the app's files while they are [below 25 MB](https://developer.android.com/identity/data/autobackup).
 
@@ -64,6 +65,7 @@ In the app's settings people can enter a Gemini key of their own. The tutor, aut
 
 - Harder questions go to `gemini-3.8-flash`, chat and cards to `gemini-3.5-flash-lite`. When one is busy or over its limit the other answers. On the free tier Flash was often busy.
 - `figure`, for "Make digital", reads a table or chart with Flash. The app sends the picture and the print that a PDF has there, and it counts as one question.
+- `transcript` finds misheard words in what `transcribe` wrote out, with Flash-Lite. The app sends the text in numbered lines and puts the corrections in itself.
 - The free tier has no web search, so Find writes search links. With billing it searches, which has not been tried.
 - **Billing has to be on before friends in the EU use the tutor.** Google's [terms](https://ai.google.dev/gemini-api/terms) allow the free tier there only for the developer's own use. This is about the server's key; somebody's own is between them and Google.
 - **When billing goes on, turn logging off** in Google AI Studio, under Logs and Datasets. It is [on by default](https://ai.google.dev/gemini-api/docs/logs-policy) for new projects with billing, and would show the owner what friends ask.

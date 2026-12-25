@@ -111,6 +111,17 @@ fun RecordingsPanel(docs: List<Doc>, listening: Listening, onRecord: () -> Unit)
         }
         if (voice.live == null) Box(Modifier.fillMaxWidth().padding(8.dp)) { WideButton("Record", onRecord) }
     } else Column(Modifier.fillMaxSize()) {
+        val found by remember(voice, open.id) { voice.words(open.id) }.collectAsState(null)
+        var asHeard by rememberSaveable(open.id) { mutableStateOf(false) }
+        val words = remember(found, asHeard) { if (asHeard) found?.asHeard() else found }
+        val more = buildList {
+            if (found.isNullOrEmpty() || voice.writing[open.id] is Voice.Writing.Busy) return@buildList
+            add(MenuItem("Correct text", R.drawable.ic_sparkles, colors.ink) { voice.correct(open) })
+            if (found.orEmpty().any { it.heard != null }) add(
+                if (asHeard) MenuItem("Show corrected", R.drawable.ic_check, colors.ink) { asHeard = false }
+                else MenuItem("Show as heard", R.drawable.ic_audio_lines, colors.ink) { asHeard = true },
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(R.drawable.ic_arrow_left, "All recordings", { shown = null })
             Column(Modifier.weight(1f)) {
@@ -118,9 +129,9 @@ fun RecordingsPanel(docs: List<Doc>, listening: Listening, onRecord: () -> Unit)
                 Txt(open.detail(voice), style = NotesType.caption, color = colors.ink3)
             }
             if (open.file != null && voice.live == null && played != open.id) IconButton(R.drawable.ic_play, "Play recording", { listening.open(open) })
-            Menu(open, listening, { naming = open }) { deleting = open }
+            Menu(open, listening, { naming = open }, more) { deleting = open }
         }
-        Said(open, listening, Modifier.weight(1f).fillMaxWidth())
+        Said(open, words, listening, Modifier.weight(1f).fillMaxWidth())
     }
 
     naming?.let { recording ->
@@ -156,11 +167,11 @@ private fun Recording.detail(voice: Voice) = when {
 }
 
 @Composable
-private fun Menu(recording: Recording, listening: Listening, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun Menu(recording: Recording, listening: Listening, onRename: () -> Unit, more: List<MenuItem> = emptyList(), onDelete: () -> Unit) {
     if (recording.id == listening.voice.live?.recording?.id) return
     MenuButton(
         { IconButton(R.drawable.ic_ellipsis, "More for ${recording.label()}", it) },
-        listOf(
+        more + listOf(
             MenuItem(if (listening.placed(recording) == null) "Put on page" else "Show on page", R.drawable.ic_pin, colors.ink) { listening.place(recording) },
             MenuItem("Rename", R.drawable.ic_pencil, colors.ink, onRename),
             MenuItem("Delete", R.drawable.ic_trash_2, colors.red, onDelete),
@@ -170,10 +181,9 @@ private fun Menu(recording: Recording, listening: Listening, onRename: () -> Uni
 
 /** What was said, or the way to get it. A tap on a word plays from there. */
 @Composable
-private fun Said(recording: Recording, listening: Listening, modifier: Modifier) {
+private fun Said(recording: Recording, found: List<Word>?, listening: Listening, modifier: Modifier) {
     val voice = listening.voice
-    val found by remember(voice, recording.id) { voice.words(recording.id) }.collectAsState(null)
-    val passages = remember(found) { found?.let { Passage.of(it) } }
+    val passages = remember(found) { found?.let(Passage::of) }
     val player = listening.player
     val mine = player.recording?.id == recording.id
     val now by remember(passages, mine) {
@@ -229,14 +239,23 @@ private fun Write(recording: Recording, voice: Voice, any: Boolean) {
     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (writing) {
             is Voice.Writing.Busy -> Txt(
-                if (writing.parts > 1) "Writing down part ${writing.part} of ${writing.parts}\u2026" else "Writing it down\u2026 This takes a minute.",
+                if (writing.correcting) "Correcting misheard words\u2026" + if (writing.parts > 1) " Part ${writing.part} of ${writing.parts}." else ""
+                else if (writing.parts > 1) "Writing down part ${writing.part} of ${writing.parts}\u2026" else "Writing it down\u2026 This takes a minute.",
                 color = colors.ink2, maxLines = 2,
             )
+            is Voice.Writing.Unchecked -> {
+                Txt("The text was not checked for misheard words. ${writing.problem}", color = colors.ink2, maxLines = 5)
+                if (writing.signIn) Button("Sign in", { signingIn = true })
+                WideButton("Correct text", { voice.correct(recording, writing.stretches) })
+            }
             else -> {
                 if (writing is Voice.Writing.Failed) Txt(writing.problem, color = colors.red, maxLines = 4)
                 if (writing is Voice.Writing.Failed && writing.signIn) Button("Sign in", { signingIn = true })
                 WideButton(if (any) "Transcribe the rest" else "Transcribe", { voice.transcribe(recording) })
-                Txt("This sends the recording to Google, which turns it into text.", style = NotesType.caption, color = colors.ink3, maxLines = 2)
+                Txt(
+                    "This sends the recording to Google, which turns it into text. What is on the pages you wrote on meanwhile goes along, to correct misheard words.",
+                    style = NotesType.caption, color = colors.ink3, maxLines = 5,
+                )
             }
         }
     }

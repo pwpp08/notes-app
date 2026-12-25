@@ -944,17 +944,7 @@ class PageView(
         above.drop()
         rest.stop()
         when (job) {
-            Job.Shape -> formed?.let {
-                formed = null
-                if (!keep) return@let
-                if (it.drawn == null) {
-                    finishWriting()
-                    it.form()
-                }
-                val drawn = it.drawn ?: return@let
-                val clean = it.mark ?: return@let
-                it.from.run { editor.addShape(editor.markOf(drawn.inputs, kind, preset, pageId, x, y, moment, drawn, note), clean) }
-            }
+            Job.Shape -> if (keep) saveShape() else formed = null
             Job.Ink -> strokeId?.let {
                 if (keep && !(still && letGo)) wet?.finishStroke(event.pressed(tools.choices.pressure.share, guide, pointer, last = true), pointer, it) else {
                     wet?.cancelStroke(it, event)
@@ -1124,6 +1114,30 @@ class PageView(
     fun finishWriting() {
         // Normally a few milliseconds; the limit only matters on a tablet that is badly stuck.
         wet?.flush(2, TimeUnit.SECONDS)
+        // The pen may still be holding a shape, and nobody waits for it to lift.
+        if (job == Job.Shape) {
+            saveShape()
+            rest.stop()
+            job = null
+            pointer = -1
+            redraw()
+        }
+    }
+
+    /** Puts the shape in the pen's hand on the page as it is now. */
+    @OptIn(ExperimentalInkHandoffApi::class)
+    private fun saveShape() {
+        val held = formed ?: return
+        formed = null
+        if (held.drawn == null) {
+            wet?.flush(2, TimeUnit.SECONDS)
+            held.form()
+        }
+        val drawn = held.drawn
+        val clean = held.mark
+        // What the hand drew is still on its way, and lands as an ordinary line.
+        if (drawn == null || clean == null) held.from.formed = null
+        else held.from.run { editor.addShape(editor.markOf(drawn.inputs, kind, preset, pageId, x, y, moment, drawn, note), clean) }
     }
 
     /** The part of the selection's box a touch at this point takes hold of, or null when it misses. */

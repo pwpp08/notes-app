@@ -33,6 +33,9 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 ## Clean shapes
 
 - A stroke whose pen rests becomes a `Job.Shape` in `PageView` and is saved with `editor.addShape`, in two steps, so that one undo brings back what the hand drew. It never reaches `deleteScribbled`.
+- **Undo and redo go through `tools.undo(editor)` and `tools.redo(editor)`**, never straight to the editor: they first bring the newest line to the page, or undo would take back the one before it.
+- `finishWriting()` also saves a shape that the pen still holds, and ends that touch.
+- `scribbledOut` leaves everything alone when the stroke is a curve around a straight line (`isAxisOf`), or drawing a sine would delete its axes. A scribble across a line is told from it by being lower than `CURVE_TALL` or closer together than `CURVE_APART`.
 - `shapeOf` turns down whatever goes to and fro as often as a scribble (`PASSES`).
 - A new shape is a branch in `shapeOf` that returns a `Shape`. `Shape.inputs` draws it as the pen would, with a short wait at each corner, because Ink rounds corners off otherwise.
 
@@ -73,6 +76,8 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - Deleting a recording leaves its players, which then say so; deleting a player leaves the recording.
 - The list shows the recordings of a notebook and of the PDFs attached to it together.
 - `voice.words(recordingId)` gives what was said, with times. `Transcriber` is the one thing to replace for another way of getting it.
+- A stretch is saved as it was heard first, then `Corrector` goes over it and it is saved again. `Word.heard` is what stood there before, the fourth value in the row's JSON, which older versions pass over. A `Word` can hold several words once it was corrected.
+- `corrected` takes a correction only when the words it quotes stand in that line, once. Keep it that strict: the AI miscounts and misquotes.
 
 ## Quizzes
 

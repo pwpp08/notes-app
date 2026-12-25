@@ -31,7 +31,9 @@ internal val privacy = listOf(
         "the photo goes to Gemini by way of the server, to be read. Without an account it is read on this device. " +
         "Your handwriting is learned from your notes on this device and never leaves it for that.",
     "When you transcribe" to
-        "The recording goes to Gemini, but only after you tap Transcribe. The sound is deleted there once the text is ready.",
+        "The recording goes to Gemini, but only after you tap Transcribe. The sound is deleted there once the text is ready. " +
+        "To correct misheard words, the text then goes there once more, with the name of the document, your handwriting as text " +
+        "and the print on the PDF pages you wrote on while recording.",
     "If you use your own Gemini key" to
         "The key is kept encrypted on this device and is in no backup. It goes to Google by way of the server with each question and recording, " +
         "and the server does not keep it. What you ask then counts as yours at Google, under your own Google account. Signing out removes the key.",

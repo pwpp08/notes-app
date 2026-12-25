@@ -26,7 +26,9 @@ fun scribbledOut(drawn: FloatArray, others: List<Scrap>): List<Scrap> {
     val area = hull.bounds ?: return emptyList()
     // A wave or cursive letters have their passes further apart than a scribble.
     val apart = passes.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y) / max(a.long, b.long) }.sorted()
-    val dense = apart[apart.size / 2] <= 0.4f
+    val spacing = apart[apart.size / 2]
+    val dense = spacing <= 0.4f
+    if (others.any { it.isAxisOf(drawn, passes, spacing, area) }) return emptyList()
     // The axis that a wave was drawn on lies under it as a scribbled word would.
     fun axis(b: Bounds) = max(b.wide, b.tall) > 0.6f * max(area.wide, area.tall) && min(b.wide, b.tall) < 0.2f * min(area.wide, area.tall)
     val hit = others.filter { it.box.touches(area) && (dense || !axis(it.box)) && it.points.under(hull, area) >= 0.6f }
@@ -45,6 +47,34 @@ fun scribbledOut(drawn: FloatArray, others: List<Scrap>): List<Scrap> {
             hit.any { it.box.left - 0.2f * tall <= s.box.centerX && s.box.centerX <= it.box.right + 0.2f * tall && s.box.bottom <= it.box.centerY && it.box.top - s.box.bottom < 0.6f * tall }
     }
     return hit + dots
+}
+
+/** A scribble across a line is lower than this, about 15 mm on a sheet, or closer together than [CURVE_APART]. */
+private const val CURVE_TALL = 60f
+private const val CURVE_APART = 0.15f
+
+/**
+ * Whether [drawn] is a curve in a graph and this the straight line it swings around. A steep sine is
+ * as close together as a loose scribble, so what tells them apart is its size and that it never goes back.
+ */
+private fun Scrap.isAxisOf(drawn: FloatArray, passes: List<Pass>, spacing: Float, area: Bounds): Boolean {
+    val tall = passes.map { it.long }.sorted()[passes.size / 2]
+    if (spacing <= 0.4f && (tall < CURVE_TALL || spacing < CURVE_APART)) return false
+    // The first and the last pass may be cut short, which would tilt the way it goes.
+    val (from, to) = passes[1] to passes[passes.lastIndex - 1]
+    val wayX = to.x - from.x
+    val wayY = to.y - from.y
+    val way = hypot(wayX, wayY)
+    if (way == 0f) return false
+    fun along(of: FloatArray) = FloatArray(of.size / 2) { (of[2 * it] * wayX + of[2 * it + 1] * wayY) / way }
+    val curve = along(drawn)
+    val far = curve.max() - curve.min()
+    if ((1 until curve.size).sumOf { max(0f, curve[it - 1] - curve[it]).toDouble() } > 0.1f * far) return false
+    val line = along(points)
+    if (min(line.max(), curve.max()) - max(line.min(), curve.min()) < 0.5f * far) return false
+    val length = (0 until points.size - 2 step 2).sumOf { hypot(points[it + 2] - points[it], points[it + 3] - points[it + 1]).toDouble() }
+    if (length > 1.3f * hypot(points[points.size - 2] - points[0], points.last() - points[1])) return false
+    return passes.count { it.crosses(points, area) } >= min(4f, 0.5f * passes.size)
 }
 
 /**

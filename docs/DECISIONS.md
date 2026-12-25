@@ -27,6 +27,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Pressure changes what the pen reports, not the brush | Agent | Old ink is drawn again with the brush and would change |
 | Scribbling over words, lines and shapes deletes them. On by default | Owner | It takes 5 passes, over older pen ink. A line or shape goes when at least half of the passes cross it near its middle |
 | Holding the pen still at the end makes a clean shape. On by default | Owner | Half a second within 5dp. Undo once brings back what the hand drew. The times are guesses until tried with a real pen |
+| The highlighter's icon is black like the others, not the color it marks in | Owner | The pen's icon still shows its color |
 | Pen button: own choice for each notebook, else the one in the settings | Owner | The list of choices is the agent's |
 | Two presses of the pen's button do nothing until chosen | Agent | Easily pressed by accident. The pen of this tablet has no Bluetooth, so presses only count while it hovers over the page |
 | A new picture can be cropped at once. The file stays whole | Owner, agent | |
@@ -96,6 +97,9 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Automatic flashcards are off until turned on in a document | Agent | Two minutes after writing rests, once a day for a document, 30 times a month. They wait as suggestions; nothing enters a deck by itself |
 | What it learns about a person is sentences that can be read, changed and erased | Agent | Only those sentences go to the tutor |
 | Transcribing sends sound to Gemini, only when asked | Agent | Speech recognition on the tablet was looked at: Parakeet TDT 0.6B v3 knows Hungarian but takes about 615 MB. `Transcriber` is the one thing to replace |
+| After transcribing, the text is gone through and corrected to fit the context | Owner | Speech recognition gets terms and names wrong |
+| The AI only lists misheard words and the app puts them in, instead of having the text rewritten | Agent | Times stay right, so a tap still plays the word, and nothing can be shortened or made up unseen. What was heard is kept |
+| The handwriting and print of the pages written on while recording go along | Agent | They hold the terms, spelled right. People are told beside the button and in `ui/Privacy.kt` |
 
 ## Handwriting
 

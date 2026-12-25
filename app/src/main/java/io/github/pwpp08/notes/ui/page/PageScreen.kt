@@ -676,14 +676,14 @@ internal fun ToolButton(
     contentAlignment = Alignment.Center,
 ) { Icon(icon, tint = if (enabled) tint else colors.disabled) }
 
-/** A pen on the toolbar. A second tap opens its presets. */
+/** A pen on the toolbar. A second tap opens its presets. Only pens show their color: the owner wants the highlighter black like the other icons. */
 @Composable
 internal fun PenTool(label: String, icon: Int, tool: Tool, kind: StrokeKind, tools: Tools, onPick: (Tool) -> Unit) = Box {
     // A color that was taken off the page goes back to the menu that asked for it.
     var open by remember { mutableStateOf(false) }
     LaunchedEffect(tools.dropped) { if (tools.dropped?.first == kind) open = true }
     val on = tools.tool == tool
-    ToolButton(label, icon, on, tint = tools.current(kind).color.shown()) { if (on) open = true else onPick(tool) }
+    ToolButton(label, icon, on, tint = if (kind == StrokeKind.Pen) tools.current(kind).color.shown() else colors.ink) { if (on) open = true else onPick(tool) }
     if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
         PenMenu(label, kind, tools) {
             open = false

@@ -28,6 +28,7 @@ import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.update.PackageUpdater
 import io.github.pwpp08.notes.update.Updates
 import io.github.pwpp08.notes.ui.page.pagePictures
+import io.github.pwpp08.notes.voice.ContextCorrector
 import io.github.pwpp08.notes.voice.GeminiTranscriber
 import io.github.pwpp08.notes.voice.Voice
 import io.github.pwpp08.notes.voice.VoiceService
@@ -51,6 +52,7 @@ class NotesApplication : Application() {
     val voice by lazy {
         Voice(
             database.voice(), File(filesDir, "recordings"), File(noBackupFilesDir, "recording"), scope, GeminiTranscriber(account),
+            corrector = ContextCorrector(tutor, database.voice(), readings, store.library, store.pdfs),
             stayAwake = { VoiceService.run(this, it) },
         )
     }
