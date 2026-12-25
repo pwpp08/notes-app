@@ -1,6 +1,6 @@
 # Live quizzes with friends: a plan
 
-Nothing here is built. It needs the server, so the owner decides first.
+Nothing here is built. The owner was asked on 25 December 2026 and said not now, so ask again before starting: it changes the server.
 
 **What it would be.** One person opens a deck, taps Live quiz and gets a six-letter code. Friends enter it. Everybody sees the same question at the same time; when all have answered or the time is up, the right answer and the scores show, and the host goes on.
 
