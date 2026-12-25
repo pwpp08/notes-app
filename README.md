@@ -47,6 +47,8 @@ Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language
 - `Scribble.kt` decides whether a stroke crosses out what lies under it. The switch is `Settings.scribbleDeletes`.
 - The recogniser cannot be trained. The handwriting test (`WritingTest.kt`) measures it, and teaches search which letters get mixed up.
 
+Recordings, in `voice/`: record while writing, tap a word to hear the moment it was written, and have what was said written out. A recording can stay on the page as a small player (`PagePlayers.kt`). The side panel lists all recordings of a notebook and of the PDFs attached to it.
+
 The first start, in `ui/Welcome.kt`: three lines about the app and a question for a name, shown while `LibraryStore.isNew`. `ui/Privacy.kt` says what is stored online and what goes to the AI; it opens from the welcome, from Settings and when joining.
 
 Crash reports, in `crash/`: `CrashReports` writes down what ended the app and offers it on Home at the next start. The report is shown in full and leaves the device only when the person shares it with an app of their own.
