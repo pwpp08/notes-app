@@ -10,7 +10,7 @@ One Supabase project does accounts, sync, the tutor and writing out recordings. 
 
 | Function | Does | Limit |
 | --- | --- | --- |
-| `ask` | Sends questions to Gemini and streams the answer. See its [README](../supabase/functions/ask/README.md) | 200 questions a month for each person, or `AI_MONTHLY_LIMIT` |
+| `ask` | Sends questions to Gemini and streams the answer. See its [README](../supabase/functions/ask/README.md) | 200 questions a month for each person, or `AI_MONTHLY_LIMIT`. A scanned sheet that is rewritten counts as one |
 | `transcribe` | Turns recordings into text with `gemini-transcribe-1` | 600 minutes a month for each person, or `VOICE_MONTHLY_MINUTES`; 15 minutes and 10 MB for one piece |
 | `join` | Makes an account for an invite code. Asks for 18 or older, as Google's terms do | Uses left on the code |
 | `delete-account` | Removes a person, their rows and their files | |
@@ -36,6 +36,7 @@ All have `verify_jwt = false` in `config.toml` because each checks by itself who
 - Sync starts on signing in and copies every table and file but those that begin with `local_`, chats with the tutor included. They are encrypted on the way, but the owner of the project can read them.
 - `ask` and `transcribe` keep no questions, answers or sound, only counts. `transcribe` deletes the sound at Google when the text is fetched. Files for the tutor stay at Google for 48 hours.
 - Google keeps questions and answers for [55 days](https://ai.google.dev/gemini-api/docs/usage-policies) against misuse, and in the EU does not improve its products with them, on the free tier either ([terms](https://ai.google.dev/gemini-api/terms)).
+- A photo of paper goes to `ask` only when somebody signed in picks their own handwriting for it. It is not kept.
 - ML Kit reads handwriting on the device and [sends Google figures about its own work](https://developers.google.com/ml-kit/terms), which its terms ask us to say.
 - Android's own backup takes the app's files while they are [below 25 MB](https://developer.android.com/identity/data/autobackup).
 

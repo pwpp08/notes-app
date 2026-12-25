@@ -83,6 +83,18 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Hungarian and English, set for each notebook | Owner | |
 | What was read is kept apart in `reading.db`, not synced | Agent | It can be made again |
 
+## Scanned paper
+
+| Decision | By | Why |
+| --- | --- | --- |
+| A scan keeps layout and colors, and can be written anew in the person's handwriting, learned from their notes in the app | Owner | |
+| It becomes ink, not a picture. "As on paper" is the usual choice, "My handwriting" is one tap | Agent | Ink can be erased, moved, searched and recolored. Rewriting can misread a word |
+| Letters are taken from the person's own strokes and joined. No trained model | Agent | Works offline and from about a page of notes. Nothing about the handwriting leaves the device |
+| Words that cannot be written, drawings and formulas stay as on paper | Agent | A gap or a made-up letter would be worse |
+| Gemini reads the sheet when signed in, one question for each | Agent | The reader on the device needs strokes in the order they were written, which paper does not have |
+| Google's document scanner takes the photo | Agent | Finds the edges, straightens, needs no camera permission. It comes with Play services, so the app hardly grows |
+| Not NVIDIA's free models | Agent | Their trial terms forbid production use and personal data (read December 2026) |
+
 ## Recordings
 
 | Decision | By | Why |

@@ -124,14 +124,15 @@ fun ScanDialog(photos: List<Uri>, language: String?, onClose: () -> Unit, onSave
     var mine by remember { mutableStateOf<List<Rewritten>?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    val signedIn = tutor.account.person.value != null
-    LaunchedEffect(look, attempt) {
+    // Without a connection, or when the questions of the month are used up, the device can still read.
+    var online by remember { mutableStateOf(tutor.account.person.value != null) }
+    LaunchedEffect(look, attempt, online) {
         if (look != Look.Mine || mine != null) return@LaunchedEffect
         problem = null
         try {
             val own = hand ?: withContext(Dispatchers.Default) { Hand.learn(readings?.written().orEmpty()) }.also { hand = it }
             if (own.isEmpty) return@LaunchedEffect
-            val read = all.map { it.read(tutor, readings, Language.of(language) ?: Language.default, signedIn) }
+            val read = all.map { it.read(tutor, readings, Language.of(language) ?: Language.default, online) }
             mine = withContext(Dispatchers.Default) { all.zip(read).map { (sheet, texts) -> sheet.traced.rewritten(texts, own) } }
         } catch (e: TutorProblem) {
             problem = e.message
@@ -166,11 +167,14 @@ fun ScanDialog(photos: List<Uri>, language: String?, onClose: () -> Unit, onSave
                 " Check them against the photo."
         }
         own == null -> "Learning your handwriting from your notes\u2026"
-        signedIn -> "Gemini is reading the photo\u2026"
-        else -> "Reading on this device\u2026 It reads better when you sign in."
+        online -> "Gemini is reading the photo\u2026"
+        else -> "Reading on this device\u2026 Gemini reads better, once you sign in."
     }
     Txt(says, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink2, maxLines = 6)
-    if (problem != null && look == Look.Mine) WideButton("Try again", { attempt++ })
+    if (problem != null && look == Look.Mine) {
+        WideButton("Try again", { attempt++ })
+        if (online) WideButton("Read on this device", { online = false })
+    }
     if (failed > 0) Txt(if (failed == 1) "1 photo could not be opened." else "$failed photos could not be opened.", color = colors.ink3)
     var saving by remember { mutableStateOf(false) }
     WideButton(if (saving) "Saving\u2026" else "Save", {

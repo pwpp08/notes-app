@@ -183,6 +183,13 @@ class ScanTabletTest : TabletTest() {
         tutorServer.paper = answer()
         tap("Try again")
         compose.waitUntil("the words", 60_000) { count(hasText("in your handwriting", substring = true)) > 0 }
+        press("Close")
+
+        tutorServer.problem = TutorProblem("There is no connection to the internet.")
+        tap("Scan paper")
+        tap("My handwriting")
+        tap("Read on this device")
+        compose.waitUntil("the device's own reading", 60_000) { count(hasText("in your handwriting", substring = true)) > 0 || count(hasText("No writing was found", substring = true)) > 0 }
         tap("As on paper")
         await("The strokes and colors of the paper, as ink you can edit.")
     }

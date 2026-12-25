@@ -36,7 +36,7 @@ internal val privacy = listOf(
         "Leave out anything private.",
     "What else goes out" to
         "The app asks GitHub for new versions. Web pages and videos load from their own sites, as in a browser. " +
-        "Google's handwriting reader reports how well it works, but not what you write. " +
+        "Google's handwriting reader and paper scanner report how well they work, but not what you write or scan. " +
         "There are no ads and nobody follows what you do. A crash report goes out only when you share it.",
 )
 
