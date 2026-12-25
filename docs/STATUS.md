@@ -21,11 +21,11 @@ The ten steps the app was planned in. Each is described in the [README](../READM
 
 Added since, at the owner's wish: recordings tied to handwriting, reading and searching handwriting, scribble to delete, import from Samsung Notes and Gizmo, updates inside the app, settings, the phone version, cropping, and widgets like floating windows.
 
-The first release is 1.0: build 300, made from commit `1965dd7`, database version 13. The newest build checked when this was written is 1.0.316, database version 14. The [public page](https://github.com/pwpp08/notes-updates/releases) shows the newest build.
+The first release is 1.0: build 300, made from commit `1965dd7`, database version 13. The newest build checked when this was written is 1.0.362, database version 16. It brought recordings as players on the page, scanning of paper notes, pieces of PDFs with digital tables and charts, and a Gemini key of your own. The [public page](https://github.com/pwpp08/notes-updates/releases) shows the newest build.
 
 ## The next release
 
-It waits for all four of these and then goes out once: recordings as players on the page (pull request 22), scanning paper notes, pieces of PDFs with digital tables (pull request 25), and a Gemini key of your own in the settings with higher monthly limits. They are all on `next` since 25 December, with the fix for flashcard grades that were taken back (21), and go out after one full test. The server functions were deployed for it from commit `4549b68` (`ask` version 6, `transcribe` version 4) and checked with the questions of the installed versions too.
+Nothing waits. The live server functions were deployed from commit `4549b68` (`ask` version 6, `transcribe` version 4) and answer the questions of the versions before 1.0.362 too.
 
 ## Chosen and not started
 
