@@ -25,7 +25,7 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-It waits for all four of these and then goes out once: recordings as players on the page (pull request 22), scanning paper notes, pieces of PDFs with digital tables (branch `claude/project-thread-49awny`), and a Gemini key of your own in the settings with higher monthly limits. They are collected on `next`. In so far: the players (22), scanning (23), the own Gemini key (24) and the fix for flashcard grades that were taken back (21). The server functions are deployed once, from the joined code, with the owner's go-ahead.
+It waits for all four of these and then goes out once: recordings as players on the page (pull request 22), scanning paper notes, pieces of PDFs with digital tables (pull request 25), and a Gemini key of your own in the settings with higher monthly limits. They are all on `next` since 25 December, with the fix for flashcard grades that were taken back (21), and go out after one full test. The server functions are deployed once, from the joined code, with the owner's go-ahead.
 
 ## Chosen and not started
 
@@ -33,7 +33,7 @@ The owner chose 17 tools on 25 December 2026: fountain and brush pen, pencil, da
 
 ## Database versions
 
-12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`, 15 the column `items.recording`. 16 is kept for pieces of PDFs (branch `claude/project-thread-49awny`, column `items.data`). Scanned paper needed none, so **the next free database version is 17.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.
+12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`, 15 the column `items.recording`. 16 brings the column `items.data` for digital tables (pull request 25). Scanned paper needed none, so **the next free database version is 17.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.
 
 ## Never tried
 
@@ -54,6 +54,8 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Samsung notes** with a PDF inside, typed text or shapes. One real note with ink and photos was read in full.
 - **The viewing-only layout on a real phone.**
 - **Quizzes** with real decks, with a real keyboard, and with handwriting into the field for typed answers.
+- **Dragging pieces over** with a real finger or pen: how long to hold, and whether the box is easy to pull. Finding the edges was looked at on two scientific papers, not on scanned books.
+- **"Make digital" against the real Gemini.** The tests use a stand-in, so how well it reads charts is not known.
 
 ## Known gaps
 
@@ -68,6 +70,8 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - The timer rings only while the app is alive.
 - Upright, with the panel open beside the page, the toolbar covers a narrow strip of it.
 - PDFs with a password cannot be opened.
+- "Make digital" needs the action `figure` of the function `ask`, which is **not deployed yet**. Until then the app says that it did not work.
+- A piece is a picture: its words cannot be searched or copied as text.
 - Of a printed Gizmo deck, cards that Gizmo prints without an answer are listed but not saved.
 - A crash report about C++ code names only the signal, not the place. Android has the place in a format of its own (`traceInputStream` from Android 12).
 

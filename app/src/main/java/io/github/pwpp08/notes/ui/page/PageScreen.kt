@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -89,6 +90,7 @@ import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.WidgetKind
 import io.github.pwpp08.notes.data.WidgetStore
+import io.github.pwpp08.notes.digital.DigitalDialog
 import io.github.pwpp08.notes.pdf.LocalPdfs
 import io.github.pwpp08.notes.pdf.Pdfs
 import io.github.pwpp08.notes.pdf.pdfOf
@@ -99,6 +101,7 @@ import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.ui.Actions
 import io.github.pwpp08.notes.ui.AddToCanvasDialog
 import io.github.pwpp08.notes.ui.Ask
+import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.LocalGoToSource
 import io.github.pwpp08.notes.ui.LocalRoom
@@ -299,6 +302,12 @@ private fun Page(
     val listening = rememberListening(editor, view, onNotice)
     val record = rememberRecord(doc.id, onNotice)
     val live = LocalVoice.current.live
+    val carry = rememberCarry(view, tools, onNotice)
+    LaunchedEffect(tools.askedBeside) {
+        if (tools.askedBeside != doc.id) return@LaunchedEffect
+        tools.askedBeside = null
+        if (!phone) side.show("beside")
+    }
     val searches = doc.pdf != null || LocalReadings.current != null
     val searchName = "Search in ${doc.type.label}"
     val tabs = buildList {
@@ -315,6 +324,10 @@ private fun Page(
         if (doc.type.paged) view?.let {
             add(PanelTab("pages", "Pages", if (phone) R.drawable.ic_file_text else R.drawable.ic_gallery_vertical_end, width = 232.dp) { PagesPanel(editor, it, paper) })
         }
+        // A small window has no room for two documents.
+        if (!phone) add(PanelTab("beside", "Read beside", R.drawable.ic_columns_2) {
+            BesidePane(doc, library, library.attached(doc), store, tools, carry, { actions.attachFiles(doc) }.takeIf { doc.type != DocType.Pdf })
+        })
         if (!viewer) add(PanelTab("tutor", "Tutor", R.drawable.ic_graduation_cap) { TutorPanel(doc, tutor, Modifier.fillMaxSize()) })
         if (phone) add(PanelTab("cards", "Flashcards", R.drawable.ic_gallery_vertical_end) { FlashcardWidget(LocalCards.current, deck) { deck = it } })
         if (!viewer) add(PanelTab("recordings", "Recordings", R.drawable.ic_audio_lines) { RecordingsPanel(family, listening, record) })
@@ -324,6 +337,8 @@ private fun Page(
     val faces = rememberFaces(editor, library, store, tools)
     val scope = rememberCoroutineScope()
     var choosing by remember { mutableStateOf(false) }
+    /** The picture whose table or chart is being read or changed, by its id. */
+    var making by rememberSaveable { mutableStateOf<String?>(null) }
     var growing by remember { mutableStateOf<Growing?>(null) }
 
     fun openCard(item: PlacedItem) {
@@ -462,13 +477,14 @@ private fun Page(
                     if (live == null) record() else side.show("recordings")
                 }
                 ToolButton("Image", R.drawable.ic_image, false, onClick = pictures.choose)
-                if (doc.type == DocType.Notebook) ToolButton("Scan paper", R.drawable.ic_scan, false) { actions.scanPaper(doc) }
                 if (tabs.isNotEmpty()) {
                     ToolButton("Side panel", R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
                 }
                 if (searches) {
                     ToolButton(searchName, R.drawable.ic_text_search, searching) { searching = !searching }
                 }
+                // Behind the panel, since the end is out of sight on a tablet that lies, and the side panel is needed more often.
+                if (doc.type == DocType.Notebook) ToolButton("Scan paper", R.drawable.ic_scan, false) { actions.scanPaper(doc) }
                 if (onAttach != null) ToolButton("Attach a PDF", R.drawable.ic_paperclip, false, onClick = onAttach)
                 if (doc.type == DocType.Canvas) ToolButton("Add notebook", R.drawable.ic_book_plus, choosing) { choosing = true }
                 PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage, penButton, onPenButton, tools, doc)
@@ -483,7 +499,7 @@ private fun Page(
                     tools.tool = Tool.Pen
                 }, Modifier.align(tools.edge.place).padding(tools.edge.clear).padding(16.dp))
             }
-            view?.let { SelectionMenu(editor, tools, it) }
+            view?.let { SelectionMenu(editor, tools, it) { id -> making = id } }
             if (searching) view?.let {
                 val pdfs = LocalPdfs.current
                 val top = tools.clearTop.dp + 12.dp + if (tabbed) TABS.dp else 0.dp
@@ -508,6 +524,8 @@ private fun Page(
             }
         }
     }
+    CarryLayer(carry)
+    making?.let { id -> editor.items.find { it.id == id } }?.let { item -> DigitalDialog(item, editor, tutor, library, store) { making = null } }
     if (choosing) AddToCanvasDialog(library, doc, { choosing = false }, { place { onNew(DocType.Notebook) } }) { place { it } }
 }
 
@@ -664,26 +682,28 @@ private fun ColorDot(color: Int, on: Boolean, modifier: Modifier = Modifier, onC
     Box(Modifier.size(24.dp).background(color.shown(), CircleShape))
 }
 
+/** Above a box on the page, [above] away from it, or below it when there is no room under [clear] pixels at the top. */
+internal fun Modifier.nextTo(box: Bounds, above: Dp, clear: Float = 0f) = layout { measurable, limits ->
+    val menu = measurable.measure(limits.copy(minWidth = 0, minHeight = 0))
+    layout(limits.maxWidth, limits.maxHeight) {
+        val y = (box.top - above.toPx() - menu.height).let { if (it >= clear) it else box.bottom + minOf(above, 32.dp).toPx() }
+        menu.place(
+            (box.centerX - menu.width / 2).toInt().coerceIn(0, maxOf(0, limits.maxWidth - menu.width)),
+            y.toInt().coerceIn(0, maxOf(0, limits.maxHeight - menu.height)),
+        )
+    }
+}
+
 /** What can be done with what is selected, above it or below it when there is no room. */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageView) {
+private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageView, onValues: (item: String) -> Unit) {
     val selection = editor.selection ?: return
     if (view.busy) return
     val box = view.viewport.toScreen(selection.bounds)
     // In two lines where one is too wide for the screen.
     FlowRow(
-        Modifier.align(Alignment.TopStart).layout { measurable, limits ->
-            val menu = measurable.measure(limits.copy(minWidth = 0, minHeight = 0))
-            layout(limits.maxWidth, limits.maxHeight) {
-                val above = box.top - 56.dp.toPx() - menu.height
-                val y = if (above >= 0) above else box.bottom + 32.dp.toPx()
-                menu.place(
-                    (box.centerX - menu.width / 2).toInt().coerceIn(0, maxOf(0, limits.maxWidth - menu.width)),
-                    y.toInt().coerceIn(0, maxOf(0, limits.maxHeight - menu.height)),
-                )
-            }
-        }.tray().clip(NotesShapes.control).background(colors.surface),
+        Modifier.align(Alignment.TopStart).nextTo(box, 56.dp, view.clearTop).tray().clip(NotesShapes.control).background(colors.surface),
     ) {
         if (selection.hasInk) for (color in penColors) ColorDot(color, false, Modifier.width(40.dp)) { editor.recolor(color) }
         val goToSource = LocalGoToSource.current
@@ -691,7 +711,12 @@ private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageV
             ToolButton("Go to source", R.drawable.ic_square_arrow_out_up_right, false) { goToSource(item) }
         }
         editor.items.find { it.id == selection.ids.singleOrNull() }?.takeIf { it.kind == ItemKind.Image }?.let { item ->
-            ToolButton("Crop", R.drawable.ic_crop, editor.cropping) { if (editor.cropping) editor.stopCropping() else editor.startCropping(item.id) }
+            if (LocalRoom.current.viewer) Unit
+            else if (item.data != null) ToolButton("Edit values", R.drawable.ic_pencil, false) { onValues(item.id) }
+            // A piece of a book may well be a chart, so there the offer is in words. It is never done unasked: each reading counts as a question.
+            else if (item.sourceDoc != null) Button("Make digital", { onValues(item.id) }, Modifier.padding(horizontal = 8.dp), R.drawable.ic_chart_column, primary = true)
+            else ToolButton("Make digital", R.drawable.ic_chart_column, false) { onValues(item.id) }
+            if (item.data == null) ToolButton("Crop", R.drawable.ic_crop, editor.cropping) { if (editor.cropping) editor.stopCropping() else editor.startCropping(item.id) }
         }
         ToolButton("Copy", R.drawable.ic_copy, false) { tools.copy(editor.copied()) }
         ToolButton("Duplicate", R.drawable.ic_copy_plus, false) { editor.duplicate() }

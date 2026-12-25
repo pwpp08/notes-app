@@ -73,7 +73,32 @@ class PageView(
     val editor: PageEditor,
     private val tools: Tools,
     val type: DocType,
+    /** Set for a document that is only read, with pieces to take out of it. Nothing on it can be changed then. */
+    private val grab: Grab? = null,
 ) : FrameLayout(context), InProgressStrokesFinishedListener {
+
+    /** What happens with pieces of a document that is only read. Places are in pixels of the view. */
+    interface Grab {
+        /** Looks for something at a point of the document, and says what it is, or null. */
+        fun seek(view: PageView, x: Float, y: Float, then: (Piece?) -> Unit)
+        fun lift(view: PageView, piece: Piece, x: Float, y: Float)
+        fun carry(x: Float, y: Float)
+
+        /** Not to be [kept] when the gesture was broken off. */
+        fun drop(kept: Boolean)
+    }
+
+    /** What was marked on a document that is only read, ready to be dragged away. */
+    var piece by mutableStateOf<Piece?>(null)
+        private set
+
+    fun forgetPiece() {
+        piece = null
+        over.invalidate()
+    }
+
+    /** Whether pens and fingers can change anything here. */
+    private val writes get() = tools.out && grab == null
 
     var colors: PaperColors = PaperColors(0, 0, 0, 0, 0, 0, 0, 0)
         set(value) {
@@ -158,7 +183,8 @@ class PageView(
             over.invalidate()
         }
 
-    private var clearTop = 0f
+    var clearTop = 0f
+        private set
     private var clearBottom = 0f
 
     /** How high the page is above a toolbar or a panel at its bottom. What is put on the page goes there. */
@@ -198,7 +224,7 @@ class PageView(
 
     /** The place of the next page, shown with a plus in it. In the measure of the document. */
     val nextPage: Bounds?
-        get() = if (!type.paged || !grows || !tools.out) null else editor.leaves.last().bounds.run {
+        get() = if (!type.paged || !grows || !writes) null else editor.leaves.last().bounds.run {
             val by = bottom - top + SHEET_GAP
             copy(top = top + by, bottom = bottom + by)
         }
@@ -249,15 +275,15 @@ class PageView(
         }
     }
 
-    private val wet = InProgressStrokesView(context)
+    private val wet = if (grab == null) InProgressStrokesView(context) else null
     private val over = Over()
 
     init {
         addView(dry)
-        addView(wet)
+        wet?.let(::addView)
         addView(over)
-        wet.addFinishedStrokesListener(this)
-        wet.eagerInit()
+        wet?.addFinishedStrokesListener(this)
+        wet?.eagerInit()
         cache.drawItems = { painter, canvas, placed, v -> for (i in placed) draw(painter, canvas, i, v) }
         editor.onTouched = {
             cache.touch(it)
@@ -300,7 +326,7 @@ class PageView(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         val window = resources.displayMetrics
-        wet.measure(
+        wet?.measure(
             MeasureSpec.makeMeasureSpec(maxOf(measuredWidth, window.widthPixels), MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(maxOf(measuredHeight, window.heightPixels), MeasureSpec.EXACTLY),
         )
@@ -364,7 +390,7 @@ class PageView(
 
     private fun trim(leaf: Leaf?) {
         lastLeaf = leaf
-        if (leaf == null || !type.paged) return
+        if (leaf == null || !type.paged || wet == null) return
         val s = viewport.toScreen(leaf.bounds)
         wet.maskPath = Path().apply {
             fillType = Path.FillType.EVEN_ODD
@@ -486,7 +512,7 @@ class PageView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (!tools.phone) SPen.onPressTwice = pressedTwice
+        if (!tools.phone && grab == null) SPen.onPressTwice = pressedTwice
     }
 
     override fun onDetachedFromWindow() {
@@ -494,7 +520,7 @@ class PageView(
         if (SPen.onPressTwice === pressedTwice) SPen.onPressTwice = null
     }
 
-    private enum class Job { Ink, Shape, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Crop, Grow, Pan, Press }
+    private enum class Job { Ink, Shape, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Crop, Grow, Pan, Press, Trim, Carry }
 
     /** What the pen's button makes of the touch under way. Null while it is not held. */
     private var button: PenButton? = null
@@ -525,6 +551,12 @@ class PageView(
     /** The pen came down on the next page's place, where a tap adds it. */
     private var onNext = false
     private val loop = ArrayList<Float>()
+
+    /** The piece is on its way, and no longer only touched. */
+    private var lifted = false
+
+    /** The piece as it was when one of its edges was taken hold of. */
+    private var uncut: Piece? = null
 
     private var strokeId: InProgressStrokeId? = null
     private class Pending(val kind: StrokeKind, val preset: Preset, val pageId: String, val x: Float, val y: Float, val moment: Moment?) {
@@ -604,6 +636,7 @@ class PageView(
         if (event.pointerCount > 1 || SPen.isNear) return false
         val x = event.getX(index)
         val y = event.getY(index)
+        if (grab != null) return pieceHeldAt(x, y) != null
         if (holdAt(x, y) != null) return true
         if (!tools.out || !tools.fingerWrites && tools.tool != Tool.Snapshot) return false
         // Beside the paper there is nothing to write on, so a finger moves the page there.
@@ -624,6 +657,7 @@ class PageView(
         live = Affine()
         since = event.eventTime
         travelled = 0f
+        if (grab != null) return startOnPiece(x, y)
         val px = viewport.toPageX(x)
         val py = viewport.toPageY(y)
         val leaf = editor.leafNear(py)
@@ -676,8 +710,8 @@ class PageView(
                     setScale(1 / viewport.scale, 1 / viewport.scale)
                     postTranslate((-viewport.x / zoom - leaf.left - left).toFloat(), (-viewport.y / zoom - leaf.top - top).toFloat())
                 }
-                strokeId = wet.startStroke(event.pressed(tools.choices.pressure.share), pointer, brush(kind, preset.color, preset.size, inkColor), toPage)
-                    .also { pending[it] = Pending(kind, preset, leaf.page.id, left, top, moment()) }
+                strokeId = wet?.startStroke(event.pressed(tools.choices.pressure.share), pointer, brush(kind, preset.color, preset.size, inkColor), toPage)
+                    ?.also { pending[it] = Pending(kind, preset, leaf.page.id, left, top, moment()) }
                 if (tools.choices.holdShapes) rest.start(event, index)
             }
             Job.Erase -> rubTo(x, y)
@@ -702,6 +736,45 @@ class PageView(
         over.invalidate()
     }
 
+    /** The part of the marked piece at this point: an edge to drag, or its middle to take it along. */
+    private fun pieceHeldAt(x: Float, y: Float) = piece?.let { CropBox(Selection(emptySet(), it.area), viewport, dp).holdAt(x, y) }
+
+    private fun startOnPiece(x: Float, y: Float) {
+        lifted = false
+        uncut = piece
+        when (val held = pieceHeldAt(x, y)) {
+            is Hold.Edge -> {
+                edge = held
+                job = Job.Trim
+            }
+            null -> {
+                piece = null
+                job = Job.Snap
+            }
+            else -> job = Job.Carry
+        }
+        busy = true
+        over.invalidate()
+    }
+
+    /** Takes the piece along once the pen or finger that holds it has moved. */
+    private fun carryTo(x: Float, y: Float) {
+        val held = piece ?: return
+        if (!lifted) {
+            if (travelled < slop) return
+            lifted = true
+            grab?.lift(this, held, startX, startY)
+        }
+        grab?.carry(x, y)
+    }
+
+    private fun trimTo(x: Float, y: Float) {
+        val from = uncut ?: return
+        val v = viewport.scale
+        val page = if (type.paged) from.leaf.bounds else from.area.grown(1e6f)
+        piece = from.copy(area = from.area.cropped(page, edge, (x - startX) / v, (y - startY) / v, least = 32 * dp / v))
+    }
+
     private fun moveJob(event: MotionEvent) {
         val index = event.findPointerIndex(pointer)
         if (index < 0) return
@@ -710,11 +783,12 @@ class PageView(
             predictor.record(event)
             val guess = predictor.predict()
             val share = tools.choices.pressure.share
-            strokeId?.let { wet.addToStroke(event.pressed(share), pointer, it, guess?.pressed(share)) }
+            strokeId?.let { wet?.addToStroke(event.pressed(share), pointer, it, guess?.pressed(share)) }
             guess?.recycle()
             rest.move(event, index)
             return
         }
+        if (job == Job.Carry) return carryTo(event.getX(index), event.getY(index))
         if (job == Job.Shape) {
             pullShape(event.getX(index), event.getY(index))
             return
@@ -730,6 +804,7 @@ class PageView(
         val box = selection?.bounds
         when (job) {
             Job.Erase -> rubTo(x, y)
+            Job.Trim -> trimTo(x, y)
             Job.Pan -> look(viewport.moved(x - lastX, y - lastY, 1f, x, y, zoomLimits))
             Job.Lasso, Job.Circle -> {
                 loop += viewport.toPageX(x)
@@ -791,8 +866,8 @@ class PageView(
                 it.from.run { editor.addShape(editor.markOf(drawn.inputs, kind, preset, pageId, x, y, moment, drawn), clean) }
             }
             Job.Ink -> strokeId?.let {
-                if (keep && !(still && letGo)) wet.finishStroke(event.pressed(tools.choices.pressure.share), pointer, it) else {
-                    wet.cancelStroke(it, event)
+                if (keep && !(still && letGo)) wet?.finishStroke(event.pressed(tools.choices.pressure.share), pointer, it) else {
+                    wet?.cancelStroke(it, event)
                     pending.remove(it)
                 }
                 strokeId = null
@@ -813,8 +888,16 @@ class PageView(
             Job.Snap -> if (keep) {
                 lastX = event.getX(event.actionIndex)
                 lastY = event.getY(event.actionIndex)
-                snapped()?.let { (leaf, area) -> onSnapshot(leaf, area) }
+                val marked = snapped()
+                if (grab == null) marked?.let { (leaf, area) -> onSnapshot(leaf, area) }
+                else if (still || marked == null) mark(startX, startY)
+                else piece = Piece(marked.first, marked.second)
             }
+            Job.Carry -> if (lifted) {
+                grab?.drop(keep)
+                if (keep) piece = null
+            } else if (still) piece = null
+            Job.Trim -> if (!keep) piece = uncut
             // A tap on a picture may be meant for something small lying on top of it.
             Job.Move -> if (tapped && editor.selection?.hasInk == false) tap(startX, startY) else if (keep && change != Affine()) editor.place(change)
             Job.Scale, Job.Rotate -> if (keep && !tapped && change != Affine()) editor.place(change)
@@ -853,7 +936,7 @@ class PageView(
         strokeId = null
         lastX = rest.path[rest.path.size - 2]
         lastY = rest.path[rest.path.size - 1]
-        wet.finishStroke(last.pressed(tools.choices.pressure.share), pointer, id)
+        wet?.finishStroke(last.pressed(tools.choices.pressure.share), pointer, id)
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
     }
 
@@ -871,6 +954,16 @@ class PageView(
         val to = now.pen + Spot((x - lastX) / viewport.scale, (y - lastY) / viewport.scale)
         now.shape = now.begun.pulled(now.pen, to)
         now.form()
+    }
+
+    /** Marks what lies at a point, or nothing on empty paper. */
+    private fun mark(x: Float, y: Float) {
+        grab?.seek(this, viewport.toPageX(x), viewport.toPageY(y)) {
+            // Something else may have been started while it was looked for.
+            if (job != null) return@seek
+            piece = it
+            over.invalidate()
+        }
     }
 
     /** The area marked so far, cut off at the edge of the page it was started on. Null while it is too small. */
@@ -904,7 +997,7 @@ class PageView(
             editor.add(stroke, from.kind, from.preset, from.pageId, from.x, from.y, from.moment)
             if (from.kind == StrokeKind.Pen && tools.choices.scribbleDeletes) editor.deleteScribbled()
         }
-        wet.removeFinishedStrokes(strokes.keys)
+        wet?.removeFinishedStrokes(strokes.keys)
     }
 
     /**
@@ -914,7 +1007,7 @@ class PageView(
     @OptIn(ExperimentalInkHandoffApi::class)
     fun finishWriting() {
         // Normally a few milliseconds; the limit only matters on a tablet that is badly stuck.
-        wet.flush(2, TimeUnit.SECONDS)
+        wet?.flush(2, TimeUnit.SECONDS)
     }
 
     /** The part of the selection's box a touch at this point takes hold of, or null when it misses. */
@@ -948,8 +1041,32 @@ class PageView(
         private var speed: VelocityTracker? = null
         private var finger = -1
 
+        /** Counts the touches, so that what is found late is not given to the next one. */
+        private var touch = 0
+
+        private fun pickUp(found: Piece) {
+            drop()
+            piece = found
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            job = Job.Carry
+            busy = true
+            lifted = false
+            pointer = finger
+            startX = x
+            startY = y
+            // Shown in the hand at once, before the finger moves.
+            this@PageView.travelled = slop.toFloat()
+            carryTo(x, y)
+            redraw()
+        }
+
         private val rest = Runnable {
             if (!on || moved || most != 1) return@Runnable
+            if (grab != null) {
+                val now = touch
+                grab.seek(this@PageView, viewport.toPageX(x), viewport.toPageY(y)) { if (it != null && on && !moved && most == 1 && touch == now) pickUp(it) }
+                return@Runnable
+            }
             val item = editor.itemAt(viewport.toPageX(x), viewport.toPageY(y)) ?: return@Runnable
             drop()
             editor.selectItem(item.id)
@@ -975,6 +1092,7 @@ class PageView(
             if (event.actionMasked == MotionEvent.ACTION_DOWN || !on) {
                 if (SPen.isNear) return
                 on = true
+                touch++
                 most = 0
                 moved = false
                 travelled = 0f
@@ -1036,9 +1154,9 @@ class PageView(
             if (moved && slides && hypot(vx, vy) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) fling(vx, vy)
             if (moved || event.eventTime - since > 350) return
             when (most) {
-                1 -> if (editor.selection == null && onNextPage(x, y)) growPage() else if (tools.out && tools.tool == Tool.Lasso) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
-                2 -> if (tools.out && tools.choices.twoFingersUndo) editor.undo()
-                3 -> if (tools.out && tools.choices.threeFingersRedo) editor.redo()
+                1 -> if (grab != null) mark(x, y) else if (editor.selection == null && onNextPage(x, y)) growPage() else if (tools.out && tools.tool == Tool.Lasso) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
+                2 -> if (writes && tools.choices.twoFingersUndo) editor.undo()
+                3 -> if (writes && tools.choices.threeFingersRedo) editor.redo()
             }
         }
     }
@@ -1228,6 +1346,14 @@ class PageView(
             }
         }
 
+        private fun drawPiece(canvas: Canvas, s: Bounds) {
+            fill.color = ColorUtils.setAlphaComponent(colors.accent, 0x18)
+            canvas.drawRect(s.left, s.top, s.right, s.bottom, fill)
+            canvas.drawRect(s.left, s.top, s.right, s.bottom, line)
+            fill.color = colors.accent
+            for (x in listOf(s.left, s.right)) for (y in listOf(s.top, s.bottom)) canvas.drawCircle(x, y, 5 * dp, fill)
+        }
+
         private val dashes = DashPathEffect(floatArrayOf(6 * dp, 5 * dp), 0f)
 
         override fun onDraw(canvas: Canvas) {
@@ -1239,6 +1365,7 @@ class PageView(
                 canvas.drawRect(s.left, s.top, s.right, s.bottom, fill)
                 canvas.drawRect(s.left, s.top, s.right, s.bottom, line)
             }
+            piece?.let { drawPiece(canvas, viewport.toScreen(it.area)) }
             formed?.let { now ->
                 val mark = now.mark ?: return@let
                 canvas.withSave {

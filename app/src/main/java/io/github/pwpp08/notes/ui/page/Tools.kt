@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntRect
 import androidx.core.content.edit
+import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.settings.Settings
@@ -148,6 +149,43 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
         if (pdf != lastBeside(doc)) settings.edit { putString("beside:$doc", pdf) }
     }
 
+    /** What was last read in the side panel of a document. */
+    fun beside(doc: String): String? = besides[doc] ?: settings.getString("reader:$doc", null)
+    private val besides = mutableStateMapOf<String, String>()
+
+    fun readBeside(host: String, doc: Doc) {
+        besides[host] = doc.id
+        settings.edit { putString("reader:$host", doc.id) }
+    }
+
+    /** Asks the page of a document, by its id, to open the side panel with what is read beside it. */
+    var askedBeside by mutableStateOf<String?>(null)
+
+    /** How documents in the side panel were moved and zoomed when they were left. A page that fills the screen has other measures. */
+    private val placesBeside = mutableMapOf<String, Viewport>()
+    fun placeBeside(doc: String) = placesBeside[doc]
+
+    /** Wherever a document was read last, there it goes on. */
+    fun leaveBeside(doc: String, at: Viewport, page: String?, number: Int) {
+        if (page != lastPage(doc)) places -= doc
+        placesBeside[doc] = at
+        settings.edit {
+            putString("page:$doc", page)
+            putInt("number:$doc", number)
+        }
+        numbers[doc] = number
+    }
+
+    /** Whether a piece was ever dragged over. Until then it is explained. */
+    var hasGrabbed by mutableStateOf(settings.getBoolean("hasGrabbed", false))
+        private set
+
+    fun grabbed() {
+        if (hasGrabbed) return
+        hasGrabbed = true
+        settings.edit { putBoolean("hasGrabbed", true) }
+    }
+
     /** Goes from the notes to the PDF that was open last beside them, or back. Null when there is none. */
     var flip by mutableStateOf<(() -> Unit)?>(null)
 
@@ -156,6 +194,7 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
 
     fun leave(doc: String, at: Viewport, page: String?, whole: Boolean = false) {
         places[doc] = at
+        if (page != lastPage(doc)) placesBeside -= doc
         if (whole) wholes += doc else wholes -= doc
         if (page != lastPage(doc)) settings.edit { putString("page:$doc", page) }
         numbers[doc]?.let { if (it != settings.getInt("number:$doc", 0)) settings.edit { putInt("number:$doc", it) } }

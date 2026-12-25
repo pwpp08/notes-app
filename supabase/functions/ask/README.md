@@ -6,7 +6,7 @@ Answers "circle to ask" and the chat in the app. The app sends the circled image
 
 A person's own Gemini key comes in the header `x-gemini-key` with any call. It is then used alone and never kept; [docs/SERVER.md](../../../docs/SERVER.md) has the rules.
 
-With something circled the app also sends `pages`, pictures of the whole page with the ring on it and the one before, `where` the document is in the library, and `context`, the print around it in a PDF. `cards` takes up to four `pages` to make cards from and `avoid`, the questions there are cards for already. `scan` takes a photo of a handwritten sheet as `image` and answers with its lines, `[{box: [top, left, bottom, right], text}]` in thousandths of the photo. `learner` holds what the app noticed about how somebody studies. All of these are optional, so older versions of the app keep working.
+With something circled the app also sends `pages`, pictures of the whole page with the ring on it and the one before, `where` the document is in the library, and `context`, the print around it in a PDF. `cards` takes up to four `pages` to make cards from and `avoid`, the questions there are cards for already. `scan` takes a photo of a handwritten sheet as `image` and answers with its lines, `[{box: [top, left, bottom, right], text}]` in thousandths of the photo. `figure` reads a table or chart from `image`; `context` is then the print a PDF has at that place. `learner` holds what the app noticed about how somebody studies. All of these are optional, so older versions of the app keep working.
 
 | Action | Model | Thinking |
 | --- | --- | --- |
@@ -16,6 +16,7 @@ With something circled the app also sends `pages`, pictures of the whole page wi
 | cards | `gemini-3.5-flash-lite`, fixed JSON shape | low |
 | scan | `gemini-3.8-flash`, fixed JSON shape | low |
 | chat | `gemini-3.5-flash-lite` | medium |
+| figure | `gemini-3.8-flash`, fixed JSON shape | low |
 
 If one model is over its limit or busy, the other one answers. A question that gets no answer is not counted. Google's free tier has no web search, so there `find` writes search links for YouTube and Google Scholar instead. The prompts and this table live in `gemini.ts`.
 

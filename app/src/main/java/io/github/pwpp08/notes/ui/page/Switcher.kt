@@ -134,6 +134,12 @@ internal fun Switcher(home: Doc, attached: List<Doc>, open: Doc, tools: Tools, o
                         },
                     )
                 }
+                if (!LocalRoom.current.phone) ToolButton("Notes and PDF side by side", R.drawable.ic_columns_2, false) {
+                    val pdf = if (here.id != home.id) here else attached.find { it.id == tools.lastBeside(home.id) } ?: attached.first()
+                    tools.readBeside(home.id, pdf)
+                    tools.askedBeside = home.id
+                    if (here.id != home.id) onFlip(home, home)
+                }
                 if (!LocalRoom.current.viewer) ToolButton("Attached PDFs", R.drawable.ic_plus, false, onClick = onMore)
             }
         }

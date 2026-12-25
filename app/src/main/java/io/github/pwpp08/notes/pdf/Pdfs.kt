@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -14,10 +15,12 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.text.PDFTextStripperByArea
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.ui.page.Bounds
 import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -108,6 +111,32 @@ class Pdfs(private val context: Context, private val folder: File, private val s
                     val words = PDFTextStripper().apply { startPage = page + 1; endPage = page + 1 }.getText(pdf).trim()
                     if (words.isEmpty()) null else "Page ${page + 1}:\n$words"
                 }.joinToString("\n\n").ifEmpty { null }
+            }
+        } catch (e: Exception) {
+            Log.w("Pdfs", "The print could not be read", e)
+            null
+        } catch (e: OutOfMemoryError) {
+            Log.w("Pdfs", "Too large to read the print", e)
+            null
+        }
+    }
+
+    /** The print in a part of a page, [area] in shares of it from 0 to 1, line by line. Null when there is none or it cannot be had. */
+    suspend fun print(name: String, page: Int, area: Bounds): String? = withContext(Dispatchers.IO) {
+        val file = file(name).takeIf { it.exists() } ?: return@withContext null
+        try {
+            PDFBoxResourceLoader.init(context)
+            PDDocument.load(file, MemoryUsageSetting.setupTempFileOnly().setTempDir(context.cacheDir)).use { pdf ->
+                if (page !in 0 until pdf.numberOfPages) return@withContext null
+                val sheet = pdf.getPage(page)
+                val box = sheet.cropBox
+                val (wide, high) = if (sheet.rotation % 180 == 0) box.width to box.height else box.height to box.width
+                PDFTextStripperByArea().run {
+                    sortByPosition = true
+                    addRegion("piece", RectF(area.left * wide, area.top * high, area.right * wide, area.bottom * high))
+                    extractRegions(sheet)
+                    getTextForRegion("piece").trim().ifEmpty { null }
+                }
             }
         } catch (e: Exception) {
             Log.w("Pdfs", "The print could not be read", e)

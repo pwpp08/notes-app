@@ -189,6 +189,18 @@ test("what is known about a student is passed on with any tutor", () => {
   assert.doesNotMatch(says({ learner: " " }), /known about/);
 });
 
+test("a table or chart is read as data, and only from a picture", () => {
+  assert.equal(typeof readAsk({ action: "figure", context: "Year 2020 2021" }), "string");
+  const ask = readAsk({ action: "figure", image, context: "Year 2020 2021" });
+  assert.equal(typeof ask, "object");
+  const request = buildRequest(ask as Ask);
+  const text = JSON.stringify(request.contents);
+  assert.ok(text.includes("Year 2020 2021"));
+  assert.ok(!request.systemInstruction.parts[0].text.includes("without headings or tables"));
+  assert.ok("responseSchema" in request.generationConfig);
+  assert.ok(!("responseSchema" in buildRequest({ action: "chat", text: "Hi" }).generationConfig));
+});
+
 test("a scan needs a photo and comes back in a fixed shape", () => {
   assert.equal(readAsk({ action: "scan", text: "read this" }), "There is nothing to answer.");
   const ask = readAsk({ action: "scan", image });

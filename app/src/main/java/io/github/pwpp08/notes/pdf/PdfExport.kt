@@ -1,7 +1,9 @@
 package io.github.pwpp08.notes.pdf
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
 import androidx.ink.geometry.MutableVec
 import com.tom_roush.harmony.awt.AWTColor
@@ -25,6 +27,9 @@ import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.digital.Digital
+import io.github.pwpp08.notes.digital.DigitalLook
+import io.github.pwpp08.notes.digital.DigitalPainter
 import io.github.pwpp08.notes.ui.page.Bounds
 import io.github.pwpp08.notes.ui.page.Leaf
 import io.github.pwpp08.notes.ui.page.Mark
@@ -55,6 +60,8 @@ fun toPdf(crop: Bounds, turn: Int, width: Float, height: Float): Affine {
  * links; ink is added as shapes, so it is sharp at any size. Always dark ink on white paper.
  */
 class PdfExport(private val context: Context, private val images: File) {
+    private val tables by lazy { DigitalPainter(context) }
+
     /** How see-through ink is, written once for all strokes that share it. */
     private val looks = mutableMapOf<Pair<Int, Boolean>, PDExtendedGraphicsState>()
 
@@ -166,6 +173,17 @@ class PdfExport(private val context: Context, private val images: File) {
     }
 
     private fun picture(pdf: PDDocument, out: PDPageContentStream, item: PlacedItem) {
+        val values = item.data?.let(Digital::of)
+        if (values != null) {
+            // As a picture, sharp enough for print: the PDF would need every letter's font otherwise.
+            val by = 3f.coerceAtMost(3000 / maxOf(item.width, item.height))
+            val drawn = Bitmap.createBitmap((item.width * by).toInt().coerceAtLeast(1), (item.height * by).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            tables.draw(Canvas(drawn), values, Bounds(0f, 0f, drawn.width.toFloat(), drawn.height.toFloat()), DigitalLook(night = false, Color.WHITE, 0xFFD9D9D9.toInt()))
+            val turned = Affine.rotate(item.turn, item.x + item.width / 2, item.y + item.height / 2)
+            val at = Affine(item.width, 0f, item.x, 0f, -item.height, item.y + item.height).then(turned)
+            out.drawImage(LosslessFactory.createFromImage(pdf, drawn), Matrix(at.a, at.d, at.b, at.e, at.c, at.f))
+            return
+        }
         val file = item.image?.takeIf { item.kind == ItemKind.Image }?.let { File(images, it) }?.takeIf { it.exists() } ?: return
         val start = file.inputStream().use { from -> List(2) { from.read() } }
         val image = if (start == listOf(0xFF, 0xD8)) file.inputStream().use { JPEGFactory.createFromStream(pdf, it) }

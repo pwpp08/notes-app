@@ -63,6 +63,7 @@ In the app's settings people can enter a Gemini key of their own. The tutor, aut
 ## Gemini
 
 - Harder questions go to `gemini-3.8-flash`, chat and cards to `gemini-3.5-flash-lite`. When one is busy or over its limit the other answers. On the free tier Flash was often busy.
+- `figure`, for "Make digital", reads a table or chart with Flash. The app sends the picture and the print that a PDF has there, and it counts as one question.
 - The free tier has no web search, so Find writes search links. With billing it searches, which has not been tried.
 - **Billing has to be on before friends in the EU use the tutor.** Google's [terms](https://ai.google.dev/gemini-api/terms) allow the free tier there only for the developer's own use. This is about the server's key; somebody's own is between them and Google.
 - **When billing goes on, turn logging off** in Google AI Studio, under Logs and Datasets. It is [on by default](https://ai.google.dev/gemini-api/docs/logs-policy) for new projects with billing, and would show the owner what friends ask.
