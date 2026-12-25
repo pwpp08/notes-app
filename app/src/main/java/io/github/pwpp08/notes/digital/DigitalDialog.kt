@@ -127,9 +127,9 @@ fun DigitalDialog(item: PlacedItem, editor: PageEditor, tutor: Tutor, library: L
                 val ratio = picture?.let { it.height.toFloat() / it.width } ?: (item.height / item.width)
                 editor.setData(item.id, null, item.width, item.width * ratio)
             } else {
-                val (wide, high) = DigitalPainter().sizeOf(done)
+                val (wide, high) = DigitalPainter(context).sizeOf(done)
                 // As large as it was scaled to, or else as large as writing, as far as the paper allows.
-                val old = item.data?.let(Digital::of)?.let { DigitalPainter().sizeOf(it).first }
+                val old = item.data?.let(Digital::of)?.let { DigitalPainter(context).sizeOf(it).first }
                 val most = editor.leaf(item.pageId)?.takeIf { it.page.pdfPage != null || item.x + item.width <= it.width }?.let { 0.9f * it.width / wide }
                 val by = (if (old == null) maxOf(1f, item.width / wide).coerceAtMost(1.4f) else item.width / old).let { if (most == null) it else minOf(it, most) }
                 editor.setData(item.id, done.json(), wide * by, high * by)
@@ -187,7 +187,8 @@ private fun Cell(value: String, label: String, head: Boolean, onChange: (String)
 
 @Composable
 private fun Preview(digital: Digital) {
-    val painter = remember { DigitalPainter() }
+    val context = LocalContext.current
+    val painter = remember { DigitalPainter(context) }
     val (wide, high) = remember(digital) { painter.sizeOf(digital) }
     val paper = colors.paper.toArgb()
     val look = DigitalLook(ColorUtils.calculateLuminance(paper) < 0.5, paper, colors.dot.toArgb())

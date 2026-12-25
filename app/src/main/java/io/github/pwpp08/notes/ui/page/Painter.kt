@@ -95,7 +95,7 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
         ItemKind.Image -> item.data?.let(::valuesOf)?.let { values(canvas, it, box, item.turn, v, colors) } ?: images?.draw(canvas, item, box, v, colors) ?: Unit
     }
 
-    private val tables by lazy { DigitalPainter() }
+    private val tables by lazy { DigitalPainter(font) }
 
     /** Reading them again for every cell of the page would take longer than drawing them. */
     private val known = LruCache<String, Digital>(32)

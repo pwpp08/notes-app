@@ -60,7 +60,7 @@ fun toPdf(crop: Bounds, turn: Int, width: Float, height: Float): Affine {
  * links; ink is added as shapes, so it is sharp at any size. Always dark ink on white paper.
  */
 class PdfExport(private val context: Context, private val images: File) {
-    private val tables by lazy { DigitalPainter() }
+    private val tables by lazy { DigitalPainter(context) }
 
     /** How see-through ink is, written once for all strokes that share it. */
     private val looks = mutableMapOf<Pair<Int, Boolean>, PDExtendedGraphicsState>()
