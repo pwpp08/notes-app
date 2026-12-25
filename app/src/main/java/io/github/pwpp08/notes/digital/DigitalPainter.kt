@@ -145,7 +145,7 @@ class DigitalPainter {
             of.numeric.size < 2 -> emptyList()
             else -> legend(of.numeric.map { of.columns[it].ifEmpty { "Series $it" } }, CHART_WIDTH - 2 * PAD)
         },
-        private val top: Float = PAD + titled(title) + if (of.kind == DigitalKind.Pie) 0f else names.size * 20f + 14f,
+        private val top: Float = PAD + titled(title) + if (of.kind == DigitalKind.Pie) 0f else names.size * 20f + if (of.unit.isEmpty()) 14f else 26f,
     ) : Laid(CHART_WIDTH, top + PAD + (if (of.rough) 20f else 0f) + if (of.kind == DigitalKind.Pie) maxOf(PLOT_HEIGHT, names.size * 26f) else PLOT_HEIGHT + 22f) {
         override fun draw(canvas: Canvas, look: DigitalLook) {
             title?.let { canvas.put(it, PAD, PAD) }
@@ -185,7 +185,7 @@ class DigitalPainter {
                 canvas.drawText(short(mark), left - 6, y(mark) + 4, small)
             }
             small.textAlign = Paint.Align.LEFT
-            if (of.unit.isNotEmpty()) canvas.drawText(TextUtils.ellipsize(of.unit, small, right - PAD, TextUtils.TruncateAt.END).toString(), PAD, top - 8, small)
+            if (of.unit.isNotEmpty()) canvas.drawText(TextUtils.ellipsize(of.unit, small, right - PAD, TextUtils.TruncateAt.END).toString(), PAD, top - 10, small)
 
             val count = of.rows.size
             val band = (right - left) / count

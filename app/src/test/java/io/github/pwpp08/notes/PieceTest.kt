@@ -45,6 +45,14 @@ class PieceTest {
         assertBox(120f, 640f, 180f, 652f, Stencil.of(paragraph + rows, page).at(150f, 646f))
     }
 
+    @Test fun aChartOnAGridKeepsItsNames() {
+        val grid = List(5) { Bounds(150f, 640f + 40 * it, 500f, 641f + 40 * it) }
+        val bars = List(3) { Bounds(190f + 110 * it, 700f, 230f + 110 * it, 800f) }
+        val names = List(3) { Bounds(190f + 110 * it, 813f, 230f + 110 * it, 822f) } + Bounds(150f, 612f, 230f, 621f)
+        val text = Bounds(150f, 840f, 480f, 852f)
+        assertBox(150f, 612f, 500f, 822f, Stencil.of(paragraph + grid + bars + names + text, page).at(210f, 750f))
+    }
+
     @Test fun aFrameAroundThePageIsNotMeant() {
         val frame = listOf(Bounds(20f, 20f, 820f, 22f), Bounds(20f, 1160f, 820f, 1162f), Bounds(20f, 20f, 22f, 1162f), Bounds(818f, 20f, 820f, 1162f))
         assertBox(150f, 220f, 500f, 417f, Stencil.of(paragraph + chart + below + frame, page).at(220f, 300f))

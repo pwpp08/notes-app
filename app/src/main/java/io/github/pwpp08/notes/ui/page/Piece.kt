@@ -16,6 +16,9 @@ private const val BELOW = 10f
 /** The most between two lines of a table, or of the grid behind a chart. */
 private const val ROW = 75f
 
+/** The names along an axis, and what is measured, stand this close to a chart. */
+private const val NAMES = 28f
+
 /** A piece this large a share of the page is the page itself, or a frame around it. */
 private const val MOSTLY = 0.7f
 
@@ -116,7 +119,15 @@ class Stencil(private val columns: Int, private val rows: Int, private val side:
             val near = table.copy(top = table.top - BELOW - side)
             val own = rest.filter { it.touches(near) && it.left >= table.left - ASIDE && it.right <= table.right + ASIDE }
             rest = rest - own.toSet()
-            own.fold(table, Bounds::plus)
+            val whole = own.fold(table, Bounds::plus)
+            // Single words, since a line as wide as the table is a paragraph.
+            val names = rest.filter {
+                it.bottom - it.top < 18 && it.right - it.left < 0.6f * (whole.right - whole.left) &&
+                    it.left >= whole.left - ASIDE && it.right <= whole.right + ASIDE &&
+                    it.top < whole.bottom + NAMES && it.bottom > whole.top - NAMES
+            }
+            rest = rest - names.toSet()
+            names.fold(whole, Bounds::plus)
         }
         return rest + whole
     }

@@ -662,11 +662,11 @@ private fun ColorDot(color: Int, on: Boolean, modifier: Modifier = Modifier, onC
     Box(Modifier.size(24.dp).background(color.shown(), CircleShape))
 }
 
-/** Above a box on the page, [above] away from it, or below it when there is no room. */
-internal fun Modifier.nextTo(box: Bounds, above: Dp) = layout { measurable, limits ->
+/** Above a box on the page, [above] away from it, or below it when there is no room under [clear] pixels at the top. */
+internal fun Modifier.nextTo(box: Bounds, above: Dp, clear: Float = 0f) = layout { measurable, limits ->
     val menu = measurable.measure(limits.copy(minWidth = 0, minHeight = 0))
     layout(limits.maxWidth, limits.maxHeight) {
-        val y = (box.top - above.toPx() - menu.height).let { if (it >= 0) it else box.bottom + minOf(above, 32.dp).toPx() }
+        val y = (box.top - above.toPx() - menu.height).let { if (it >= clear) it else box.bottom + minOf(above, 32.dp).toPx() }
         menu.place(
             (box.centerX - menu.width / 2).toInt().coerceIn(0, maxOf(0, limits.maxWidth - menu.width)),
             y.toInt().coerceIn(0, maxOf(0, limits.maxHeight - menu.height)),
@@ -683,7 +683,7 @@ private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageV
     val box = view.viewport.toScreen(selection.bounds)
     // In two lines where one is too wide for the screen.
     FlowRow(
-        Modifier.align(Alignment.TopStart).nextTo(box, 56.dp).tray().clip(NotesShapes.control).background(colors.surface),
+        Modifier.align(Alignment.TopStart).nextTo(box, 56.dp, view.clearTop).tray().clip(NotesShapes.control).background(colors.surface),
     ) {
         if (selection.hasInk) for (color in penColors) ColorDot(color, false, Modifier.width(40.dp)) { editor.recolor(color) }
         val goToSource = LocalGoToSource.current

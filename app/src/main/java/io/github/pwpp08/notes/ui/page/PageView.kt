@@ -183,7 +183,8 @@ class PageView(
             over.invalidate()
         }
 
-    private var clearTop = 0f
+    var clearTop = 0f
+        private set
     private var clearBottom = 0f
 
     /** How high the page is above a toolbar or a panel at its bottom. What is put on the page goes there. */

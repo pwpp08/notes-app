@@ -137,7 +137,7 @@ class BesideTest : TabletTest() {
         shot("beside-dropped")
         assertEquals(book.id, item.sourceDoc)
         source(item).let {
-            assertTrue("all of the chart: $it", it.left < 125 && it.right > 570 && it.top < 310 && it.bottom > 515)
+            assertTrue("all of the chart: $it", it.left < 110 && it.right > 570 && it.top < 280 && it.bottom > 515)
             assertTrue("and nothing else: $it", it.top > 215 && it.bottom < 580)
             assertEquals("as large as in the book", it.right - it.left, item.width, 1f)
         }

@@ -59,7 +59,7 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 
 - `tools.readBeside(host, doc)` opens a document in the side panel; `BesidePane` shows it. The reader is a `PageView` with a `Grab`: it does not write, and its editor must not be changed.
 - `Carry` holds the piece on its way. `Carry.spotOf` says where on the page it would land, `putDown` saves it as an `Image` item with a `SnapshotSource`, in one step to undo. `CarryLayer` draws it above everything, so it is in the `Box` of `PageScreen`, not in the panel.
-- `Stencil` finds pieces and knows nothing of Android. It joins what is close, then the rows between ruled lines. Its limits (`ASIDE`, `BELOW`, `ROW`) were set by looking at two scientific papers and `charts.pdf`; a title far above a chart is left out, which the box can put right. `PieceTest` holds the cases.
+- `Stencil` finds pieces and knows nothing of Android. It joins what is close, then the rows between ruled lines, then single words beside those. Its limits (`ASIDE`, `BELOW`, `ROW`, `NAMES`) were set by looking at two scientific papers and `charts.pdf`; the caption of a figure is left out, which the box can put right. `PieceTest` holds the cases.
 - `PlacedItem.data` makes a picture a digital table or chart; `Digital` reads and writes it, `DigitalPainter` draws it. **Read it with `Digital.of`, which returns null for what it does not understand, and show the picture then.** A new kind of chart goes in `DigitalKind`, `Digital.kinds` and `DigitalPainter`, and an older version shows its picture.
 - Digital items are never cropped, and `PdfExport` draws them as a picture.
 
