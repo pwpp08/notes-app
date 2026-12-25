@@ -2,6 +2,7 @@ package io.github.pwpp08.notes.together
 
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
+import io.github.pwpp08.notes.data.Link
 import io.github.pwpp08.notes.sync.Tablet
 import io.github.pwpp08.notes.sync.TestSession
 import kotlinx.coroutines.CoroutineScope
@@ -115,6 +116,20 @@ class BoardTest {
         host.look()
         guest.join(host.code)
         assertEquals(701, guest.strokes().size)
+    }
+
+    @Test fun aLinkToAWebsiteComesAlongButNotWhereASnapshotIsFromNorBookmarks() = together { host, guest ->
+        suspend fun item(id: String, data: String?) = host.tablet.sql(
+            "INSERT INTO items (id, pageId, z, kind, x, y, width, height, turn, createdAt, changedAt, sourceUrl, image, data) VALUES (?, ?, 1, 'Image', 1, 2, 3, 4, 0, 1, 1, 'https://example.org', 'x', ?)",
+            id, "p-$doc", data,
+        )
+        item("snapshot", null); item("link", Link().json())
+        host.tablet.sql("UPDATE pages SET bookmark = 1, bookmarkName = 'Mine'")
+        host.look()
+        guest.join(host.code)
+        assertEquals("link", guest.tablet.one("SELECT group_concat(id) FROM items WHERE sourceUrl IS NOT NULL"))
+        assertEquals(2L, guest.tablet.one("SELECT COUNT(*) FROM items"))
+        assertNull(guest.tablet.one("SELECT bookmarkName FROM pages"))
     }
 
     @Test fun picturesComeAlongButRecordingsAndOtherDocumentsDoNot() = together { host, guest ->

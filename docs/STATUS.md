@@ -25,19 +25,15 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Waits on `next` for the other parts of the owner's request of 25 December 2026: the highlighter's icon is black, and transcripts are corrected (pull request 27).
+Waits on `next` for the other parts of the owner's request of 25 December 2026: the highlighter's icon is black, and transcripts are corrected (pull request 27), and the 17 tools of [CHOSEN-TOOLS.md](CHOSEN-TOOLS.md), from branch `claude/project-thread-xk43tw` with database version 17.
 
 The server part of the correction is live already: **until the release, do not deploy `ask` from `main`**, which would take it away again. `next` has it. Live are `ask` version 7, from commit `d2845d6`, and `transcribe` version 4, from `4549b68`. They answer the questions of the versions before 1.0.362 too.
 
 **Writing together needs `supabase/migrations/20261225160000_boards.sql` on the server before the release.** It only adds tables and functions, so it can be applied at any time. Until then the app says "The server could not do this."
 
-## Chosen and not started
-
-The owner chose 17 tools on 25 December 2026: fountain and brush pen, pencil, dashed and dotted lines, any color, steadier lines, a straight highlighter, erasing part of a stroke, erasing only highlighter, tape, solving a written sum, sticky notes, text boxes, tables, a ruler, handwriting to text, bookmarks and links. **[CHOSEN-TOOLS.md](CHOSEN-TOOLS.md) has a drawing and a plan for each, the order, and what other branches already bring.** No code exists for any of them, and nobody is on them yet. Whoever starts one writes the branch here.
-
 ## Database versions
 
-12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`, 15 the column `items.recording`. 16 brings the column `items.data` for digital tables (pull request 25). Scanned paper needed none, so **the next free database version is 17.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.
+12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`, 15 the column `items.recording`. 16 brings the column `items.data` for digital tables (pull request 25). 17 brings `strokes.look`, `strokes.onItem`, `pages.bookmark` and `pages.bookmarkName` for the 17 tools (branch `claude/project-thread-xk43tw`). **The next free database version is 18.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.
 
 ## Never tried
 
@@ -45,6 +41,10 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 
 - **A real S Pen:** the feel and delay of writing, pressure levels, its button and the double press, whether shapes snap too early (`STILL` and `near` in `ui/page/Rest.kt`), whether ordinary shading sets off the scribble (`PASSES` in `reading/Scribble.kt`). Pen feel is the app's biggest risk.
 - **What users of a similar app complained about** (December 2026), with a real pen: write and close the app at once, small fast handwriting, a very full canvas zoomed far out, and curves drawn over axes. The code was read for all of them and three faults were corrected.
+- **The new pens with a real S Pen:** how the fountain pen, the brush and the pencil answer to pressure, whether the pencil gets broad when leaned over as a hand does it (`Brushes.kt`), the delay that steadier lines bring (`Steady.LONGEST`), and whether hand and ruler get in each other's way. All numbers are guesses. **How a line is drawn may not change once people have the release**, or their notes change with it, so judge these first.
+- **Whether written sums are read well.** Google's reader is made for words. Tests bring their own reading. Write thirty sums by hand on a real tablet and count: if fewer than nine in ten are right, switch `solvesSums` off by default and ask the owner. The answer comes about three seconds after writing, because the reader waits for the hand to rest.
+- **A page with thousands of pencil strokes:** how fast it scrolls.
+- **Sticky notes, text and links in version 1.0 to 1.0.362** that receives them through sync. By its code it shows notes and tape as gray boxes under the ink, and pictures of text.
 - **Speed at 90 Hz** on the Tab S9 FE, very large books and very large photos.
 - **Real handwriting:** the reader was tested on letters drawn by a computer.
 - **Scanning paper:** Google's document scanner (the virtual tablet has none, so tests bring their own photo), `scan` on real handwriting (the live server read typeset lines without a mistake), and how well real handwriting from a real S Pen is learned. Tracing was tried by hand on a few photos of real notes and learning on letters of the [UJI Pen Characters](https://archive.ics.uci.edu/dataset/177/uji+pen+characters+version+2) collection; neither is in this repository.
@@ -68,6 +68,11 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 
 ## Known gaps
 
+- Pencil strokes come out solid in a PDF, without their grain, and typed words as a picture that cannot be searched there.
+- Ink over a table does not belong to it: catch both with the lasso to move them. It does not follow its cell when a row is taken out.
+- A text box on a sticky note lies above all notes, also above another note that covers its own.
+- Typed text of imported Samsung notes is still a picture, not a text box.
+- An exported PDF has no table of contents from the bookmarks, and links in it cannot be clicked.
 - Quizzes: wrong options are checked for kind, length, unit and way of asking, not for meaning. In a deck about several subjects one can come from another subject. Writing options on the card avoids it.
 - Quizzes: answers longer than 60 letters or of several lines are not typed. One that is under way is forgotten when Android closes the app; its grades are saved.
 - Scans: very small writing can close up, a pale pen on a printed line of the same color can lose pieces, and dots of a printed pattern can stay as ink. Up to 10 sheets at once.
@@ -88,6 +93,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 
 ## Waiting for the owner
 
+- Whether "Keep level" should be on from the start (now off), and whether tape should show in an exported PDF (now not).
 - A name for the app. "Notes" is a placeholder.
 - Everybody's own Gemini key entered in the app, and then the server's deleted, or else billing for the server's key before friends join, and turning off its logs then, see [SERVER.md](SERVER.md).
 - Google's limited distribution account, see [RELEASE.md](RELEASE.md).

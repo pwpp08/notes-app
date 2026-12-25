@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -64,14 +65,20 @@ import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
+import io.github.pwpp08.notes.data.Link
 import io.github.pwpp08.notes.data.Page
+import io.github.pwpp08.notes.data.Sticky
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.data.Tape
+import io.github.pwpp08.notes.data.extra
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.NotesType
@@ -110,8 +117,10 @@ fun DocScreen(notes: Notes, doc: Doc, tools: Tools, scope: CoroutineScope, keys:
     DisposableEffect(open) { onDispose { open.close() } }
     DisposableEffect(pdf) { onDispose { pdf?.close() } }
     val look = colors
-    val painter = remember(look, pictures, library) { Painter(look, pictures) { id -> library?.doc(id)?.name } }
+    val measurer = rememberTextMeasurer(64)
+    val painter = remember(look, pictures, library) { Painter(look, pictures, measurer) { id -> library?.doc(id)?.name } }
     var zoom by remember(doc.id) { mutableFloatStateOf(1f) }
+    val go = { id: String -> library?.doc(id)?.takeIf { it.id != doc.id }?.let(onOpen) ?: Unit }
     fun zoomBy(by: Float) {
         zoom = (zoom * by).coerceIn(0.3f, 6f)
     }
@@ -153,7 +162,7 @@ fun DocScreen(notes: Notes, doc: Doc, tools: Tools, scope: CoroutineScope, keys:
             }
         }
         Box(Modifier.fillMaxSize().background(if (doc.type == DocType.Canvas) colors.canvas else colors.desk).clipToBounds()) {
-            if (open.ready) if (doc.type == DocType.Canvas) Endless(open, painter, tools, zoom, ::zoomBy) else Sheets(open, painter, pdf, tools, zoom, ::zoomBy)
+            if (open.ready) if (doc.type == DocType.Canvas) Endless(open, painter, tools, zoom, ::zoomBy, go) else Sheets(open, painter, pdf, tools, zoom, ::zoomBy, go)
             if (pdf?.missing == true) Txt("This PDF is still on its way to this computer.", Modifier.align(Alignment.BottomCenter).padding(24.dp), color = colors.ink3)
         }
     }
@@ -180,7 +189,7 @@ private fun ToolBar(open: OpenDoc, tools: Tools) {
 
 /** Pages below each other. */
 @Composable
-private fun Sheets(open: OpenDoc, painter: Painter, pdf: Pictures.Pdf?, tools: Tools, zoom: Float, onZoom: (Float) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+private fun Sheets(open: OpenDoc, painter: Painter, pdf: Pictures.Pdf?, tools: Tools, zoom: Float, onZoom: (Float) -> Unit, onOpen: (String) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val density = LocalDensity.current.density
     val widest = open.pages.maxOfOrNull { it.sheet.width } ?: SHEET_WIDTH
     // At 100% a page is as wide as the window has room for, up to its size on the tablet.
@@ -202,11 +211,12 @@ private fun Sheets(open: OpenDoc, painter: Painter, pdf: Pictures.Pdf?, tools: T
         items(open.pages, { it.id }) { page ->
             Box(Modifier.graphicsLayer { translationX = side }.requiredWidth((page.sheet.width * scale).dp).height((page.sheet.height * scale).dp).clipToBounds()) {
                 val view = View(scale * density, Offset(-page.sheet.left * scale * density, 0f))
-                val items = open.items.filter { it.pageId == page.id }
+                val items = open.shown.filter { it.pageId == page.id }
                 val marks = open.marks[page.id].orEmpty()
-                Canvas(Modifier.fillMaxSize().graphicsLayer { }) { with(painter) { page(page, items, marks, view, pdf) } }
+                Canvas(Modifier.fillMaxSize().graphicsLayer { }) { with(painter) { page(page, items, marks, view, pdf, open::isOpen) } }
                 Labels(items.mapNotNull { i -> painter.label(i)?.let { Rect(i.x, i.y, i.x + i.width, i.y + i.height) to it } }, view)
                 Writing(open, page, painter, tools, view)
+                Tapping(open, page, tools, view, onOpen)
             }
         }
     }
@@ -214,7 +224,7 @@ private fun Sheets(open: OpenDoc, painter: Painter, pdf: Pictures.Pdf?, tools: T
 }
 
 @Composable
-private fun Endless(open: OpenDoc, painter: Painter, tools: Tools, zoom: Float, onZoom: (Float) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+private fun Endless(open: OpenDoc, painter: Painter, tools: Tools, zoom: Float, onZoom: (Float) -> Unit, onOpen: (String) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val density = LocalDensity.current.density
     val page = open.pages.firstOrNull() ?: return@BoxWithConstraints
     val marks = open.marks[page.id].orEmpty()
@@ -232,9 +242,12 @@ private fun Endless(open: OpenDoc, painter: Painter, tools: Tools, zoom: Float, 
         before = zoom
     }
     val view = View(zoom * density, at)
-    Canvas(Modifier.fillMaxSize().wheel(onZoom, vertical = true) { at -= it }.dragging(tools) { at += it }) { with(painter) { endless(page, open.items, marks, view) } }
+    Canvas(Modifier.fillMaxSize()) { with(painter) { endless(page, open.shown, marks, view, open::isOpen) } }
     Labels(open.items.mapNotNull { i -> painter.label(i)?.let { Rect(i.x, i.y, i.x + i.width, i.y + i.height) to it } }, view)
-    if (tools.tool != Tool.Hand) Box(Modifier.fillMaxSize().wheel(onZoom, vertical = true) { at -= it }.dragging(tools) { at += it }) { Writing(open, page, painter, tools, view) }
+    Box(Modifier.fillMaxSize().wheel(onZoom, vertical = true) { at -= it }.dragging(tools) { at += it }) {
+        Writing(open, page, painter, tools, view)
+        Tapping(open, page, tools, view, onOpen)
+    }
 }
 
 @Composable
@@ -286,6 +299,25 @@ private fun Modifier.dragging(tools: Tools, onDrag: (Offset) -> Unit) = pointerI
     }
 }
 
+/** With the hand, a click looks under tape, opens a folded note, and follows a link or a card. */
+@Composable
+private fun Tapping(open: OpenDoc, page: Page, tools: Tools, view: View, onOpen: (String) -> Unit) {
+    if (tools.tool != Tool.Hand) return
+    val now by rememberUpdatedState(view)
+    val web = LocalUriHandler.current
+    Box(Modifier.fillMaxSize().pointerInput(open, page.id) {
+        detectTapGestures { at ->
+            val item = open.itemAt(page.id, now.toPage(at)) ?: return@detectTapGestures
+            when (item.extra) {
+                is Tape -> open.look(item)
+                is Sticky -> if (open.items.any { it.id == item.id && (it.extra as? Sticky)?.folded == true }) open.look(item)
+                is Link -> item.sourceUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let(web::openUri) ?: item.sourceDoc?.let(onOpen)
+                else -> item.shownDoc?.let(onOpen)
+            }
+        }
+    })
+}
+
 /** Takes what the mouse writes or rubs out on one page. The page below is not drawn anew until the line ends. */
 @Composable
 private fun Writing(open: OpenDoc, page: Page, painter: Painter, tools: Tools, view: View) {
@@ -308,7 +340,7 @@ private fun Writing(open: OpenDoc, page: Page, painter: Painter, tools: Tools, v
                     start.consume()
                     fun rub(from: Offset, to: Offset) {
                         val radius = 8f / now.scale * density
-                        gone += open.marks[page.id].orEmpty().filter { it !in gone && it.touched(from, to, radius) }
+                        gone += open.marksAt(page.id, to).filter { it !in gone && it.touched(from, to, radius) }
                     }
                     if (tool == Tool.Eraser) rub(points[0], points[0])
                     while (true) {

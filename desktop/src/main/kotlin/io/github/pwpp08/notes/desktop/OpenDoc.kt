@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.desktop
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -9,9 +10,12 @@ import androidx.compose.ui.geometry.Rect
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.Page
 import io.github.pwpp08.notes.data.PlacedItem
+import io.github.pwpp08.notes.data.Sticky
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.data.extra
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.data.stacking
 import io.github.pwpp08.notes.sync.run
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +23,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Paper size in page units, in the proportions of A4. The same as on the tablet. */
 const val SHEET_WIDTH = 840f
@@ -26,6 +33,13 @@ const val SHEET_HEIGHT = 1188f
 
 val Page.wide get() = width ?: SHEET_WIDTH
 val Page.high get() = height ?: SHEET_HEIGHT
+
+/** Whether a point of the page lies on it, turned as it is. */
+fun PlacedItem.holds(at: Offset): Boolean {
+    val (dx, dy) = at.x - x - width / 2 to at.y - y - height / 2
+    val (c, s) = cos(turn) to sin(turn)
+    return abs(dx * c + dy * s) <= width / 2 && abs(dy * c - dx * s) <= height / 2
+}
 
 /** The whole paper. Ink is measured from inside the margins. */
 val Page.sheet get() = Rect(-(margin ?: 0f), 0f, wide + (margin ?: 0f), high)
@@ -45,6 +59,41 @@ class OpenDoc(private val database: Database, val docId: String, private val sco
         private set
     var ready by mutableStateOf(false)
         private set
+
+    /** Tape and folded notes that were looked under. Not saved, so looking changes nothing. */
+    private var opened by mutableStateOf<Set<String>>(emptySet())
+
+    /** As they are to be drawn, lowest first. */
+    val shown: List<PlacedItem> by derivedStateOf {
+        items.map { i ->
+            val note = i.extra as? Sticky
+            if (note?.folded != true || i.id !in opened) return@map i
+            val by = i.width / Sticky.FOLDED
+            // Its upper right corner stays where it is.
+            i.copy(x = i.x + i.width - note.width * by, width = note.width * by, height = note.height * by, data = note.copy(folded = false).json())
+        }.sortedWith(stacking)
+    }
+
+    fun isOpen(item: PlacedItem) = item.id in opened
+    fun look(item: PlacedItem) {
+        opened = if (item.id in opened) opened - item.id else opened + item.id
+    }
+
+    /** What is topmost at a point of the page. */
+    fun itemAt(pageId: String, at: Offset): PlacedItem? {
+        val away = shown.filter { (it.extra as? Sticky)?.folded == true }.map { it.id }.toSet()
+        return shown.lastOrNull { i -> i.pageId == pageId && i.extra?.on !in away && i.holds(at) }
+    }
+
+    /** The open sticky note that ink at this point goes on. */
+    private fun noteAt(pageId: String, at: Offset) = shown.lastOrNull { i -> i.pageId == pageId && (i.extra as? Sticky)?.folded == false && i.holds(at) }
+
+    /** The marks that can be rubbed out at a point: those on the note there, or else those of the page. */
+    fun marksAt(pageId: String, at: Offset): List<Mark> {
+        val note = noteAt(pageId, at)?.id
+        val notes = items.filter { it.extra is Sticky }.map { it.id }.toSet()
+        return marks[pageId].orEmpty().filter { it.row.onItem?.takeIf(notes::contains) == note }
+    }
 
     private class Change(val removed: List<Mark>, val added: List<Mark>)
 
@@ -88,9 +137,6 @@ class OpenDoc(private val database: Database, val docId: String, private val sco
         } while (!current)
     }
 
-    private fun StrokeRow.same(o: StrokeRow) = changedAt == o.changedAt && pageId == o.pageId && z == o.z && color == o.color && size == o.size &&
-        kind == o.kind && place == o.place && inputs.contentEquals(o.inputs)
-
     /** Takes a line drawn with the mouse, as points on the page and the seconds since the first. */
     fun draw(pageId: String, points: List<Offset>, times: List<Float>, kind: StrokeKind, color: Int, size: Float) {
         if (points.isEmpty()) return
@@ -98,7 +144,7 @@ class OpenDoc(private val database: Database, val docId: String, private val sco
         // From its own first point, so that the numbers stay small and exact far out on a canvas.
         val inputs = Pen.write(FloatArray(points.size) { points[it].x - start.x }, FloatArray(points.size) { points[it].y - start.y }, times.toFloatArray())
         val top = maxOf(marks.values.maxOfOrNull { on -> on.maxOfOrNull { it.row.z } ?: 0 } ?: 0, items.maxOfOrNull { it.z } ?: 0)
-        commit(Change(emptyList(), listOf(Mark.of(StrokeRow(newId(), pageId, top + 1, kind, color, size, Affine.move(start.x, start.y), inputs, now())))))
+        commit(Change(emptyList(), listOf(Mark.of(StrokeRow(newId(), pageId, top + 1, kind, color, size, Affine.move(start.x, start.y), inputs, now(), onItem = noteAt(pageId, start)?.id)))))
     }
 
     fun erase(gone: List<Mark>) {

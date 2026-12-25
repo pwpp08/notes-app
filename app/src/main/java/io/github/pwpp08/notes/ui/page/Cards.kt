@@ -305,8 +305,7 @@ class CardPainter(private val painter: Painter, font: Typeface?) {
         val step = 24f * 4096 * v.scale
         val all = Bounds(v.x.mod(step) - 2 * step, v.y.mod(step) - 2 * step, Float.MAX_VALUE, Float.MAX_VALUE)
         painter.pattern(canvas, leaf.page.paper ?: Paper.Dots, v, all, face.paper)
-        painter.placed(canvas, leaf, face.items, v, face.paper, face.inner)
-        for (m in face.marks) painter.stroke(canvas, m, m.at, v)
+        painter.endlessly(canvas, leaf, face.items, face.marks, v, face.paper, face.inner)
     }
 
     /** Only the name, or that the document is gone. */
@@ -392,7 +391,7 @@ fun Grown(growing: Growing, tools: Tools, progress: () -> Float = { 1f }) {
     val density = LocalDensity.current.density
     val context = LocalContext.current
     var pictures by remember { mutableIntStateOf(0) }
-    val painter = remember { Painter(density, ImagePainter(Pictures.of(context)) { pictures++ }) }
+    val painter = remember { Painter(density, ImagePainter(Pictures.of(context)) { pictures++ }, ResourcesCompat.getFont(context, R.font.space_grotesk)) }
     Drawing(Modifier.fillMaxSize()) {
         pictures // Drawn again when one has been read.
         val face = growing.face

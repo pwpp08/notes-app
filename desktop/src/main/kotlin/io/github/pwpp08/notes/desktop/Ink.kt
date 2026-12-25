@@ -2,9 +2,13 @@ package io.github.pwpp08.notes.desktop
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import io.github.pwpp08.notes.data.Affine
+import io.github.pwpp08.notes.data.Look
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import java.io.ByteArrayInputStream
@@ -139,7 +143,16 @@ class Pen(val xs: FloatArray, val ys: FloatArray, /** From 0 to 1, or null for a
 
 /** A stroke and its shape, in the measure of the stroke itself: [StrokeRow.place] puts it on the page. */
 class Mark(val row: StrokeRow, private val pen: Pen) {
-    val shape: Path by lazy { if (row.kind == StrokeKind.Pen) round(pen, row.size) else chisel(pen, row.size) }
+    val shape: Path by lazy { when {
+        row.kind != StrokeKind.Pen -> flat(pen, row.size, 0.05f, 150.0)
+        else -> when (Look.of(row.look)) {
+            null, Look.Pencil -> round(pen, row.size, 0.5f, 1.6f)
+            Look.Brush -> round(pen, row.size, 0.2f, 2f)
+            Look.Fountain -> flat(pen, row.size, 0.35f, 135.0)
+            Look.Dashed -> dashes(pen, row.size, apart = 3f, long = 2f)
+            Look.Dotted -> dashes(pen, row.size, apart = 2f, long = 1f)
+        }
+    } }
 
     /** A box on the page that surely holds it. Null for a stroke without points. */
     val reach: Rect? = if (pen.size == 0) null else {
@@ -187,10 +200,10 @@ class Mark(val row: StrokeRow, private val pen: Pen) {
     }
 }
 
-/** A round pen: from half as thick as chosen at the lightest touch to 1.6 times when pressed hard. See PageEditor on the tablet. */
-private fun round(pen: Pen, size: Float) = Path().apply {
+/** A round pen: how many times as thick as chosen it is at the lightest touch and when pressed hard. See Brushes on the tablet. */
+private fun round(pen: Pen, size: Float, light: Float, hard: Float) = Path().apply {
     fillType = PathFillType.NonZero
-    fun radius(i: Int) = size / 2 * (pen.pressure?.let { 0.5f + 1.1f * it[i].coerceIn(0f, 1f) } ?: 1f)
+    fun radius(i: Int) = size / 2 * (pen.pressure?.let { light + (hard - light) * it[i].coerceIn(0f, 1f) } ?: 1f)
     for (i in 0 until pen.size) {
         val (x, y) = pen.xs[i] to pen.ys[i]
         val r = radius(i)
@@ -206,11 +219,34 @@ private fun round(pen: Pen, size: Float) = Path().apply {
     }
 }
 
-/** The highlighter's flat tip, which is thin in one direction. */
-private fun chisel(pen: Pen, size: Float) = Path().apply {
+/** Pieces along the line, whose middles are [apart] and which are [long], both in sizes of the pen. */
+private fun dashes(pen: Pen, size: Float, apart: Float, long: Float) = Path().apply {
+    var left = 0f
+    for (i in 0 until pen.size) {
+        val from = Offset(pen.xs[maxOf(i - 1, 0)], pen.ys[maxOf(i - 1, 0)])
+        val to = Offset(pen.xs[i], pen.ys[i])
+        val way = (to - from).getDistance()
+        val turn = if (way == 0f) 0f else Math.toDegrees(kotlin.math.atan2(to.y - from.y, to.x - from.x).toDouble()).toFloat()
+        while (left <= way) {
+            val at = if (way == 0f) to else from + (to - from) * (left / way)
+            val half = Offset(size * long / 2, size / 2)
+            val dash = Path().apply { addRoundRect(RoundRect(Rect(-half.x, -half.y, half.x, half.y), CornerRadius(size * if (long > 1) 0.225f else 0.5f))) }
+            dash.transform(Matrix().apply {
+                translate(at.x, at.y)
+                rotateZ(turn)
+            })
+            addPath(dash)
+            left += apart * size
+        }
+        left -= way
+    }
+}
+
+/** A flat tip, which is thin in one direction and is held at a slant. */
+private fun flat(pen: Pen, size: Float, narrow: Float, degrees: Double) = Path().apply {
     fillType = PathFillType.NonZero
-    val (half, thin) = size / 2 to size * 0.05f / 2
-    val turn = Math.toRadians(150.0)
+    val (half, thin) = size / 2 to size * narrow / 2
+    val turn = Math.toRadians(degrees)
     val (c, s) = cos(turn).toFloat() to sin(turn).toFloat()
     val corners = listOf(-thin to -half, thin to -half, thin to half, -thin to half).map { (x, y) -> x * c - y * s to x * s + y * c }
     for (i in 0 until pen.size) {

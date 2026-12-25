@@ -212,7 +212,7 @@ private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste:
     Group {
         PenTool("Pen", R.drawable.ic_pen_tool, Tool.Pen, StrokeKind.Pen, tools, ::pick)
         PenTool("Highlighter", R.drawable.ic_highlighter, Tool.Highlighter, StrokeKind.Highlighter, tools, ::pick)
-        ToolButton("Eraser", R.drawable.ic_eraser, tools.tool == Tool.Eraser) { pick(Tool.Eraser) }
+        EraserTool(tools, ::pick)
         ToolButton("Lasso", R.drawable.ic_lasso, tools.tool == Tool.Lasso) { pick(Tool.Lasso) }
         if (!phone) Snapshot()
     }
@@ -220,8 +220,8 @@ private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste:
         ToolButton("Paste", R.drawable.ic_clipboard_paste, false, onClick = onPaste)
     }
     Group {
-        ToolButton("Undo", R.drawable.ic_undo_2, false, enabled = editor.history.canUndo) { tools.undo(editor) }
-        ToolButton("Redo", R.drawable.ic_redo_2, false, enabled = editor.history.canRedo) { tools.redo(editor) }
+        ToolButton("Undo", R.drawable.ic_undo_2, false, enabled = tools.typing?.canUndo ?: editor.history.canUndo) { tools.undo(editor) }
+        ToolButton("Redo", R.drawable.ic_redo_2, false, enabled = tools.typing?.canRedo ?: editor.history.canRedo) { tools.redo(editor) }
     }
     if (phone) Group {
         Snapshot()

@@ -24,6 +24,10 @@ On top of the review lie quizzes: flashcards, multiple choice, true or false, ty
 
 Settings, in `settings/`: how dark the dark theme is, white paper, gestures, the pen's button (which any document can have its own choice for, in its Paper menu) and pressure, and the app that plays YouTube videos. Notes hands a video to Morphe or YouTube when one is installed; it brings neither along.
 
+Pens, in `ui/page/Brushes.kt`: an ordinary pen, fountain pen, brush, pencil, and dashed and dotted lines, in any color. `Guides.kt` steadies lines, keeps highlights level and `Ruler.kt` leads them along a ruler, before they become ink. The eraser takes whole strokes or, with `Cutting.kt`, only what it touches, and can leave everything but highlighter alone.
+
+Things on a page, in `data/Extras.kt`: text boxes (`Typing.kt`, `TextPainter.kt`), sticky notes that carry their ink and fold away, tape that hides what is under it until it is tapped, and links to pages, documents and websites (`Links.kt`). Tables can be made by hand too. All but links are behind "More tools" (`MoreTools.kt`); links are made from what the lasso caught. Pages of notebooks and PDFs can have a bookmark with a name and a color.
+
 Clean shapes: keep the pen still at the end of a drawing and it becomes a line, circle, oval, rectangle, triangle, star or arrow; until the pen lifts it can still be pulled larger. `ui/page/Shapes.kt` finds the shape and knows nothing of Android, `Rest.kt` notices the resting pen, and the result is saved as an ordinary stroke. The limits in `shapeOf` were set with about 7,000 drawings from the [$1 recognizer](https://depts.washington.edu/acelab/proj/dollar/) and [Quick, Draw!](https://github.com/googlecreativelab/quickdraw-dataset) collections, which are not in this repository.
 
 The library is a Room database. `data/Library.kt` holds the rules for what is where, `data/LibraryStore.kt` is the only way in and out. Ink goes through `data/InkStore.kt`, which writes changes in the order they were made. Any change to the tables needs a new version number and a migration; the layouts so far are in `app/schemas`.
@@ -50,6 +54,7 @@ Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language
 
 - `Lines.kt` sorts strokes into lines and finds the place of each word; the recogniser returns only text. `Readings` reads a page once the pen has rested, only the lines that changed, and answers searches. `textOf` and `settled` are for whoever needs the text of notes.
 - What was read is in `reading.db`, apart from the notes: it can be made again and is neither synced nor backed up.
+- `ToText.kt` turns circled handwriting into a text box, after it was shown for checking. `Sums.kt` shows the answer behind a written sum that ends in `=`; it stays only when it is tapped. The switch is `Settings.solvesSums`. Both work offline.
 - `Scribble.kt` decides whether a stroke crosses out what lies under it. The switch is `Settings.scribbleDeletes`.
 - The recogniser cannot be trained. The handwriting test (`WritingTest.kt`) measures it, and teaches search which letters get mixed up.
 

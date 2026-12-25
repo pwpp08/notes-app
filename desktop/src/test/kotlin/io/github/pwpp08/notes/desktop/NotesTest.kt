@@ -18,9 +18,17 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
+import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.DocType
+import io.github.pwpp08.notes.data.Link
+import io.github.pwpp08.notes.data.Look
+import io.github.pwpp08.notes.data.NoteColor
+import io.github.pwpp08.notes.data.Sticky
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.data.Tape
+import io.github.pwpp08.notes.data.Words
+import io.github.pwpp08.notes.digital.Digital
 import io.github.pwpp08.notes.sync.FakeServer
 import io.github.pwpp08.notes.sync.Sync
 import io.github.pwpp08.notes.sync.TestSession
@@ -209,6 +217,43 @@ class NotesTest {
         until("the PDF") { node("100%") != null }
         repeat(40) { frame() }
         shot("pdf")
+    }
+
+    @Test fun whatTheTabletPutsOnAPageShowsAndWorks() = runBlocking {
+        tablet.database.write { db ->
+            suspend fun item(id: String, x: Float, y: Float, w: Float, h: Float, extra: String, vararg more: Pair<String, Any?>) = db.put(
+                "items", id, "pageId" to "p1", "z" to 5, "kind" to "Image", "x" to x, "y" to y, "width" to w, "height" to h, "turn" to 0f, "createdAt" to 1, "changedAt" to 1, "data" to extra, *more,
+            )
+            item("note", 60f, 60f, 200f, 200f, Sticky(NoteColor.Yellow).json())
+            item("small", 700f, 60f, 32f, 32f, Sticky(NoteColor.Pink, folded = true).json())
+            item("tape", 300f, 60f, 200f, 40f, Tape(NoteColor.Blue).json())
+            item("words", 300f, 130f, 260f, 60f, Words("Typed on the page, long enough for two lines").json())
+            item("leads", 300f, 210f, 80f, 20f, Link().json(), "sourceDoc" to "map")
+            item("table", 80f, 480f, 352f, 132f, Digital.blank(3, 3).copy(columns = listOf("n", "a", "b")).json())
+        }
+        val times = List(120) { it * 0.008f }
+        for ((i, look) in Look.entries.withIndex()) {
+            val inputs = Pen.write(FloatArray(120) { it * 2f }, FloatArray(120) { 20 * sin(it * 0.15f) }, times.toFloatArray())
+            tablet.database.write { it.putStroke(StrokeRow(look.key, "p1", 10L + i, StrokeKind.Pen, StrokeRow.AUTO, 5f, Affine.move(500f, 300f + 60 * i), inputs, 1, look = look.key)) }
+        }
+        tablet.sync.run()
+        here.sync.run()
+        show()
+        click("Power series")
+        until("the page") { node("Pen") != null }
+        shot("extras")
+        click("Pen")
+        // The page starts at 136, 77 and is drawn at 1.2 times its size.
+        drag(List(20) { Offset(240f + it * 5, 250f + it) })
+        until("ink on the note") { strokes(here, "p1").any { it.onItem == "note" } }
+        click("Hand")
+        drag(listOf(Offset(136 + 400 * 1.2f, 77 + 80 * 1.2f)))
+        drag(listOf(Offset(136 + 715 * 1.2f, 77 + 75 * 1.2f)))
+        repeat(30) { frame() }
+        shot("opened")
+        assertEquals("only looked at", 1L, here.database.read { db -> db.rows("SELECT COUNT(*) AS n FROM items WHERE data LIKE '%\"folded\":true%'") { it.long("n") } }.single())
+        drag(listOf(Offset(136 + 340 * 1.2f, 77 + 220 * 1.2f)))
+        until("the linked canvas") { node("Mind map") != null }
     }
 
     private fun show() {

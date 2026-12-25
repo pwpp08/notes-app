@@ -1,7 +1,9 @@
 package io.github.pwpp08.notes.together
 
 import androidx.sqlite.SQLiteException
+import io.github.pwpp08.notes.data.Extra
 import io.github.pwpp08.notes.data.ItemKind
+import io.github.pwpp08.notes.data.Link
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.sync.Db
@@ -39,8 +41,11 @@ class SharedRows(private val tables: Tables, private val readable: (ByteArray) -
         "strokes" to "pageId IN (SELECT id FROM pages WHERE docId = ?)",
     )
 
-    /** What means nothing to others, or is none of their business: recordings, other documents and where a snapshot is from. */
-    private val private = setOf("recording", "recordedAt", "shownDoc", "sourceDoc", "sourcePage", "sourceArea", "sourceUrl")
+    /** What means nothing to others, or is none of their business: recordings, other documents, own bookmarks and where a snapshot is from. */
+    private val private = setOf("recording", "recordedAt", "shownDoc", "sourceDoc", "sourcePage", "sourceArea", "sourceUrl", "bookmark", "bookmarkName")
+
+    /** A link to a website was put there to be followed, by whoever sees it. */
+    private fun shown(row: Map<String, Any?>) = if (Extra.of(row["data"] as? String) is Link) row - (private - "sourceUrl") else row - private
 
     suspend fun find(doc: String): SharedDoc? = all().find { it.doc == doc }
 
@@ -77,7 +82,7 @@ class SharedRows(private val tables: Tables, private val readable: (ByteArray) -
             for ((id, at) in changed) {
                 if (batch.size >= rows || size > bytes) return@read batch
                 val data = db.row(table, id) ?: continue
-                batch += Waiting(BoardRow(name, id, gone = false, data - private), at)
+                batch += Waiting(BoardRow(name, id, gone = false, shown(data)), at)
                 size += data.values.sumOf { v -> (v as? ByteArray)?.let { it.size * 4 / 3 } ?: (v as? String)?.length ?: 8 }
             }
             db.list(
@@ -132,7 +137,7 @@ class SharedRows(private val tables: Tables, private val readable: (ByteArray) -
                 db.seen(doc, row.table, row.id, null)
                 continue
             }
-            val data = row.data.filterKeys { it in table.columns && it != "id" && it !in private } + if (row.table == "pages") mapOf("docId" to doc) else emptyMap()
+            val data = shown(row.data).filterKeys { it in table.columns && it != "id" } + if (row.table == "pages") mapOf("docId" to doc) else emptyMap()
             if (!fits(row.table, data)) continue
             if (row.table != "pages" && db.first("SELECT 1 FROM pages WHERE id = ? AND docId = ?", data["pageId"], doc) { true } == null) continue
             val new = data.filter { (column, value) -> here == null || plain(value) != plain(here[column]) }

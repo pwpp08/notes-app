@@ -104,6 +104,7 @@ fun SettingsScreen(
         if (!LocalRoom.current.viewer) {
             Group("Pen and gestures") {
                 Toggle("Scribble to delete", settings.scribbleDeletes, "Scribble over a word, line or shape with the pen to remove it") { settings.scribbleDeletes = it }
+                Toggle("Solve written sums", settings.solvesSums, "Write a sum that ends in = to see the answer behind it. Tap the answer to keep it") { settings.solvesSums = it }
                 Toggle("Hold for a clean shape", settings.holdShapes, "Keep the pen still after drawing a circle, a line or a rectangle") { settings.holdShapes = it }
                 Toggle("Write with a finger", tools.fingerWrites, "Off, a finger moves the page", tools::letFingerWrite)
                 Toggle("Tap with two fingers to undo", settings.twoFingersUndo) { settings.twoFingersUndo = it }

@@ -16,9 +16,9 @@ val shared by tasks.registering(Sync::class) {
         include(
             listOf("ChangeLog", "Changes", "Db", "Files", "RowState", "Sync", "SyncServer").map { "$here/sync/$it.kt" } +
                 listOf("Account", "AccountSession", "Backend", "Markdown", "RichText").map { "$here/ai/$it.kt" } +
-                listOf("Library", "Ink").map { "$here/data/$it.kt" } +
+                listOf("Library", "Ink", "Extras").map { "$here/data/$it.kt" } +
                 listOf("Cards", "Study", "Fsrs").map { "$here/cards/$it.kt" } +
-                listOf("NotesTheme", "Darkness").map { "$here/ui/theme/$it.kt" } + "$here/ui/page/Geometry.kt",
+                listOf("NotesTheme", "Darkness").map { "$here/ui/theme/$it.kt" } + "$here/ui/page/Geometry.kt" + "$here/digital/Digital.kt",
         )
     }
     into(layout.buildDirectory.dir("shared/kotlin"))

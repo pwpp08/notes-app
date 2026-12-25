@@ -135,11 +135,12 @@ fun page(r: Row) = Page(
 fun stroke(r: Row) = StrokeRow(
     r.text("id"), r.text("pageId"), r.long("z"), of<StrokeKind>(r.text("kind")) ?: StrokeKind.Pen, r.long("color").toInt(), r.float("size"),
     Affine(r.float("place_a"), r.float("place_b"), r.float("place_c"), r.float("place_d"), r.float("place_e"), r.float("place_f")),
-    r.bytes("inputs"), r.long("changedAt"), r.textOr("recording"), r.longOr("recordedAt"),
+    r.bytes("inputs"), r.long("changedAt"), r.textOr("recording"), r.longOr("recordedAt"), r.textOr("look"), r.textOr("onItem"),
 )
 fun item(r: Row) = PlacedItem(
     r.text("id"), r.text("pageId"), r.long("z"), of<ItemKind>(r.text("kind")) ?: ItemKind.Image, r.float("x"), r.float("y"), r.float("width"), r.float("height"),
     r.float("turn"), r.textOr("image"), r.textOr("crop"), r.textOr("shownDoc"), r.textOr("recording"), createdAt = r.long("createdAt"), data = r.textOr("data"),
+    sourceDoc = r.textOr("sourceDoc"), sourceUrl = r.textOr("sourceUrl"),
 )
 fun deck(r: Row) = Deck(r.text("id"), r.text("name"), r.long("newPerDay").toInt(), r.long("createdAt"), r.long("changedAt"))
 fun card(r: Row) = Card(
@@ -163,4 +164,5 @@ suspend fun Db.putStroke(s: StrokeRow) = put(
     "strokes", s.id, "pageId" to s.pageId, "z" to s.z, "kind" to s.kind.name, "color" to s.color, "size" to s.size,
     "place_a" to s.place.a, "place_b" to s.place.b, "place_c" to s.place.c, "place_d" to s.place.d, "place_e" to s.place.e, "place_f" to s.place.f,
     "inputs" to s.inputs, "changedAt" to s.changedAt, "recording" to s.recording, "recordedAt" to s.recordedAt,
+    "look" to s.look, "onItem" to s.onItem,
 )

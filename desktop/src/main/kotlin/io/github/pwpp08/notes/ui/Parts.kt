@@ -50,9 +50,9 @@ import org.xml.sax.InputSource
 /** The tablet's pieces, as far as a computer needs them. */
 val colors @Composable get() = LocalNotesColors.current
 
-private val grotesk by lazy {
+val grotesk by lazy {
     val bytes = Thread.currentThread().contextClassLoader.getResourceAsStream("space_grotesk.ttf")!!.readBytes()
-    FontFamily(listOf(400, 500, 600).map { Font("space-grotesk-$it", bytes, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it))) })
+    FontFamily(listOf(400, 500, 600, 700).map { Font("space-grotesk-$it", bytes, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it))) })
 }
 
 private fun style(size: Int, line: Int, weight: Int = 400) = TextStyle(fontFamily = grotesk, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight))
