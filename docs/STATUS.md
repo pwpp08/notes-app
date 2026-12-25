@@ -25,7 +25,7 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-It waits for all four of these and then goes out once: recordings as players on the page (pull request 22), scanning paper notes, pieces of PDFs with digital tables (branch `claude/project-thread-49awny`), and a Gemini key of your own in the settings with higher monthly limits. They are collected on `next`. In so far: the players (22), scanning (23) and the fix for flashcard grades that were taken back (21). The server functions are deployed once, from the joined code, with the owner's go-ahead.
+It waits for all four of these and then goes out once: recordings as players on the page (pull request 22), scanning paper notes, pieces of PDFs with digital tables (branch `claude/project-thread-49awny`), and a Gemini key of your own in the settings with higher monthly limits. They are collected on `next`. In so far: the players (22), scanning (23), the own Gemini key (24) and the fix for flashcard grades that were taken back (21). The server functions are deployed once, from the joined code, with the owner's go-ahead.
 
 ## Chosen and not started
 
@@ -47,6 +47,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **A player on a page in an older version of the app** that receives it through sync. It should draw nothing there.
 - **Two real devices** in sync. Sync against the real server was tried with a throwaway account, and worked.
 - **The tutor from the app** against the live server. The function itself was tried with every action.
+- **An own Gemini key from the app** against the live server, and one that is really used up or taken back. Google's answers to made-up keys were looked at.
 - **Android's own windows:** file and photo pickers, dragging in from other apps, split screen, videos handed to YouTube or Morphe.
 - **A crash report from a real crash in C++ or from the app not answering.** Those from Kotlin are tested.
 - **Updating** on a real tablet. One build replacing the other works on a virtual one.
@@ -72,9 +73,9 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 
 ## Waiting for the owner
 
-- **Deploying `ask`** with the new action `scan`, once everything that changes it is joined. Until then a signed-in person gets an error when choosing "My handwriting" and can go on with "Read on this device".
+- **Deploying `ask` and `transcribe`** from the joined code, before the app goes out: the actions `scan` and `figure`, own Gemini keys and the higher limits. Until then a signed-in person gets an error when choosing "My handwriting" and can go on with "Read on this device".
 - A name for the app. "Notes" is a placeholder.
-- Billing for the Gemini key before friends join, and turning off its logs then, see [SERVER.md](SERVER.md).
+- Everybody's own Gemini key entered in the app, and then the server's deleted, or else billing for the server's key before friends join, and turning off its logs then, see [SERVER.md](SERVER.md).
 - Google's limited distribution account, see [RELEASE.md](RELEASE.md).
 - Trying the app on the tablet.
 

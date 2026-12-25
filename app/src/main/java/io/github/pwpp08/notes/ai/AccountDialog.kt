@@ -151,7 +151,7 @@ private fun SignInDialog(account: Account, onClose: () -> Unit) {
 }
 
 @Composable
-private fun Entry(
+internal fun Entry(
     label: String, value: String, type: KeyboardType,
     capitals: KeyboardCapitalization = KeyboardCapitalization.None, onChange: (String) -> Unit,
 ) {

@@ -13,6 +13,10 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Every layout works lying down and upright | Owner | |
 | This repository is public | Owner | Builds on GitHub are free for public code |
 | AI is Gemini, latest Flash and Flash-Lite, on the owner's key | Owner | Has a free tier. The key stays on the server, or friends could take it out of the app |
+| Everybody can enter a Gemini key of their own, for the tutor and transcribing | Owner | Each then has their own free limit |
+| 1,000 questions and 40 hours of transcribing a month for each person | Owner | 10 hours were too few for lectures |
+| One person's key never fills in for another's, and an own key never gives way to the server's | Agent | Google's API terms, 2d, forbid getting around a limit |
+| An own key stays on the device it was entered on and goes with signing out | Agent | A secret copied by sync or a backup could be read by whoever runs the server or finds the file |
 | Kotlin, Compose with own components, Room, Supabase | Agent | The look is not Material. Room saves stroke by stroke, so a crash loses at most the one being written |
 
 ## Writing and pages

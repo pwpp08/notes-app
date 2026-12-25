@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { secondsOf } from "./m4a.ts";
+import { BAD_KEY } from "../_shared/key.ts";
 import { handle, type Job, MODEL, type Server, wordsOf } from "./handler.ts";
 
 function box(name: string, ...inside: Uint8Array[]) {
@@ -141,4 +142,27 @@ test("what is not a recording, or no longer fits the month, never reaches Google
 test("silence gives no words, but text without times is not passed off as silence", () => {
   assert.deepEqual(wordsOf({ steps: [] }), []);
   assert.equal(wordsOf({ steps: [{ content: [{ text: "Hello" }] }] }), null);
+});
+
+test("a person's own key does all of it, and is named when Google refuses it", async () => {
+  const own = "AQ.own-key-of-somebody_1234567890";
+  const mine = (r: Request) => (r.headers.set("x-gemini-key", own), r);
+  const good = server({ GET: said }, { key: undefined });
+  assert.equal((await handle(mine(post()), good.s)).status, 202);
+  assert.equal((await handle(mine(get("job1")), good.s)).status, 200);
+  assert.ok(good.calls.every((c) => new Headers(c.init.headers).get("x-goog-api-key") === own));
+
+  const usual = console.error;
+  const log: unknown[] = [];
+  console.error = (...line: unknown[]) => void log.push(...line);
+  const refusal = () => new Response(`API key ${own} is not valid`, { status: 401 });
+  const bad = server({ POST: refusal(), GET: refusal() });
+  const started = await handle(mine(post()), bad.s);
+  bad.jobs.set("job1", { user: "otto", seconds: 3, file: "files/f1" });
+  const fetched = await handle(mine(get("job1")), bad.s);
+  console.error = usual;
+  for (const r of [started, fetched]) assert.deepEqual([r.status, (await r.json()).message], [403, BAD_KEY]);
+  assert.deepEqual(bad.count, { taken: 3, givenBack: 6 });
+  assert.equal(bad.jobs.size, 0);
+  assert.ok(log.length > 0 && !log.join().includes(own));
 });

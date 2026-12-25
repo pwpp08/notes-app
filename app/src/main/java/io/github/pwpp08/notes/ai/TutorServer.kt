@@ -35,6 +35,8 @@ interface TutorServer {
     fun ask(question: JSONObject): Flow<Piece>
     suspend fun upload(file: File, mimeType: String): Uploaded
     suspend fun usage(): Usage
+    /** Whether Google takes this key. Throws when it doesn't. */
+    suspend fun check(key: String)
 }
 
 class SupabaseTutorServer(private val account: Account) : TutorServer {
@@ -52,7 +54,7 @@ class SupabaseTutorServer(private val account: Account) : TutorServer {
 
     override fun ask(question: JSONObject): Flow<Piece> = callbackFlow {
         val token = token()
-        val call = account.backend.open("POST", path, token)
+        val call = account.backend.open("POST", path, token).bring(account.ownKey.get())
         // Reading blocks, so it runs beside this and stops when the call is closed under it.
         launch {
             try {
@@ -73,9 +75,10 @@ class SupabaseTutorServer(private val account: Account) : TutorServer {
 
     override suspend fun upload(file: File, mimeType: String): Uploaded {
         val token = token()
+        val key = account.ownKey.get()
         return withContext(Dispatchers.IO) {
             try {
-                val call = account.backend.open("POST", "$path/file", token)
+                val call = account.backend.open("POST", "$path/file", token).bring(key)
                 call.setRequestProperty("Content-Type", mimeType)
                 call.doOutput = true
                 call.setFixedLengthStreamingMode(file.length())
@@ -95,6 +98,20 @@ class SupabaseTutorServer(private val account: Account) : TutorServer {
                 val call = account.backend.open("GET", path, token)
                 if (call.responseCode != 200) throw refused(call)
                 JSONObject(call.body()).run { Usage(getInt("used"), getInt("limit")) }
+            } catch (e: IOException) {
+                throw offline(e)
+            }
+        }
+    }
+
+    override suspend fun check(key: String) {
+        val token = token()
+        withContext(Dispatchers.IO) {
+            try {
+                val call = account.backend.open("GET", "$path/key", token).bring(OwnKey.Saved(key, "", ""))
+                if (call.responseCode != 200) throw refused(call)
+                // A server from before own keys answers with the month's use, and would not use the key.
+                if (!JSONObject(call.body()).optBoolean("works")) throw TutorProblem("The server can't use your own key yet. Try again later.")
             } catch (e: IOException) {
                 throw offline(e)
             }

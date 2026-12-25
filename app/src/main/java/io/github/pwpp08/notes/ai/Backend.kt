@@ -35,6 +35,9 @@ class Backend(val url: String, val key: String) {
 
 fun offline(e: IOException) = TutorProblem("No connection to the tutor. Check that you are online and try again.", cause = e)
 
+/** Sends the person's own Gemini key along, for this call only. Never in the address, which servers write down. */
+fun HttpURLConnection.bring(key: OwnKey.Saved?): HttpURLConnection = apply { if (key != null) setRequestProperty("X-Gemini-Key", key.value) }
+
 /** The answer's text, whether it went well or not. */
 fun HttpURLConnection.body(): String =
     (if (responseCode < 400) inputStream else errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()

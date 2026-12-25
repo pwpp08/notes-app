@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.ai.AccountDialog
+import io.github.pwpp08.notes.ai.OwnKeyDialog
 import io.github.pwpp08.notes.ai.AutoCards
 import io.github.pwpp08.notes.ai.LocalAutoCards
 import io.github.pwpp08.notes.ai.LocalTutor
@@ -150,6 +151,7 @@ sealed interface Ask {
     data class Attach(val home: Doc) : Ask
     data class DeleteForever(val items: List<Item>) : Ask
     data object Account : Ask
+    data object OwnKey : Ask
     data object Backup : Ask
     data object Update : Ask
     data object Crash : Ask
@@ -459,12 +461,15 @@ private fun LoadedApp(
     }
 
     val settings = @Composable {
+        val ownKey by LocalTutor.current.account.ownKey.isSet.collectAsState()
         SettingsScreen(
             library, tools, store::setYou,
             onAccount = { ask = Ask.Account },
             onBackup = backups?.let { { ask = Ask.Backup } },
             onWritingTest = readings?.let { { actions.open(Place.WRITING_TEST) } },
             onPrivacy = { ask = Ask.Privacy },
+            ownKey = ownKey == true,
+            onOwnKey = { ask = Ask.OwnKey },
             onCrash = crash?.let { { ask = Ask.Crash } },
             version = updates?.currentName,
             onUpdate = {
@@ -573,6 +578,7 @@ private fun LoadedApp(
             scope.launch { store.deleteForever(a.items) }
         }
         Ask.Account -> AccountDialog(LocalTutor.current, close)
+        Ask.OwnKey -> OwnKeyDialog(LocalTutor.current, close)
         Ask.Backup -> backups?.let { BackupDialog(it, close) { ask = Ask.Account } }
         Ask.Update -> updates?.let {
             UpdateDialog(it) {
