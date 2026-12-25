@@ -36,6 +36,10 @@ data class Card(
     /** New cards are shown in this order. */
     val createdAt: Long,
     val changedAt: Long = createdAt,
+    /** When it was starred, or null. */
+    val starredAt: Long? = null,
+    /** Wrong options for multiple choice that somebody wrote, one on each line. Without them the quiz takes answers of other cards. */
+    val wrong: String? = null,
 )
 
 /**

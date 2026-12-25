@@ -57,11 +57,14 @@ import io.github.pwpp08.notes.ui.theme.NotesType
 import kotlinx.coroutines.launch
 
 /** One sitting: which card is up, and which grades can still be taken back. */
-private class Sitting(val store: CardStore, val deckId: String?) {
+internal class Sitting(val store: CardStore, val deckId: String?) {
     var card by mutableStateOf<Card?>(null)
         private set
     var flipped by mutableStateOf(false)
     var given by mutableStateOf<List<Review>>(emptyList())
+        private set
+
+    var touched = time()
         private set
 
     /** Keeps the card that is up, unless it was deleted, paused or moved away in the meantime. */
@@ -80,6 +83,7 @@ private class Sitting(val store: CardStore, val deckId: String?) {
 
     fun grade(grade: Grade) {
         val card = card ?: return
+        touched = time()
         given = given + store.grade(card, grade)
         flipped = false
         this.card = store.study.value?.next(deckId, time())
@@ -102,7 +106,13 @@ private class Sitting(val store: CardStore, val deckId: String?) {
 fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier, small: Boolean = false, onCards: () -> Unit) {
     val loaded by store.study.collectAsState()
     val study = loaded ?: return
-    val sitting = remember(store, deckId) { Sitting(store, deckId).also { it.follow(study) } }
+    val sitting = remember(store, deckId) {
+        val old = store.sittings[deckId.orEmpty()].takeIf { !small }
+        // One that was left open is taken up where it was, but not the next day, nor when it was done.
+        val sitting = old?.takeIf { it.card != null && study.today(it.touched) == study.today(it.time()) } ?: Sitting(store, deckId)
+        if (!small) store.sittings[deckId.orEmpty()] = sitting
+        sitting.also { it.follow(study) }
+    }
     LaunchedEffect(study) { sitting.follow(study) }
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<Card?>(null) }
@@ -120,6 +130,7 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
             onEdit = { editing = card },
             onPause = { scope.launch { store.changeCard(card.copy(paused = true)) } },
             onDelete = { deleting = card },
+            onStar = { scope.launch { store.star(card, card.starredAt == null) } },
         )
     }
 
@@ -154,14 +165,19 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
             val long = card.frontPicture != null || card.backPicture != null || maxOf(card.front.length, card.back.length) > 120
             Front(card, Modifier.height(if (long) 380.dp else 212.dp))
             val next = remember(card.id, study) { study.preview(card.id, sitting.time()) }
-            Row(Modifier.padding(vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Grades would only be a guess before the answer is seen.
+            if (sitting.flipped) Row(Modifier.padding(vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (grade in Grade.entries) Box(
                     Modifier.weight(1f).height(48.dp).clip(NotesShapes.button).background(colors.surface).border(1.dp, grade.tint(), NotesShapes.button)
                         .clickable(role = Role.Button) { sitting.grade(grade) }
                         .semantics(mergeDescendants = true) { contentDescription = "${grade.name}, back in ${wait(next.getValue(grade))}" },
                     contentAlignment = Alignment.Center,
                 ) { Txt(grade.name, color = grade.tint()) }
-            }
+            } else Box(
+                Modifier.padding(vertical = 18.dp).fillMaxWidth().height(48.dp).clip(NotesShapes.button).background(colors.surface).border(1.dp, colors.line, NotesShapes.button)
+                    .clickable(role = Role.Button) { sitting.flipped = true },
+                contentAlignment = Alignment.Center,
+            ) { Txt("Show answer") }
         }
     } else Column(modifier.fillMaxSize().background(colors.app), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -217,7 +233,7 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
 }
 
 @Composable
-private fun Face(
+internal fun Face(
     card: Card,
     flipped: Boolean,
     modifier: Modifier,
@@ -225,6 +241,7 @@ private fun Face(
     onEdit: () -> Unit,
     onPause: () -> Unit,
     onDelete: () -> Unit,
+    onStar: () -> Unit,
 ) {
     val turn by animateFloatAsState(if (flipped) 180f else 0f, tween(260), label = "flip")
     val back = turn > 90f
@@ -245,6 +262,7 @@ private fun Face(
                 { open -> IconButton(R.drawable.ic_ellipsis, "More", open) },
                 listOf(
                     MenuItem("Edit", R.drawable.ic_pencil, colors.ink, onEdit),
+                    MenuItem(if (card.starredAt == null) "Star" else "Unstar", R.drawable.ic_star, colors.yellow, onStar),
                     MenuItem("Pause card", R.drawable.ic_pause, colors.ink, onPause),
                     MenuItem("Delete", R.drawable.ic_trash_2, colors.red, onDelete),
                 ),
@@ -271,7 +289,7 @@ private fun Face(
 }
 
 @Composable
-private fun Grade.tint() = when (this) {
+internal fun Grade.tint() = when (this) {
     Grade.Again -> colors.pink
     Grade.Hard -> colors.orange
     Grade.Good -> colors.yellow
@@ -279,7 +297,7 @@ private fun Grade.tint() = when (this) {
 }
 
 @Composable
-private fun GradeButton(grade: Grade, wait: String, modifier: Modifier, onClick: () -> Unit) {
+internal fun GradeButton(grade: Grade, wait: String, modifier: Modifier, onClick: () -> Unit) {
     val tint = grade.tint()
     Column(
         modifier.clip(NotesShapes.button).background(colors.surface)

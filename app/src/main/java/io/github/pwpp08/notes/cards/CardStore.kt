@@ -1,6 +1,9 @@
 package io.github.pwpp08.notes.cards
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.pwpp08.notes.data.newId
@@ -26,6 +29,8 @@ data class NewCard(
     /** Files already in the card pictures folder, from [CardStore.addPicture]. */
     val frontPicture: String? = null,
     val backPicture: String? = null,
+    /** See [Card.wrong]. */
+    val wrong: String? = null,
 )
 
 /** The one way in and out of the flashcards. Every function returns once its change is on disk. */
@@ -44,12 +49,19 @@ class CardStore(
     var lassoCard by mutableStateOf<LassoCard?>(null)
     var lastDeck: String? = null
 
+    /** Quizzes under way by their place, and where lists were scrolled to. Kept while the app is alive, so that leaving a screen loses nothing. */
+    internal val quizzes = mutableStateMapOf<String, Quiz>()
+    internal val maker = QuestionMaker()
+    internal val sittings = HashMap<String, Sitting>()
+    internal val lists = HashMap<String, LazyListState>()
+    internal val scrolls = HashMap<String, ScrollState>()
+
     /** For work that must go on when the screen that began it is gone. */
     internal fun work(block: suspend CardStore.() -> Unit) {
         scope.launch { block() }
     }
 
-    /** Grades given or taken back that the database has not shown us yet. */
+    /** Grades given or taken back that the database has not shown us yet. Changes together with [state], or a grade given just then would vanish for a moment. */
     private val ahead = MutableStateFlow<Map<Review, Boolean>>(emptyMap())
 
     /** Grades are written one after another, so taking one back always comes after giving it. */
@@ -61,8 +73,10 @@ class CardStore(
             combine(dao.decks(), dao.cards(), dao.reviews()) { decks, cards, reviews ->
                 Study.of(decks, cards, reviews, StudyDays(ZoneId.systemDefault())) to reviews.toHashSet()
             }.flowOn(Dispatchers.Default).collect { (read, reviews) ->
-                ahead.update { all -> all.filter { (review, given) -> (review in reviews) != given } }
-                state.value = ahead.value.entries.fold(read) { s, (review, given) -> if (given) s.plus(review) else s.minus(review) }
+                synchronized(ahead) {
+                    ahead.update { all -> all.filter { (review, given) -> (review in reviews) != given } }
+                    state.value = ahead.value.entries.fold(read) { s, (review, given) -> if (given) s.plus(review) else s.minus(review) }
+                }
             }
         }
     }
@@ -88,7 +102,7 @@ class CardStore(
     suspend fun addCards(deckId: String, cards: List<NewCard>): List<Card> {
         val start = maxOf(now(), (current().cardsIn(deckId).lastOrNull()?.createdAt ?: 0) + 1)
         val rows = cards.mapIndexed { i, c ->
-            Card(newId(), deckId, c.front, c.back, c.frontPicture, c.backPicture, createdAt = start + i)
+            Card(newId(), deckId, c.front, c.back, c.frontPicture, c.backPicture, createdAt = start + i, wrong = c.wrong)
         }
         dao.putCards(rows)
         return rows
@@ -100,6 +114,12 @@ class CardStore(
         if (old != null) deleteUnused(listOfNotNull(old.frontPicture, old.backPicture))
     }
 
+    suspend fun star(card: Card, on: Boolean) {
+        // From the newest state, since a quiz may show the card as it was a while ago.
+        val newest = current().card(card.id) ?: return
+        dao.putCards(listOf(newest.copy(starredAt = if (on) now() else null, changedAt = now())))
+    }
+
     suspend fun deleteCard(card: Card) {
         dao.dropCard(card.id)
         deleteUnused(listOfNotNull(card.frontPicture, card.backPicture))
@@ -108,15 +128,19 @@ class CardStore(
     /** Shows in [study] at once and is saved right after, even when the screen is left. */
     fun grade(card: Card, grade: Grade): Review {
         val review = Review(newId(), card.id, grade, now())
-        ahead.update { it + (review to true) }
-        state.update { it?.plus(review) }
+        synchronized(ahead) {
+            ahead.update { it + (review to true) }
+            state.update { it?.plus(review) }
+        }
         queue.trySend { dao.putReviews(listOf(review)) }
         return review
     }
 
     fun takeBack(review: Review) {
-        ahead.update { it - review + (review to false) }
-        state.update { it?.minus(review) }
+        synchronized(ahead) {
+            ahead.update { it - review + (review to false) }
+            state.update { it?.minus(review) }
+        }
         queue.trySend { dao.dropReview(review.id) }
     }
 

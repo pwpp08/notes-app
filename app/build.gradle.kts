@@ -76,6 +76,8 @@ android {
     sourceSets {
         getByName("test").kotlin.directories += "src/sharedTest/java"
         getByName("androidTest").kotlin.directories += "src/sharedTest/java"
+        // The layouts of earlier versions, to try updating from them.
+        getByName("androidTest").assets.directories += "schemas"
     }
 
     testOptions {

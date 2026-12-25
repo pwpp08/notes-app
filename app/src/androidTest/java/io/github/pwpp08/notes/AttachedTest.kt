@@ -48,9 +48,16 @@ class AttachedTest : TabletTest() {
     private fun page(): PageView? = compose.runOnUiThread { find(compose.activity.window.decorView) }
 
     private fun awaitPage(type: DocType): PageView {
-        compose.waitUntil("a $type on the screen", 30_000) { page()?.let { it.type == type && it.width > 0 && (type != DocType.Pdf || it.pdf != null) } == true }
+        var found: PageView? = null
+        fun there() = compose.waitUntil("a $type on the screen", 30_000) {
+            found = page()?.takeIf { it.type == type && it.width > 0 && (type != DocType.Pdf || it.pdf != null) }
+            found != null
+        }
+        there()
         compose.waitForIdle()
-        return page()!!
+        // After several quick switches the first one seen may only have been on its way out.
+        there()
+        return found!!
     }
 
     /** Long enough for the PDF to be drawn sharply. */
@@ -105,7 +112,11 @@ class AttachedTest : TabletTest() {
         assertEquals(before.y, after.y, 0.1f)
 
         // What the pen's button uses: there and back, to the PDF that was open last.
-        repeat(6) { compose.runOnUiThread { tools.flip!!() } }
+        repeat(6) {
+            compose.runOnUiThread { tools.flip!!() }
+            // Two within one frame would both go to the same place, and nobody presses that fast.
+            compose.waitForIdle()
+        }
         awaitPage(DocType.Pdf)
         compose.runOnUiThread { tools.flip!!() }
         awaitPage(DocType.Notebook)

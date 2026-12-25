@@ -25,7 +25,7 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## Database versions
 
-12 brought the table `attachments`, 13 the column `docs.penButton`. **The next free database version is 14.** Whoever takes it writes here which branch has it.
+12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`. **The next free database version is 15.** Whoever takes it writes here which branch has it.
 
 ## Never tried
 
@@ -42,9 +42,13 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Updating** on a real tablet. One build replacing the other works on a virtual one.
 - **Samsung notes** with a PDF inside, typed text or shapes. One real note with ink and photos was read in full.
 - **The viewing-only layout on a real phone.**
+- **Quizzes** with real decks, with a real keyboard, and with handwriting into the field for typed answers.
 
 ## Known gaps
 
+- Quizzes: wrong options are checked for kind, length, unit and way of asking, not for meaning. In a deck about several subjects one can come from another subject. Writing options on the card avoids it.
+- Quizzes: answers longer than 60 letters or of several lines are not typed. One that is under way is forgotten when Android closes the app; its grades are saved.
+- Stars and written wrong options do not go along to Anki.
 - Snapshots cannot be taken of a widget, though `PlacedItem.sourceUrl` is ready for a link back.
 - The list of cards in a deck shows formulas as plain text; the review draws them.
 - The tutor does not use the recognised handwriting yet. `Readings.textOf` would give it; formulas are unreliable there, so keep sending the pictures.
@@ -56,6 +60,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 
 ## Waiting for the owner
 
+- Whether to build live group quizzes, planned in [LIVE-QUIZ.md](LIVE-QUIZ.md). Nothing of them exists yet.
 - A name for the app. "Notes" is a placeholder.
 - Billing for the Gemini key before friends join, and turning off its logs then, see [SERVER.md](SERVER.md).
 - Google's limited distribution account, see [RELEASE.md](RELEASE.md).

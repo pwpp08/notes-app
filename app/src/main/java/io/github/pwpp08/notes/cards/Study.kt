@@ -6,6 +6,9 @@ data class Todo(val due: Int, val new: Int) {
     operator fun plus(other: Todo) = Todo(due + other.due, new + other.new)
 }
 
+/** Which cards of a deck to go through. */
+enum class Scope { Due, All, Starred }
+
 /** All decks at one moment, and the rules for what comes next. */
 class Study private constructor(
     val decks: List<Deck>,
@@ -57,6 +60,12 @@ class Study private constructor(
     fun todo(deckId: String?, now: Long) = queue(deckId, now).let { Todo(it.learning.size + it.due.size, it.new.size) }
 
     fun waiting(deckId: String?, now: Long): Set<String> = queue(deckId, now).ids.toSet()
+
+    /** The cards that [scope] covers, without paused ones: what is due in the order of a review, the rest in the order they were made. */
+    fun inScope(deckId: String?, scope: Scope, now: Long): List<Card> {
+        if (scope == Scope.Due) return waiting(deckId, now).mapNotNull(::card)
+        return (if (deckId == null) decks.flatMap { cardsIn(it.id) } else cardsIn(deckId)).filter { !it.paused && (scope == Scope.All || it.starredAt != null) }
+    }
 
     /** The card to show now, or null when today's work is done. */
     fun next(deckId: String?, now: Long): Card? {

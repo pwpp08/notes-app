@@ -6,7 +6,7 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 
 - The model lives in `data/Library.kt` (spaces, folders, docs) and `data/Ink.kt` (pages, strokes, placed items).
 - Ids come from `newId()`. New columns are nullable or have a default. Links between rows are plain ids without foreign keys, one fact per column, because step 9 merges column by column.
-- A new table of your own: add the entity and a DAO, raise `version` by one and add an `AutoMigration`. Two branches will pick the same number; whoever merges second renumbers. The build publishes the new layout as `<n>.json`; check it in under `app/schemas`. After a run on a branch it lies on `shots-<your-branch>`, and a build on your own machine writes it there by itself. Prefix tables that can be rebuilt or stay on the tablet with `local_`.
+- A new table of your own: add the entity and a DAO, raise `version` by one and add an `AutoMigration`. Two branches will pick the same number; whoever merges second renumbers. The build publishes the new layout as `<n>.json`; check it in under `app/schemas`. After a run on a branch it lies on `shots-<your-branch>`, and a build on your own machine writes it there by itself. Add a test to `UpgradeTest` that fills the last version people were given and opens it. Prefix tables that can be rebuilt or stay on the tablet with `local_`.
 - Deleting removes children by their parent's id. Never "whatever has no parent".
 - Files go in a named folder under `filesDir`, are named by `newId()` and are never rewritten. There are `images`, `pdfs`, `pictures` (of spaces), `card-pictures`, `widgets`, `context` (of tutors) and `recordings`. What belongs to one device, such as the sign-in, goes in `noBackupFilesDir`; what can be made again goes in `cacheDir`.
 
@@ -60,6 +60,17 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - A stroke knows its moment (`StrokeRow.recording`, `recordedAt`, in milliseconds without the pauses). It is set when the pen goes down and never changes; whoever replaces strokes with others should pass it on, or a tap on them no longer leads anywhere.
 - `Listening` ties the player to the ink: `jump` for a tap, `boxNow` for what is marked while it plays. `wordOf` in `Written.kt` decides which strokes are one word.
 - `voice.words(recordingId)` gives what was said, with times. `Transcriber` is the one thing to replace for another way of getting it.
+
+## Quizzes
+
+- `ReviewPane`, `Study` and `Fsrs` know nothing of quizzes. A `Quiz` goes through a fixed list of cards and calls `store.grade` for those that are due today; everything else is practice and leaves no trace.
+- A new kind of question is an entry in `QuizMode`, a class of `Question`, a line in `fits` and one in `make` of `QuestionMaker`, and its input in `QuizPane`. **`make` returns null when anything is missing, and the card is then a flashcard.** Never show a question with a hole or a made-up filler.
+- **Before `quiz.outcome` is set, the screen may show the front of the card and nothing else that tells the answer**, also not to TalkBack. `QuizTabletTest` goes through 312 mixed cards and looks at every text on the screen.
+- Judge against `targetOf(card)`, never `card.back`: a card can ask for only a part of its back (a gap on the front, one bold part, or the bold one of several numbered questions). Null means that it cannot be told, so only a flashcard is left.
+- Backs that are read as more than text: lines numbered from 1, or a chain with arrows, can be ordered (`stepsOf`); three to six lines with the same sign between two parts can be matched (`pairsOf`). One line that does not fit, and the whole back is plain text again.
+- Wrong options come from `Card.wrong`, then from answers in the same deck that pass `Facts.couldBe`. Loosen that only with a test in `QuestionsTest`.
+- What is under way is in `store.quizzes` by place, scroll positions in `store.lists` and `store.scrolls`. They live as long as the app does, not longer.
+- The same `seed` makes the same question, so undoing and changing the mode back shows it again.
 
 ## Settings
 
