@@ -66,6 +66,14 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | No live quizzes with friends for now | Owner | The solo quizzes come first. The plan is in [LIVE-QUIZ.md](LIVE-QUIZ.md) |
 | How a quiz is going is one line at the top, every 5 cards, and can be turned off | Owner | Nothing may interrupt |
 
+## Tools from other note apps
+
+| Decision | By | Why |
+| --- | --- | --- |
+| 17 of 27 tools are to be built, listed in [CHOSEN-TOOLS.md](CHOSEN-TOOLS.md). The other ten are not | Owner | Chosen from a list with drawings, 25 December 2026 |
+| They are written down here first, with drawings, for another coding agent to build | Owner | |
+| How they look, are saved and follow each other in that plan | Agent | Suggestions from reading the code, free to change. The owner saw one sentence and one drawing for each |
+
 ## Tutor
 
 | Decision | By | Why |
