@@ -95,7 +95,7 @@ class FirstStartTest : TabletTest() {
         }
         @Suppress("DEPRECATION")
         val text = sent!!.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!.getStringExtra(Intent.EXTRA_TEXT)!!
-        assertTrue(text, text.startsWith("Notes 0.1.1 on a test") && "In a test" in text)
+        assertTrue(text, text.startsWith("Notely 0.1.1 on a test") && "In a test" in text)
 
         tap("Crash report")
         tap("Delete the report")
