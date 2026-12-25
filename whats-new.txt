@@ -1,3 +1,4 @@
+Put part of a website or any other widget on your page: tap the widget's name, then Snapshot, and pull the frame where you want it.
 Draw a curve over the axes of a graph, and the axes stay. Before, a steep curve could count as scribbling and delete them.
 Undo always takes back the newest thing, also right after writing or while erasing.
 Transcripts correct themselves: misheard words are fixed to fit your notes and slides. Show as heard brings back the first version, and Correct text does the same for older transcripts.

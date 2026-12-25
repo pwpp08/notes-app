@@ -1,6 +1,9 @@
 package io.github.pwpp08.notes.ui.widgets
 
+import android.graphics.Bitmap
 import android.media.RingtoneManager
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,6 +15,7 @@ import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import io.github.pwpp08.notes.R
@@ -100,7 +104,27 @@ class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
     /** Movable, so that a video plays on while its widget goes into the side panel. */
     private val contents = mutableMapOf<String, @Composable () -> Unit>()
     fun content(id: String) = contents.getOrPut(id) {
-        movableContentOf { widgets[id]?.let { WidgetContent(this, it) } }
+        movableContentOf {
+            widgets[id]?.let {
+                Box(Modifier.fillMaxSize()) {
+                    WidgetContent(this@WidgetHost, it)
+                    if (framing == id) SnapshotFrame(this@WidgetHost, it)
+                }
+            }
+        }
+    }
+
+    /** The one that a snapshot is being taken of. */
+    var framing by mutableStateOf<String?>(null)
+
+    /** Takes a snapshot to the page, or null when it could not be taken. */
+    var onSnapshot: (Bitmap?, WidgetRow) -> Unit = { _, _ -> }
+
+    /** Shows the frame that says which part of a widget goes on the page. */
+    fun frame(id: String) {
+        // Whatever lies over it would be in the picture too.
+        widgets.toFront(id)
+        framing = id
     }
 
     /** The room for floating widgets in dp, set by the layer that draws them. */
@@ -151,6 +175,7 @@ class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
     private fun forget(id: String) {
         if (expanded == id) expanded = null
         minis -= id
+        if (framing == id) framing = null
         if (opened == id) opened = null
     }
 

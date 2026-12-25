@@ -375,7 +375,12 @@ private fun LoadedApp(
         export(chosen) { doc, wish, to -> pictureExport.all(doc, wish.format, wish.margins, to) }
     }
 
+    val sites = LocalUriHandler.current
     val goToSource = { item: PlacedItem ->
+        // Of a widget's snapshot, the page that was open in it.
+        item.sourceUrl?.takeIf { item.sourceDoc == null }?.let { url ->
+            runCatching { sites.openUri(url) }.onFailure { notice = Notice("Nothing on this device opens that page.") }
+        }
         Goal.of(item)?.let { goal ->
             if (library.doc(goal.docId) == null) notice = Notice("The document this came from is no longer in your library.")
             else {

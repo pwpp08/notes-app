@@ -365,6 +365,12 @@ private fun Page(
         }
     }
 
+    widgets?.onSnapshot = { picture, row ->
+        val open = view
+        if (picture == null || open == null) onNotice("The snapshot could not be taken.")
+        else scope.launch { open.placeImage(picture, SnapshotSource(url = row.url.takeIf { row.kind == WidgetKind.Browser || row.kind == WidgetKind.YouTube })) }
+    }
+
     LaunchedEffect(editor, ink) { editor.setInk(ink) }
     val pdf = pdfOf(doc)
     var taken by remember { mutableIntStateOf(0) }
@@ -707,7 +713,7 @@ private fun BoxScope.SelectionMenu(editor: PageEditor, tools: Tools, view: PageV
     ) {
         if (selection.hasInk) for (color in penColors) ColorDot(color, false, Modifier.width(40.dp)) { editor.recolor(color) }
         val goToSource = LocalGoToSource.current
-        editor.items.find { it.id == selection.ids.singleOrNull() }?.takeIf { Goal.of(it) != null }?.let { item ->
+        editor.items.find { it.id == selection.ids.singleOrNull() }?.takeIf { Goal.of(it) != null || it.sourceUrl != null }?.let { item ->
             ToolButton("Go to source", R.drawable.ic_square_arrow_out_up_right, false) { goToSource(item) }
         }
         editor.items.find { it.id == selection.ids.singleOrNull() }?.takeIf { it.kind == ItemKind.Image }?.let { item ->

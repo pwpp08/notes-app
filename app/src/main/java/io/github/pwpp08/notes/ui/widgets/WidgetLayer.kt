@@ -398,6 +398,8 @@ private fun WidgetMenu(host: WidgetHost, row: WidgetRow) {
         val ink = colors.ink
         if (row.docked) add(MenuItem("To the page", R.drawable.ic_picture_in_picture_2, ink) { host.undock(row.id) })
         else add(MenuItem("To the side", R.drawable.ic_panel_left, ink) { host.dock(row.id) })
+        // A phone only shows a page.
+        if (!host.phone) add(MenuItem("Snapshot", R.drawable.ic_crop, ink) { host.frame(row.id) })
         val next = WidgetColor.entries[(row.color.ordinal + 1) % WidgetColor.entries.size]
         add(MenuItem("Change color", row.kind.look.icon, next.color()) { host.widgets.change(row.id) { it.copy(color = next) } })
         add(MenuItem("Hide", R.drawable.ic_eye_off, ink) { if (host.visible(row)) host.toggle(row) })
