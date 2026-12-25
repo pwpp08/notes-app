@@ -40,6 +40,7 @@ The owner chose 17 tools on 25 December 2026: fountain and brush pen, pencil, da
 All of this passed on virtual devices or was never run at all. Nobody has reported back from a real tablet yet.
 
 - **A real S Pen:** the feel and delay of writing, pressure levels, its button and the double press, whether shapes snap too early (`STILL` and `near` in `ui/page/Rest.kt`), whether ordinary shading sets off the scribble (`PASSES` in `reading/Scribble.kt`). Pen feel is the app's biggest risk.
+- **What users of a similar app complained about** (December 2026), with a real pen: write and close the app at once, small fast handwriting, a very full canvas zoomed far out, and curves drawn over axes. The code was read for all of them and three faults were corrected.
 - **Speed at 90 Hz** on the Tab S9 FE, very large books and very large photos.
 - **Real handwriting:** the reader was tested on letters drawn by a computer.
 - **Scanning paper:** Google's document scanner (the virtual tablet has none, so tests bring their own photo), `scan` on real handwriting (the live server read typeset lines without a mistake), and how well real handwriting from a real S Pen is learned. Tracing was tried by hand on a few photos of real notes and learning on letters of the [UJI Pen Characters](https://archive.ics.uci.edu/dataset/177/uji+pen+characters+version+2) collection; neither is in this repository.
@@ -63,6 +64,8 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - Quizzes: answers longer than 60 letters or of several lines are not typed. One that is under way is forgotten when Android closes the app; its grades are saved.
 - Scans: very small writing can close up, a pale pen on a printed line of the same color can lose pieces, and dots of a printed pattern can stay as ink. Up to 10 sheets at once.
 - Scans: rewriting knows letters, accents, digits and plain punctuation, not formulas. Without an account the device reads the sheet, and misreads more.
+- When the tablet's storage is full, saving a stroke fails and the app closes with a crash report. That stroke is lost, and nothing warns beforehand.
+- A line or a rub of the eraser that Android breaks off, such as by a gesture at the edge of the screen, is dropped on purpose.
 - Stars and written wrong options do not go along to Anki.
 - Snapshots cannot be taken of a widget, though `PlacedItem.sourceUrl` is ready for a link back.
 - The list of cards in a deck shows formulas as plain text; the review draws them.

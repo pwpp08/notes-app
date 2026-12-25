@@ -536,6 +536,8 @@ class PageEditor(
 
     /** A picture that is being cropped stays in hand, as long as it is there. */
     private fun step(take: () -> InkChange?) {
+        // What is being rubbed out right now is a step too, and the newest one.
+        finishRubbing(keep = true)
         val cropped = selection?.ids?.takeIf { cropping }?.single()
         selection = null
         take()?.let { show(it) }

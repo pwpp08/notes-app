@@ -220,8 +220,8 @@ private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste:
         ToolButton("Paste", R.drawable.ic_clipboard_paste, false, onClick = onPaste)
     }
     Group {
-        ToolButton("Undo", R.drawable.ic_undo_2, false, enabled = editor.history.canUndo) { editor.undo() }
-        ToolButton("Redo", R.drawable.ic_redo_2, false, enabled = editor.history.canRedo) { editor.redo() }
+        ToolButton("Undo", R.drawable.ic_undo_2, false, enabled = editor.history.canUndo) { tools.undo(editor) }
+        ToolButton("Redo", R.drawable.ic_redo_2, false, enabled = editor.history.canRedo) { tools.redo(editor) }
     }
     if (phone) Group {
         Snapshot()

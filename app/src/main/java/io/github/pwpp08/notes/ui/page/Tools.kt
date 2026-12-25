@@ -56,6 +56,17 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
         writing?.invoke()
     }
 
+    /** Takes back what was done last, also when that is a line still on its way to the page. */
+    fun undo(editor: PageEditor) {
+        finishWriting()
+        editor.undo()
+    }
+
+    fun redo(editor: PageEditor) {
+        finishWriting()
+        editor.redo()
+    }
+
     var tool by mutableStateOf(Tool.Pen)
 
     var pens by mutableStateOf(read("pens") ?: listOf(Preset(penColors[0], 2.5f), Preset(penColors[1], 2.5f), Preset(penColors[2], 2.5f)))

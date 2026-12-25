@@ -196,6 +196,31 @@ class ReadingTest {
         for (end in listOf(460f, 600f, 1500f)) assertEquals("a wave on its axis", emptySet<String>(), gone(wave, line("axis", 40f, 200f, end, 200f)))
     }
 
+    @Test fun aCurveLeavesItsAxesAndTheirMarks() {
+        val axes = listOf(line("x", 40f, 200f, 700f, 200f), line("y", 100f, 40f, 100f, 360f)) +
+            (1..6).map { line("mark$it", 100f + 40 * it, 195f, 100f + 40 * it, 205f) }
+        // Height and length of a wave, from a plain sine to one as steep as a loose scribble.
+        for ((high, long) in listOf(40f to 251f, 80f to 126f, 60f to 63f, 120f to 126f, 90f to 63f)) for (times in listOf(2.5f, 3f, 4f)) {
+            val curve = FloatArray((times * long / 2).toInt() * 2) { i ->
+                val along = i / 2 * 2f
+                if (i % 2 == 0) 100f + along else 200f - high * sin(along / long * 2 * PI).toFloat()
+            }
+            assertEquals("$times waves, $high high and $long long", emptySet<String>(), gone(curve, *axes.toTypedArray()))
+            val upright = FloatArray(curve.size) { curve[if (it % 2 == 0) it + 1 else it - 1] }
+            assertEquals("the same upright", emptySet<String>(), gone(upright, line("x", 200f, 40f, 200f, 700f), line("mark", 195f, 140f, 205f, 140f)))
+        }
+    }
+
+    @Test fun aLooseScribbleStillTakesALineOrAWord() {
+        fun loose(high: Float, long: Float) = FloatArray((3 * long).toInt() * 2) { i ->
+            val along = i / 2 * 1f
+            if (i % 2 == 0) 100f + along else 200f - high * sin(along / long * 2 * PI).toFloat()
+        }
+        assertEquals("a line", setOf("line"), gone(loose(15f, 16f), line("line", 0f, 200f, 600f, 200f)))
+        val word = Scrap("word", 0, FloatArray(200) { i -> if (i % 2 == 0) 102f + 0.45f * i else 200f + 12 * sin(i / 5f) })
+        assertEquals("a word in one stroke", setOf("word"), gone(loose(20f, 32f), word))
+    }
+
     @Test fun aLineMadeBolderStays() {
         val over = FloatArray(6 * 22) { i ->
             val t = (i / 2 % 11) / 10f

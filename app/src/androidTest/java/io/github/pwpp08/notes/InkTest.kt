@@ -168,7 +168,7 @@ class InkTest : TabletTest() {
      * Android strips the device from injected events, and Ink takes pressure only from a device
      * that can feel it. So these go straight to the page, as if from the tablet's own pen.
      */
-    private fun press(points: List<Point>, pressure: (Float) -> Float) {
+    private fun press(points: List<Point>, then: () -> Unit = {}, pressure: (Float) -> Float) {
         val (id, source) = InputDevice.getDeviceIds().toList().mapNotNull(InputDevice::getDevice)
             .firstNotNullOf { it.getMotionRange(MotionEvent.AXIS_PRESSURE)?.source?.let { source -> it.id to source } }
         compose.runOnUiThread {
@@ -193,6 +193,7 @@ class InkTest : TabletTest() {
                 page.dispatchTouchEvent(event)
                 event.recycle()
             }
+            then()
         }
         compose.waitForIdle()
     }
@@ -436,6 +437,43 @@ class InkTest : TabletTest() {
         press("Undo")
         press("Undo")
         awaitStrokes("b", 0)
+    }
+
+    @Test fun undoTakesBackWhatWasDoneLastEvenRightAfterwards() {
+        openDoc("Mind map")
+        press(line(100f, 200f, 400f, 200f)) { 0.5f }
+        awaitStrokes("b", 1)
+        // In the same moment as the pen lifts, before its line has reached the page.
+        press(line(100f, 300f, 400f, 300f), then = { tools.undo(page().editor) }) { 0.5f }
+        compose.waitForIdle()
+        SystemClock.sleep(500)
+        assertEquals("the first line stays", 200f, Mark.of(strokes("b").single(), Color.BLACK).bounds!!.centerY, 4f)
+
+        // While the eraser is still on the page.
+        compose.runOnUiThread {
+            val editor = page().editor
+            editor.rub(250f, 150f, 250f, 250f, 9f)
+            assertEquals("rubbed out", 0, editor.visible.size)
+            tools.undo(editor)
+            assertEquals("back again", 1, editor.visible.size)
+            editor.finishRubbing(keep = true)
+            assertEquals("and it stays", 1, editor.visible.size)
+        }
+        assertEquals(1, strokes("b").size)
+    }
+
+    @Test fun aShapeInThePensHandIsKeptWhenThePageIsLeft() {
+        openDoc("Mind map")
+        penAndHold(wobblyRing(400f, 220f, 80f)) {
+            // What every way out of a page does first, here with the pen still down.
+            compose.runOnUiThread { tools.finishWriting() }
+            awaitStrokes("b", 1)
+        }
+        SystemClock.sleep(500)
+        val circle = Mark.of(strokes("b").single(), Color.BLACK).bounds!!
+        assertEquals("round", circle.right - circle.left, circle.bottom - circle.top, 0.5f)
+        pen(line(100f, 400f, 400f, 400f))
+        awaitStrokes("b", 2)
     }
 
     @Test fun aFingerMovesThePageButDoesNotWrite() {
