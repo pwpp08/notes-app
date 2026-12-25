@@ -56,8 +56,9 @@ class OwnKeyTest {
         person.value = "somebody else"
         assertNull("nobody uses another person's key, not even for a moment", key.get())
         withTimeout(10_000) { key.isSet.first { it == false } }
-        person.value = "jo"
+        // Before the first one is back, or nobody would have noticed the other.
         withTimeout(10_000) { while (file.exists()) kotlinx.coroutines.delay(10) }
+        person.value = "jo"
 
         key.keep(KEY)
         person.value = null

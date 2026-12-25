@@ -54,7 +54,8 @@ class OwnKey(private val file: File, private val userId: StateFlow<String?>, sco
 
     init {
         scope.launch {
-            held.value = Held(withContext(Dispatchers.IO) { read() })
+            // A key entered before this gets its turn is newer than the file it would read.
+            turn.withLock { if (held.value == null) held.value = Held(withContext(Dispatchers.IO) { read() }) }
             userId.collect { id -> turn.withLock { if (held.value?.key?.let { it.userId != id } == true) erase() } }
         }
     }
