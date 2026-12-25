@@ -10,6 +10,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.digital.Digital
 import io.github.pwpp08.notes.scan.PaperText
+import io.github.pwpp08.notes.voice.Correction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -215,6 +216,24 @@ class Tutor(
             }
         } catch (e: JSONException) {
             throw TutorProblem("The page could not be read. Try again.", cause = e)
+        }
+    }
+
+    /**
+     * What was misheard in the [lines] of a recording. [before] was said just before them, [where]
+     * is the document, and [context] what was written or printed there. Counts as one question.
+     */
+    suspend fun misheard(lines: List<String>, before: String, where: String?, context: String?): List<Correction> {
+        val question = JSONObject().put("action", "transcript").put("lines", JSONArray(lines))
+        if (before.isNotEmpty()) question.put("before", before.takeLast(4_000))
+        where?.let { question.put("where", it.take(500)) }
+        context?.let { question.put("context", it.take(60_000)) }
+        val answer = StringBuilder()
+        server.ask(question).collect { if (it is Piece.Words) answer.append(it.text) }
+        return try {
+            JSONArray(answer.toString()).objects().map { Correction(it.getInt("line"), it.getString("heard"), it.getString("text")) }
+        } catch (e: JSONException) {
+            throw TutorProblem("The corrections came back incomplete. Try again.", cause = e)
         }
     }
 

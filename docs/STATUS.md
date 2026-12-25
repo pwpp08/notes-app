@@ -25,7 +25,9 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Waits on `next` for the other parts of the owner's request of 25 December 2026: the highlighter's icon is black. The live server functions were deployed from commit `4549b68` (`ask` version 6, `transcribe` version 4) and answer the questions of the versions before 1.0.362 too.
+Waits on `next` for the other parts of the owner's request of 25 December 2026: the highlighter's icon is black, and transcripts are corrected (pull request 27).
+
+The server part of the correction is live already: **until the release, do not deploy `ask` from `main`**, which would take it away again. `next` has it. Live are `ask` version 7, from commit `d2845d6`, and `transcribe` version 4, from `4549b68`. They answer the questions of the versions before 1.0.362 too.
 
 ## Chosen and not started
 
@@ -44,6 +46,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Real handwriting:** the reader was tested on letters drawn by a computer.
 - **Scanning paper:** Google's document scanner (the virtual tablet has none, so tests bring their own photo), `scan` on real handwriting (the live server read typeset lines without a mistake), and how well real handwriting from a real S Pen is learned. Tracing was tried by hand on a few photos of real notes and learning on letters of the [UJI Pen Characters](https://archive.ics.uci.edu/dataset/177/uji+pen+characters+version+2) collection; neither is in this repository.
 - **Recording** with a real microphone in a lecture room.
+- **Correcting transcripts with the real Gemini:** how many misheard words it finds, and whether it changes right ones. The tests use a stand-in. The prompt is `transcript` in `ask/gemini.ts`; if Flash-Lite is not careful enough, change its `model` to `FLASH`.
 - **A player on a page in an older version of the app** that receives it through sync. It should draw nothing there.
 - **Two real devices** in sync. Sync against the real server was tried with a throwaway account, and worked.
 - **The tutor from the app** against the live server. The function itself was tried with every action.
@@ -63,6 +66,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - Quizzes: answers longer than 60 letters or of several lines are not typed. One that is under way is forgotten when Android closes the app; its grades are saved.
 - Scans: very small writing can close up, a pale pen on a printed line of the same color can lose pieces, and dots of a printed pattern can stay as ink. Up to 10 sheets at once.
 - Scans: rewriting knows letters, accents, digits and plain punctuation, not formulas. Without an account the device reads the sheet, and misreads more.
+- Correcting a transcript knows the pages that were written on during the recording, not the rest of an attached PDF.
 - Stars and written wrong options do not go along to Anki.
 - Snapshots cannot be taken of a widget, though `PlacedItem.sourceUrl` is ready for a link back.
 - The list of cards in a deck shows formulas as plain text; the review draws them.

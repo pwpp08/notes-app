@@ -97,6 +97,9 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Automatic flashcards are off until turned on in a document | Agent | Two minutes after writing rests, once a day for a document, 30 times a month. They wait as suggestions; nothing enters a deck by itself |
 | What it learns about a person is sentences that can be read, changed and erased | Agent | Only those sentences go to the tutor |
 | Transcribing sends sound to Gemini, only when asked | Agent | Speech recognition on the tablet was looked at: Parakeet TDT 0.6B v3 knows Hungarian but takes about 615 MB. `Transcriber` is the one thing to replace |
+| After transcribing, the text is gone through and corrected to fit the context | Owner | Speech recognition gets terms and names wrong |
+| The AI only lists misheard words and the app puts them in, instead of having the text rewritten | Agent | Times stay right, so a tap still plays the word, and nothing can be shortened or made up unseen. What was heard is kept |
+| The handwriting and print of the pages written on while recording go along | Agent | They hold the terms, spelled right. People are told beside the button and in `ui/Privacy.kt` |
 
 ## Handwriting
 
