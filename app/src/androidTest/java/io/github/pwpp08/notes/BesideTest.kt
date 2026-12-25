@@ -6,9 +6,13 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -79,7 +83,7 @@ class BesideTest : TabletTest() {
         x * viewport.scale + viewport.x + corner[0] to y * viewport.scale + viewport.y + corner[1]
     }
 
-    private fun touch(path: List<Spot>, pen: Boolean = false, holdFor: Long = 0, during: () -> Unit = {}) {
+    private fun touch(path: List<Spot>, pen: Boolean = false, held: Boolean = false, during: () -> Unit = {}) {
         val down = SystemClock.uptimeMillis()
         fun send(action: Int, p: Spot) {
             val event = MotionEvent.obtain(
@@ -92,7 +96,8 @@ class BesideTest : TabletTest() {
             event.recycle()
         }
         send(MotionEvent.ACTION_DOWN, path[0])
-        SystemClock.sleep(holdFor)
+        // Waiting this way lets the app work on, which it does not while a test merely sleeps.
+        if (held) compose.waitUntil("the piece in the hand", 15_000) { count(hasContentDescription("Piece being moved")) == 1 }
         for ((a, b) in path.zipWithNext()) for (i in 1..15) {
             SystemClock.sleep(12)
             send(MotionEvent.ACTION_MOVE, a.first + (b.first - a.first) * i / 15 to a.second + (b.second - a.second) * i / 15)
@@ -100,6 +105,12 @@ class BesideTest : TabletTest() {
         during()
         send(MotionEvent.ACTION_UP, path.last())
         compose.waitForIdle()
+    }
+
+    /** Scrolls the book to a height on its page. An upright tablet shows only a part of the page. */
+    private fun bring(y: Float) {
+        compose.runOnUiThread { reader.run { lookAt(viewport.copy(y = height / 2 - y * viewport.scale)) } }
+        settle()
     }
 
     private fun awaitItems(count: Int): List<PlacedItem> {
@@ -116,9 +127,9 @@ class BesideTest : TabletTest() {
     @Test fun aHeldChartIsDraggedOver() {
         open()
         shot("beside-open")
+        bring(420f)
         val goal = notes.at(420f, 300f)
-        touch(listOf(reader.at(chart.first, chart.second), goal), holdFor = 1500) {
-            assertEquals("the piece in the hand", 1, count(hasContentDescription("Piece being moved")))
+        touch(listOf(reader.at(chart.first, chart.second), goal), held = true) {
             shot("beside-dragging")
         }
         val item = awaitItems(1).single()
@@ -140,6 +151,7 @@ class BesideTest : TabletTest() {
 
     @Test fun thePenMarksAPiece() {
         open()
+        bring(730f)
         touch(listOf(reader.at(75f, 660f), reader.at(330f, 805f)), pen = true)
         settle()
         val area = compose.runOnUiThread { reader.piece!!.area }
@@ -155,8 +167,9 @@ class BesideTest : TabletTest() {
         assertNull(compose.runOnUiThread { reader.piece })
         assertEquals("nothing was written", 0, runBlocking { ink.open("a").strokes.size + ink.open(book.id).strokes.size })
 
+        bring(480f)
         // Let go of over the book, nothing happens. The button does the same without dragging.
-        touch(listOf(reader.at(chart.first, chart.second), reader.at(300f, 700f)), holdFor = 1500)
+        touch(listOf(reader.at(chart.first, chart.second), reader.at(300f, 600f)), held = true)
         settle()
         assertEquals(1, compose.runOnUiThread { notes.editor.items.size })
         touch(listOf(reader.at(chart.first, chart.second)), pen = true)
@@ -165,7 +178,7 @@ class BesideTest : TabletTest() {
         awaitItems(2)
         // A finger that moves at once turns the pages.
         val before = compose.runOnUiThread { reader.viewport.y }
-        touch(listOf(reader.at(420f, 700f), reader.at(420f, 500f)))
+        touch(listOf(reader.at(420f, 560f), reader.at(420f, 420f)))
         settle()
         assertTrue(compose.runOnUiThread { reader.viewport.y } < before)
         assertEquals(2, compose.runOnUiThread { notes.editor.items.size })
@@ -173,7 +186,8 @@ class BesideTest : TabletTest() {
 
     @Test fun aTableBecomesDigital() {
         open(ThemeChoice.Dark)
-        touch(listOf(reader.at(150f, 712f), notes.at(300f, 260f)), holdFor = 1500)
+        bring(730f)
+        touch(listOf(reader.at(150f, 712f), notes.at(300f, 260f)), held = true)
         val picture = awaitItems(1).single()
         tutorServer.problem = TutorProblem("The tutor is busy. Try again in a minute.")
         press("Make digital")
@@ -216,7 +230,8 @@ class BesideTest : TabletTest() {
 
     @Test fun anotherDocumentCanBeChosen() {
         open()
-        tap("Energy")
+        // The name is on the tab over the page as well.
+        compose.onNode(SemanticsMatcher("chooses the document") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Choose another document" }).performClick()
         await("Read a document beside this one, and drag pieces of it over.")
         shot("beside-choose")
         tap("Mind map")
