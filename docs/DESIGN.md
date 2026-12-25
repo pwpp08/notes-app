@@ -41,4 +41,4 @@ Grade names, disabled buttons, chat bubbles and the initials' circle are darker 
 
 ## If the app ever goes public
 
-The app is for friends. A wider release needs a name and a look of its own first.
+The app is for friends. A wider release needs a look of its own first.
