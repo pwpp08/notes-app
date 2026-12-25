@@ -25,9 +25,9 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Joined on `next` so far: correcting transcripts (pull request 27). Its server part is live already: **until the release, do not deploy `ask` from `main`**, which would take the correction away again. `next` has it.
+Waits on `next` for the other parts of the owner's request of 25 December 2026: the highlighter's icon is black, and transcripts are corrected (pull request 27).
 
-Live are `ask` version 7, from commit `d2845d6`, and `transcribe` version 4, from `4549b68`. They answer the questions of the versions before 1.0.362 too.
+The server part of the correction is live already: **until the release, do not deploy `ask` from `main`**, which would take it away again. `next` has it. Live are `ask` version 7, from commit `d2845d6`, and `transcribe` version 4, from `4549b68`. They answer the questions of the versions before 1.0.362 too.
 
 ## Chosen and not started
 

@@ -27,6 +27,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Pressure changes what the pen reports, not the brush | Agent | Old ink is drawn again with the brush and would change |
 | Scribbling over words, lines and shapes deletes them. On by default | Owner | It takes 5 passes, over older pen ink. A line or shape goes when at least half of the passes cross it near its middle |
 | Holding the pen still at the end makes a clean shape. On by default | Owner | Half a second within 5dp. Undo once brings back what the hand drew. The times are guesses until tried with a real pen |
+| The highlighter's icon is black like the others, not the color it marks in | Owner | The pen's icon still shows its color |
 | Pen button: own choice for each notebook, else the one in the settings | Owner | The list of choices is the agent's |
 | Two presses of the pen's button do nothing until chosen | Agent | Easily pressed by accident. The pen of this tablet has no Bluetooth, so presses only count while it hovers over the page |
 | A new picture can be cropped at once. The file stays whole | Owner, agent | |
