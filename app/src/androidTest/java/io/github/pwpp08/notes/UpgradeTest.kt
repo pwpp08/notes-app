@@ -67,4 +67,16 @@ class UpgradeTest : TabletTest() {
         val noted = RoomTables(database).read { db -> db.first("SELECT COUNT(*) FROM sync_cols WHERE tbl = 'cards' AND id = 'c1' AND col = 'starredAt'") { it.getLong(0) } }
         assertEquals(1L, noted)
     }
+
+    @Test fun picturesOfTheFirstReleaseAreKept() = runBlocking<Unit> {
+        made(13) { db ->
+            db.run("INSERT INTO spaces (id, name, createdAt, changedAt) VALUES ('s', 'Egyetem', 1, 1)")
+            db.run("INSERT INTO pages (id, docId, position, createdAt, changedAt) VALUES ('p', 'n', 0, 1, 1)")
+            db.run("INSERT INTO items (id, pageId, z, kind, x, y, width, height, turn, image, createdAt, changedAt) VALUES ('i', 'p', 1, 'Image', 10.0, 20.0, 300.0, 200.0, 0.0, 'a.png', 1, 1)")
+        }
+        store().ready()
+        val item = ink.read("n").items.single()
+        assertEquals("a.png" to null, item.image to item.data)
+        assertEquals(300f, item.width)
+    }
 }

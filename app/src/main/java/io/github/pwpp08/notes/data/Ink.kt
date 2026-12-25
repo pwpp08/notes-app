@@ -124,6 +124,11 @@ data class PlacedItem(
     val sourceUrl: String? = null,
     val createdAt: Long,
     val changedAt: Long = createdAt,
+    /**
+     * A picture that was turned into a table or chart: its values, see Digital. The picture stays,
+     * to compare with and for versions of the app that do not know this.
+     */
+    val data: String? = null,
 )
 
 /** One step that can be undone. Whatever was altered is in both of its lists, before and after. */

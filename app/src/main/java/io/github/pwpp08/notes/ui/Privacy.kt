@@ -24,6 +24,7 @@ internal val privacy = listOf(
     "When you ask the tutor" to
         "What you circled or typed goes to Google's Gemini by way of the server. So do the pages around it, the name of the document, the conversation, " +
         "the files you gave the tutor and what it learned about how you study. You can leave out the whole page when you ask. " +
+        "When you make a table or chart digital, that picture and the words in it go there. " +
         "Where you turned on automatic flashcards, the pages you write go there by themselves.",
     "When you transcribe" to
         "The recording goes to Gemini, but only after you tap Transcribe. The sound is deleted there once the text is ready.",

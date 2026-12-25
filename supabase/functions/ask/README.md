@@ -4,7 +4,7 @@ Answers "circle to ask" and the chat in the app. The app sends the circled image
 
 `GET ask` says how many of the month's questions are used. `POST ask/file` hands course material to Gemini, which keeps it for 48 hours, and returns the address that later questions name.
 
-With something circled the app also sends `pages`, pictures of the whole page with the ring on it and the one before, `where` the document is in the library, and `context`, the print around it in a PDF. `cards` takes up to four `pages` to make cards from and `avoid`, the questions there are cards for already. `learner` holds what the app noticed about how somebody studies. All of these are optional, so older versions of the app keep working.
+With something circled the app also sends `pages`, pictures of the whole page with the ring on it and the one before, `where` the document is in the library, and `context`, the print around it in a PDF. `cards` takes up to four `pages` to make cards from and `avoid`, the questions there are cards for already. `learner` holds what the app noticed about how somebody studies. `figure` reads a table or chart from `image`; `context` is then the print a PDF has at that place. All of these are optional, so older versions of the app keep working.
 
 | Action | Model | Thinking |
 | --- | --- | --- |
@@ -13,6 +13,7 @@ With something circled the app also sends `pages`, pictures of the whole page wi
 | find | `gemini-3.8-flash` with Google Search | low |
 | cards | `gemini-3.5-flash-lite`, fixed JSON shape | low |
 | chat | `gemini-3.5-flash-lite` | medium |
+| figure | `gemini-3.8-flash`, fixed JSON shape | low |
 
 If one model is over its limit or busy, the other one answers. A question that gets no answer is not counted. Google's free tier has no web search, so there `find` writes search links for YouTube and Google Scholar instead. The prompts and this table live in `gemini.ts`.
 

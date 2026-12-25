@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.digital.Digital
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -174,6 +175,22 @@ class Tutor(
         } catch (e: JSONException) {
             throw TutorProblem("The cards came back incomplete. Try again with less material.", cause = e)
         }.filter { it.front.isNotEmpty() && it.back.isNotEmpty() }
+    }
+
+    /**
+     * Reads the table or chart in a picture. [print] is the text a PDF has at that place, which is
+     * exact where the picture may be misread. Counts as one question. Null when there is none in it.
+     */
+    suspend fun readFigure(picture: ByteArray, print: String?): Digital? {
+        val question = JSONObject().put("action", "figure").put("image", image(picture))
+        print?.let { question.put("context", it.take(20_000)) }
+        val answer = StringBuilder()
+        server.ask(question).collect {
+            if (it is Piece.Words) answer.append(it.text)
+            if (it is Piece.CutOff) throw TutorProblem("That is too much for one table. Take a smaller piece.")
+        }
+        val none = try { JSONObject(answer.toString()).optString("kind") == "none" } catch (_: JSONException) { false }
+        return if (none) null else Digital.of(answer.toString())
     }
 
     /** An answer on its way. */

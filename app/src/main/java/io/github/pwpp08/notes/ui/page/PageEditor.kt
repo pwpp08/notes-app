@@ -575,9 +575,18 @@ class PageEditor(
 
     fun selectItem(id: String) = selectOnly(setOf(id))
 
+    /** Shows a picture as the table or chart that was read from it, or as the picture again. Its middle and its width stay. */
+    fun setData(id: String, data: String?, width: Float, height: Float) {
+        val old = items.find { it.id == id } ?: return
+        val x = old.x + (old.width - width) / 2
+        val y = old.y + (old.height - height) / 2
+        // Never off the top or the left of the paper, where its buttons would be out of reach.
+        changeItem(old.copy(data = data, x = if (old.x >= 0) maxOf(0f, x) else x, y = if (old.y >= 0) maxOf(0f, y) else y, width = width, height = height))
+    }
+
     /** Selects a picture so that its edges can be dragged. */
     fun startCropping(id: String) {
-        if (items.none { it.id == id && it.kind == ItemKind.Image }) return
+        if (items.none { it.id == id && it.kind == ItemKind.Image && it.data == null }) return
         selectItem(id)
         beingCropped = id
         onChange()

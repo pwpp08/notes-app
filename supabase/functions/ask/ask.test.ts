@@ -187,3 +187,15 @@ test("what is known about a student is passed on with any tutor", () => {
   assert.match(says({ learner: "Prefers short answers.", tutor: { name: "Ada", blocks: [] } }), /Be Ada[^]*Prefers short answers/);
   assert.doesNotMatch(says({ learner: " " }), /known about/);
 });
+
+test("a table or chart is read as data, and only from a picture", () => {
+  assert.equal(typeof readAsk({ action: "figure", context: "Year 2020 2021" }), "string");
+  const ask = readAsk({ action: "figure", image, context: "Year 2020 2021" });
+  assert.equal(typeof ask, "object");
+  const request = buildRequest(ask as Ask);
+  const text = JSON.stringify(request.contents);
+  assert.ok(text.includes("Year 2020 2021"));
+  assert.ok(!request.systemInstruction.parts[0].text.includes("without headings or tables"));
+  assert.ok("responseSchema" in request.generationConfig);
+  assert.ok(!("responseSchema" in buildRequest({ action: "chat", text: "Hi" }).generationConfig));
+});
