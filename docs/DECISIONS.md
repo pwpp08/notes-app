@@ -101,6 +101,10 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 
 | Decision | By | Why |
 | --- | --- | --- |
+| A trial of NVIDIA's free models for the tutor. With a key from NVIDIA it is who answers, otherwise Gemini | Owner | To compare the answers. The agent had proposed to leave it switched off until turned on |
+| Every free NVIDIA model that reads pictures can be chosen | Owner | The list was taken from the model cards on 25 December 2026. Models for one narrow job or about to be withdrawn are left out |
+| The server turns the question into NVIDIA's shape, instead of the app calling NVIDIA itself | Agent | The prompts stay in one place, and the app reads both answers alike |
+| Only the tutor's own questions; cards, scans, figures and transcribing stay with Gemini | Owner, agent | Recordings hold other people's voices, and those jobs need Gemini's fixed answer shapes |
 | A question sends the whole page and the one before, not only what was circled | Owner, agent | In a live check the tutor found a mistake that it missed without the page. Can be switched off beside the question |
 | Automatic flashcards are off until turned on in a document | Agent | Two minutes after writing rests, once a day for a document, 30 times a month. They wait as suggestions; nothing enters a deck by itself |
 | What it learns about a person is sentences that can be read, changed and erased | Agent | Only those sentences go to the tutor |

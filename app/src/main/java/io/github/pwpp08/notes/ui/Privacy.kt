@@ -42,6 +42,9 @@ internal val privacy get() = listOf(
     tr("If you use your own Gemini key") to
         tr("The key is kept encrypted on this device and is in no backup. It goes to Google by way of the server with each question and recording, " +
         "and the server does not keep it. What you ask then counts as yours at Google, under your own Google account. Signing out removes the key."),
+    tr("If you try NVIDIA") to
+        tr("Only where you entered an NVIDIA key and left it switched on. What the tutor would send to Gemini then goes to NVIDIA by way of the server, together with your NVIDIA key, which the server does not keep. " +
+        "NVIDIA records it and may use it to improve its products. Leave out names and anything private."),
     tr("What Google does with it") to
         tr("Google keeps questions and answers for up to 55 days to look for misuse, and files for two days. It does not train its AI with them when the app is used in the EU. " +
         "Leave out anything private."),

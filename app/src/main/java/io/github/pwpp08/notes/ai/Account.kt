@@ -41,6 +41,7 @@ class Account(
 
     /** Beside the session, for the same reason, and gone with it. */
     val ownKey = OwnKey(File(file.path + ".key"), userId, scope, safe)
+    val nvidia = NvidiaTrial(File(file.path + ".nvidia"), File(file.path + ".nvidia-key"), userId, scope, safe)
 
     suspend fun signIn(email: String, password: String): Unit = turn.withLock {
         val body = JSONObject().put("email", email.trim()).put("password", password)

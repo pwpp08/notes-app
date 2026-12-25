@@ -1,3 +1,4 @@
+To compare, the tutor can ask NVIDIA's free models instead of Gemini: enter a key from NVIDIA in Settings.
 Notes now speaks Hungarian, German, Spanish and French too. It follows your device, or choose one in Settings under Look.
 Write on one page with friends: tap Write together on the toolbar and send them the code. Everybody sees what the others write and keeps a copy.
 Put part of a website or any other widget on your page: tap the widget's name, then Snapshot, and pull the frame where you want it.

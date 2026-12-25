@@ -31,6 +31,8 @@ The server part of the correction is live already: **until the release, do not d
 
 **The server part of writing together is live:** the owner applied `supabase/migrations/20261225160000_boards.sql` on 25 December 2026. Its functions are there and turn down whoever is not signed in; nobody has shared a page through it yet.
 
+**The NVIDIA trial** (branch `claude/project-thread-dbzkbx`, pull request to `next`) needs `ask` deployed before it works; until then the app says the server can't use NVIDIA yet. The owner has not approved that deployment. Not tried with a real key: whether each of the seven models takes the app's WebP pictures and several of them at once, how fast they are, and how well they read handwriting, in Hungarian too. The dialog was not looked at on a device.
+
 ## Put aside
 
 **A version for Windows and Mac.** The owner chose it on 25 December 2026 and called it off the same day, for now. It was nearly done: commit `3c02357` holds it in `desktop/`, with library, pages, pen, eraser, undo, flashcards and sync, sharing its rules with the tablet's code, and a workflow for the installers. Its tests passed on Linux; it never ran on a real Windows or Mac computer. To take it up again, bring back `desktop/`, `.github/workflows/desktop.yml` and the changes to the Gradle files from there, and the one in `ai/Account.kt`, without which Windows cannot save the sign-in.

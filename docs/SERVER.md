@@ -17,6 +17,16 @@ One Supabase project does accounts, sync, the tutor and writing out recordings. 
 
 All have `verify_jwt = false` in `config.toml` because each checks by itself who is calling. Keep it that way when deploying, and keep that check.
 
+### NVIDIA, on trial
+
+With the header `x-nvidia-key` the tutor's own actions (`next`, `find`, `explain`, `check`, `chat`) go to a model at NVIDIA instead of Gemini. `x-nvidia-model` names one from the list in `ask/nvidia.ts`; the app has the same list in `ai/Nvidia.kt`. **Change both together.** NVIDIA changes what it hosts: [its list](https://integrate.api.nvidia.com/v1/models) is open to anyone, but says nothing about which models read pictures, so look at each model's card on build.nvidia.com.
+
+- The key is kept like a person's Gemini key (encrypted on the device, sent with each call, logged nowhere). It never goes to Google and the Gemini key never goes to NVIDIA.
+- Nothing stands in for the chosen model, and Gemini never steps in, so that answers can be compared. Added files are refused, since they live at Google. `find` writes search links.
+- A question counts against the same monthly limit.
+- NVIDIA's free trial records what is sent, may use it to improve its products, asks for no personal or confidential data and does not allow production use. It is here to compare answers, not for everyday use.
+- A server without this would answer with Gemini. The app checks `x-model` and says so instead of showing that answer.
+
 ## Tables
 
 - `ai_usage`, `voice_usage`: what each person used this month. A question without an answer is given back.

@@ -85,6 +85,13 @@ class Tutor(
         account.ownKey.keep(key)
     }
 
+    /** Tries an NVIDIA key, keeps it and lets NVIDIA answer the tutor's questions from then on. */
+    suspend fun useNvidiaKey(typed: String) {
+        val key = OwnKey.tidy(typed) ?: throw TutorProblem(tr("That doesn't look like an NVIDIA key. Copy it again, all of it."))
+        server.checkNvidia(key, account.nvidia.model.value ?: NvidiaModel.Nemotron)
+        account.nvidia.keep(key)
+    }
+
     // Building tutors
 
     /** A new tutor, or a copy of [from] to change. */
@@ -352,7 +359,10 @@ class Tutor(
                 )
             }
             try {
-                val files = ready(dao.filesOf(listOfNotNull(docId, teacher.id))) { live = Live(reading = it) }
+                val added = dao.filesOf(listOfNotNull(docId, teacher.id))
+                // Said before anything goes up to Google, where added files are kept.
+                if (added.isNotEmpty() && account.nvidia.now() != null) throw TutorProblem(tr("NVIDIA can't read added files. Turn it off in Settings for this question."))
+                val files = ready(added) { live = Live(reading = it) }
                 live = Live()
                 server.ask(question(before, message, teacher, files)).collect { piece ->
                     when (piece) {

@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.ai.AccountDialog
+import io.github.pwpp08.notes.ai.NvidiaDialog
 import io.github.pwpp08.notes.ai.OwnKeyDialog
 import io.github.pwpp08.notes.ai.AutoCards
 import io.github.pwpp08.notes.ai.LocalAutoCards
@@ -161,6 +162,7 @@ sealed interface Ask {
     data object Join : Ask
     data object Account : Ask
     data object OwnKey : Ask
+    data object Nvidia : Ask
     data object Backup : Ask
     data object Update : Ask
     data object Crash : Ask
@@ -493,6 +495,7 @@ private fun LoadedApp(
             onPrivacy = { ask = Ask.Privacy },
             ownKey = ownKey == true,
             onOwnKey = { ask = Ask.OwnKey },
+            onNvidia = { ask = Ask.Nvidia },
             onCrash = crash?.let { { ask = Ask.Crash } },
             version = updates?.currentName,
             onUpdate = {
@@ -610,6 +613,7 @@ private fun LoadedApp(
         }
         Ask.Account -> AccountDialog(LocalTutor.current, close)
         Ask.OwnKey -> OwnKeyDialog(LocalTutor.current, close)
+        Ask.Nvidia -> NvidiaDialog(LocalTutor.current, close)
         Ask.Backup -> backups?.let { BackupDialog(it, close) { ask = Ask.Account } }
         Ask.Update -> updates?.let {
             UpdateDialog(it) {

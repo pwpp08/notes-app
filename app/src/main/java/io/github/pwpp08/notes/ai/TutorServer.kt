@@ -38,6 +38,8 @@ interface TutorServer {
     suspend fun usage(): Usage
     /** Whether Google takes this key. Throws when it doesn't. */
     suspend fun check(key: String)
+    /** Whether NVIDIA takes this key for [model]. Throws when it doesn't. */
+    suspend fun checkNvidia(key: String, model: NvidiaModel)
 }
 
 class SupabaseTutorServer(private val account: Account) : TutorServer {
@@ -55,12 +57,17 @@ class SupabaseTutorServer(private val account: Account) : TutorServer {
 
     override fun ask(question: JSONObject): Flow<Piece> = callbackFlow {
         val token = token()
-        val call = account.backend.open("POST", path, token).bring(account.ownKey.get())
+        // One or the other: whoever is asked gets no key of the other.
+        val nvidia = if (question.optString("action") in NVIDIA_ACTIONS) account.nvidia.now() else null
+        val call = account.backend.open("POST", path, token)
+        if (nvidia == null) call.bring(account.ownKey.get()) else call.bringNvidia(nvidia.first.value, nvidia.second)
         // Reading blocks, so it runs beside this and stops when the call is closed under it.
         launch {
             try {
                 call.send(question.toString())
                 if (call.responseCode != 200) throw refused(call)
+                // A server from before the trial would answer with Gemini without saying so.
+                if (nvidia != null && call.getHeaderField("x-model") != nvidia.second.id) throw TutorProblem(tr("The server can't use NVIDIA yet. Try again later."))
                 call.inputStream.bufferedReader().useLines { lines ->
                     for (piece in pieces(lines)) send(piece)
                 }
@@ -113,6 +120,22 @@ class SupabaseTutorServer(private val account: Account) : TutorServer {
                 if (call.responseCode != 200) throw refused(call)
                 // A server from before own keys answers with the month's use, and would not use the key.
                 if (!JSONObject(call.body()).optBoolean("works")) throw TutorProblem(tr("The server can't use your own key yet. Try again later."))
+            } catch (e: IOException) {
+                throw offline(e)
+            }
+        }
+    }
+
+    override suspend fun checkNvidia(key: String, model: NvidiaModel) {
+        val token = token()
+        withContext(Dispatchers.IO) {
+            try {
+                val call = account.backend.open("GET", "$path/key", token).bringNvidia(key, model)
+                // A server from before the trial knows no such key and says 400.
+                if (call.responseCode == 400 || (call.responseCode == 200 && JSONObject(call.body()).optString("model") != model.id)) {
+                    throw TutorProblem(tr("The server can't use NVIDIA yet. Try again later."))
+                }
+                if (call.responseCode != 200) throw refused(call)
             } catch (e: IOException) {
                 throw offline(e)
             }
