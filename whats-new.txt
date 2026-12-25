@@ -1,3 +1,5 @@
+Use your own free Gemini key for the tutor and transcribing: enter it once in Settings.
+More each month: 1,000 questions to the tutor and 40 hours of transcribing.
 Quiz yourself on your flashcards: multiple choice, typing, ordering, matching pairs, true or false, or a mix. Open a deck and tap Quiz.
 Take a practice test: no answers until the end, then your score and what you missed.
 Star cards and study only those.

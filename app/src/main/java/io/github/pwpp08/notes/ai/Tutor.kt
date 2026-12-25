@@ -74,6 +74,13 @@ class Tutor(
 
     suspend fun usage(): Usage = server.usage()
 
+    /** Tries a Gemini key of the person's own and uses it from then on. */
+    suspend fun useKey(typed: String) {
+        val key = OwnKey.tidy(typed) ?: throw TutorProblem("That doesn't look like a Gemini key. Copy it again, all of it.")
+        server.check(key)
+        account.ownKey.keep(key)
+    }
+
     // Building tutors
 
     /** A new tutor, or a copy of [from] to change. */
@@ -136,14 +143,16 @@ class Tutor(
 
     private suspend fun ready(files: List<ContextFile>, onReading: (String) -> Unit): JSONArray {
         val all = JSONArray()
+        // What was uploaded with one key can't be read with another.
+        val with = account.ownKey.get()?.let { ":${it.tag}" }.orEmpty()
         for (file in files) {
             // An hour to spare, so a file never disappears under a question.
-            val known = dao.upload(file.id)?.takeIf { it.expiresAt > now() + 3_600_000 }
+            val known = dao.upload(file.id + with)?.takeIf { it.expiresAt > now() + 3_600_000 }
             val uri = known?.uri ?: run {
                 onReading(file.name)
                 val bytes = File(folder, file.id)
                 if (!bytes.exists()) throw TutorProblem("\u201C${file.name}\u201D is not on this device yet.")
-                server.upload(bytes, file.mimeType).also { dao.putUpload(LocalUpload(file.id, it.uri, it.expiresAt)) }.uri
+                server.upload(bytes, file.mimeType).also { dao.putUpload(LocalUpload(file.id + with, it.uri, it.expiresAt)) }.uri
             }
             all.put(JSONObject().put("uri", uri).put("mimeType", file.mimeType).put("name", file.name))
         }

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ACTIONS, buildRequest, FILES, FLASH, LITE, readAsk, RECIPES } from "./gemini.ts";
+import { BAD_KEY, NO_KEY } from "../_shared/key.ts";
 import { handle, type Server } from "./handler.ts";
 
 const image = { mimeType: "image/png", data: "aGk=" };
@@ -81,7 +82,7 @@ test("a model that says nothing is left for the next", async () => {
 
 test("no sign-in, no questions left and no key each stop the call", async () => {
   const ask = { action: "next", image };
-  for (const [more, status] of [[{ userOf: async () => null }, 401], [{ takeOne: async () => false }, 429], [{ key: undefined }, 500]] as const) {
+  for (const [more, status] of [[{ userOf: async () => null }, 401], [{ takeOne: async () => false }, 429], [{ key: undefined }, 403]] as const) {
     const { s, calls } = server([200], more);
     assert.equal((await handle(post(ask), s)).status, status);
     assert.equal(calls.length, 0);
@@ -186,4 +187,67 @@ test("what is known about a student is passed on with any tutor", () => {
   assert.match(says({ learner: "Prefers short answers." }), /Prefers short answers/);
   assert.match(says({ learner: "Prefers short answers.", tutor: { name: "Ada", blocks: [] } }), /Be Ada[^]*Prefers short answers/);
   assert.doesNotMatch(says({ learner: " " }), /known about/);
+});
+
+const OWN = "AQ.own-key-of-somebody_1234567890";
+const withKey = (key: string, body?: unknown, path = "") =>
+  new Request(`https://x.test/ask${path}`, { method: body ? "POST" : "GET", headers: { "x-gemini-key": key }, body: body ? JSON.stringify(body) : undefined });
+
+/** What is written to the log while [work] runs. */
+async function logged(work: () => Promise<void>): Promise<string> {
+  const usual = console.error;
+  const lines: unknown[] = [];
+  console.error = (...line: unknown[]) => void lines.push(...line);
+  try {
+    await work();
+  } finally {
+    console.error = usual;
+  }
+  return lines.join("\n");
+}
+
+test("a person's own key is used alone, and the server's never steps in", async () => {
+  const ask = { action: "check", image };
+  await logged(async () => {
+    const used = server([429, 429, 429, 429]);
+    const r = await handle(withKey(OWN, ask), used.s);
+    assert.equal(r.status, 503);
+    assert.match((await r.json()).message, /Your Gemini key has reached/);
+    assert.equal(used.calls.length, 4);
+    for (const c of used.calls) assert.equal(new Headers(c.init.headers).get("x-goog-api-key"), OWN);
+    assert.equal(used.count.givenBack, 1);
+  });
+  for (const wrong of ["", "short", "has a space in the middle of it"]) {
+    const { s, calls } = server([200], { takeOne: async () => assert.fail("counted") });
+    const r = await handle(withKey(wrong, ask), s);
+    assert.deepEqual([r.status, (await r.json()).message, calls.length], [403, BAD_KEY, 0]);
+  }
+  const without = server([200], { key: undefined });
+  assert.equal((await handle(withKey(OWN, ask), without.s)).status, 200, "nobody needs the server's key");
+  assert.equal((await (await handle(post(ask), without.s)).json()).message, NO_KEY);
+});
+
+test("a key that Google refuses is said to be the trouble, and stays out of the log", async () => {
+  const log = await logged(async () => {
+    for (const status of [400, 401, 403]) {
+      const { s, count } = server([]);
+      let calls = 0;
+      s.fetch = (async () => (calls++, new Response(`API key 'api_key:${OWN}' was refused`, { status }))) as typeof fetch;
+      const r = await handle(withKey(OWN, { action: "find", image }), s);
+      assert.deepEqual([r.status, (await r.json()).message, calls, count.givenBack], [403, BAD_KEY, 1, 1]);
+      assert.equal((await handle(withKey(OWN, undefined, "/key"), s)).status, 403);
+    }
+    const file = server([], { fetch: (async () => new Response("You do not have permission to access the File abc", { status: 403 })) as typeof fetch });
+    assert.equal((await handle(withKey(OWN, { action: "next", image }), file.s)).status, 502, "a file is not the key");
+  });
+  assert.match(log, /\[key\]/);
+  assert.ok(!log.includes(OWN));
+});
+
+test("a key can be tried without spending a question", async () => {
+  const { s, calls } = server([200, 500], { takeOne: async () => assert.fail("counted") });
+  assert.deepEqual(await (await handle(withKey(OWN, undefined, "/key"), s)).json(), { works: true });
+  assert.ok(!calls[0].url.includes(OWN));
+  await logged(async () => assert.equal((await handle(withKey(OWN, undefined, "/key"), s)).status, 503));
+  assert.equal((await handle(new Request("https://x.test/ask/key"), s)).status, 400, "the server's key is nobody's to try");
 });

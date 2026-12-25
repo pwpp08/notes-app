@@ -27,6 +27,9 @@ internal val privacy = listOf(
         "Where you turned on automatic flashcards, the pages you write go there by themselves.",
     "When you transcribe" to
         "The recording goes to Gemini, but only after you tap Transcribe. The sound is deleted there once the text is ready.",
+    "If you use your own Gemini key" to
+        "The key is kept encrypted on this device and is in no backup. It goes to Google by way of the server with each question and recording, " +
+        "and the server does not keep it. What you ask then counts as yours at Google, under your own Google account. Signing out removes the key.",
     "What Google does with it" to
         "Google keeps questions and answers for up to 55 days to look for misuse, and files for two days. It does not train its AI with them when the app is used in the EU. " +
         "Leave out anything private.",

@@ -36,7 +36,12 @@ class FakeTutorServer : TutorServer {
         return Uploaded("https://files.example/${uploaded.size}", System.currentTimeMillis() + 172_800_000)
     }
 
-    override suspend fun usage() = Usage(12, 200)
+    override suspend fun usage() = Usage(12, 1000)
+
+    /** The only key it takes. */
+    override suspend fun check(key: String) {
+        if (key != GOOD_KEY) throw TutorProblem("Google does not accept this key. Copy it again, all of it.")
+    }
 
     private val answers = mapOf(
         "next" to "You have a quadratic, so look for two numbers with product \$6\$ and sum \$5\$. **2 and 3** do both:\n\n$$\nx^2+5x+6=(x+2)(x+3)=0\n$$\n\nA product is zero when one of its factors is zero. What does that give for \$x\$?",
@@ -46,4 +51,8 @@ class FakeTutorServer : TutorServer {
         "check" to "Everything up to here is right.",
         "chat" to "Yes. With \$x=-2\$ you get \$4-10+6=0\$.",
     )
+
+    companion object {
+        const val GOOD_KEY = "AQ.made-up-key-for-tests_0123456789"
+    }
 }

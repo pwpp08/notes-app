@@ -2,7 +2,9 @@
 
 Answers "circle to ask" and the chat in the app. The app sends the circled image and an action; the function adds the key, calls Gemini and streams the answer back.
 
-`GET ask` says how many of the month's questions are used. `POST ask/file` hands course material to Gemini, which keeps it for 48 hours, and returns the address that later questions name.
+`GET ask` says how many of the month's questions are used. `POST ask/file` hands course material to Gemini, which keeps it for 48 hours, and returns the address that later questions name. `GET ask/key` says whether Google takes the key in `x-gemini-key`, and costs no question.
+
+A person's own Gemini key comes in the header `x-gemini-key` with any call. It is then used alone and never kept; [docs/SERVER.md](../../../docs/SERVER.md) has the rules.
 
 With something circled the app also sends `pages`, pictures of the whole page with the ring on it and the one before, `where` the document is in the library, and `context`, the print around it in a PDF. `cards` takes up to four `pages` to make cards from and `avoid`, the questions there are cards for already. `learner` holds what the app noticed about how somebody studies. All of these are optional, so older versions of the app keep working.
 
@@ -20,7 +22,7 @@ If one model is over its limit or busy, the other one answers. A question that g
 
 1. Apply `supabase/migrations`, then deploy `ask` and `join`.
 2. The owner of the key adds it in the Supabase dashboard under Edge Functions, Secrets, as `GEMINI_API_KEY`. Never put it in this repository, the app, or a chat.
-3. Optional: `AI_MONTHLY_LIMIT`, questions per person per month. The default is 200.
+3. Optional: `AI_MONTHLY_LIMIT`, questions per person per month. The default is 1,000.
 
 4. Give friends an invite code: `insert into invites (code, uses_left) values ('ABCD2345', 5)`. Codes are stored in capitals without dashes. `join` makes the account; nobody can join without a code.
 

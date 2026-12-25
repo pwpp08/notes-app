@@ -45,6 +45,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Recording** with a real microphone in a lecture room.
 - **Two real devices** in sync. Sync against the real server was tried with a throwaway account, and worked.
 - **The tutor from the app** against the live server. The function itself was tried with every action.
+- **An own Gemini key from the app** against the live server, and one that is really used up or taken back. Google's answers to made-up keys were looked at.
 - **Android's own windows:** file and photo pickers, dragging in from other apps, split screen, videos handed to YouTube or Morphe.
 - **A crash report from a real crash in C++ or from the app not answering.** Those from Kotlin are tested.
 - **Updating** on a real tablet. One build replacing the other works on a virtual one.
@@ -69,7 +70,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 ## Waiting for the owner
 
 - A name for the app. "Notes" is a placeholder.
-- Billing for the Gemini key before friends join, and turning off its logs then, see [SERVER.md](SERVER.md).
+- Everybody's own Gemini key entered in the app, and then the server's deleted, or else billing for the server's key before friends join, and turning off its logs then, see [SERVER.md](SERVER.md).
 - Google's limited distribution account, see [RELEASE.md](RELEASE.md).
 - Trying the app on the tablet.
 
