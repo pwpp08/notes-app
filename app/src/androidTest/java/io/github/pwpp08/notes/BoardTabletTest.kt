@@ -22,10 +22,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -59,7 +57,8 @@ class BoardTabletTest : TabletTest() {
         ),
     )
 
-    private suspend fun until(what: suspend () -> Boolean) = withTimeout(20_000) { while (!what()) delay(100) }
+    /** The app's screen only moves on while the test waits like this. */
+    private fun until(what: String, seen: suspend () -> Boolean) = compose.waitUntil(what, 20_000) { runBlocking { seen() } }
 
     @Test fun twoPeopleWriteOnOnePage() {
         show(sample())
@@ -76,9 +75,9 @@ class BoardTabletTest : TabletTest() {
             await("Here now: Sam")
             shot("together-code")
             friend.push(board.id, listOf(theirs("theirs", page, 300f)))
-            until { ink.read("a").strokes.any { it.id == "theirs" } }
+            until("their stroke to come in") { ink.read("a").strokes.any { it.id == "theirs" } }
             ink.save("a", InkChange(added = listOf(StrokeRow(newId(), page, 9, StrokeKind.Pen, StrokeRow.AUTO, 4f, Affine(), wave(420f), 1))))
-            until { friend.pull(board.id, 0, 100)!!.rows.count { it.table == "strokes" } == 2 }
+            until("mine to go out") { friend.pull(board.id, 0, 100)!!.rows.count { it.table == "strokes" } == 2 }
             ink.changedElsewhere()
         }
         press("Close")
