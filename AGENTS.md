@@ -1,6 +1,6 @@
 # For whoever works on this next
 
-Notes is a note-taking app for Android tablets with a pen, written in Kotlin with Compose. This repository is meant to be enough to carry on with: nothing you need should live only in a chat, in an agent's memory or in somebody's head.
+Notely is a note-taking app for Android tablets with a pen, written in Kotlin with Compose. This repository is meant to be enough to carry on with: nothing you need should live only in a chat, in an agent's memory or in somebody's head.
 
 ## Read first
 
@@ -14,7 +14,7 @@ Notes is a note-taking app for Android tablets with a pen, written in Kotlin wit
 | [docs/RELEASE.md](docs/RELEASE.md) | Signing, install files, how updates reach people |
 | [docs/SERVER.md](docs/SERVER.md) | Accounts, sync, the tutor, limits, secrets |
 | [docs/LIVE-QUIZ.md](docs/LIVE-QUIZ.md) | The plan for quizzes with friends, not built yet |
-| [docs/CHOSEN-TOOLS.md](docs/CHOSEN-TOOLS.md) | The 17 tools the owner chose to build next: a drawing and a plan for each, and the order |
+| [docs/CHOSEN-TOOLS.md](docs/CHOSEN-TOOLS.md) | The 17 tools the owner chose, all built: the drawing the owner saw, how each works and where it differs from that |
 | [docs/TOOL-IDEAS.md](docs/TOOL-IDEAS.md) | Tools of other note apps that were not chosen |
 | [docs/DESIGN.md](docs/DESIGN.md) | The look, with every color and size in [tokens.json](docs/design/tokens.json) |
 

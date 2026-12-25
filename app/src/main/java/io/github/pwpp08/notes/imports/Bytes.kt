@@ -1,4 +1,4 @@
-package io.github.pwpp08.notes.samsung
+package io.github.pwpp08.notes.imports
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -21,7 +21,7 @@ internal class Bytes(private val all: ByteArray) {
     fun f64() = from.double
 
     /** A length, a count or an offset. Larger than the file means that it was not one. */
-    fun count(): Int = i32().also { if (it < 0 || it > all.size) throw SamsungProblem.unknownLayout() }
+    fun count(): Int = i32().also { if (it < 0 || it > all.size) throw unknownSamsung() }
 
     fun skip(bytes: Int) {
         at += bytes
@@ -30,22 +30,22 @@ internal class Bytes(private val all: ByteArray) {
     /** On and off switches, in as many bytes as the first one says. Those past the 32nd mean nothing here. */
     fun flags(): Int {
         val size = u8()
-        if (size > 8) throw SamsungProblem.unknownLayout()
+        if (size > 8) throw unknownSamsung()
         return (0 until size).fold(0) { sum, i -> if (i < 4) sum or (u8() shl (8 * i)) else sum.also { skip(1) } }
     }
 
     private fun wide(letters: Int): String {
-        if (2 * letters > left) throw SamsungProblem.unknownLayout()
+        if (2 * letters > left) throw unknownSamsung()
         return String(all, at, 2 * letters, Charsets.UTF_16LE).also { skip(2 * letters) }
     }
 
     fun words() = wide(u16())
     fun longWords() = wide(count())
-    fun narrow() = u16().let { size -> if (size > left) throw SamsungProblem.unknownLayout() else String(all, at, size, Charsets.UTF_8).also { skip(size) } }
+    fun narrow() = u16().let { size -> if (size > left) throw unknownSamsung() else String(all, at, size, Charsets.UTF_8).also { skip(size) } }
 
     /** The next [size] bytes on their own. */
     fun part(size: Int): Bytes {
-        if (size > left) throw SamsungProblem.unknownLayout()
+        if (size > left) throw unknownSamsung()
         return Bytes(all.copyOfRange(at, at + size)).also { skip(size) }
     }
 
@@ -65,7 +65,7 @@ internal class Block(private val from: Bytes, type: Int) {
     private var fields: Int
 
     init {
-        if (from.u16() != type) throw SamsungProblem.unknownLayout()
+        if (from.u16() != type) throw unknownSamsung()
         optional = from.count()
         flags = from.flags()
         fields = from.flags()

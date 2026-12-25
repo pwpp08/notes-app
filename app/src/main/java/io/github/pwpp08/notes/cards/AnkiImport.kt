@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.core.graphics.createBitmap
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -22,14 +23,14 @@ import java.util.UUID
 /** What an import did. */
 class Imported(val decks: List<String>, val new: Int, val updated: Int, val reviews: Int, val missingPictures: Int, val sounds: Int) {
     fun summary() = listOfNotNull(
-        if (new + updated == 0) "There was nothing new in this file."
+        if (new + updated == 0) tr("There was nothing new in this file.")
         else listOfNotNull(
-            if (new > 0) "${counted(new, "card")} added" else null,
-            if (updated > 0) "${counted(updated, "card")} updated" else null,
-        ).joinToString(" and ") + if (decks.size == 1) " in \u201C${decks[0]}\u201D." else " in ${decks.size} decks.",
-        if (reviews > 0) "Your ${counted(reviews, "earlier review")} came along, so cards keep their place." else null,
-        if (missingPictures > 0) "${counted(missingPictures, "picture")} could not be read." else null,
-        if (sounds > 0 && new + updated > 0) "Sounds were left out." else null,
+            if (new > 0) tr("{0} added", counted(new, "card")) else null,
+            if (updated > 0) tr("{0} updated", counted(updated, "card")) else null,
+        ).joinToString(tr(" and ")) + if (decks.size == 1) tr(" in \u201C{0}\u201D.", decks[0]) else tr(" in {0} decks.", decks.size),
+        if (reviews > 0) tr("Your {0} came along, so cards keep their place.", counted(reviews, "earlier review")) else null,
+        if (missingPictures > 0) tr("{0} could not be read.", counted(missingPictures, "picture")) else null,
+        if (sounds > 0 && new + updated > 0) tr("Sounds were left out.") else null,
     ).joinToString(" ")
 }
 
@@ -47,7 +48,7 @@ suspend fun CardStore.importAnki(context: Context, from: Uri): Imported = withCo
 }
 
 private suspend fun CardStore.take(anki: AnkiFile, found: List<AnkiCard>): Imported {
-    if (found.isEmpty()) throw AnkiProblem("There are no cards in this file.")
+    if (found.isEmpty()) throw AnkiProblem(tr("There are no cards in this file."))
     val study = read()
     val start = time()
     var missing = 0
@@ -127,7 +128,7 @@ suspend fun CardStore.exportAnki(context: Context, deck: Deck, to: Uri) = withCo
 
 private suspend fun <T> inWorkFolder(context: Context, block: suspend (File) -> T): T {
     val work = File(context.cacheDir, "anki-${newId()}").apply { mkdirs() }
-    fun problem(e: Exception) = AnkiProblem("The Anki file could not be read or written. It may be damaged, or the device may be full.", e)
+    fun problem(e: Exception) = AnkiProblem(tr("The Anki file could not be read or written. It may be damaged, or the device may be full."), e)
     return try {
         block(work)
     } catch (e: AnkiProblem) {

@@ -39,6 +39,7 @@ import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 
 @Composable
 fun CreateDocumentDialog(
@@ -50,28 +51,28 @@ fun CreateDocumentDialog(
     var type by rememberSaveable { mutableStateOf(ask.type) }
     var way by rememberSaveable { mutableStateOf(Orientation.Portrait) }
     var name by rememberSaveable { mutableStateOf("") }
-    NotesDialog("Create ${type.label}", onClose) {
+    NotesDialog(tr("Create {0}", type.label), onClose) {
         Choices(DocType.entries - DocType.Pdf, type, { type = it }) {
             Icon(it.icon(), tint = it.tint())
             Gap(width = 10.dp)
             Txt(it.label)
         }
-        Txt(if (type.paged) "Pages, one below the other" else "One endless sheet, without pages", style = NotesType.caption, color = colors.ink3)
+        Txt(if (type.paged) tr("Pages, one below the other") else tr("One endless sheet, without pages"), style = NotesType.caption, color = colors.ink3)
         if (type.paged) Choices(Orientation.entries, way, { way = it }) {
             Sheet(it)
             Gap(width = 10.dp)
             Txt(it.label)
         }
         val suggested = library.untitled(type)
-        Field("Name", name, suggested) { name = it }
+        Field(tr("Name"), name, suggested) { name = it }
         var spaceId by rememberSaveable { mutableStateOf(ask.spaceId) }
         var folderId by rememberSaveable { mutableStateOf(ask.folderId) }
         var choosing by rememberSaveable { mutableStateOf(false) }
-        Txt("Save in", style = NotesType.caption, color = colors.ink3)
+        Txt(tr("Save in"), style = NotesType.caption, color = colors.ink3)
         Row(
             Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button)
                 .border(1.dp, colors.line, NotesShapes.button)
-                .clickable(onClickLabel = "Choose where to save", role = Role.Button) { choosing = !choosing }
+                .clickable(onClickLabel = tr("Choose where to save"), role = Role.Button) { choosing = !choosing }
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -83,7 +84,7 @@ fun CreateDocumentDialog(
             folderId = folder
             choosing = false
         }
-        WideButton("Create", { onCreate(type, if (type.paged) way else Orientation.Portrait, name.trim().ifEmpty { suggested }, spaceId, folderId) })
+        WideButton(tr("Create"), { onCreate(type, if (type.paged) way else Orientation.Portrait, name.trim().ifEmpty { suggested }, spaceId, folderId) })
     }
 }
 
@@ -151,10 +152,10 @@ fun AddToCanvasDialog(library: Library, canvas: Doc, onClose: () -> Unit, onNew:
             Txt(detail, style = NotesType.caption, color = colors.ink3)
         }
     }
-    NotesDialog("Add to canvas", onClose) {
-        Line("New notebook", "Saved beside this canvas", onNew) { Icon(R.drawable.ic_plus) }
+    NotesDialog(tr("Add to canvas"), onClose) {
+        Line(tr("New notebook"), tr("Saved beside this canvas"), onNew) { Icon(R.drawable.ic_plus) }
         val docs = library.recents.filter { it.spaceId == canvas.spaceId && it.id != canvas.id }
-        if (docs.isNotEmpty()) Txt("Already in this space", style = NotesType.caption, color = colors.ink3)
+        if (docs.isNotEmpty()) Txt(tr("Already in this space"), style = NotesType.caption, color = colors.ink3)
         Column(Modifier.fillMaxWidth().heightIn(max = 336.dp).verticalScroll(rememberScrollState())) {
             for (doc in docs) Line(doc.name, library.where(doc), { onChoose(doc) }) { Icon(doc.type.icon(), tint = doc.type.tint()) }
         }
@@ -170,24 +171,24 @@ fun MoveDialog(library: Library, item: Item, onClose: () -> Unit, onMove: (Strin
     }
     var spaceId by rememberSaveable { mutableStateOf(from.first) }
     var folderId by rememberSaveable { mutableStateOf(from.second) }
-    NotesDialog("Move \u201C${item.name}\u201D", onClose) {
+    NotesDialog(tr("Move \u201C{0}\u201D", item.name), onClose) {
         PlaceList(library, spaceId, folderId, library.blockedFor(item)) { space, folder ->
             spaceId = space
             folderId = folder
         }
-        WideButton("Move here", { onMove(spaceId, folderId) }, spaceId to folderId != from)
+        WideButton(tr("Move here"), { onMove(spaceId, folderId) }, spaceId to folderId != from)
     }
 }
 
 @Composable
 fun DeleteForeverDialog(items: List<Item>, onClose: () -> Unit, onDelete: () -> Unit) {
-    val what = if (items.size == 1) "\u201C${items.single().name}\u201D" else "${items.size} items"
-    NotesDialog("Delete for good?", onClose) {
+    val what = if (items.size == 1) "\u201C${items.single().name}\u201D" else tr("{0} items", items.size)
+    NotesDialog(tr("Delete for good?"), onClose) {
         Txt(
-            "This deletes $what and everything inside. It cannot be undone.",
+            tr("This deletes {0} and everything inside. It cannot be undone.", what),
             color = colors.ink2, maxLines = 4,
         )
-        WideButton("Delete", onDelete)
+        WideButton(tr("Delete"), onDelete)
     }
 }
 
@@ -195,15 +196,15 @@ fun DeleteForeverDialog(items: List<Item>, onClose: () -> Unit, onDelete: () -> 
 fun CreateFolderDialog(onClose: () -> Unit, onCreate: (String, FolderColor) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var color by rememberSaveable { mutableStateOf(FolderColor.Blue) }
-    NotesDialog("Create Folder", onClose) {
-        Field("Name", name, "Enter name") { name = it }
-        Txt("Color", style = NotesType.caption, color = colors.ink3)
+    NotesDialog(tr("Create Folder"), onClose) {
+        Field(tr("Name"), name, tr("Enter name")) { name = it }
+        Txt(tr("Color"), style = NotesType.caption, color = colors.ink3)
         Choices(FolderColor.entries, color, { color = it }) {
             Icon(R.drawable.ic_folder_filled, tint = it.color())
             Gap(width = 8.dp)
-            Txt(it.name)
+            Txt(it.label)
         }
-        WideButton("Create", { onCreate(name.trim(), color) }, name.isNotBlank())
+        WideButton(tr("Create"), { onCreate(name.trim(), color) }, name.isNotBlank())
     }
 }
 
@@ -211,7 +212,7 @@ fun CreateFolderDialog(onClose: () -> Unit, onCreate: (String, FolderColor) -> U
 fun NameDialog(title: String, start: String, button: String, onClose: () -> Unit, onDone: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(start) }
     NotesDialog(title, onClose) {
-        Field("Name", name, "Enter name") { name = it }
+        Field(tr("Name"), name, tr("Enter name")) { name = it }
         WideButton(button, { onDone(name.trim()) }, name.isNotBlank())
     }
 }
@@ -219,5 +220,5 @@ fun NameDialog(title: String, start: String, button: String, onClose: () -> Unit
 @Composable
 fun NotYetDialog(ask: Ask.NotYet, onClose: () -> Unit) = NotesDialog(ask.title, onClose) {
     Txt(ask.text, Modifier.padding(bottom = 6.dp), color = colors.ink2, maxLines = 4)
-    WideButton("OK", onClose)
+    WideButton(tr("OK"), onClose)
 }

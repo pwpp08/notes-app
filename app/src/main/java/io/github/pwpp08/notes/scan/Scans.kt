@@ -28,6 +28,7 @@ import io.github.pwpp08.notes.ui.page.PageEditor
 import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
 import io.github.pwpp08.notes.ui.page.SHEET_WIDTH
 import io.github.pwpp08.notes.ui.page.pictureOf
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -73,7 +74,7 @@ suspend fun Sheet.read(tutor: Tutor, readings: Readings?, language: Language, on
     else {
         val lines = traced.writing()
         val read = readings?.read(lines, language).orEmpty()
-        if (lines.isNotEmpty() && read.isEmpty()) throw TutorProblem("${language.label} is still being downloaded, about 20 MB. Try again in a minute, or sign in.")
+        if (lines.isNotEmpty() && read.isEmpty()) throw TutorProblem(tr("{0} is still being downloaded, about 20 MB. Try again in a minute, or sign in.", language.label))
         lines.zip(read).mapNotNull { (line, text) -> text?.let { PaperLine(it, line) } }
     }
 }.also { texts = it }
@@ -118,7 +119,7 @@ suspend fun TracedPage.picture(context: Context, most: Float): Bitmap {
 /** Makes a notebook of a scan. */
 suspend fun LibraryStore.addScan(scan: Scan, spaceId: String, folderId: String?): Doc {
     val now = System.currentTimeMillis()
-    val name = scan.title?.replace('\n', ' ')?.trim()?.take(60)?.ifEmpty { null } ?: "Scanned notes"
+    val name = scan.title?.replace('\n', ' ')?.trim()?.take(60)?.ifEmpty { null } ?: tr("Scanned notes")
     val doc = Doc(newId(), spaceId, folderId, name, DocType.Notebook, createdAt = now)
     val pages = scan.pages.mapIndexed { i, p -> p.page(doc.id, i, now) }
     val strokes = withContext(Dispatchers.Default) { scan.pages.zip(pages).flatMap { (traced, page) -> traced.rows(page.id, now) } }

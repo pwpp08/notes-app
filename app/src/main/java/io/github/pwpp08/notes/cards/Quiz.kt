@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.pwpp08.notes.settings.Settings
+import io.github.pwpp08.notes.words.tr
 import kotlin.random.Random
 
 /** One question that was answered, for undoing it and for the list at the end. */
@@ -150,7 +151,7 @@ internal class Quiz(
 
     fun say(truth: Boolean) {
         val q = question as? Question.TrueFalse ?: return
-        answer(mapOf(q.card.id to (truth == q.answer)), if (truth) "True" else "False", grade = ::recognised)
+        answer(mapOf(q.card.id to (truth == q.answer)), if (truth) tr("True") else tr("False"), grade = ::recognised)
     }
 
     fun sort() {

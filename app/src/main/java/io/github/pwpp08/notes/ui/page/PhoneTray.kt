@@ -15,6 +15,7 @@ import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.widgets.WidgetHost
 import io.github.pwpp08.notes.ui.widgets.WidgetTools
+import io.github.pwpp08.notes.words.tr
 
 /** How much of the right side the tray takes, for what lies beside it. */
 val TRAY = 78.dp
@@ -25,7 +26,7 @@ internal fun PhoneTray(host: WidgetHost?, panelOpen: Boolean, onPanel: () -> Uni
     CompositionLocalProvider(LocalEdge provides Edge.Right) {
         Column(modifier.padding(10.dp).tray().stopTaps(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             host?.let { White { WidgetTools(it) } }
-            White { ToolButton("Side panel", if (panelOpen) R.drawable.ic_panel_left_close else R.drawable.ic_panel_left_open, panelOpen, onClick = onPanel) }
+            White { ToolButton(tr("Side panel"), if (panelOpen) R.drawable.ic_panel_left_close else R.drawable.ic_panel_left_open, panelOpen, onClick = onPanel) }
         }
     }
 

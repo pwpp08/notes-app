@@ -1,6 +1,6 @@
 # Tools that other note apps have
 
-A list of 27 was made in December 2026 for the owner to choose from. The owner chose 17 on 25 December; they are described in [CHOSEN-TOOLS.md](CHOSEN-TOOLS.md). **These ten were not chosen. Do not build them unless the owner asks.**
+A list of 27 was made in December 2026 for the owner to choose from. The owner chose 17 on 25 December; they are built and described in [CHOSEN-TOOLS.md](CHOSEN-TOOLS.md). **These ten were not chosen. Do not build them unless the owner asks.**
 
 Looked at: Goodnotes, Notability, Samsung Notes, OneNote, Noteshelf, Noteful, CollaNote, Freenotes, MyScript Notes, Flexcil, Squid, StarNote, xnotes and Apple Notes. An app is named when its own pages or a review say that it has the tool on some platform, not necessarily on Android. The size of the work is a guess from reading the code.
 

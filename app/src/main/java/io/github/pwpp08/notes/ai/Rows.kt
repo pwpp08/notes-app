@@ -7,6 +7,8 @@ import androidx.room3.PrimaryKey
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.flow.Flow
 
 /** A tutor somebody built. How it teaches is in its [TutorBlock]s. */
@@ -20,7 +22,7 @@ data class TutorRow(
     val changedAt: Long = createdAt,
 )
 
-enum class BlockKind(val label: String) { Personality("Personality"), Custom("Custom"), Outcome("Outcome") }
+enum class BlockKind(private val said: String) { Personality(english("Personality")), Custom(english("Custom")), Outcome(english("Outcome")); val label get() = tr(said) }
 
 /** One thing about how a tutor teaches. */
 @Entity(tableName = "tutor_blocks", indices = [Index("tutorId")])

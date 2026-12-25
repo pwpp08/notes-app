@@ -49,6 +49,7 @@ import io.github.pwpp08.notes.ui.page.ToolButton
 import io.github.pwpp08.notes.ui.page.Viewport
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -88,7 +89,7 @@ private suspend fun PageEditor.selectionPicture(): ByteArray? {
 @Composable
 fun FlashcardTool(editor: PageEditor) {
     val store = LocalCards.current
-    ToolButton("Flashcard", R.drawable.ic_gallery_vertical_end, false) {
+    ToolButton(tr("Flashcard"), R.drawable.ic_gallery_vertical_end, false) {
         store.work {
             val picture = editor.selectionPicture() ?: return@work
             val name = addPicture(picture, inkPictureName(newId()))
@@ -119,29 +120,29 @@ fun BoxScope.LassoCardMaker(title: String) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(R.drawable.ic_gallery_vertical_end, tint = colors.green)
-            Txt("Circle the answer, then tap Flashcard", Modifier.clickable(role = Role.Button) { card.asking = true }.padding(vertical = 13.dp))
-            IconButton(R.drawable.ic_x, "Discard flashcard", ::discard)
+            Txt(tr("Circle the answer, then tap Flashcard"), Modifier.clickable(role = Role.Button) { card.asking = true }.padding(vertical = 13.dp))
+            IconButton(R.drawable.ic_x, tr("Discard flashcard"), ::discard)
         }
         return
     }
     val study by store.study.collectAsState()
     val decks = study?.decks ?: return
     var deckId by remember(card) { mutableStateOf(store.usualDeck(decks, title)) }
-    NotesDialog("New flashcard", ::discard) {
-        Side("Front", card.front, card.frontPicture, Modifier, null) {
+    NotesDialog(tr("New flashcard"), ::discard) {
+        Side(tr("Front#card"), card.front, card.frontPicture, Modifier, null) {
             card.frontPicture?.let { name -> store.work { dropPicture(name) } }
             card.frontPicture = null
         }
-        Side("Back", card.back, card.backPicture, Modifier, null) {
+        Side(tr("Back#card"), card.back, card.backPicture, Modifier, null) {
             card.backPicture?.let { name -> store.work { dropPicture(name) } }
             card.backPicture = null
         }
         DeckPicker(decks, title, deckId) { deckId = it }
         if (card.hasFront && !card.hasBack) {
-            WideButton("Circle the answer", { card.asking = false })
-            Txt("Or type the answer above.", style = NotesType.caption, color = colors.ink3)
+            WideButton(tr("Circle the answer"), { card.asking = false })
+            Txt(tr("Or type the answer above."), style = NotesType.caption, color = colors.ink3)
         } else {
-            WideButton("Add card", {
+            WideButton(tr("Add card"), {
                 store.lassoCard = null
                 scope.launch {
                     val deck = deckId ?: store.addDeck(title).id
@@ -164,13 +165,13 @@ internal fun CardStore.usualDeck(decks: List<Deck>, title: String) =
 @Composable
 internal fun DeckPicker(decks: List<Deck>, title: String, deckId: String?, onPick: (String?) -> Unit) {
     var choosing by remember { mutableStateOf(false) }
-    Txt("Deck", style = NotesType.caption, color = colors.ink3)
+    Txt(tr("Deck"), style = NotesType.caption, color = colors.ink3)
     Row(
         Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button).border(1.dp, colors.line, NotesShapes.button)
-            .clickable(onClickLabel = "Choose a deck", role = Role.Button) { choosing = !choosing }.padding(horizontal = 12.dp),
+            .clickable(onClickLabel = tr("Choose a deck"), role = Role.Button) { choosing = !choosing }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Txt(decks.find { it.id == deckId }?.name ?: "New deck: $title", Modifier.weight(1f))
+        Txt(decks.find { it.id == deckId }?.name ?: tr("New deck: {0}", title), Modifier.weight(1f))
         Icon(R.drawable.ic_chevron_down, tint = colors.ink3)
     }
     if (choosing) Column(Modifier.fillMaxWidth().heightIn(max = 192.dp).verticalScroll(rememberScrollState())) {
@@ -178,7 +179,7 @@ internal fun DeckPicker(decks: List<Deck>, title: String, deckId: String?, onPic
             onPick(deck.id)
             choosing = false
         }
-        if (decks.none { it.name == title }) DeckLine("New deck: $title", deckId == null) {
+        if (decks.none { it.name == title }) DeckLine(tr("New deck: {0}", title), deckId == null) {
             onPick(null)
             choosing = false
         }

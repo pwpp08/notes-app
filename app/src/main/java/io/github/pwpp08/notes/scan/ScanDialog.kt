@@ -54,6 +54,8 @@ import io.github.pwpp08.notes.ui.WideButton
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -96,11 +98,11 @@ private fun rememberPaperScanner(onPhotos: (List<Uri>) -> Unit): () -> Unit {
     }
 }
 
-private enum class Look(val label: String) { Paper("As on paper"), Mine("My handwriting") }
+private enum class Look(private val said: String) { Paper(english("As on paper")), Mine(english("My handwriting")); val label get() = tr(said) }
 
 /** Shows what became of the photos and how they can be kept: with the ink of the paper, or in the person's own handwriting. */
 @Composable
-fun ScanDialog(photos: List<Uri>, language: String?, onClose: () -> Unit, onSave: suspend (Scan) -> Unit) = NotesDialog("Scan paper", onClose, 560.dp) {
+fun ScanDialog(photos: List<Uri>, language: String?, onClose: () -> Unit, onSave: suspend (Scan) -> Unit) = NotesDialog(tr("Scan paper"), onClose, 560.dp) {
     val context = LocalContext.current
     val tutor = LocalTutor.current
     val readings = LocalReadings.current
@@ -113,10 +115,10 @@ fun ScanDialog(photos: List<Uri>, language: String?, onClose: () -> Unit, onSave
         sheets = found.filterNotNull()
     }
     val all = sheets
-    if (all == null) return@NotesDialog Txt("Tracing the ink\u2026", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink3)
+    if (all == null) return@NotesDialog Txt(tr("Tracing the ink\u2026"), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink3)
     if (all.isEmpty()) {
-        Txt(if (failed == 1) "That photo could not be opened." else "Those photos could not be opened.", maxLines = 2)
-        return@NotesDialog WideButton("OK", onClose)
+        Txt(if (failed == 1) tr("That photo could not be opened.") else tr("Those photos could not be opened."), maxLines = 2)
+        return@NotesDialog WideButton(tr("OK"), onClose)
     }
 
     var look by remember { mutableStateOf(Look.Paper) }
@@ -149,38 +151,38 @@ fun ScanDialog(photos: List<Uri>, language: String?, onClose: () -> Unit, onSave
     }
     val shape = (shown.width / shown.height).coerceIn(0.5f, 2f)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Preview("The paper", all[at].photo, shape, Modifier.weight(1f))
-        Preview("Your page", picture, shape, Modifier.weight(1f))
+        Preview(tr("The paper"), all[at].photo, shape, Modifier.weight(1f))
+        Preview(tr("Your page"), picture, shape, Modifier.weight(1f))
     }
     if (all.size > 1) Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
-        IconButton(R.drawable.ic_chevron_left, "Page before", { if (at > 0) at-- })
-        Txt("${at + 1} of ${all.size}", color = colors.ink2)
-        IconButton(R.drawable.ic_chevron_right, "Next page", { if (at < all.lastIndex) at++ })
+        IconButton(R.drawable.ic_chevron_left, tr("Page before"), { if (at > 0) at-- })
+        Txt(tr("{0} of {1}", at + 1, all.size), color = colors.ink2)
+        IconButton(R.drawable.ic_chevron_right, tr("Next page"), { if (at < all.lastIndex) at++ })
     }
     Choices(Look.entries, look, { look = it }) { Txt(it.label) }
     val own = hand
     val says = when {
-        look == Look.Paper -> "The strokes and colors of the paper, as ink you can edit."
+        look == Look.Paper -> tr("The strokes and colors of the paper, as ink you can edit.")
         problem != null -> problem.orEmpty()
-        own != null && own.isEmpty -> "There is too little of your handwriting to learn from. Write a page or two in Notes, or copy the sentences of the handwriting test in Settings."
-        written != null && written.sumOf { it.all } == 0 -> "No writing was found, so everything stays as on paper."
+        own != null && own.isEmpty -> tr("There is too little of your handwriting to learn from. Write a page or two in Notely, or copy the sentences of the handwriting test in Settings.")
+        written != null && written.sumOf { it.all } == 0 -> tr("No writing was found, so everything stays as on paper.")
         written != null -> written.let { w ->
             val (done, words) = w.sumOf { it.words } to w.sumOf { it.all }
-            (if (done == words) "All $words words are in your handwriting." else "$done of $words words are in your handwriting. The others stay as on paper, because a letter is missing or the word was not clear.") +
-                " Check them against the photo."
+            (if (done == words) tr("All {0} words are in your handwriting.", words) else tr("{0} of {1} words are in your handwriting. The others stay as on paper, because a letter is missing or the word was not clear.", done, words)) +
+                tr(" Check them against the photo.")
         }
-        own == null -> "Learning your handwriting from your notes\u2026"
-        online -> "Gemini is reading the photo\u2026"
-        else -> "Reading on this device\u2026 Gemini reads better, once you sign in."
+        own == null -> tr("Learning your handwriting from your notes\u2026")
+        online -> tr("Gemini is reading the photo\u2026")
+        else -> tr("Reading on this device\u2026 Gemini reads better, once you sign in.")
     }
     Txt(says, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink2, maxLines = 6)
     if (problem != null && look == Look.Mine) {
-        WideButton("Try again", { attempt++ })
-        if (online) WideButton("Read on this device", { online = false })
+        WideButton(tr("Try again"), { attempt++ })
+        if (online) WideButton(tr("Read on this device"), { online = false })
     }
-    if (failed > 0) Txt(if (failed == 1) "1 photo could not be opened." else "$failed photos could not be opened.", color = colors.ink3)
+    if (failed > 0) Txt(if (failed == 1) tr("1 photo could not be opened.") else tr("{0} photos could not be opened.", failed), color = colors.ink3)
     var saving by remember { mutableStateOf(false) }
-    WideButton(if (saving) "Saving\u2026" else "Save", {
+    WideButton(if (saving) tr("Saving\u2026") else tr("Save"), {
         saving = true
         val title = all[0].texts?.minByOrNull { it.ink.box.top }?.text
         scope.launch { onSave(Scan(pages, title)) }
@@ -192,6 +194,6 @@ private fun Preview(name: String, picture: Bitmap?, shape: Float, modifier: Modi
     Txt(name, style = NotesType.caption, color = colors.ink3)
     Box(Modifier.fillMaxWidth().aspectRatio(shape).clip(NotesShapes.control).border(1.dp, colors.line, NotesShapes.control), Alignment.Center) {
         if (picture != null) Image(remember(picture) { picture.asImageBitmap() }, name, contentScale = ContentScale.Fit)
-        else Txt("Drawing\u2026", color = colors.ink3)
+        else Txt(tr("Drawing\u2026"), color = colors.ink3)
     }
 }

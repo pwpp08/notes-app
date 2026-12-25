@@ -36,6 +36,7 @@ import io.github.pwpp08.notes.cards.CardPlace
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 
 @Composable
 fun Sidebar(
@@ -63,10 +64,10 @@ fun Sidebar(
     ) {
         Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (expanded) {
-                Txt("Notes", Modifier.weight(1f).padding(start = 10.dp), NotesType.brand)
-                IconButton(R.drawable.ic_panel_left_close, "Close sidebar", onToggle)
+                Txt("Notely", Modifier.weight(1f).padding(start = 10.dp), NotesType.brand)
+                IconButton(R.drawable.ic_panel_left_close, tr("Close sidebar"), onToggle)
             } else {
-                IconButton(R.drawable.ic_panel_left_open, "Open sidebar", onToggle)
+                IconButton(R.drawable.ic_panel_left_open, tr("Open sidebar"), onToggle)
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -74,15 +75,15 @@ fun Sidebar(
             fun Go(name: String, icon: Int, to: String) =
                 NavRow(name, expanded, place == to, { onJump(to) }) { Icon(icon, tint = it) }
 
-            Go("Home", R.drawable.ic_house, Place.HOME)
-            if (!viewer) Go("AI Tutors", R.drawable.ic_git_branch, Place.TUTORS)
-            NavRow("Flashcards", expanded, CardPlace.holds(place), { onJump(Place.FLASHCARDS) }) {
+            Go(tr("Home"), R.drawable.ic_house, Place.HOME)
+            if (!viewer) Go(tr("AI Tutors"), R.drawable.ic_git_branch, Place.TUTORS)
+            NavRow(tr("Flashcards"), expanded, CardPlace.holds(place), { onJump(Place.FLASHCARDS) }) {
                 Icon(R.drawable.ic_gallery_vertical_end, tint = it)
             }
-            if (!viewer) NavRow("New Document", expanded, false, onNewDocument) { Icon(R.drawable.ic_plus, tint = it) }
+            if (!viewer) NavRow(tr("New Document"), expanded, false, onNewDocument) { Icon(R.drawable.ic_plus, tint = it) }
 
             if (pinned.isNotEmpty()) {
-                Section("Pinned", expanded)
+                Section(tr("Pinned"), expanded)
                 for (folder in pinned) {
                     val to = Place.folder(folder.id)
                     NavRow(folder.name, expanded, place == to, { onJump(to) }, R.drawable.ic_pin) {
@@ -91,8 +92,8 @@ fun Sidebar(
                 }
             }
 
-            Section("Spaces", expanded) {
-                IconButton(R.drawable.ic_plus, "New space", onNewSpace, tint = colors.ink3, iconSize = 16.dp)
+            Section(tr("Spaces"), expanded) {
+                IconButton(R.drawable.ic_plus, tr("New space"), onNewSpace, tint = colors.ink3, iconSize = 16.dp)
             }
             for (space in library.spaces) {
                 NavRow(
@@ -101,7 +102,7 @@ fun Sidebar(
                 ) { SpacePicture(space) }
             }
         }
-        NavRow("Trash", expanded, place == Place.TRASH, { onJump(Place.TRASH) }) {
+        NavRow(tr("Trash"), expanded, place == Place.TRASH, { onJump(Place.TRASH) }) {
             Icon(R.drawable.ic_trash_2, tint = it)
         }
         You(library.userName, expanded, place == Place.SETTINGS, onYou)
@@ -160,16 +161,16 @@ private fun You(name: String, expanded: Boolean, on: Boolean, onClick: () -> Uni
     horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    val shown = name.ifBlank { "You" }
+    val shown = name.ifBlank { tr("You") }
     Box(
         Modifier.size(36.dp).background(colors.avatar, CircleShape)
-            .semantics { if (!expanded) contentDescription = "Settings" },
+            .semantics { if (!expanded) contentDescription = tr("Settings") },
         contentAlignment = Alignment.Center,
     ) { Txt(initials(shown), style = NotesType.caption, color = Color.White) }
     if (expanded) {
         Column(Modifier.weight(1f)) {
             Txt(shown)
-            Txt("Settings", style = NotesType.caption, color = colors.ink3)
+            Txt(tr("Settings"), style = NotesType.caption, color = colors.ink3)
         }
         Icon(R.drawable.ic_sliders_horizontal, tint = colors.ink3, size = 16.dp)
     }

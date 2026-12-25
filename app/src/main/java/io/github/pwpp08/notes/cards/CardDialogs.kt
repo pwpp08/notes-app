@@ -48,6 +48,8 @@ import io.github.pwpp08.notes.ui.WideButton
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.inSentence
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -67,9 +69,9 @@ internal fun MessageDialog(title: String, text: String, button: String?, onClose
 }
 
 @Composable
-internal fun NewPerDayDialog(deck: Deck, onClose: () -> Unit, onDone: (Int) -> Unit) = NotesDialog("New cards per day", onClose) {
+internal fun NewPerDayDialog(deck: Deck, onClose: () -> Unit, onDone: (Int) -> Unit) = NotesDialog(tr("New cards per day"), onClose) {
     Txt(
-        "Every new card comes back several times in its first week, so 20 a day grows to about 150 reviews.",
+        tr("Every new card comes back several times in its first week, so 20 a day grows to about 150 reviews."),
         color = colors.ink2, maxLines = 4,
     )
     Choices(listOf(0, 5, 10, 20, 50), deck.newPerDay, onDone) { Txt("$it") }
@@ -94,7 +96,7 @@ fun CardDialog(store: CardStore, deckId: String, card: Card?, onClose: () -> Uni
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { from ->
         if (from != null) scope.launch {
             val name = store.addPhoto(context, from)
-            problem = if (name == null) "That picture could not be opened." else null
+            problem = if (name == null) tr("That picture could not be opened.") else null
             if (name != null) if (forFront) frontPicture = name else backPicture = name
         }
     }
@@ -103,14 +105,14 @@ fun CardDialog(store: CardStore, deckId: String, card: Card?, onClose: () -> Uni
         pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
-    NotesDialog(if (card == null) "Add cards" else "Edit card", onClose) {
+    NotesDialog(if (card == null) tr("Add cards") else tr("Edit card"), onClose) {
         if (card == null) LaunchedEffect(Unit) { focus.requestFocus() }
-        Side("Front", front, frontPicture, Modifier.focusRequester(focus), { choose(true) }) { frontPicture = null }
-        Side("Back", back, backPicture, Modifier, { choose(false) }) { backPicture = null }
-        if (quizzing) Side("Wrong options", wrong, null, Modifier, null, "One on each line, for multiple choice") {}
+        Side(tr("Front#card"), front, frontPicture, Modifier.focusRequester(focus), { choose(true) }) { frontPicture = null }
+        Side(tr("Back#card"), back, backPicture, Modifier, { choose(false) }) { backPicture = null }
+        if (quizzing) Side(tr("Wrong options"), wrong, null, Modifier, null, tr("One on each line, for multiple choice")) {}
         problem?.let { Txt(it, style = NotesType.caption, color = colors.ink2) }
         val ready = (front.text.isNotBlank() || frontPicture != null) && (back.text.isNotBlank() || backPicture != null)
-        WideButton(if (card == null) "Add card" else "Save", {
+        WideButton(if (card == null) tr("Add card") else tr("Save"), {
             val f = front.text.toString().trim()
             val b = back.text.toString().trim()
             val w = wrong.text.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { null }
@@ -132,26 +134,26 @@ fun CardDialog(store: CardStore, deckId: String, card: Card?, onClose: () -> Uni
             }
         }, ready)
         // Below the button, which has to stay above the keyboard while cards are added one after another.
-        if (!quizzing) Button("Write wrong options", { quizzing = true }, icon = R.drawable.ic_plus)
+        if (!quizzing) Button(tr("Write wrong options"), { quizzing = true }, icon = R.drawable.ic_plus)
         if (card == null) {
-            if (added > 0) Txt("${counted(added, "card")} added", style = NotesType.caption, color = colors.ink3)
+            if (added > 0) Txt(tr("{0} added", counted(added, "card")), style = NotesType.caption, color = colors.ink3)
         } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(if (card.paused) "Resume" else "Pause", {
+            Button(if (card.paused) tr("Resume") else tr("Pause"), {
                 scope.launch {
                     store.changeCard(card.copy(paused = !card.paused))
                     onClose()
                 }
             }, icon = if (card.paused) R.drawable.ic_play else R.drawable.ic_pause)
-            Button(if (card.starredAt == null) "Star" else "Unstar", {
+            Button(if (card.starredAt == null) tr("Star") else tr("Unstar"), {
                 scope.launch {
                     store.star(card, card.starredAt == null)
                     onClose()
                 }
             }, icon = R.drawable.ic_star)
-            Button("Delete", { deleting = true }, icon = R.drawable.ic_trash_2)
+            Button(tr("Delete"), { deleting = true }, icon = R.drawable.ic_trash_2)
         }
     }
-    if (deleting && card != null) SureDialog("Delete this card?", "This cannot be undone. Your streak stays.", "Delete", { deleting = false }) {
+    if (deleting && card != null) SureDialog(tr("Delete this card?"), tr("This cannot be undone. Your streak stays."), tr("Delete"), { deleting = false }) {
         scope.launch {
             store.deleteCard(card)
             onClose()
@@ -167,7 +169,7 @@ internal fun Side(
     picture: String?,
     modifier: Modifier,
     onPick: (() -> Unit)?,
-    hint: String = if (name == "Front") "Question" else "Answer",
+    hint: String = if (name == tr("Front#card")) tr("Question") else tr("Answer"),
     onDrop: () -> Unit,
 ) {
     Txt(name, style = NotesType.caption, color = colors.ink3)
@@ -187,14 +189,14 @@ internal fun Side(
                     input()
                 }
                 if (onPick != null && picture == null) {
-                    IconButton(R.drawable.ic_image_plus, "Add picture to ${name.lowercase()}", onPick, tint = colors.ink3)
+                    IconButton(R.drawable.ic_image_plus, tr("Add picture to {0}", name.inSentence()), onPick, tint = colors.ink3)
                 }
             }
         },
     )
     if (picture != null) Row(verticalAlignment = Alignment.CenterVertically) {
         CardPicture(picture, Modifier.weight(1f, fill = false).heightIn(max = 140.dp))
-        IconButton(R.drawable.ic_x, "Remove picture from ${name.lowercase()}", onDrop)
+        IconButton(R.drawable.ic_x, tr("Remove picture from {0}", name.inSentence()), onDrop)
     }
 }
 

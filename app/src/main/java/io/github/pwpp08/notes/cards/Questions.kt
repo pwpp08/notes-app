@@ -1,12 +1,15 @@
 package io.github.pwpp08.notes.cards
 
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 
 /** How a card can be asked. [Mixed] takes turns between the others. */
-enum class QuizMode(val label: String) {
-    Flashcards("Flashcards"), Choice("Multiple choice"), TrueFalse("True or false"), Typing("Typing"),
-    Ordering("Ordering"), Matching("Matching pairs"), Mixed("Mixed");
+enum class QuizMode(private val said: String) {
+    Flashcards(english("Flashcards")), Choice(english("Multiple choice")), TrueFalse(english("True or false")), Typing(english("Typing")),
+    Ordering(english("Ordering")), Matching(english("Matching pairs")), Mixed(english("Mixed"));
+    val label get() = tr(said)
 
     /** Only cards that fit are asked in these. In the others, a card that does not fit is an ordinary flashcard. */
     val picky get() = this == Ordering || this == Matching

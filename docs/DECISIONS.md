@@ -7,10 +7,12 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Decision | By | Why |
 | --- | --- | --- |
 | For friends, not for the Play Store | Owner | |
+| The app is called Notely and its icon is the owner's picture of two pages and a spark | Owner | 25 December 2026. The application id, repository, package and `notes.apk` keep the old name: an installed app only takes an update with the same id, and finds it by that file name |
 | Built for the Galaxy Tab S9 FE with its S Pen | Owner | The tablet it is tested on: 10.9 inches, 2304 x 1440, 90 Hz |
 | The look of a reference app that the owner picked, without its name, logo or AI symbol | Owner, agent | See [DESIGN.md](DESIGN.md) |
 | A phone is for viewing notes and documents and for flashcards | Owner | A first version with everything on the phone was turned down |
 | Every layout works lying down and upright | Owner | |
+| No version for Windows or Mac for now | Owner | Changed their mind on 25 December 2026, see [STATUS.md](STATUS.md) |
 | This repository is public | Owner | Builds on GitHub are free for public code |
 | AI is Gemini, latest Flash and Flash-Lite, on the owner's key | Owner | Has a free tier. The key stays on the server, or friends could take it out of the app |
 | Everybody can enter a Gemini key of their own, for the tutor and transcribing | Owner | Each then has their own free limit |
@@ -27,6 +29,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Pressure changes what the pen reports, not the brush | Agent | Old ink is drawn again with the brush and would change |
 | Scribbling over words, lines and shapes deletes them. On by default | Owner | It takes 5 passes, over older pen ink. A line or shape goes when at least half of the passes cross it near its middle |
 | Holding the pen still at the end makes a clean shape. On by default | Owner | Half a second within 5dp. Undo once brings back what the hand drew. The times are guesses until tried with a real pen |
+| The highlighter's icon is black like the others, not the color it marks in | Owner | The pen's icon still shows its color |
 | Pen button: own choice for each notebook, else the one in the settings | Owner | The list of choices is the agent's |
 | Two presses of the pen's button do nothing until chosen | Agent | Easily pressed by accident. The pen of this tablet has no Bluetooth, so presses only count while it hovers over the page |
 | A new picture can be cropped at once. The file stays whole | Owner, agent | |
@@ -84,18 +87,32 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 
 | Decision | By | Why |
 | --- | --- | --- |
-| 17 of 27 tools are to be built, listed in [CHOSEN-TOOLS.md](CHOSEN-TOOLS.md). The other ten are not | Owner | Chosen from a list with drawings, 25 December 2026 |
-| They are written down here first, with drawings, for another coding agent to build | Owner | |
-| How they look, are saved and follow each other in that plan | Agent | Suggestions from reading the code, free to change. The owner saw one sentence and one drawing for each |
+| 17 of 27 tools are built, listed in [CHOSEN-TOOLS.md](CHOSEN-TOOLS.md). The other ten are not | Owner | Chosen from a list with drawings, 25 December 2026 |
+| How they look, work and are saved | Agent | The owner saw one sentence and one drawing for each |
+| Fountain pen, brush, pencil, dashes and dots are a `look` of the ordinary pen in a new column, not new kinds of stroke | Agent | A tablet with an older version draws them as an ordinary line. It would crash on a new kind |
+| Text, notes, tape and links are JSON in `items.data` | Agent | For the same reason. Older versions show a picture or a gray box |
+| "Keep level", steadier lines and erasing parts start switched off | Agent | Nothing changes by itself. **Ask the owner about "Keep level"** |
+| What tape hides shows in PDFs, pictures and to the tutor | Agent | Tape is for studying in the app. **Ask the owner about PDFs** |
+| That tape is open is not saved. Everything is covered when the document is opened again | Agent | Looking makes no change, no step to undo and no sync |
+| Five tools share the button "More tools", and Image moved in with them | Agent | A longer toolbar pushes the side panel's button out of sight on a tablet that lies |
+| Sums are worked out on the tablet. Anything that is not plainly a sum gets no answer | Agent | A wrong answer that looks right is worse than none. So `1,000`, `200 + 10 %` and signs that were misread give nothing, and what was read stands below the answer |
+| Only `http` and `https` can be linked to | Agent | Notes also come from backups and other tablets |
 
 ## Tutor
 
 | Decision | By | Why |
 | --- | --- | --- |
+| A trial of NVIDIA's free models for the tutor. With a key from NVIDIA it is who answers, otherwise Gemini | Owner | To compare the answers. The agent had proposed to leave it switched off until turned on |
+| Every free NVIDIA model that reads pictures can be chosen | Owner | The list was taken from the model cards on 25 December 2026. Models for one narrow job or about to be withdrawn are left out |
+| The server turns the question into NVIDIA's shape, instead of the app calling NVIDIA itself | Agent | The prompts stay in one place, and the app reads both answers alike |
+| Only the tutor's own questions; cards, scans, figures and transcribing stay with Gemini | Owner, agent | Recordings hold other people's voices, and those jobs need Gemini's fixed answer shapes |
 | A question sends the whole page and the one before, not only what was circled | Owner, agent | In a live check the tutor found a mistake that it missed without the page. Can be switched off beside the question |
 | Automatic flashcards are off until turned on in a document | Agent | Two minutes after writing rests, once a day for a document, 30 times a month. They wait as suggestions; nothing enters a deck by itself |
 | What it learns about a person is sentences that can be read, changed and erased | Agent | Only those sentences go to the tutor |
 | Transcribing sends sound to Gemini, only when asked | Agent | Speech recognition on the tablet was looked at: Parakeet TDT 0.6B v3 knows Hungarian but takes about 615 MB. `Transcriber` is the one thing to replace |
+| After transcribing, the text is gone through and corrected to fit the context | Owner | Speech recognition gets terms and names wrong |
+| The AI only lists misheard words and the app puts them in, instead of having the text rewritten | Agent | Times stay right, so a tap still plays the word, and nothing can be shortened or made up unseen. What was heard is kept |
+| The handwriting and print of the pages written on while recording go along | Agent | They hold the terms, spelled right. People are told beside the button and in `ui/Privacy.kt` |
 
 ## Handwriting
 
@@ -134,13 +151,37 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | A restore replaces everything and can be undone once | Agent | |
 | Files leave the server a month after their last use | Agent | |
 
+## Writing together
+
+| Decision | By | Why |
+| --- | --- | --- |
+| Several people write on one canvas or notebook | Owner | |
+| By a code of eight letters, for people with an account | Agent | No mail and no search for people is needed, and nobody can guess one |
+| Everybody has a whole copy, writes offline too, and keeps it when sharing ends | Agent | No stroke is lost, whatever the connection or the other person does |
+| Changes are fetched every second instead of by Supabase Realtime | Agent | One second is quick enough for handwriting, it goes through the calls the app has already, and the free plan's limits on connections do not matter. A stroke shows once it is finished |
+| Whoever changes the same stroke last wins | Agent | |
+| PDFs, recordings and cards of other documents are not shared | Agent | Books are too large and often not ours to pass on, and the rest is private |
+| A board ends when its owner stops sharing, or after 30 days without a change | Agent | Nothing piles up on the free plan |
+
 ## Bringing things in
 
 | Decision | By | Why |
 | --- | --- | --- |
 | Samsung Notes by its own file, `.sdocx` | Agent | It holds real strokes. Its PDF makes handwriting a flat picture |
+| Goodnotes, Notability and OneNote by their own files too | Owner | The ink stays ink. The readers are written from descriptions of the files, no code was taken |
+| A OneNote section becomes one document, page after page | Agent | A section is one file, and people split it more easily than they join it |
 | Gizmo by its printed PDF, a list or pasted text, never by share link | Agent | Its terms forbid automatic access |
-| No code or files from GPL projects that read `.sdocx` | Agent | Only MIT-licensed work was drawn on |
+| No code or files from GPL projects that read other apps' files | Agent | Only MIT-licensed work was drawn on |
+
+## Languages
+
+| Decision | By | Why |
+| --- | --- | --- |
+| Hungarian, German, Spanish and French beside English | Owner | Chosen from a drawing of the setting |
+| As the device speaks, until one is chosen in Settings | Agent | Nobody has to look for it |
+| One table of texts with the English as the key, not Android's `strings.xml` | Agent | The code stays readable, texts are also needed where there is no Android context, and the language changes without a restart |
+| The informal "you" in every language | Agent | The English speaks that way, and the app is for friends |
+| The app's name, the list of what is new and the server's own messages stay English | Agent | Few see them, and each would need a way of its own |
 
 ## Welcome, privacy and crash reports
 

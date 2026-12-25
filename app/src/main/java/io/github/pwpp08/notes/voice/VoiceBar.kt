@@ -58,6 +58,7 @@ import io.github.pwpp08.notes.ui.page.tray
 import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.delay
 
 internal fun clock(ms: Long): String = DateUtils.formatElapsedTime(ms / 1000)
@@ -68,7 +69,7 @@ fun rememberRecord(docId: String, onNotice: (String) -> Unit): () -> Unit {
     val voice = LocalVoice.current
     val context = LocalContext.current
     val asking = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) voice.start(docId) else onNotice("Notes may not use the microphone. You can allow it in Android's settings, under Apps.")
+        if (allowed) voice.start(docId) else onNotice(tr("Notely may not use the microphone. You can allow it in Android's settings, under Apps."))
     }
     return {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) voice.start(docId)
@@ -115,12 +116,12 @@ private fun Offer(listening: Listening, modifier: Modifier) {
         modifier.tray().stopTaps().clip(NotesShapes.control).background(colors.surface).padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Txt("Recording saved")
-        Button("Put on page", {
+        Txt(tr("Recording saved"))
+        Button(tr("Put on page"), {
             listening.ended = null
             listening.place(ended)
         })
-        IconButton(R.drawable.ic_x, "Close", { listening.ended = null })
+        IconButton(R.drawable.ic_x, tr("Close"), { listening.ended = null })
     }
 }
 
@@ -142,18 +143,18 @@ private fun Recording(live: Voice.Live, voice: Voice) {
         if (!live.paused) drawCircle(red.copy(alpha = .25f), radius = (6 + 12 * minOf(1f, level * 1.6f)).dp.toPx())
         drawCircle(if (live.paused) quiet else red, radius = 6.dp.toPx())
     }
-    Txt(clock(position), Modifier.width(64.dp).semantics { contentDescription = "Recorded so far" }, NotesType.bodyStrong)
-    if (live.ending) Txt("Saving\u2026", Modifier.padding(end = 14.dp), color = colors.ink3)
+    Txt(clock(position), Modifier.width(64.dp).semantics { contentDescription = tr("Recorded so far") }, NotesType.bodyStrong)
+    if (live.ending) Txt(tr("Saving\u2026"), Modifier.padding(end = 14.dp), color = colors.ink3)
     else {
-        IconButton(if (live.paused) R.drawable.ic_mic else R.drawable.ic_pause, if (live.paused) "Go on recording" else "Pause recording", { live.pause(!live.paused) })
-        IconButton(R.drawable.ic_square, "Stop recording", voice::stop, tint = red)
+        IconButton(if (live.paused) R.drawable.ic_mic else R.drawable.ic_pause, if (live.paused) tr("Go on recording") else tr("Pause recording"), { live.pause(!live.paused) })
+        IconButton(R.drawable.ic_square, tr("Stop recording"), voice::stop, tint = red)
     }
 }
 
 @Composable
 private fun Start(player: Player) {
-    IconButton(if (player.playing) R.drawable.ic_pause else R.drawable.ic_play, if (player.playing) "Pause" else "Play", { if (player.playing) player.pause() else player.play() })
-    IconButton(R.drawable.ic_rotate_ccw, "Back 10 seconds", { player.seek(player.position - 10_000) })
+    IconButton(if (player.playing) R.drawable.ic_pause else R.drawable.ic_play, if (player.playing) tr("Pause") else tr("Play"), { if (player.playing) player.pause() else player.play() })
+    IconButton(R.drawable.ic_rotate_ccw, tr("Back 10 seconds"), { player.seek(player.position - 10_000) })
 }
 
 @Composable
@@ -167,10 +168,10 @@ private fun RowScope.Place(player: Player, recording: Recording) {
 @Composable
 private fun End(player: Player) {
     Box(
-        Modifier.size(56.dp, 48.dp).clickable(role = Role.Button, onClickLabel = "Change speed", onClick = player::faster),
+        Modifier.size(56.dp, 48.dp).clickable(role = Role.Button, onClickLabel = tr("Change speed"), onClick = player::faster),
         contentAlignment = Alignment.Center,
     ) { Txt("${"%.2f".format(java.util.Locale.ROOT, player.speed).trimEnd('0').trimEnd('.')}\u00D7", style = NotesType.caption.copy(textAlign = TextAlign.Center)) }
-    IconButton(R.drawable.ic_x, "Close player", player::close)
+    IconButton(R.drawable.ic_x, tr("Close player"), player::close)
 }
 
 /** The place in the recording. A tap or a drag goes elsewhere; the sound follows when the finger lets go. */
@@ -184,7 +185,7 @@ private fun Slider(player: Player, length: Long, modifier: Modifier) {
     fun go(to: Float) = player.seek((to.coerceIn(0f, 1f) * total).toLong())
     Canvas(
         modifier.semantics {
-            contentDescription = "Place in the recording"
+            contentDescription = tr("Place in the recording")
             progressBarRangeInfo = ProgressBarRangeInfo(at, 0f..1f)
             setProgress { go(it); true }
         }.pointerInput(player) { detectTapGestures { go((it.x - EDGE.toPx()) / (size.width - 2 * EDGE.toPx())) } }

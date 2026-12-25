@@ -30,6 +30,10 @@ object ChangeLog : RoomDatabase.Callback() {
         db.run("CREATE TABLE IF NOT EXISTS sync_files (folder TEXT NOT NULL, name TEXT NOT NULL, unusedSince INTEGER, PRIMARY KEY (folder, name))")
         db.run("CREATE TABLE IF NOT EXISTS sync_notes (name TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL)")
 
+        // Documents that several people write on, and which change of each row the others already have. See together/Boards.
+        db.run("CREATE TABLE IF NOT EXISTS sync_boards (doc TEXT NOT NULL PRIMARY KEY, board TEXT NOT NULL, code TEXT NOT NULL, own INTEGER NOT NULL, rev INTEGER NOT NULL)")
+        db.run("CREATE TABLE IF NOT EXISTS sync_shared (doc TEXT NOT NULL, tbl TEXT NOT NULL, id TEXT NOT NULL, changed INTEGER NOT NULL, PRIMARY KEY (doc, tbl, id)) WITHOUT ROWID")
+
         val present = db.list("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync!_%' ESCAPE '!'") {
             it.getText(0) to it.getText(1)
         }.toMap()

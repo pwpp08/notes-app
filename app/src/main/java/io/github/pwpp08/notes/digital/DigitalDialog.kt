@@ -57,6 +57,7 @@ import io.github.pwpp08.notes.pdf.Pdfs
 import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Choices
 import io.github.pwpp08.notes.ui.Field
+import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.NotesDialog
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.WideButton
@@ -66,8 +67,10 @@ import io.github.pwpp08.notes.ui.page.Crop
 import io.github.pwpp08.notes.ui.page.Goal
 import io.github.pwpp08.notes.ui.page.Leaf
 import io.github.pwpp08.notes.ui.page.PageEditor
+import io.github.pwpp08.notes.ui.page.drawForOlder
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -101,16 +104,17 @@ fun DigitalDialog(item: PlacedItem, editor: PageEditor, tutor: Tutor, library: L
                 val by = SENT.toFloat() / maxOf(seen.width, seen.height)
                 (if (by < 1) seen.scale((seen.width * by).roundToInt().coerceAtLeast(1), (seen.height * by).roundToInt().coerceAtLeast(1)) else seen).webp()
             }
-            val read = tutor.readFigure(sent, printUnder(item, library, store, pdfs)) ?: throw TutorProblem("There is no table or simple chart in this picture.")
+            val read = tutor.readFigure(sent, printUnder(item, library, store, pdfs)) ?: throw TutorProblem(tr("There is no table or simple chart in this picture."))
             draft = read.json()
         } catch (e: TutorProblem) {
             problem = e
         }
     }
-    NotesDialog(if (item.data == null) "Make digital" else "Edit values", onClose, wide = 640.dp) {
-        picture?.let {
+    NotesDialog(if (item.data == null) tr("Make digital") else tr("Edit values"), onClose, wide = 640.dp) {
+        val byHand = remember(item.data) { item.data?.let(Digital::of)?.blank == true }
+        if (!byHand) picture?.let {
             Image(
-                it.asImageBitmap(), "The picture", Modifier.fillMaxWidth().heightIn(max = 200.dp).border(1.dp, colors.line, NotesShapes.button).padding(6.dp),
+                it.asImageBitmap(), tr("The picture"), Modifier.fillMaxWidth().heightIn(max = 200.dp).border(1.dp, colors.line, NotesShapes.button).padding(6.dp),
                 contentScale = ContentScale.Fit,
             )
         }
@@ -118,9 +122,9 @@ fun DigitalDialog(item: PlacedItem, editor: PageEditor, tutor: Tutor, library: L
         val now = draft
         if (failed != null) {
             Txt(failed.message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, maxLines = 6)
-            WideButton("Try again", { attempt++ })
+            WideButton(tr("Try again"), { attempt++ })
         } else if (now == null) {
-            Txt("Reading the values\u2026", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink3)
+            Txt(tr("Reading the values\u2026"), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink3)
         } else Values(remember { Digital.of(now) ?: Digital(DigitalKind.Table, "", listOf(""), listOf(listOf(""))) }, item, { draft = it.json() }) { done ->
             if (done == null) {
                 // The picture has its own proportions again.
@@ -133,6 +137,7 @@ fun DigitalDialog(item: PlacedItem, editor: PageEditor, tutor: Tutor, library: L
                 val most = editor.leaf(item.pageId)?.takeIf { it.page.pdfPage != null || item.x + item.width <= it.width }?.let { 0.9f * it.width / wide }
                 val by = (if (old == null) maxOf(1f, item.width / wide).coerceAtMost(1.4f) else item.width / old).let { if (most == null) it else minOf(it, most) }
                 editor.setData(item.id, done.json(), wide * by, high * by)
+                if (done.blank) editor.items.find { it.id == item.id }?.let { drawForOlder(context, editor, it) }
             }
             onClose()
         }
@@ -147,38 +152,49 @@ private fun Values(start: Digital, item: PlacedItem, onDraft: (Digital) -> Unit,
         if (!to.tidy().isEmpty) onDraft(to)
     }
     val tidy = remember(now) { now.tidy() }
-    if (now.rough) Txt("Some values were estimated from the picture. Check them before you rely on them.", color = colors.ink2, maxLines = 3)
-    else if (item.data == null) Txt("Compare the values with the picture before you rely on them.", color = colors.ink2, maxLines = 3)
+    if (now.rough) Txt(tr("Some values were estimated from the picture. Check them before you rely on them."), color = colors.ink2, maxLines = 3)
+    else if (item.data == null) Txt(tr("Compare the values with the picture before you rely on them."), color = colors.ink2, maxLines = 3)
     val kinds = tidy.kinds
     if (kinds.size > 1) Choices(kinds, tidy.kind, { change(now.copy(kind = it)) }) { Txt(it.label) }
     if (!tidy.isEmpty) Preview(tidy)
-    Field("Title", now.title, "No title") { change(now.copy(title = it)) }
-    if (tidy.kind != DigitalKind.Table) Field("Unit", now.unit, "None") { change(now.copy(unit = it)) }
-    Txt("Values", style = NotesType.caption, color = colors.ink3)
+    Field(tr("Title"), now.title, tr("No title")) { change(now.copy(title = it)) }
+    if (tidy.kind != DigitalKind.Table) Field(tr("Unit"), now.unit, tr("None")) { change(now.copy(unit = it)) }
+    Txt(tr("Values"), style = NotesType.caption, color = colors.ink3)
     Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (r in -1 until now.rows.size) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (c in now.columns.indices) Cell(
                 if (r < 0) now.columns[c] else now.rows[r].getOrElse(c) { "" },
-                if (r < 0) "Column ${c + 1}" else "Row ${r + 1}, column ${c + 1}",
+                if (r < 0) tr("Column {0}", c + 1) else tr("Row {0}, column {1}", r + 1, c + 1),
                 head = r < 0,
             ) { text ->
                 fun List<String>.with() = List(maxOf(size, c + 1)) { if (it == c) text else getOrElse(it) { "" } }
                 change(if (r < 0) now.copy(columns = now.columns.with()) else now.copy(rows = now.rows.mapIndexed { i, row -> if (i == r) row.with() else row }))
             }
+            if (now.blank && r >= 0) IconButton(R.drawable.ic_trash_2, tr("Remove row {0}", r + 1), { change(now.without(row = r)) }, tint = colors.ink3)
+        }
+        if (now.blank) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (c in now.columns.indices) Row(Modifier.width(CELL), horizontalArrangement = Arrangement.Center) {
+                fun widen(by: Float) = change(now.copy(widths = now.widths.mapIndexed { i, w -> if (i == c) (w * by).coerceIn(Digital.range) else w }))
+                IconButton(R.drawable.ic_minus, tr("Make column {0} narrower", c + 1), { widen(0.8f) }, tint = colors.ink3)
+                IconButton(R.drawable.ic_plus, tr("Make column {0} wider", c + 1), { widen(1.25f) }, tint = colors.ink3)
+                if (now.columns.size > 1) IconButton(R.drawable.ic_trash_2, tr("Remove column {0}", c + 1), { change(now.without(column = c)) }, tint = colors.ink3)
+            }
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button("Add row", { change(now.copy(rows = now.rows + listOf(now.columns.map { "" }))) }, icon = R.drawable.ic_plus)
-        Button("Add column", { change(now.copy(columns = now.columns + "")) }, icon = R.drawable.ic_plus)
+        Button(tr("Add row"), { change(now.copy(rows = now.rows + listOf(now.columns.map { "" }))) }, icon = R.drawable.ic_plus)
+        Button(tr("Add column"), { change(now.copy(columns = now.columns + "", widths = if (now.blank) now.widths + Digital.WIDTH else now.widths)) }, icon = R.drawable.ic_plus)
     }
-    Txt("Empty rows and columns are left out.", style = NotesType.caption, color = colors.ink3)
-    WideButton(if (item.data == null) "Replace the picture" else "Save", { onDone(tidy) }, enabled = !tidy.isEmpty)
-    if (item.data != null) Button("Show the picture again", { onDone(null) }, icon = R.drawable.ic_image)
+    if (!now.blank) Txt(tr("Empty rows and columns are left out."), style = NotesType.caption, color = colors.ink3)
+    WideButton(if (item.data == null) tr("Replace the picture") else tr("Save"), { onDone(tidy) }, enabled = !tidy.isEmpty)
+    if (item.data != null && !now.blank) Button(tr("Show the picture again"), { onDone(null) }, icon = R.drawable.ic_image)
 }
+
+private val CELL = 148.dp
 
 @Composable
 private fun Cell(value: String, label: String, head: Boolean, onChange: (String) -> Unit) = BasicTextField(
-    value, onChange, Modifier.width(132.dp).semantics { contentDescription = label }, singleLine = true,
+    value, onChange, Modifier.width(CELL).semantics { contentDescription = label }, singleLine = true,
     textStyle = (if (head) NotesType.bodyStrong else NotesType.body).copy(color = colors.ink), cursorBrush = SolidColor(colors.blue),
     decorationBox = { input ->
         Box(Modifier.height(48.dp).border(1.dp, if (head) colors.ink3 else colors.line, NotesShapes.button).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) { input() }
@@ -193,7 +209,7 @@ private fun Preview(digital: Digital) {
     val paper = colors.paper.toArgb()
     val look = DigitalLook(ColorUtils.calculateLuminance(paper) < 0.5, paper, colors.dot.toArgb())
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.heightIn(max = 280.dp).aspectRatio(wide / high, matchHeightConstraintsFirst = high / wide > 0.5f).semantics { contentDescription = "Preview" }) {
+        Canvas(Modifier.heightIn(max = 280.dp).aspectRatio(wide / high, matchHeightConstraintsFirst = high / wide > 0.5f).semantics { contentDescription = tr("Preview") }) {
             drawIntoCanvas { painter.draw(it.nativeCanvas, digital, Bounds(0f, 0f, size.width, size.height), look) }
         }
     }

@@ -1,6 +1,7 @@
 package io.github.pwpp08.notes.ai
 
 import android.util.Log
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,15 +41,16 @@ class Account(
 
     /** Beside the session, for the same reason, and gone with it. */
     val ownKey = OwnKey(File(file.path + ".key"), userId, scope, safe)
+    val nvidia = NvidiaTrial(File(file.path + ".nvidia"), File(file.path + ".nvidia-key"), userId, scope, safe)
 
     suspend fun signIn(email: String, password: String): Unit = turn.withLock {
         val body = JSONObject().put("email", email.trim()).put("password", password)
         val (status, answer) = call("/auth/v1/token?grant_type=password", body)
         when (status) {
             200 -> keep(answer)
-            400 -> throw TutorProblem("That email and password don't match.")
-            429 -> throw TutorProblem("Too many tries. Wait a minute and try again.")
-            else -> throw TutorProblem("Signing in didn't work. Try again in a minute.")
+            400 -> throw TutorProblem(tr("That email and password don't match."))
+            429 -> throw TutorProblem(tr("Too many tries. Wait a minute and try again."))
+            else -> throw TutorProblem(tr("Signing in didn't work. Try again in a minute."))
         }
         Unit
     }
@@ -58,7 +60,7 @@ class Account(
         val body = JSONObject().put("name", name.trim()).put("email", email.trim()).put("password", password)
             .put("invite", invite).put("adult", adult)
         val (status, answer) = call("/functions/v1/join", body)
-        if (status != 201) throw TutorProblem(answer.optString("message").ifEmpty { "Joining didn't work. Try again in a minute." })
+        if (status != 201) throw TutorProblem(answer.optString("message").ifEmpty { tr("Joining didn't work. Try again in a minute.") })
         signIn(email, password)
     }
 
@@ -84,7 +86,7 @@ class Account(
                 forget()
                 null
             }
-            else -> throw TutorProblem("The tutor's server is not answering. Try again in a minute.")
+            else -> throw TutorProblem(tr("The tutor's server is not answering. Try again in a minute."))
         }
     }
 

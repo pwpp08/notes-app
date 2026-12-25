@@ -1,6 +1,6 @@
 # The look
 
-The app follows the look of a reference app that the owner picked. Sizes and light colors were measured from a recording and pictures of it; ask the owner for those if you need the original. Its name, logo and AI symbol are deliberately not used, and "Notes" is a placeholder until the owner picks a name.
+The app follows the look of a reference app that the owner picked. Sizes and light colors were measured from a recording and pictures of it; ask the owner for those if you need the original. Its name, logo and AI symbol are deliberately not used, the app has its own: it is called Notely, and `drawable/ic_launcher.xml` shows the owner's black drawing on white, also as the shape for themed icons. The drawing is `drawable-xxxhdpi/ic_launcher_art.png`, kept inside the circle of 66dp that no launcher cuts into.
 
 [design/tokens.json](design/tokens.json) holds every color (light and dark), text style, space, radius and size, each with a note on what it is for. `ui/theme/NotesTheme.kt` has the same values by hand, so change both, the JSON first. On 24 December 2026 all colors in the two were compared and equal. The text styles in use are in `Type.kt`. `Darkness.kt` works out the lighter and blacker dark themes from the one in the JSON.
 
@@ -24,9 +24,11 @@ The app follows the look of a reference app that the owner picked. Sizes and lig
 
 - **Icon button:** 44dp in the toolbar, 36dp in a panel's header, with a touch area of 48dp. Chosen means an `ink2` outline, never a filled square. The button of an open widget has that widget's color.
 - **Text button:** black for the one main action, otherwise `surface` with a `line` border. One or two words, starting with a verb.
-- **Toolbar:** four groups, namely widgets, tools, undo and redo, panel. The pen's icon shows its color. It docks to any edge.
+- **Toolbar:** four groups, namely widgets, tools, undo and redo, panel. The pen's icon shows its color; the highlighter's is `ink` like all others, and its color shows in its presets. It docks to any edge.
 - **Side panel:** floats 12dp from the edge. Tutor, pages, files and the rest are tabs in the same frame.
 - **Widgets:** a 2dp border in one accent and the soft version of it for the header. Neighbours get different colors. Writing goes on while they are open.
+- **More tools:** Text, Sticky note, Tape, Table, Ruler and Image share one button with a tray, so that the toolbar fits a small tablet. A chosen one stays chosen until another tool is picked.
+- **Sticky note:** flat, in one of five `note-*` colors, with a folded corner at the top right that puts it away. **Tape** has the same colors.
 - **Table or chart made digital:** a card with a `line` border and round corners. A bar or slice has a 2dp border in its color and the soft version of it inside, like a widget. Numbers stand on the bars instead of along an axis where they fit; other grids are dotted like the canvas. A table has a tinted head and hairlines between rows, none between columns.
 - **Folder:** filled, flat and in its own color, which returns in the sidebar and the path. All other icons are outlines: [Lucide](https://lucide.dev) (ISC license), 20dp, a 1.75 stroke, one drawable each.
 - **Path above a folder:** earlier steps are `ink3` and can be tapped. The chosen tab has a 2dp line under it.
@@ -39,4 +41,4 @@ Grade names, disabled buttons, chat bubbles and the initials' circle are darker 
 
 ## If the app ever goes public
 
-The app is for friends. A wider release needs a name and a look of its own first.
+The app is for friends. A wider release needs a look of its own first.

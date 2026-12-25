@@ -60,6 +60,7 @@ import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.reading.ReadingDatabase
 import io.github.pwpp08.notes.reading.Readings
 import io.github.pwpp08.notes.reading.Recogniser
+import io.github.pwpp08.notes.together.Boards
 import io.github.pwpp08.notes.ui.NotesApp
 import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.page.pagePictures
@@ -238,6 +239,7 @@ abstract class TabletTest {
         if (!first) store.setYou(if (rows == null) "" else "Jo Smith", theme)
         val backups = backups(store)
         val updates = updates(store)
+        val boards = boards()
         // As MainActivity does, so that the app sees to the system's bars and the keyboard.
         compose.runOnUiThread {
             compose.activity.enableEdgeToEdge()
@@ -245,7 +247,7 @@ abstract class TabletTest {
             compose.activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         compose.setContent {
-            val app = @Composable { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards, voice, backups, readings, updates, crashes) }
+            val app = @Composable { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards, voice, backups, readings, updates, crashes, boards) }
             CompositionLocalProvider(*provided.toTypedArray()) {
                 if (upright) DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 1200.dp)), app) else app()
             }
@@ -266,6 +268,9 @@ abstract class TabletTest {
 
     /** For tests of backup and sync. */
     protected open fun backups(store: LibraryStore): Backups? = null
+
+    /** For tests of writing together. */
+    protected open fun boards(): Boards? = null
 
     /** For tests of crash reports. */
     protected open val crashes: CrashReports? = null

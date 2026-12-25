@@ -5,7 +5,12 @@ import pg from "pg";
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const files = new Map();
-const calls = { sync_push: ["p_rows"], sync_pull: ["p_after", "p_limit"] };
+const calls = {
+  sync_push: ["p_rows"], sync_pull: ["p_after", "p_limit"],
+  board_start: ["p_doc", "p_name", "p_type", "p_me"], board_join: ["p_code", "p_me"], board_leave: ["p_board"],
+  board_push: ["p_board", "p_rows"], board_pull: ["p_board", "p_after", "p_limit"],
+  board_put_file: ["p_board", "p_name", "p_data"], board_get_file: ["p_board", "p_name"],
+};
 
 createServer(async (request, response) => {
   const chunks = [];
@@ -32,7 +37,7 @@ createServer(async (request, response) => {
     // As text, the way PostgREST does it, so numbers are not rounded on the way.
     const { rows } = await client.query(`select ${rpc}(${values.map((_, i) => "$" + (i + 1))})::text as answer`, values);
     await client.query("commit");
-    reply(200, rows[0].answer);
+    reply(200, rows[0].answer ?? "null");
   } catch (e) {
     await client.query("rollback");
     console.error(rpc, e.message);

@@ -124,7 +124,7 @@ class BackupSyncTest : TabletTest() {
 
         File(files.root, "holiday.zip").writeText("not a backup")
         backups.open(Uri.fromFile(File(files.root, "holiday.zip")))
-        await("This is not a Notes backup.")
+        await("This is not a Notely backup.")
     }
 
     /** The other tablet is a second database on the same account. */

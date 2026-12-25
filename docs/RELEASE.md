@@ -58,7 +58,7 @@ A newer push to `main` cancels the run under way, unless its commit says `[skip 
 
 ## On the tablet
 
-- The person allows Notes to install apps once. Samsung's Auto Blocker stops updates while it is on.
+- The person allows Notely to install apps once. Samsung's Auto Blocker stops updates while it is on.
 - Updates are fetched by themselves over Wi-Fi; on mobile data the app asks. "Later" lasts a day. Nothing comes up during a recording.
 - The app closes when it is replaced and cannot open itself again.
 

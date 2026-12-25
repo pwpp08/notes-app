@@ -35,6 +35,7 @@ import io.github.pwpp08.notes.ui.page.PLAYER_TEXT
 import io.github.pwpp08.notes.ui.page.PLAYER_WIDTH
 import io.github.pwpp08.notes.ui.page.PageEditor
 import io.github.pwpp08.notes.ui.page.PageView
+import io.github.pwpp08.notes.words.tr
 import kotlin.math.PI
 import kotlin.math.roundToInt
 
@@ -133,7 +134,7 @@ private fun PagePlayer(item: PlacedItem, box: Bounds, name: String, view: PageVi
                 val button = measurable.measure(Constraints.fixed(limits.maxHeight, limits.maxHeight))
                 layout(button.width, button.height) { button.place(0, 0) }
             }.clip(CircleShape).clickable(role = Role.Button, onClick = onPress)
-                .semantics { contentDescription = if (playing) "Pause $name" else "Play $name" },
+                .semantics { contentDescription = if (playing) tr("Pause {0}", name) else tr("Play {0}", name) },
         )
     }
 }

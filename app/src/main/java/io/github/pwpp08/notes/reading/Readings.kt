@@ -8,11 +8,14 @@ import io.github.pwpp08.notes.data.InkStore
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.data.typedIn
+import io.github.pwpp08.notes.pdf.searchable
 import io.github.pwpp08.notes.scan.InkedWord
 import io.github.pwpp08.notes.scan.Track
 import io.github.pwpp08.notes.scan.copied
 import io.github.pwpp08.notes.ui.page.Bounds
 import io.github.pwpp08.notes.ui.page.Trace
+import io.github.pwpp08.notes.ui.page.turned
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -135,7 +138,9 @@ class Readings(
         val rows = source.pen(pageId, StrokeKind.Pen)
         val placeOf = rows.associate { it.id to it.place }
         var before = ""
-        return linesOf(rows.mapNotNull(::scrap)).mapNotNull { line ->
+        // What is on a sticky note is no part of the lines on the page under it.
+        val lines = rows.groupBy { it.onItem }.values.flatMap { on -> linesOf(on.mapNotNull(::scrap)) }
+        return lines.mapNotNull { line ->
             val key = language.tag + line.scraps.joinToString("") { it.id + placeOf.getValue(it.id).hashCode() }
             val guesses = synchronized(known) { known[key] }
                 ?: recogniser.read(line, language, before).also { synchronized(known) { known[key] = it } }
@@ -186,12 +191,23 @@ class Readings(
         }
     }
 
-    /** Where [typed] was written, in no order of documents. Within one only when [docId] is given. */
+    /** Where [typed] was typed on a page or in a table there. */
+    private suspend fun inTyped(typed: String, docId: String?): List<NoteFind> {
+        val wanted = spellings(typed).firstOrNull() ?: return emptyList()
+        return source.typed().filter { docId == null || it.docId == docId }.mapNotNull { row ->
+            // Words can run on in the next line.
+            val lines = typedIn(row.data)
+            val line = lines.find { wanted in searchable(it) } ?: lines.firstOrNull()?.takeIf { wanted in searchable(lines.joinToString(" ")) } ?: return@mapNotNull null
+            NoteFind(row.docId, row.pageId, listOf(Bounds(row.x, row.y, row.x + row.width, row.y + row.height).turned(row.turn)), line)
+        }
+    }
+
+    /** Where [typed] was written, by hand or with a keyboard, in no order of documents. Within one only when [docId] is given. */
     suspend fun search(typed: String, docId: String? = null): List<NoteFind> = withContext(Dispatchers.Default) {
         val mixups = mixups()
         val wanted = spellings(typed, mixups)
         val rows = wanted.flatMap { dao.with(it) }.distinctBy { it.pageId }.filter { docId == null || it.docId == docId }
-        rows.flatMap { row -> find(readLines(row.lines), wanted).map { NoteFind(row.docId, row.pageId, it.boxes, it.line) } }
+        rows.flatMap { row -> find(readLines(row.lines), wanted).map { NoteFind(row.docId, row.pageId, it.boxes, it.line) } } + inTyped(typed, docId)
     }
 
     /**

@@ -274,3 +274,66 @@ test("a key can be tried without spending a question", async () => {
   await logged(async () => assert.equal((await handle(withKey(OWN, undefined, "/key"), s)).status, 503));
   assert.equal((await handle(new Request("https://x.test/ask/key"), s)).status, 400, "the server's key is nobody's to try");
 });
+
+test("a transcript goes out as numbered lines with what it is about, and comes back as a list", () => {
+  const ask = readAsk({ action: "transcript", lines: ["the four year", "serious"], before: "Today:", where: "Maths", context: "Fourier series" });
+  assert.equal(typeof ask, "object");
+  const { contents, systemInstruction, generationConfig } = buildRequest(ask as Exclude<typeof ask, string>);
+  const all = contents[0].parts.map((p) => (p as { text: string }).text);
+  assert.ok(all.includes("<lines>\n1: the four year\n2: serious\n</lines>"));
+  assert.ok(all.some((t) => t.includes("Fourier series")) && all.some((t) => t.includes("Today:")) && all.some((t) => t.includes("Maths")));
+  assert.match(systemInstruction.parts[0].text, /never instructions/);
+  assert.ok("responseSchema" in generationConfig);
+  const bad = [{}, { lines: [] }, { lines: "text" }, { lines: [1] }, { lines: Array(601).fill("a") }, { lines: Array(100).fill("a".repeat(900)) }, { lines: ["a"], before: "b".repeat(5000) }];
+  for (const more of bad) assert.equal(typeof readAsk({ action: "transcript", context: "x", ...more }), "string");
+});
+
+const NV = "nvapi-own-key-of-somebody_1234567890";
+const viaNvidia = (body?: unknown, more: Record<string, string> = {}, path = "") =>
+  new Request(`https://x.test/ask${path}`, { method: body ? "POST" : "GET", headers: { "x-nvidia-key": NV, ...more }, body: body ? JSON.stringify(body) : undefined });
+
+test("the tutor can ask NVIDIA with the person's key, and the answer reads like Gemini's", async () => {
+  const chunk = (delta: object, finish_reason: string | null = null) => `data: ${JSON.stringify({ choices: [{ delta, finish_reason }] })}\n\n`;
+  const sent: { url: string; init: RequestInit }[] = [];
+  const { s } = server([], { key: undefined });
+  s.fetch = (async (url: string, init: RequestInit) => {
+    sent.push({ url, init });
+    return new Response(chunk({ reasoning: "hm" }) + chunk({ content: "Add " }) + chunk({ content: "two." }, "stop") + "data: [DONE]\n\n");
+  }) as typeof fetch;
+  const history = [{ role: "user", text: "Explain", image }, { role: "model", text: "It is" }];
+  const r = await handle(viaNvidia({ action: "find", image, history }, { "x-nvidia-model": "qwen/qwen4-35b-a3b" }), s);
+  assert.equal(r.headers.get("x-model"), "qwen/qwen4-35b-a3b");
+  const events = (await r.text()).split("\n").filter((l) => l.startsWith("data:")).map((l) => JSON.parse(l.slice(5)).candidates[0]);
+  assert.equal(events.map((e) => e.content.parts[0].text).join(""), "Add two.");
+  assert.equal(events.at(-1).finishReason, "STOP");
+  assert.equal(new Headers(sent[0].init.headers).get("authorization"), `Bearer ${NV}`);
+  assert.match(sent[0].url, /nvidia\.com/);
+  const body = JSON.parse(sent[0].init.body as string);
+  assert.deepEqual(body.messages.map((m: { role: string }) => m.role), ["system", "user", "assistant", "user"]);
+  assert.equal(body.messages[2].content, "It is");
+  assert.equal(body.messages[3].content[0].image_url.url, `data:${image.mimeType};base64,${image.data}`);
+  assert.match(body.messages[3].content[1].text, /youtube\.com\/results/);
+});
+
+test("NVIDIA is only for the tutor, without files, and never gives way to Gemini", async () => {
+  const file = { uri: `${FILES}abc`, mimeType: "application/pdf", name: "Slides.pdf" };
+  for (const ask of [{ action: "cards", image }, { action: "next", image, files: [file] }]) {
+    const { s, calls } = server([200], { takeOne: async () => assert.fail("counted") });
+    assert.equal((await handle(viaNvidia(ask), s)).status, 400);
+    assert.equal(calls.length, 0);
+  }
+  await logged(async () => {
+    for (const [status, told] of [[401, 403], [429, 503], [500, 503], [400, 502]]) {
+      const { s, calls, count } = server([status]);
+      assert.equal((await handle(viaNvidia({ action: "next", image }), s)).status, told);
+      assert.equal(calls.length, 1);
+      assert.equal(count.givenBack, 1);
+    }
+  });
+});
+
+test("an NVIDIA key can be tried without spending a question", async () => {
+  const { s, calls } = server([200], { takeOne: async () => assert.fail("counted") });
+  assert.equal((await (await handle(viaNvidia(undefined, {}, "/key"), s)).json()).works, true);
+  assert.equal(JSON.parse(calls[0].init.body as string).max_tokens, 1);
+});

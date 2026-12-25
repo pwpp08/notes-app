@@ -48,8 +48,10 @@ class InkCache(
     private val blend: (() -> BlendMode)? = null,
     /** Which ink it keeps. */
     private val takes: (Mark) -> Boolean = { true },
-    /** Whether it keeps the items too. */
-    private val takesItems: Boolean = true,
+    /** Which items it keeps. */
+    private val takesItems: (PlacedItem) -> Boolean = { true },
+    /** The ink that is drawn as part of an item, and not by itself. */
+    private val inkOn: (PlacedItem) -> List<Mark> = { emptyList() },
     private val newPainter: () -> Painter,
 ) {
     /** Draws items lying under the ink, in the measure of the viewport. Call [touch] when one looks different. */
@@ -75,8 +77,8 @@ class InkCache(
         private val made = ArrayList<Chunk>()
         private var next = 0
 
-        /** Holds on to the ink on cards, as [chunks] does to that on the page. */
-        private var faces = emptyList<Face>()
+        /** Holds on to the ink on cards and notes, as [chunks] does to that on the page. */
+        private var faces = emptyList<Any>()
         private var shaping = false
 
         /** Null for a cell with nothing in it. */
@@ -171,10 +173,10 @@ class InkCache(
         private fun finish() {
             built = true
             stale = false
-            val items = if (takesItems) editor.itemsIn(area).filter { it.id !in lifted } else emptyList()
+            val items = editor.itemsIn(area).filter { it.id !in lifted && takesItems(it) }
             // The frame being drawn may still need what the cards showed before.
             val before = faces
-            faces = items.mapNotNull { editor.faces[it.shown] }
+            faces = items.mapNotNull { editor.faces[it.shown] } + items.flatMap(inkOn)
             if (before.isNotEmpty()) view.postDelayed({ before.size }, 1000)
             if (chunks.isEmpty() && items.isEmpty()) {
                 node = null
@@ -294,7 +296,7 @@ class InkCache(
         drop()
         val marks = editor.marks.filter { it.row.id in ids }
         val items = editor.items.filter { it.id in ids }
-        val box = (marks.mapNotNull { it.reach } + items.map(editor::reachOf)).reduceOrNull(Bounds::plus) ?: return
+        val box = ((marks + items.flatMap(inkOn)).mapNotNull { it.reach } + items.map(editor::reachOf)).reduceOrNull(Bounds::plus) ?: return
         lifted = ids
         lift = Lift(marks, items, box, newPainter(), shown).also(::touchUnder)
     }
@@ -308,7 +310,7 @@ class InkCache(
     }
 
     private fun touchUnder(lift: Lift) {
-        for (m in lift.marks) m.reach?.let { touch(it) }
+        for (m in lift.marks + lift.items.flatMap(inkOn)) m.reach?.let { touch(it) }
         lift.items.forEach { touch(editor.reachOf(it)) }
     }
 
@@ -413,7 +415,7 @@ class InkCache(
     private fun drawPlainly(canvas: Canvas, v: Viewport) {
         val seen = v.seen(view.width, view.height)
         val sheet = sheet(v.scale)
-        if (takesItems) drawItems(sheet.painter, canvas, editor.itemsIn(seen), v)
+        drawItems(sheet.painter, canvas, editor.itemsIn(seen).filter(takesItems), v)
         val layer = blend?.let { mode -> canvas.saveLayer(null, Paint().apply { blendMode = mode() }) }
         sheet.draw(canvas, editor.marksIn(seen).filter(takes), v)
         layer?.let(canvas::restoreToCount)

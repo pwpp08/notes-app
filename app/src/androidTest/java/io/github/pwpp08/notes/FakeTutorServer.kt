@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes
 
+import io.github.pwpp08.notes.ai.NvidiaModel
 import io.github.pwpp08.notes.ai.Piece
 import io.github.pwpp08.notes.ai.TutorProblem
 import io.github.pwpp08.notes.ai.TutorServer
@@ -43,13 +44,19 @@ class FakeTutorServer : TutorServer {
         if (key != GOOD_KEY) throw TutorProblem("Google does not accept this key. Copy it again, all of it.")
     }
 
+    override suspend fun checkNvidia(key: String, model: NvidiaModel) = check(key)
+
     /** What is written on the sheet that is photographed. */
     @Volatile var paper = "[]"
 
     /** What is read off a picture of a table or chart. */
     @Volatile var figure = """{"kind":"Table","title":"Shares of three sources","unit":"%","columns":["Source","2020","2025"],"rows":[["Sun","12.5","31.0"],["Wind","22.1","27.4"],["Gas","48.0","29.3"]],"rough":false}"""
 
+    /** What was misheard in a recording. */
+    @Volatile var misheard = "[]"
+
     private val answers get() = mapOf(
+        "transcript" to misheard,
         "scan" to paper,
         "next" to "You have a quadratic, so look for two numbers with product \$6\$ and sum \$5\$. **2 and 3** do both:\n\n$$\nx^2+5x+6=(x+2)(x+3)=0\n$$\n\nA product is zero when one of its factors is zero. What does that give for \$x\$?",
         "explain" to "**What it says**\n\nThe left side is a quadratic in standard form, \$ax^2+bx+c\$, with \$a=1\$, \$b=5\$ and \$c=6\$.\n\n1. The formula works for every quadratic:\n\n$$\nx=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}\n$$\n\n2. Put the numbers in:\n\n$$\nx=\\frac{-5\\pm\\sqrt{25-24}}{2}=\\frac{-5\\pm 1}{2}\n$$\n\n3. So \$x=-2\$ or \$x=-3\$.",

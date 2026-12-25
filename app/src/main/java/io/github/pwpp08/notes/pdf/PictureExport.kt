@@ -19,6 +19,7 @@ import io.github.pwpp08.notes.ui.page.pictureOf
 import io.github.pwpp08.notes.ui.page.turned
 import io.github.pwpp08.notes.ui.theme.LightNotesColors
 import io.github.pwpp08.notes.voice.Voice
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,7 +57,7 @@ class PictureExport(private val context: Context, private val library: Library, 
             val editor = PageEditor(contents.pages, contents.strokes, contents.items, Color.BLACK) { error("Only looked at") }
             val faces = Faces(context, { library }, ink, tools, LightNotesColors, pdfs, voice)
             withContext(Dispatchers.Main) { editor.refresh(contents.items.mapNotNull { it.shown }.distinct().associateWith { faces.load(it) }) }
-            pdf = doc.pdf?.let { pdfs.open(it) ?: throw PdfRefused("This PDF is still on its way to this device.") }
+            pdf = doc.pdf?.let { pdfs.open(it) ?: throw PdfRefused(tr("This PDF is still on its way to this device.")) }
             val leaves = editor.leaves.filter { only == null || it.page.id == only }.ifEmpty { editor.leaves.take(1) }
             for ((i, leaf) in leaves.withIndex()) {
                 val area = if (!doc.type.paged) editor.everything() else if (margins) leaf.bounds else leaf.printed
@@ -73,10 +74,10 @@ class PictureExport(private val context: Context, private val library: Library, 
             throw e
         } catch (e: Exception) {
             Log.w("PictureExport", "Not exported", e)
-            throw PdfRefused("\u201C${doc.name}\u201D could not be exported.")
+            throw PdfRefused(tr("\u201C{0}\u201D could not be exported.", doc.name))
         } catch (e: OutOfMemoryError) {
             Log.w("PictureExport", "Not exported", e)
-            throw PdfRefused("\u201C${doc.name}\u201D is too large to export on this device.")
+            throw PdfRefused(tr("\u201C{0}\u201D is too large to export on this device.", doc.name))
         } finally {
             pdf?.close()
         }
@@ -109,4 +110,4 @@ private fun PageEditor.everything(): Bounds =
     (marks.mapNotNull { it.reach } + items.map { boundsOf(it).turned(it.turn) }).reduceOrNull(Bounds::plus)?.grown(40f) ?: Bounds(0f, 0f, 800f, 600f)
 
 /** A document's name without what file names cannot have. */
-internal fun fileName(name: String) = name.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { "Notes" }
+internal fun fileName(name: String) = name.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { tr("Notes") }

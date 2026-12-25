@@ -19,9 +19,14 @@ import io.github.pwpp08.notes.cards.findCards
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
-import io.github.pwpp08.notes.samsung.Box
-import io.github.pwpp08.notes.samsung.MadeUpNote
-import io.github.pwpp08.notes.samsung.importFiles
+import io.github.pwpp08.notes.imports.Box
+import io.github.pwpp08.notes.imports.MadeUpGoodnotes
+import io.github.pwpp08.notes.imports.MadeUpNotability
+import io.github.pwpp08.notes.imports.MadeUpNote
+import io.github.pwpp08.notes.imports.MadeUpOneNote
+import io.github.pwpp08.notes.imports.Proto
+import io.github.pwpp08.notes.imports.importFiles
+import io.github.pwpp08.notes.imports.zipOf
 import io.github.pwpp08.notes.ui.theme.NotesTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -102,6 +107,45 @@ class ImportTest : TabletTest() {
         }
         Thread.sleep(2500)
         shot("import-samsung-things")
+    }
+
+    /** The way a folder of notes is exported: all of them in one zip. */
+    @Test fun notesOfOtherAppsComeInTogether() {
+        val picture = ByteArrayOutputStream().also { to ->
+            createBitmap(300, 150).apply { eraseColor(Color.rgb(40, 140, 240)) }.compress(Bitmap.CompressFormat.PNG, 100, to)
+        }.toByteArray()
+        val pdf = asset("linear-algebra.pdf").readBytes()
+        val good = File(files.root, "a.goodnotes").zipOf(
+            mapOf(
+                "index.events.pb" to Proto.list(Proto(1 to "D", 30 to Proto(2 to Proto(1 to "Goodnotes page"))), *MadeUpGoodnotes.paper(1, "a", "AA", null)),
+                MadeUpGoodnotes.ink(1) to Proto.list(
+                    *MadeUpGoodnotes.stroke("S", MadeUpGoodnotes.fountain(wave(300.0).mapIndexed { i, (x, y) -> Triple(x, y, 4 + 3 * sin(i / 9.0)) }), red = 0.9f),
+                    *MadeUpGoodnotes.stroke("M", MadeUpGoodnotes.ball(wave(500.0), 40f), red = 1f, marker = true), *MadeUpGoodnotes.picture("P", "BB", 500f, 900f, 400f, 200f),
+                ),
+                "attachments/AA" to pdf, "attachments/BB" to picture,
+            ),
+        )
+        val session = MadeUpNotability.session(listOf(MadeUpNotability.Ink(wave(200.0).map { (x, y) -> x / 2 to y }, 3f, 0xFF000000.toInt())), emptyList(), emptyList(), "Typed in Notability")
+        val note = File(files.root, "b.note").zipOf(mapOf("Notability page/Session.plist" to session))
+        val section = MadeUpOneNote().write(mapOf(2 to MadeUpOneNote.page("Typed in OneNote", wave(1000.0).map { (x, y) -> (8 * x).toInt() to (2 * y).toInt() }, picture)))
+        val all = File(files.root, "Backup.zip").zipOf(
+            mapOf("Backup/One.goodnotes" to good.readBytes(), "Backup/Two.note" to note.readBytes(), "Backup/OneNote page.one" to section, "Backup/list.txt" to ByteArray(3)),
+        )
+        val store = show(sample())
+        val done = runBlocking { store.importFiles(context, listOf(Uri.fromFile(all)), "uni", "ma") }
+        assertEquals("3 files imported.", done.summary())
+        assertEquals(mapOf("Goodnotes page" to DocType.Pdf, "OneNote page" to DocType.Notebook, "Notability page" to DocType.Notebook), done.docs.associate { it.name to it.type })
+        val saved = done.docs.associate { it.name to runBlocking { ink.read(it.id) } }
+        assertEquals(listOf(StrokeKind.Pen, StrokeKind.Highlighter), saved.getValue("Goodnotes page").strokes.map { it.kind })
+        // Black ink follows the theme, whoever drew it.
+        assertEquals(StrokeRow.AUTO, saved.getValue("Notability page").strokes.single().color)
+        for (name in done.docs.map { it.name }) {
+            tap(name)
+            awaitPage()
+            shot("import-" + name.substringBefore(' ').lowercase())
+            compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            Thread.sleep(1500)
+        }
     }
 
     @Test fun printedDecksBecomeCards() = runBlocking {

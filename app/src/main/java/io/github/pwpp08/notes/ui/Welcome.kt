@@ -30,21 +30,22 @@ import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.backup.QuietButton
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 
 private class Point(val icon: Int, val title: String, val text: String)
 
-private val stays = Point(R.drawable.ic_shield_check, "Your notes stay here", "They are kept on this device. They go online only when you sign in to sync them.")
+private val stays get() = Point(R.drawable.ic_shield_check, tr("Your notes stay here"), tr("They are kept on this device. They go online only when you sign in to sync them."))
 
-private val onTablet = listOf(
-    Point(R.drawable.ic_pencil, "Write with the pen", "A finger moves the page. Scribble over a word to delete it."),
-    Point(R.drawable.ic_lasso, "Circle to ask", "Tap Ask tutor, circle a problem and get the next step. This needs an invite."),
+private val onTablet get() = listOf(
+    Point(R.drawable.ic_pencil, tr("Write with the pen"), tr("A finger moves the page. Scribble over a word to delete it.")),
+    Point(R.drawable.ic_lasso, tr("Circle to ask"), tr("Tap Ask tutor, circle a problem and get the next step. This needs an invite.")),
     stays,
 )
 
 /** Nothing is written on a phone. */
-private val onPhone = listOf(
-    Point(R.drawable.ic_book_open, "Read your notes", "Sign in to see what you wrote on your tablet."),
-    Point(R.drawable.ic_gallery_vertical_end, "Study your flashcards", "A few minutes a day, wherever you are."),
+private val onPhone get() = listOf(
+    Point(R.drawable.ic_book_open, tr("Read your notes"), tr("Sign in to see what you wrote on your tablet.")),
+    Point(R.drawable.ic_gallery_vertical_end, tr("Study your flashcards"), tr("A few minutes a day, wherever you are.")),
     stays,
 )
 
@@ -62,7 +63,7 @@ fun Welcome(onStart: (name: String) -> Unit) = Box(
     ) {
         Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(18.dp), Alignment.CenterHorizontally) {
             Icon(R.drawable.ic_sparkles, size = 36.dp)
-            Txt("Welcome to Notes", Modifier.semantics { heading() }, NotesType.greeting.copy(textAlign = TextAlign.Center), maxLines = 2)
+            Txt(tr("Welcome to Notely"), Modifier.semantics { heading() }, NotesType.greeting.copy(textAlign = TextAlign.Center), maxLines = 2)
         }
         for (point in if (LocalRoom.current.viewer) onPhone else onTablet) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Box(Modifier.size(42.dp).background(colors.key, NotesShapes.control), contentAlignment = Alignment.Center) { Icon(point.icon) }
@@ -72,9 +73,9 @@ fun Welcome(onStart: (name: String) -> Unit) = Box(
             }
         }
         Column(Modifier.padding(top = 8.dp), Arrangement.spacedBy(12.dp)) {
-            Field("Your name", name, "Shown in the greeting") { name = it }
-            WideButton("Start", { onStart(name.trim()) })
-            QuietButton("What is stored and shared") { reading = true }
+            Field(tr("Your name"), name, tr("Shown in the greeting")) { name = it }
+            WideButton(tr("Start"), { onStart(name.trim()) })
+            QuietButton(tr("What is stored and shared")) { reading = true }
         }
     }
     if (reading) PrivacyDialog { reading = false }

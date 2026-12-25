@@ -71,6 +71,8 @@ import io.github.pwpp08.notes.ui.theme.LocalNotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.ui.tint
+import io.github.pwpp08.notes.words.inSentence
+import io.github.pwpp08.notes.words.tr
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -201,7 +203,7 @@ class Carry(private val scope: CoroutineScope, private val tools: Tools, private
                 tools.grabbed()
             } catch (e: IOException) {
                 Log.w("Carry", "The piece could not be saved", e)
-                onNotice("That piece could not be saved.")
+                onNotice(tr("That piece could not be saved."))
             } finally {
                 if (held === now) held = null
             }
@@ -243,7 +245,7 @@ fun CarryLayer(carry: Carry) {
                 layout(limits.maxWidth, limits.maxHeight) { placed.place((box.left - corner.x).roundToInt(), (box.top - corner.y).roundToInt()) }
             }.alpha(if (spot == null) 0.7f else 0.95f).shadow(if (held.landed == null) 12.dp else 0.dp).background(colors.paper)
                 .border(1.5.dp, if (spot == null) colors.line else colors.blue)
-                .semantics { contentDescription = "Piece being moved" },
+                .semantics { contentDescription = tr("Piece being moved") },
         ) { held.shown?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) } }
     }
 }
@@ -264,7 +266,7 @@ fun BesidePane(host: Doc, library: Library, attached: List<Doc>, store: InkStore
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(NotesShapes.control).background(colors.surface)
-                .clickable(onClickLabel = "Choose another document", role = Role.Button) { choosing = true }.padding(horizontal = 14.dp),
+                .clickable(onClickLabel = tr("Choose another document"), role = Role.Button) { choosing = true }.padding(horizontal = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -294,12 +296,12 @@ private fun ChooseBeside(host: Doc, library: Library, attached: List<Doc>, shown
             if (detail != null) Txt(detail, style = NotesType.caption, color = colors.ink3)
         }
     }
-    Txt("Read a document beside this one, and drag pieces of it over.", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), NotesType.caption, colors.ink3, maxLines = 3)
-    if (onNewFile != null) Line("New file", "Attached to this ${host.type.label.lowercase()}", R.drawable.ic_file_plus, colors.ink, onClick = onNewFile)
+    Txt(tr("Read a document beside this one, and drag pieces of it over."), Modifier.padding(horizontal = 12.dp, vertical = 8.dp), NotesType.caption, colors.ink3, maxLines = 3)
+    if (onNewFile != null) Line(tr("New file"), tr("Attached to this {0}", host.type.label.inSentence()), R.drawable.ic_file_plus, colors.ink, onClick = onNewFile)
     val near = attached.filter { it.id != host.id }
-    for (doc in near) Line(doc.name, "Attached", doc.type.icon(), doc.type.tint(), doc.id == shown?.id) { onChoose(doc) }
+    for (doc in near) Line(doc.name, tr("Attached"), doc.type.icon(), doc.type.tint(), doc.id == shown?.id) { onChoose(doc) }
     val others = library.recents.filter { it.id != host.id && it !in near }
-    if (others.isNotEmpty()) Txt("From your library", Modifier.padding(start = 12.dp, top = 10.dp, bottom = 4.dp), NotesType.caption, colors.ink3)
+    if (others.isNotEmpty()) Txt(tr("From your library"), Modifier.padding(start = 12.dp, top = 10.dp, bottom = 4.dp), NotesType.caption, colors.ink3)
     for (doc in others) Line(doc.name, library.where(doc), doc.type.icon(), doc.type.tint(), doc.id == shown?.id) { onChoose(doc) }
 }
 
@@ -347,7 +349,7 @@ private fun BoxScope.ReaderPage(doc: Doc, editor: PageEditor, library: Library, 
             PageView(it, editor, tools, doc.type, carry.grab(doc.id)).also { made ->
                 made.start = tools.placeBeside(doc.id)
                 made.startPage = tools.lastPage(doc.id)
-                made.contentDescription = "Page of ${doc.name}"
+                made.contentDescription = tr("Page of {0}", doc.name)
                 view = made
             }
         },
@@ -358,21 +360,21 @@ private fun BoxScope.ReaderPage(doc: Doc, editor: PageEditor, library: Library, 
             it.pdf = pdf.pages
         },
     )
-    if (pdf.missing) Txt("This PDF is still on its way to this device.", Modifier.align(Alignment.Center).padding(24.dp), color = colors.ink3, maxLines = 3)
+    if (pdf.missing) Txt(tr("This PDF is still on its way to this device."), Modifier.align(Alignment.Center).padding(24.dp), color = colors.ink3, maxLines = 3)
     val open = view ?: return
     val piece = open.piece
     if (piece != null && !open.busy) Row(Modifier.nextTo(open.viewport.toScreen(piece.area), 12.dp).tray().stopTaps().clip(NotesShapes.control).background(colors.surface)) {
-        IconButton(R.drawable.ic_plus, "Add to page", {
+        IconButton(R.drawable.ic_plus, tr("Add to page"), {
             open.forgetPiece()
             carry.add(open, doc.id, piece)
         })
         val scope = rememberCoroutineScope()
-        IconButton(R.drawable.ic_copy, "Copy", {
+        IconButton(R.drawable.ic_copy, tr("Copy"), {
             open.forgetPiece()
             scope.launch { tools.copy(snapshot(open, piece.leaf, piece.area, doc.id, pdf.pages), snapshot = true) }
         })
     } else if (piece == null && !tools.hasGrabbed && carry.held == null && !pdf.missing) Txt(
-        "Hold a picture or table and drag it to your page. Or draw a box around it with the pen.",
+        tr("Hold a picture or table and drag it to your page. Or draw a box around it with the pen."),
         Modifier.align(Alignment.BottomCenter).padding(12.dp).background(colors.action, NotesShapes.control).padding(horizontal = 14.dp, vertical = 10.dp),
         NotesType.caption, colors.onAction, maxLines = 3,
     )

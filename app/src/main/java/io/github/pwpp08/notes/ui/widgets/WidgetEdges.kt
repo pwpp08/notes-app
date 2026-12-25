@@ -53,6 +53,7 @@ import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.delay
 
 private const val REST = 2_500L
@@ -101,7 +102,7 @@ private fun BoxScope.Tabs(host: WidgetHost, onLeft: Boolean, top: Dp, height: Dp
         ) { for (row in rows) Tab(row) { host.toggle(row) } }
         if (!out) Box(
             Modifier.matchParentSize().clip(shapeOf(onLeft)).clickable(role = Role.Button) { touched++ }
-                .semantics { contentDescription = "Widgets put away" },
+                .semantics { contentDescription = tr("Widgets put away") },
         )
     }
 }
@@ -109,7 +110,7 @@ private fun BoxScope.Tabs(host: WidgetHost, onLeft: Boolean, top: Dp, height: Dp
 @Composable
 private fun Tab(row: WidgetRow, onClick: () -> Unit) = Box(
     Modifier.size(44.dp).clip(NotesShapes.control).clickable(role = Role.Button, onClick = onClick)
-        .semantics { contentDescription = "Bring back ${row.name}" },
+        .semantics { contentDescription = tr("Bring back {0}", row.name) },
     contentAlignment = Alignment.Center,
 ) { WidgetBadge(row.kind, row.color.color()) }
 
@@ -128,7 +129,7 @@ private fun BoxScope.Strip(host: WidgetHost, onLeft: Boolean, top: Dp, height: D
         Modifier.align(sideOf(onLeft)).offset(y = top).size(20.dp, 72.dp).handles {}.systemGestureExclusion()
             .pointerInput(onLeft) { detectHorizontalDragGestures { _, by -> if (if (onLeft) by > 0 else by < 0) pull() } }
             .clickable(role = Role.Button) { pull() }
-            .semantics { contentDescription = "All widgets" },
+            .semantics { contentDescription = tr("All widgets") },
     ) {
         Box(Modifier.align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 3.dp).size(4.dp, 56.dp).background(colors.ink3.copy(alpha = .5f), NotesShapes.key))
     }
@@ -145,7 +146,7 @@ private fun BoxScope.Strip(host: WidgetHost, onLeft: Boolean, top: Dp, height: D
                 Modifier.fillMaxWidth().clip(NotesShapes.control).clickable(role = Role.Button) {
                     open = false
                     host.open(kind)
-                }.semantics { contentDescription = "Open ${kind.look.name}" }.padding(vertical = 6.dp),
+                }.semantics { contentDescription = tr("Open {0}", kind.look.name) }.padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 WidgetBadge(kind)

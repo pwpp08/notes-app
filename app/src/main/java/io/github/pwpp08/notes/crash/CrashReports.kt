@@ -68,7 +68,7 @@ class CrashReports(private val folder: File, private val about: String, private 
     }
 
     private fun keep(what: String, at: Long = now()) {
-        val text = "Notes $about\n${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(at))}\n\n${what.trim()}"
+        val text = "Notely $about\n${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(at))}\n\n${what.trim()}"
         folder.mkdirs()
         unseen.writeText(text)
         seen.delete()

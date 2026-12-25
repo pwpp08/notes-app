@@ -5,6 +5,7 @@ import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.execSQL
 import com.github.luben.zstd.ZstdInputStream
+import io.github.pwpp08.notes.words.tr
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -148,7 +149,7 @@ class AnkiFile private constructor(private val zip: ZipFile, private val work: F
     override fun close() = zip.close()
 
     companion object {
-        private const val NOT_ANKI = "This is not an Anki deck. Pick a file that ends in .apkg or .colpkg."
+        private val NOT_ANKI get() = tr("This is not an Anki deck. Pick a file that ends in .apkg or .colpkg.")
 
         /** [work] is a folder of our own to unpack into. */
         fun open(file: File, work: File): AnkiFile {
@@ -200,7 +201,7 @@ internal class Proto private constructor(val number: Int, val value: Long, val b
                 var out = 0L
                 var shift = 0
                 while (true) {
-                    if (at >= all.size || shift > 63) throw AnkiProblem("This Anki file is damaged.")
+                    if (at >= all.size || shift > 63) throw AnkiProblem(tr("This Anki file is damaged."))
                     val b = all[at++].toLong()
                     out = out or ((b and 0x7f) shl shift)
                     if (b >= 0) return out
@@ -208,7 +209,7 @@ internal class Proto private constructor(val number: Int, val value: Long, val b
                 }
             }
             fun take(n: Long): ByteArray {
-                if (n < 0 || n > all.size - at) throw AnkiProblem("This Anki file is damaged.")
+                if (n < 0 || n > all.size - at) throw AnkiProblem(tr("This Anki file is damaged."))
                 return all.copyOfRange(at, at + n.toInt()).also { at += n.toInt() }
             }
             while (at < all.size) {
@@ -219,7 +220,7 @@ internal class Proto private constructor(val number: Int, val value: Long, val b
                     1 -> add(Proto(field, 0, take(8)))
                     2 -> add(Proto(field, 0, take(number())))
                     5 -> add(Proto(field, 0, take(4)))
-                    else -> throw AnkiProblem("This Anki file is damaged.")
+                    else -> throw AnkiProblem(tr("This Anki file is damaged."))
                 }
             }
         }
@@ -314,7 +315,7 @@ private class AnkiExport(private val db: SQLiteConnection, private val study: St
             JSONObject(mapOf("name" to name, "ord" to ord, "sticky" to false, "rtl" to false, "font" to "Arial", "size" to 20, "media" to nothing))
         val type = JSONObject(
             mapOf(
-                "id" to NOTE_TYPE, "name" to "Basic (Notes app)", "type" to 0, "mod" to now / 1000, "usn" to -1, "sortf" to 0, "did" to deckId,
+                "id" to NOTE_TYPE, "name" to "Basic (Notely app)", "type" to 0, "mod" to now / 1000, "usn" to -1, "sortf" to 0, "did" to deckId,
                 "tmpls" to JSONArray(listOf(template())), "flds" to JSONArray(listOf(field("Front", 0), field("Back", 1))),
                 "css" to ".card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; }",
                 "latexPre" to "\\documentclass[12pt]{article}\n\\begin{document}\n", "latexPost" to "\\end{document}",

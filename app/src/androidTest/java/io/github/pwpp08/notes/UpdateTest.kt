@@ -47,7 +47,7 @@ class UpdateTest : TabletTest() {
         tap("Check for updates")
         tap("Update now")
         compose.waitUntil("the file to be handed over", 30_000) { installer.handed == listOf("102.apk") }
-        await("Installing\u2026 Notes closes by itself. Open it again afterwards.")
+        await("Installing\u2026 Notely closes by itself. Open it again afterwards.")
     }
 
     @Test fun writingIsNotInterrupted() {

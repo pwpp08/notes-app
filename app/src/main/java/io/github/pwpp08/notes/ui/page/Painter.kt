@@ -4,9 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.BlendMode
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.LruCache
@@ -15,14 +17,26 @@ import androidx.core.graphics.withMatrix
 import androidx.core.graphics.withRotation
 import androidx.core.graphics.withSave
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
+import androidx.compose.ui.graphics.toArgb
 import io.github.pwpp08.notes.data.Affine
 import io.github.pwpp08.notes.data.ItemKind
+import io.github.pwpp08.notes.data.Link
+import io.github.pwpp08.notes.data.NoteColor
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.PlacedItem
+import io.github.pwpp08.notes.data.Sticky
 import io.github.pwpp08.notes.data.StrokeKind
+import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.data.Tape
+import io.github.pwpp08.notes.data.Words
+import io.github.pwpp08.notes.data.extra
+import io.github.pwpp08.notes.data.layer
 import io.github.pwpp08.notes.digital.Digital
 import io.github.pwpp08.notes.digital.DigitalLook
 import io.github.pwpp08.notes.digital.DigitalPainter
+import io.github.pwpp08.notes.ui.theme.DarkNotesColors
+import io.github.pwpp08.notes.ui.theme.LightNotesColors
+import io.github.pwpp08.notes.words.tr
 import kotlin.math.PI
 import kotlin.math.ceil
 
@@ -42,12 +56,42 @@ val PaperColors.night get() = ColorUtils.calculateLuminance(paper) < 0.5
 /** How highlighter goes over the print of a PDF: as if it lay under it, so that words stay fully black. */
 val PaperColors.through get() = if (night) BlendMode.SCREEN else BlendMode.MULTIPLY
 
+/** The corner that is turned over on a sticky note, in page units. */
+const val NOTE_CORNER = 26f
+
+/**
+ * Ink sorted by what it lies on. What was written on a sticky note is drawn with that note, or a
+ * note lying over another would show the ink of both. Ink whose note is gone, because another
+ * tablet deleted it meanwhile, is ink of the page: no stroke may ever be out of sight.
+ */
+class Layers(items: List<PlacedItem>, marks: List<Mark>) {
+    private val notes = items.filter { it.extra is Sticky }.associateBy { it.id }
+    private val ink = marks.groupBy { it.row.onItem?.takeIf(notes::containsKey) }
+
+    val page get() = ink[null].orEmpty()
+
+    /** What lies over the ink of the page, lowest first. */
+    val over = items.filter { it.layer > 0 && !it.isAway(notes) }
+
+    /** The ink on a note, or nothing while it is folded. */
+    fun on(id: String) = if ((notes[id]?.extra as? Sticky)?.folded == false) ink[id].orEmpty() else emptyList()
+}
+
+/** How large the corner is that is turned over, on a note of this size. */
+fun Sticky.corner(width: Float, height: Float) = minOf(width, height).let { side -> if (folded) side * 0.45f else minOf(NOTE_CORNER, side / 3) }
+
+/** How much darker the back of the paper is there, from 0 to 1. */
+const val FOLD_SHADE = 0.16f
+
+/** Whether this lies on a note that is folded. */
+fun PlacedItem.isAway(notes: Map<String, PlacedItem>) = (extra?.on?.let(notes::get)?.extra as? Sticky)?.folded == true
+
 /** Draws paper, what is placed on it and finished ink, for the open page and for its thumbnail alike. */
 class Painter(private val dp: Float, private val images: ImagePainter? = null, private val font: Typeface? = null) {
     /** The pages of the PDF that is written on, if there is one. */
     var pdf: Backdrop? = null
 
-    private val renderer = CanvasStrokeRenderer.create()
+    private val renderer = CanvasStrokeRenderer.create(Grain)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
@@ -61,18 +105,18 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
     // Not "matrix": inside withSave that would mean the canvas's own.
     private val toScreen = Matrix()
 
-    /** One page of a notebook with everything on it, cut off at the paper's edge. */
+    /** One page of a notebook with everything on it, cut off at the paper's edge. Without [covers], what lies under tape is seen. */
     fun page(
         canvas: Canvas, leaf: Leaf, items: List<PlacedItem>, marks: List<Mark>, v: Viewport, colors: PaperColors,
-        faces: Map<String, Face> = emptyMap(), pdf: Backdrop? = this.pdf,
+        faces: Map<String, Face> = emptyMap(), pdf: Backdrop? = this.pdf, covers: Boolean = true,
     ) {
         val s = v.toScreen(leaf.bounds)
         sheet(canvas, leaf, v, colors, pdf)
         canvas.withSave {
             clipRect(s.left, s.top, s.right, s.bottom)
             placed(this, leaf, items, v, colors, faces)
-            val own = marks.filter { it.row.pageId == leaf.page.id }
-            val under = if (leaf.showsThrough(items)) own.takeWhile { it.row.kind == StrokeKind.Highlighter } else emptyList()
+            val ink = Layers(items.filter { it.pageId == leaf.page.id }, marks.filter { it.row.pageId == leaf.page.id })
+            val under = if (leaf.showsThrough(items)) ink.page.takeWhile { it.row.kind == StrokeKind.Highlighter } else emptyList()
             if (under.isNotEmpty()) {
                 through.blendMode = colors.through
                 val seen = clipBounds
@@ -80,21 +124,103 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
                 for (m in under) stroke(this, m, m.at, v)
                 restoreToCount(layer)
             }
-            for (m in own.drop(under.size)) stroke(this, m, m.at, v)
+            for (m in ink.page.drop(under.size)) stroke(this, m, m.at, v)
+            over(this, leaf, ink, v, colors, covers)
         }
     }
 
-    /** What is placed on one page, lowest first. [faces] says what documents look like. */
+    /** Everything on a canvas: what is placed there, the ink, and what lies on top of that. */
+    fun endlessly(canvas: Canvas, leaf: Leaf, items: List<PlacedItem>, marks: List<Mark>, v: Viewport, colors: PaperColors, faces: Map<String, Face>, covers: Boolean = true) {
+        placed(canvas, leaf, items, v, colors, faces)
+        val ink = Layers(items, marks)
+        for (m in ink.page) stroke(canvas, m, m.at, v)
+        over(canvas, leaf, ink, v, colors, covers)
+    }
+
+    private fun over(canvas: Canvas, leaf: Leaf, ink: Layers, v: Viewport, colors: PaperColors, covers: Boolean) {
+        for (i in ink.over) if (covers || i.extra !is Tape) over(canvas, i, leaf.boundsOf(i), ink.on(i.id), v, colors)
+    }
+
+    private val lifted = Path()
+
+    /** Something that lies over the ink of the page: a sticky note with its own ink, what lies on that, a link or tape. [open] tape shows what is under it. */
+    fun over(canvas: Canvas, item: PlacedItem, box: Bounds, ink: List<Mark>, v: Viewport, colors: PaperColors, open: Boolean = false) {
+        val s = v.toScreen(box)
+        canvas.withRotation(item.turn * 180 / PI.toFloat(), s.centerX, s.centerY) {
+            when (val extra = item.extra) {
+                is Words -> typed.draw(this, extra, s, item.width, extra.shown(colors))
+                is Sticky -> {
+                    val corner = extra.corner(item.width, item.height) * v.scale
+                    lifted.rewind()
+                    lifted.moveTo(s.left, s.top)
+                    lifted.lineTo(s.right - corner, s.top)
+                    lifted.lineTo(s.right, s.top + corner)
+                    lifted.lineTo(s.right, s.bottom)
+                    lifted.lineTo(s.left, s.bottom)
+                    lifted.close()
+                    paint.color = extra.color.on(colors)
+                    drawPath(lifted, paint)
+                    // The corner that is turned over, by which it is folded away.
+                    lifted.rewind()
+                    lifted.moveTo(s.right - corner, s.top)
+                    lifted.lineTo(s.right - corner, s.top + corner)
+                    lifted.lineTo(s.right, s.top + corner)
+                    lifted.close()
+                    paint.color = ColorUtils.blendARGB(extra.color.on(colors), if (colors.night) Color.WHITE else Color.BLACK, FOLD_SHADE)
+                    drawPath(lifted, paint)
+                }
+                is Tape -> if (open) {
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = 1.5f * v.scale
+                    paint.color = ColorUtils.blendARGB(extra.color.on(colors), if (colors.night) Color.WHITE else Color.BLACK, 0.4f)
+                    paint.pathEffect = DashPathEffect(floatArrayOf(6 * v.scale, 5 * v.scale), 0f)
+                    drawRect(s.left, s.top, s.right, s.bottom, paint)
+                    paint.pathEffect = null
+                    paint.style = Paint.Style.FILL
+                } else {
+                    paint.color = extra.color.on(colors)
+                    drawRect(s.left, s.top, s.right, s.bottom, paint)
+                    paint.color = ColorUtils.blendARGB(extra.color.on(colors), if (colors.night) Color.WHITE else Color.BLACK, 0.08f)
+                    val edge = minOf(5 * v.scale, (s.right - s.left) / 4)
+                    drawRect(s.left, s.top, s.left + edge, s.bottom, paint)
+                    drawRect(s.right - edge, s.top, s.right, s.bottom, paint)
+                }
+                is Link -> {
+                    paint.color = colors.accent
+                    drawRect(s.left, s.bottom - 2 * v.scale, s.right, s.bottom, paint)
+                }
+                else -> Unit
+            }
+        }
+        for (m in ink) stroke(canvas, m, m.at, v)
+    }
+
+    private fun NoteColor.on(colors: PaperColors) = if (colors.night) dark else light
+
+    /** What is placed on one page under the ink, lowest first. [faces] says what documents look like. */
     fun placed(canvas: Canvas, leaf: Leaf, items: List<PlacedItem>, v: Viewport, colors: PaperColors, faces: Map<String, Face>) {
-        for (i in items) if (i.pageId == leaf.page.id) item(canvas, i, leaf.boundsOf(i), v, colors, faces)
+        for (i in items) if (i.pageId == leaf.page.id && i.layer == 0) item(canvas, i, leaf.boundsOf(i), v, colors, faces)
     }
 
     /** One item, at [box] in the document before it is turned. */
     fun item(canvas: Canvas, item: PlacedItem, box: Bounds, v: Viewport, colors: PaperColors, faces: Map<String, Face>) = when (item.kind) {
         ItemKind.Document -> if (item.recording != null) cards.player(canvas, box, item.turn, v, colors, faces[item.recording])
         else cards.draw(canvas, box, item.turn, v, colors, faces[item.shownDoc])
-        ItemKind.Image -> item.data?.let(::valuesOf)?.let { values(canvas, it, box, item.turn, v, colors) } ?: images?.draw(canvas, item, box, v, colors) ?: Unit
+        ItemKind.Image -> when (val extra = item.extra) {
+            null -> item.data?.let(::valuesOf)?.let { values(canvas, it, box, item.turn, v, colors) } ?: images?.draw(canvas, item, box, v, colors) ?: Unit
+            is Words -> words(canvas, extra, item, box, v, colors)
+            else -> over(canvas, item, box, emptyList(), v, colors)
+        }
     }
+
+    private val typed by lazy { TextPainter(font) }
+
+    private fun words(canvas: Canvas, words: Words, item: PlacedItem, box: Bounds, v: Viewport, colors: PaperColors) {
+        val s = v.toScreen(box)
+        canvas.withRotation(item.turn * 180 / PI.toFloat(), s.centerX, s.centerY) { typed.draw(this, words, s, item.width, words.shown(colors)) }
+    }
+
+    private fun Words.shown(colors: PaperColors) = if (color == StrokeRow.AUTO) (if (colors.night) DarkNotesColors else LightNotesColors).pageInk.toArgb() else color
 
     private val tables by lazy { DigitalPainter(font) }
 
@@ -260,7 +386,7 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
         canvas.drawLine(x, y - 19 * dp, x, y - dp, paint)
         text.color = colors.accent
         text.textSize = 14 * dp
-        canvas.drawText("Add page", x, y + 38 * dp, text)
+        canvas.drawText(tr("Add page"), x, y + 38 * dp, text)
     }
 
     /** The page number, in the gap below its page. */

@@ -16,6 +16,7 @@ import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.WideButton
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.launch
 
 private const val MAKE_ONE = "https://aistudio.google.com/apikey"
@@ -33,23 +34,23 @@ fun OwnKeyDialog(tutor: Tutor, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val web = LocalUriHandler.current
 
-    NotesDialog("Your own Gemini key", onClose) {
+    NotesDialog(tr("Your own Gemini key"), onClose) {
         Txt(
-            if (isSet == true) "Your key is in use on this device. The tutor and transcribing use your own limit at Google."
-            else "With a key of your own, the tutor and transcribing use your own limit at Google. Make one with your own Google account and copy it here.",
+            if (isSet == true) tr("Your key is in use on this device. The tutor and transcribing use your own limit at Google.")
+            else tr("With a key of your own, the tutor and transcribing use your own limit at Google. Make one with your own Google account and copy it here."),
             color = colors.ink2, maxLines = 5,
         )
-        Button("Get a key from Google", { web.openUri(MAKE_ONE) }, icon = R.drawable.ic_globe)
-        Entry(if (isSet == true) "Another key" else "Your key", key, KeyboardType.Password) {
+        Button(tr("Get a key from Google"), { web.openUri(MAKE_ONE) }, icon = R.drawable.ic_globe)
+        Entry(if (isSet == true) tr("Another key") else tr("Your key"), key, KeyboardType.Password) {
             key = it
             problem = null
         }
         Txt(
-            "It is kept encrypted on this device only, so enter it on each of yours. It goes along with what you ask and is not kept on the app's server. Signing out removes it.",
+            tr("It is kept encrypted on this device only, so enter it on each of yours. It goes along with what you ask and is not kept on the app's server. Signing out removes it."),
             style = NotesType.caption, color = colors.ink3, maxLines = 5,
         )
         problem?.let { Txt(it, color = colors.red, maxLines = 4) }
-        WideButton(if (busy) "Trying the key\u2026" else "Save", {
+        WideButton(if (busy) tr("Trying the key\u2026") else tr("Save"), {
             busy = true
             problem = null
             scope.launch {
@@ -63,6 +64,6 @@ fun OwnKeyDialog(tutor: Tutor, onClose: () -> Unit) {
                 }
             }
         }, enabled = key.isNotBlank() && !busy)
-        if (isSet == true) Button("Remove my key", { scope.launch { tutor.account.ownKey.remove() } }, icon = R.drawable.ic_trash_2)
+        if (isSet == true) Button(tr("Remove my key"), { scope.launch { tutor.account.ownKey.remove() } }, icon = R.drawable.ic_trash_2)
     }
 }

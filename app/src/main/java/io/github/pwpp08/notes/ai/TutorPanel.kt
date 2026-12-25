@@ -69,6 +69,7 @@ import io.github.pwpp08.notes.ui.WideButton
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.launch
 
 private const val MAX_FILES = 10
@@ -114,10 +115,10 @@ private fun Chat(doc: Doc, tutor: Tutor, low: Boolean) = Column(Modifier.fillMax
                 if (problem != null) item("problem") { Problem(problem, onSignIn = { showing = "account" }, onRetry = talk::retry) }
                 if (within) item("around") { Warning() }
             }
-            person == null -> Hello("Sign in to ask", "Your tutor reads what you circle and answers here.") {
-                Button("Sign in", { showing = "account" }, primary = true)
+            person == null -> Hello(tr("Sign in to ask"), tr("Your tutor reads what you circle and answers here.")) {
+                Button(tr("Sign in"), { showing = "account" }, primary = true)
             }
-            else -> Hello("Circle something", "Pick the tutor tool, draw a ring around a step and choose Next, Find, Explain or Check. Or ask below.") {}
+            else -> Hello(tr("Circle something"), tr("Pick the tutor tool, draw a ring around a step and choose Next, Find, Explain or Check. Or ask below.")) {}
         }
     }
     Input(busy = live != null, onSend = talk::ask, onStop = talk::stop, onAdd = { showing = "files" })
@@ -129,7 +130,7 @@ private fun Chat(doc: Doc, tutor: Tutor, low: Boolean) = Column(Modifier.fillMax
     }
     when (showing) {
         "account" -> AccountDialog(tutor) { showing = null }
-        "files" -> FilesDialog(tutor, doc.id, "What ${teacher.name} reads", "Slides, tutorials and solutions for this document. Every answer takes them into account.") { showing = null }
+        "files" -> FilesDialog(tutor, doc.id, tr("What {0} reads", teacher.name), tr("Slides, tutorials and solutions for this document. Every answer takes them into account.")) { showing = null }
         "chats" -> ChatsDialog(talk) { showing = null }
     }
 }
@@ -141,12 +142,12 @@ private fun Header(
 ) = Row(verticalAlignment = Alignment.CenterVertically) {
     val files by tutor.files.collectAsState()
     val count = files.count { it.ownerId == doc.id || (teacher.id != null && it.ownerId == teacher.id) }
-    IconButton(R.drawable.ic_menu, "Conversations", onChats)
+    IconButton(R.drawable.ic_menu, tr("Conversations"), onChats)
     Box(Modifier.weight(1f)) {
         var open by remember { mutableStateOf(false) }
         Row(
             Modifier.heightIn(min = 48.dp).clip(NotesShapes.control)
-                .clickable(onClickLabel = "Choose a tutor", role = Role.Button) { open = true }.padding(horizontal = 8.dp),
+                .clickable(onClickLabel = tr("Choose a tutor"), role = Role.Button) { open = true }.padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -155,7 +156,7 @@ private fun Header(
             Icon(R.drawable.ic_chevron_down, tint = colors.ink3, size = 16.dp)
         }
         val goTo = LocalGoTo.current
-        if (open) NotesDialog("Choose a tutor", { open = false }) {
+        if (open) NotesDialog(tr("Choose a tutor"), { open = false }) {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 for (t in teachers) Row(
                     Modifier.fillMaxWidth().clip(NotesShapes.control).background(if (t.id == teacher.id) colors.panel else Color.Transparent)
@@ -173,7 +174,7 @@ private fun Header(
                     }
                 }
             }
-            WideButton("Build your own", {
+            WideButton(tr("Build your own"), {
                 open = false
                 goTo(Place.TUTORS)
             })
@@ -181,7 +182,7 @@ private fun Header(
     }
     Row(
         Modifier.heightIn(min = 48.dp).clip(NotesShapes.control).clickable(role = Role.Button, onClick = onFiles)
-            .semantics(mergeDescendants = true) { contentDescription = if (count == 1) "1 context file" else "$count context files" }
+            .semantics(mergeDescendants = true) { contentDescription = if (count == 1) tr("1 context file") else tr("{0} context files", count) }
             .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -189,12 +190,13 @@ private fun Header(
         Txt("$count")
         Icon(R.drawable.ic_file_text)
     }
-    IconButton(R.drawable.ic_square_pen, "New conversation", talk::newChat)
+    IconButton(R.drawable.ic_square_pen, tr("New conversation"), talk::newChat)
 }
 
 @Composable
 private fun Warning() = Txt(
-    "AI can make mistakes. It sees the open page.",
+    if (LocalTutor.current.account.nvidia.model.collectAsState().value == null) tr("AI can make mistakes. It sees the open page.")
+    else tr("NVIDIA answers and records what it gets. No names on the page."),
     Modifier.fillMaxWidth().padding(top = 8.dp),
     NotesType.caption.copy(textAlign = TextAlign.Center), colors.ink3, maxLines = 2,
 )
@@ -228,7 +230,7 @@ private fun Mine(message: ChatMessage) = Box(Modifier.fillMaxWidth(), contentAli
         val picture = remember(message.id) { message.picture?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
         Box(Modifier.size(68.dp).clip(NotesShapes.key).background(action.soft), contentAlignment = Alignment.Center) {
             if (picture == null) Icon(action.icon, tint = action.tint)
-            else Image(picture, "What you circled", Modifier.padding(4.dp).clip(NotesShapes.key).size(60.dp), contentScale = ContentScale.Crop)
+            else Image(picture, tr("What you circled"), Modifier.padding(4.dp).clip(NotesShapes.key).size(60.dp), contentScale = ContentScale.Crop)
         }
         Column {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -240,7 +242,7 @@ private fun Mine(message: ChatMessage) = Box(Modifier.fillMaxWidth(), contentAli
     }
 }
 
-private fun thought(ms: Long) = "Thought for ${"%.1f".format(ms / 1000f)}s"
+private fun thought(ms: Long) = tr("Thought for {0}s", "%.1f".format(ms / 1000f))
 
 @Composable
 private fun Answer(message: ChatMessage, last: Boolean, onCards: () -> Unit, onRetry: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -250,19 +252,19 @@ private fun Answer(message: ChatMessage, last: Boolean, onCards: () -> Unit, onR
     Row {
         val clipboard = LocalClipboard.current
         val scope = rememberCoroutineScope()
-        IconButton(R.drawable.ic_copy, "Copy", {
+        IconButton(R.drawable.ic_copy, tr("Copy"), {
             scope.launch { clipboard.setClipEntry(ClipEntry(android.content.ClipData.newPlainText("Answer", message.text))) }
         }, tint = colors.ink3, iconSize = 18.dp)
-        IconButton(R.drawable.ic_gallery_vertical_end, "Make flashcards", onCards, tint = colors.ink3, iconSize = 18.dp)
-        if (last) IconButton(R.drawable.ic_rotate_cw, "Try again", onRetry, tint = colors.ink3, iconSize = 18.dp)
+        IconButton(R.drawable.ic_gallery_vertical_end, tr("Make flashcards"), onCards, tint = colors.ink3, iconSize = 18.dp)
+        if (last) IconButton(R.drawable.ic_rotate_cw, tr("Try again"), onRetry, tint = colors.ink3, iconSize = 18.dp)
     }
 }
 
 @Composable
 private fun Arriving(live: Tutor.Live) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     val status = when {
-        live.reading != null -> "Reading ${live.reading}\u2026"
-        live.thoughtMs == null -> "Thinking\u2026"
+        live.reading != null -> tr("Reading {0}\u2026", live.reading)
+        live.thoughtMs == null -> tr("Thinking\u2026")
         else -> thought(live.thoughtMs)
     }
     Txt(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, NotesType.caption, colors.ink3)
@@ -275,7 +277,7 @@ private fun Problem(problem: TutorProblem, onSignIn: () -> Unit, onRetry: () -> 
         .semantics { liveRegion = LiveRegionMode.Polite }.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
 ) {
     Txt(problem.message, maxLines = 6)
-    if (problem.signIn) Button("Sign in", onSignIn) else Button("Try again", onRetry, icon = R.drawable.ic_rotate_cw)
+    if (problem.signIn) Button(tr("Sign in"), onSignIn) else Button(tr("Try again"), onRetry, icon = R.drawable.ic_rotate_cw)
 }
 
 @Composable
@@ -285,18 +287,18 @@ private fun Input(busy: Boolean, onSend: (String) -> Unit, onStop: () -> Unit, o
         Modifier.fillMaxWidth().clip(NotesShapes.control).background(colors.surface),
         verticalAlignment = Alignment.Bottom,
     ) {
-        IconButton(R.drawable.ic_plus, "Add a context file", onAdd)
+        IconButton(R.drawable.ic_plus, tr("Add a context file"), onAdd)
         BasicTextField(
             value = text,
             // The server takes 4000 characters.
             onValueChange = { text = it.take(4000) },
-            modifier = Modifier.weight(1f).semantics { contentDescription = "Ask anything" },
+            modifier = Modifier.weight(1f).semantics { contentDescription = tr("Ask anything") },
             maxLines = 6,
             textStyle = NotesType.body.copy(color = colors.ink),
             cursorBrush = SolidColor(colors.blue),
             decorationBox = { input ->
                 Box(Modifier.heightIn(min = 48.dp).padding(vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
-                    if (text.isEmpty()) Txt("Ask anything\u2026", color = colors.ink3)
+                    if (text.isEmpty()) Txt(tr("Ask anything\u2026"), color = colors.ink3)
                     input()
                 }
             },
@@ -313,7 +315,7 @@ private fun Input(busy: Boolean, onSend: (String) -> Unit, onStop: () -> Unit, o
         ) {
             Box(Modifier.size(34.dp).background(if (ready) colors.action else colors.disabled, NotesShapes.button), contentAlignment = Alignment.Center) {
                 Icon(
-                    if (busy) R.drawable.ic_square else R.drawable.ic_arrow_up, if (busy) "Stop" else "Send",
+                    if (busy) R.drawable.ic_square else R.drawable.ic_arrow_up, if (busy) tr("Stop") else tr("Send"),
                     if (ready) colors.onAction else colors.onDisabled, 18.dp,
                 )
             }
@@ -322,10 +324,10 @@ private fun Input(busy: Boolean, onSend: (String) -> Unit, onStop: () -> Unit, o
 }
 
 @Composable
-private fun ChatsDialog(talk: Tutor.DocChat, onClose: () -> Unit) = NotesDialog("Conversations", onClose) {
+private fun ChatsDialog(talk: Tutor.DocChat, onClose: () -> Unit) = NotesDialog(tr("Conversations"), onClose) {
     val chats by talk.chats.collectAsState()
     val current by talk.current.collectAsState()
-    if (chats.isEmpty()) Txt("Nothing asked about this document yet.", color = colors.ink3, maxLines = 2)
+    if (chats.isEmpty()) Txt(tr("Nothing asked about this document yet."), color = colors.ink3, maxLines = 2)
     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
         for (chat in chats) Row(
             Modifier.fillMaxWidth().clip(NotesShapes.control).background(if (chat.id == current?.id) colors.panel else Color.Transparent)
@@ -339,10 +341,10 @@ private fun ChatsDialog(talk: Tutor.DocChat, onClose: () -> Unit) = NotesDialog(
                 Txt(chat.title)
                 Txt(DateUtils.getRelativeTimeSpanString(chat.changedAt).toString(), style = NotesType.caption, color = colors.ink3)
             }
-            IconButton(R.drawable.ic_trash_2, "Delete ${chat.title}", { talk.delete(chat) }, tint = colors.ink3)
+            IconButton(R.drawable.ic_trash_2, tr("Delete {0}", chat.title), { talk.delete(chat) }, tint = colors.ink3)
         }
     }
-    WideButton("New conversation", {
+    WideButton(tr("New conversation"), {
         talk.newChat()
         onClose()
     })
@@ -367,7 +369,7 @@ fun FilesDialog(tutor: Tutor, ownerId: String, title: String, text: String, onCl
             } catch (e: TutorProblem) {
                 problem = e.message
             }
-            if (chosen.size > MAX_FILES - files.size) problem = "Only $MAX_FILES files fit here, so some were left out."
+            if (chosen.size > MAX_FILES - files.size) problem = tr("Only {0} files fit here, so some were left out.", MAX_FILES)
             adding = false
         }
     }
@@ -376,10 +378,10 @@ fun FilesDialog(tutor: Tutor, ownerId: String, title: String, text: String, onCl
         for (file in files) Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(R.drawable.ic_file_text, tint = colors.orange)
             Txt(file.name, Modifier.weight(1f).padding(horizontal = 12.dp))
-            IconButton(R.drawable.ic_x, "Remove ${file.name}", { scope.launch { tutor.dropFile(file) } }, tint = colors.ink3)
+            IconButton(R.drawable.ic_x, tr("Remove {0}", file.name), { scope.launch { tutor.dropFile(file) } }, tint = colors.ink3)
         }
     }
     problem?.let { Txt(it, color = colors.red, maxLines = 3) }
-    WideButton(if (adding) "Adding\u2026" else "Add file", { pick.launch(contextTypes) }, enabled = !adding && files.size < MAX_FILES)
-    Txt("PDF, picture, text, Word or PowerPoint, up to 20 MB.", style = NotesType.caption, color = colors.ink3, maxLines = 2)
+    WideButton(if (adding) tr("Adding\u2026") else tr("Add file"), { pick.launch(contextTypes) }, enabled = !adding && files.size < MAX_FILES)
+    Txt(tr("PDF, picture, text, Word or PowerPoint, up to 20 MB."), style = NotesType.caption, color = colors.ink3, maxLines = 2)
 }

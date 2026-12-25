@@ -1,4 +1,4 @@
-package io.github.pwpp08.notes.samsung
+package io.github.pwpp08.notes.imports
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,12 +13,12 @@ import java.io.File
 class SamsungTest {
     @get:Rule val files = TemporaryFolder()
 
-    private fun MadeUpNote.read() = SamsungNote.read(writeTo(files.newFile()))
+    private fun MadeUpNote.read() = readSamsung(writeTo(files.newFile()))
     private fun line(y: Double) = List(20) { 100.0 + 10 * it to y + it % 3 }
 
     /** From github.com/bxff/samsung-notes-format (MIT), saved by a real tablet. */
     @Test fun readsTheInkOfARealNote() {
-        val note = SamsungNote.read(File("src/androidTest/assets/ThisIsTheTitle_251009_042302.sdocx"))
+        val note = readSamsung(File("src/androidTest/assets/ThisIsTheTitle_251009_042302.sdocx"))
         assertEquals("ThisIsTheTitle", note.title)
         assertEquals(0, note.leftOut)
         val page = note.pages.single()
@@ -26,7 +26,7 @@ class SamsungTest {
         assertEquals(3, page.strokes.size)
         for (s in page.strokes) {
             assertEquals(0xFF335FFF.toInt(), s.color)
-            assertEquals(10.2f, s.size, 0.01f)
+            assertEquals(0.41f * 10.2f, s.size, 0.01f)
             assertTrue(s.x.all { it in 0f..1440f } && s.y.all { it in 0f..4072f })
             assertTrue(s.pressure!!.all { it in 0f..1f })
             assertEquals(s.time.sorted(), s.time.toList())
@@ -48,7 +48,7 @@ class SamsungTest {
         assertEquals("Typed", note.body?.text)
         assertEquals(1, note.leftOut)
         val page = note.pages.single()
-        assertEquals(SamsungPaper.Lines, page.paper)
+        assertEquals(OtherPaper.Lines, page.paper)
         assertEquals(listOf(false, true), page.strokes.map { it.marker })
         assertNull(page.strokes[1].pressure)
         assertEquals(290f, page.strokes[0].x.last(), 0.01f)
@@ -79,11 +79,11 @@ class SamsungTest {
     @Test fun refusesWhatIsNotANote() {
         val file = files.newFile()
         file.writeText("PK but no zip")
-        assertThrows(SamsungProblem::class.java) { SamsungNote.read(file) }
+        assertThrows(ImportProblem::class.java) { readSamsung(file) }
         val whole = MadeUpNote("Cut").page(1000, 1414) { ink(line(1.0), 0, 8f) }
         whole.writeTo(file)
         file.writeBytes(file.readBytes().let { it.copyOf(it.size / 2) })
-        assertThrows(SamsungProblem::class.java) { SamsungNote.read(file) }
+        assertThrows(ImportProblem::class.java) { readSamsung(file) }
     }
 
     @Test fun plainInkFollowsTheTheme() {
@@ -96,6 +96,6 @@ class SamsungTest {
     @Test fun theNameLosesItsDate() {
         assertEquals("Biology 2", nameFrom("Biology 2_251009_042302.sdocx"))
         assertEquals("Biology", nameFrom("Biology_251009_042302 (1).sdocx"))
-        assertEquals("Samsung note", nameFrom("_251009_042302.sdocx"))
+        assertEquals("Imported note", nameFrom("_251009_042302.sdocx"))
     }
 }

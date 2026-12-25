@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.ai.AccountDialog
+import io.github.pwpp08.notes.ai.NvidiaDialog
 import io.github.pwpp08.notes.ai.OwnKeyDialog
 import io.github.pwpp08.notes.ai.AutoCards
 import io.github.pwpp08.notes.ai.LocalAutoCards
@@ -94,7 +95,7 @@ import io.github.pwpp08.notes.pdf.PictureExport
 import io.github.pwpp08.notes.reading.LocalReadings
 import io.github.pwpp08.notes.reading.Readings
 import io.github.pwpp08.notes.reading.WritingTest
-import io.github.pwpp08.notes.samsung.importFiles
+import io.github.pwpp08.notes.imports.importFiles
 import io.github.pwpp08.notes.scan.LocalPaperScanner
 import io.github.pwpp08.notes.scan.ScanDialog
 import io.github.pwpp08.notes.scan.addScan
@@ -102,6 +103,10 @@ import io.github.pwpp08.notes.settings.LocalSettings
 import io.github.pwpp08.notes.settings.Settings
 import io.github.pwpp08.notes.settings.SettingsScreen
 import io.github.pwpp08.notes.settings.VideoLinks
+import io.github.pwpp08.notes.together.Boards
+import io.github.pwpp08.notes.together.JoinBoardDialog
+import io.github.pwpp08.notes.together.LocalBoards
+import io.github.pwpp08.notes.together.ShareBoardDialog
 import io.github.pwpp08.notes.ui.page.AttachDialog
 import io.github.pwpp08.notes.ui.page.Goal
 import io.github.pwpp08.notes.ui.page.LocalPreviews
@@ -115,6 +120,8 @@ import io.github.pwpp08.notes.update.UpdateDialog
 import io.github.pwpp08.notes.update.Updates
 import io.github.pwpp08.notes.voice.LocalVoice
 import io.github.pwpp08.notes.voice.Voice
+import io.github.pwpp08.notes.words.Words
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -150,8 +157,12 @@ sealed interface Ask {
     data class Export(val doc: Doc, val page: String? = null) : Ask
     data class Attach(val home: Doc) : Ask
     data class DeleteForever(val items: List<Item>) : Ask
+    /** Writing on a document with others. */
+    data class Share(val doc: Doc) : Ask
+    data object Join : Ask
     data object Account : Ask
     data object OwnKey : Ask
+    data object Nvidia : Ask
     data object Backup : Ask
     data object Update : Ask
     data object Crash : Ask
@@ -167,7 +178,7 @@ interface Actions {
     fun open(place: String)
     fun show(goal: Goal)
     fun newDocument(type: DocType)
-    /** PDFs and Samsung notes. */
+    /** PDFs and the notes of other apps. */
     fun importFiles()
     /** Takes photos of paper, for new pages of [into] or a new notebook. */
     fun scanPaper(into: Doc? = null)
@@ -199,10 +210,10 @@ private object CreateFile : ActivityResultContract<Pair<String, String>, Uri?>()
 }
 
 /** A line at the bottom of the screen, with a way back when there is one. */
-private class Notice(val text: String, val stays: Boolean = false, val undo: (() -> Unit)? = null)
+private class Notice(val text: String, val stays: Boolean = false, val full: Boolean = false, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice, backups: Backups? = null, readings: Readings? = null, updates: Updates? = null, crashes: CrashReports? = null) {
+fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice, backups: Backups? = null, readings: Readings? = null, updates: Updates? = null, crashes: CrashReports? = null, boards: Boards? = null) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -215,6 +226,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
     val browser = LocalUriHandler.current
     val links = remember(context, browser) { VideoLinks(context, tools.choices, browser) }
     val choices = tools.choices
+    LaunchedEffect(choices.speech) { Words.speech = choices.speech }
     NotesTheme(dark, choices.darkness, choices.whitePaper) {
         SystemBars(dark)
         BoxWithConstraints(Modifier.fillMaxSize().background(colors.page)) {
@@ -230,6 +242,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
                 LocalPictures provides store.pictures, LocalPdfs provides store.pdfs, LocalCards provides cards, LocalTutor provides tutor,
                 LocalVoice provides voice,
                 LocalReadings provides readings,
+                LocalBoards provides boards,
                 LocalAutoCards provides autoCards,
                 LocalSettings provides choices, LocalUriHandler provides links,
             ) {
@@ -309,6 +322,13 @@ private fun LoadedApp(
         if (crash?.offer == true) ask = Ask.Crash else if (offered) ask = Ask.Update
     }
 
+    val full by ink.full.collectAsState()
+    LaunchedEffect(full) {
+        // Taken down only by itself: what is written while it shows could still be lost.
+        if (full) notice = Notice(tr("This device is full. Make some room, or what you write may not be saved."), stays = true, full = true)
+        else if (notice?.full == true) notice = null
+    }
+
     BackHandler(trail.size > 1) { go(trail.dropLast(1)) }
 
     // New things land where the person is looking, or in the first space from anywhere else.
@@ -323,14 +343,14 @@ private fun LoadedApp(
     val pictures = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { chosen ->
         val space = pictureFor?.let(library::space)
         if (chosen != null && space != null) scope.launch {
-            if (!store.setPicture(space, chosen)) notice = Notice("That picture could not be opened.")
+            if (!store.setPicture(space, chosen)) notice = Notice(tr("That picture could not be opened."))
         }
     }
 
     val context = LocalContext.current
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { chosen ->
         if (chosen.isNotEmpty()) scope.launch {
-            notice = Notice(if (chosen.size == 1) "Opening the file\u2026" else "Opening ${chosen.size} files\u2026", stays = true)
+            notice = Notice(if (chosen.size == 1) tr("Opening the file\u2026") else tr("Opening {0} files\u2026", chosen.size), stays = true)
             val done = store.importFiles(context, chosen, hereSpace, hereFolder?.id)
             done.docs.singleOrNull()?.let { go(trail + Place.doc(it.id)) }
             notice = done.summary()?.let { Notice(it) }
@@ -341,7 +361,7 @@ private fun LoadedApp(
     val attacher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { chosen ->
         val home = attachTo?.let(library::doc)
         if (chosen.isNotEmpty() && home != null) scope.launch {
-            notice = Notice(if (chosen.size == 1) "Opening the file\u2026" else "Opening ${chosen.size} files\u2026", stays = true)
+            notice = Notice(if (chosen.size == 1) tr("Opening the file\u2026") else tr("Opening {0} files\u2026", chosen.size), stays = true)
             val done = store.importFiles(context, chosen, home.spaceId, home.folderId)
             store.attach(home, done.docs.filter { it.type == DocType.Pdf })
             notice = if (done.docs.size < chosen.size) done.summary()?.let { Notice(it) } else null
@@ -354,10 +374,10 @@ private fun LoadedApp(
         val wish = exporting ?: return
         val doc = library.doc(wish.doc)
         if (to != null && doc != null) scope.launch {
-            notice = Notice("Exporting\u2026", stays = true)
+            notice = Notice(tr("Exporting\u2026"), stays = true)
             notice = try {
                 write(doc, wish, to)
-                Notice("\u201C${doc.name}\u201D was exported.")
+                Notice(tr("\u201C{0}\u201D was exported.", doc.name))
             } catch (e: PdfRefused) {
                 Notice(e.message.orEmpty())
             }
@@ -375,9 +395,14 @@ private fun LoadedApp(
         export(chosen) { doc, wish, to -> pictureExport.all(doc, wish.format, wish.margins, to) }
     }
 
+    val sites = LocalUriHandler.current
     val goToSource = { item: PlacedItem ->
+        // Of a widget's snapshot, the page that was open in it.
+        item.sourceUrl?.takeIf { item.sourceDoc == null }?.let { url ->
+            runCatching { sites.openUri(url) }.onFailure { notice = Notice(tr("Nothing on this device opens that page.")) }
+        }
         Goal.of(item)?.let { goal ->
-            if (library.doc(goal.docId) == null) notice = Notice("The document this came from is no longer in your library.")
+            if (library.doc(goal.docId) == null) notice = Notice(tr("The document this came from is no longer in your library."))
             else {
                 tools.goal = goal
                 Place.doc(goal.docId).let { to -> trail.indexOf(to).let { seen -> go(if (seen >= 0) trail.take(seen + 1) else trail + to) } }
@@ -402,7 +427,7 @@ private fun LoadedApp(
             ask = Ask.NewDocument(type, hereSpace, hereFolder?.id)
         }
 
-        // Android does not know the type of a Samsung note, so every file can be picked and the wrong ones are turned down.
+        // Android does not know the types of other apps' notes, so every file can be picked and the wrong ones are turned down.
         override fun importFiles() = importer.launch(arrayOf("*/*"))
 
         override fun scanPaper(into: Doc?) {
@@ -448,14 +473,14 @@ private fun LoadedApp(
             if (gone > 0) go(trail.take(gone))
             scope.launch {
                 store.trash(item)
-                notice = Notice("\u201C${item.name}\u201D is in the trash.") { restore(item) }
+                notice = Notice(tr("\u201C{0}\u201D is in the trash.", item.name)) { restore(item) }
             }
         }
 
         override fun restore(item: Item) {
             scope.launch {
                 store.restore(item.id)
-                notice = Notice("\u201C${item.name}\u201D is back.")
+                notice = Notice(tr("\u201C{0}\u201D is back.", item.name))
             }
         }
     }
@@ -470,11 +495,12 @@ private fun LoadedApp(
             onPrivacy = { ask = Ask.Privacy },
             ownKey = ownKey == true,
             onOwnKey = { ask = Ask.OwnKey },
+            onNvidia = { ask = Ask.Nvidia },
             onCrash = crash?.let { { ask = Ask.Crash } },
             version = updates?.currentName,
             onUpdate = {
                 // Installing ends the app, and with it the recording.
-                if (recording) notice = Notice("Finish your recording first.")
+                if (recording) notice = Notice(tr("Finish your recording first."))
                 else {
                     updates?.look(asked = true)
                     ask = Ask.Update
@@ -551,11 +577,19 @@ private fun LoadedApp(
             close()
             scope.launch { store.addFolder(name, color, a.spaceId, a.folderId) }
         }
-        Ask.NewSpace -> NameDialog("Create Space", "", "Create", close) { name ->
+        Ask.NewSpace -> NameDialog(tr("Create Space"), "", tr("Create"), close) { name ->
             close()
             scope.launch { jump(Place.space(store.addSpace(name).id)) }
         }
-        is Ask.Rename -> NameDialog("Rename", a.item.name, "Save", close) { name ->
+        is Ask.Share -> LocalBoards.current?.let { boards -> ShareBoardDialog(a.doc, boards, library.userName.ifBlank { tr("Somebody") }, { ask = Ask.Account }, close) }
+        Ask.Join -> LocalBoards.current?.let { boards ->
+            JoinBoardDialog(boards, { ask = Ask.Account }, close) { code ->
+                val id = boards.join(code, library.userName.ifBlank { tr("Somebody") }) { board -> store.addShared(board.doc, board.name, board.type, hereSpace, hereFolder?.id) }
+                close()
+                actions.open(Place.doc(id))
+            }
+        }
+        is Ask.Rename -> NameDialog(tr("Rename"), a.item.name, tr("Save"), close) { name ->
             close()
             scope.launch { store.rename(a.item, name) }
         }
@@ -579,6 +613,7 @@ private fun LoadedApp(
         }
         Ask.Account -> AccountDialog(LocalTutor.current, close)
         Ask.OwnKey -> OwnKeyDialog(LocalTutor.current, close)
+        Ask.Nvidia -> NvidiaDialog(LocalTutor.current, close)
         Ask.Backup -> backups?.let { BackupDialog(it, close) { ask = Ask.Account } }
         Ask.Update -> updates?.let {
             UpdateDialog(it) {
@@ -612,7 +647,7 @@ private fun Drawer(open: Boolean, onClose: () -> Unit, content: @Composable () -
         Box(
             Modifier.fillMaxSize().background(colors.scrim.copy(alpha = .4f))
                 .pointerInput(Unit) { detectTapGestures { onClose() } }
-                .semantics { contentDescription = "Beside the menu" },
+                .semantics { contentDescription = tr("Beside the menu") },
         )
     }
     AnimatedVisibility(open, enter = slideInHorizontally { -it }, exit = slideOutHorizontally { -it }) {
@@ -642,7 +677,7 @@ private fun NoticeBar(notice: Notice, modifier: Modifier, onDone: () -> Unit) {
                     undo()
                 },
                 contentAlignment = Alignment.Center,
-            ) { Txt("Undo", style = NotesType.bodyStrong, color = colors.onAction) }
+            ) { Txt(tr("Undo"), style = NotesType.bodyStrong, color = colors.onAction) }
         }
     }
 }

@@ -13,6 +13,7 @@ import android.util.Log
 import androidx.core.content.IntentCompat
 import androidx.core.content.pm.PackageInfoCompat
 import io.github.pwpp08.notes.NotesApplication
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -98,10 +99,10 @@ class UpdateReceiver : BroadcastReceiver() {
         fun problem(status: Int): String? = when (status) {
             PackageInstaller.STATUS_FAILURE_ABORTED -> null
             PackageInstaller.STATUS_FAILURE_BLOCKED ->
-                "Android blocked the update. On a Samsung, turn off Auto Blocker in Settings, under Security and privacy, and try again."
-            PackageInstaller.STATUS_FAILURE_STORAGE -> "There is not enough free space for the update."
-            PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "This update does not fit the version on this device."
-            else -> "The update could not be installed. Try again."
+                tr("Android blocked the update. On a Samsung, turn off Auto Blocker in Settings, under Security and privacy, and try again.")
+            PackageInstaller.STATUS_FAILURE_STORAGE -> tr("There is not enough free space for the update.")
+            PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> tr("This update does not fit the version on this device.")
+            else -> tr("The update could not be installed. Try again.")
         }
     }
 }

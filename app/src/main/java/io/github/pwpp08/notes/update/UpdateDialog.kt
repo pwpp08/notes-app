@@ -29,6 +29,7 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.update.Updates.Step
+import io.github.pwpp08.notes.words.tr
 
 @Composable
 fun UpdateDialog(updates: Updates, onClose: () -> Unit) {
@@ -39,9 +40,9 @@ fun UpdateDialog(updates: Updates, onClose: () -> Unit) {
         if (updates.mayInstall) updates.install()
     }
     val update = state.update
-    NotesDialog(if (update == null) "Updates" else "A new version is here", onClose) {
+    NotesDialog(if (update == null) tr("Updates") else tr("A new version is here"), onClose) {
         if (update != null) {
-            Txt("Version ${update.name}. You have ${updates.currentName}.", color = colors.ink2, maxLines = 2)
+            Txt(tr("Version {0}. You have {1}.", update.name, updates.currentName), color = colors.ink2, maxLines = 2)
             if (update.notes.isNotEmpty()) Txt(update.notes, maxLines = 12)
         }
         state.message?.let {
@@ -49,32 +50,32 @@ fun UpdateDialog(updates: Updates, onClose: () -> Unit) {
         }
         when (state.step) {
             Step.Resting -> {
-                Txt("Version ${updates.currentName}", style = NotesType.caption, color = colors.ink3)
-                WideButton("OK", onClose)
+                Txt(tr("Version {0}", updates.currentName), style = NotesType.caption, color = colors.ink3)
+                WideButton(tr("OK"), onClose)
             }
-            Step.Looking -> Txt("Looking for a new version\u2026", color = colors.ink2)
+            Step.Looking -> Txt(tr("Looking for a new version\u2026"), color = colors.ink2)
             Step.Found -> {
-                WideButton("Download, ${update?.megabytes} MB", updates::fetch)
-                QuietButton("Later", onClick = onClose)
+                WideButton(tr("Download, {0} MB", update?.megabytes), updates::fetch)
+                QuietButton(tr("Later"), onClick = onClose)
             }
             Step.Fetching -> {
-                Txt("Downloading, ${(state.progress * 100).toInt()} of 100%", color = colors.ink2)
+                Txt(tr("Downloading, {0} of 100%", (state.progress * 100).toInt()), color = colors.ink2)
                 Progress(state.progress)
             }
             Step.Ready -> {
                 val allowed = updates.mayInstall
                 Txt(
-                    if (allowed) "Notes closes for a moment while it is replaced. Your notes stay. Open it again afterwards."
-                    else "Android asks once whether Notes may install its own updates. Turn the switch on and come back.",
+                    if (allowed) tr("Notely closes for a moment while it is replaced. Your notes stay. Open it again afterwards.")
+                    else tr("Android asks once whether Notely may install its own updates. Turn the switch on and come back."),
                     color = colors.ink2, maxLines = 4,
                 )
-                WideButton(if (allowed) "Update now" else "Open the setting", {
+                WideButton(if (allowed) tr("Update now") else tr("Open the setting"), {
                     if (updates.mayInstall) updates.install()
                     else allow.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
                 })
-                QuietButton("Later", onClick = onClose)
+                QuietButton(tr("Later"), onClick = onClose)
             }
-            Step.Installing -> Txt("Installing\u2026 Notes closes by itself. Open it again afterwards.", color = colors.ink2, maxLines = 3)
+            Step.Installing -> Txt(tr("Installing\u2026 Notely closes by itself. Open it again afterwards."), color = colors.ink2, maxLines = 3)
         }
     }
 }

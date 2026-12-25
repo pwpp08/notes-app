@@ -1,5 +1,6 @@
 import { BAD_KEY, type Key, keyFor, NO_KEY, refusesKey, without } from "../_shared/key.ts";
-import { attemptsFor, buildRequest, FILE_TYPES, FILES, readAsk } from "./gemini.ts";
+import { type Ask, attemptsFor, buildRequest, FILE_TYPES, FILES, readAsk } from "./gemini.ts";
+import { asGemini, NVIDIA_ACTIONS, NVIDIA_API, NVIDIA_KEY, NVIDIA_MODEL, NVIDIA_MODELS, nvidiaRequest } from "./nvidia.ts";
 
 export interface Server {
   /** Gemini API key, from the server's secrets, for those who bring none of their own. */
@@ -33,6 +34,11 @@ export async function handle(request: Request, server: Server): Promise<Response
   const user = await server.userOf(request);
   if (!user) return fail(401, "Sign in to use the tutor.");
   const path = new URL(request.url).pathname;
+  // Somebody trying NVIDIA needs no Gemini key for it.
+  if (request.headers.has(NVIDIA_KEY) && !path.endsWith("/file")) {
+    if (request.method === "POST") return answerWithNvidia(request, server, user);
+    if (path.endsWith("/key")) return checkNvidia(request, server.fetch);
+  }
   const key = keyFor(request, server.key);
   if (request.method === "GET" && !path.endsWith("/key")) return Response.json(await server.usage(user));
   if (key === "bad") return fail(403, BAD_KEY);
@@ -52,6 +58,79 @@ async function check(send: typeof fetch, key: Key): Promise<Response> {
   return refusesKey(reply.status, text) ? fail(403, "Google does not accept this key. Copy it again, all of it.") : fail(503, "Google is busy. Try again in a minute.");
 }
 
+const BAD_NVIDIA_KEY = "NVIDIA does not accept your key. Check it in Settings.";
+
+/** The person's NVIDIA key and the model they chose, or what is wrong with them. */
+function nvidiaOf(request: Request): { key: string; model: string } | Response {
+  const key = request.headers.get(NVIDIA_KEY)?.trim() ?? "";
+  if (!/^[\w.-]{20,300}$/.test(key)) return fail(403, BAD_NVIDIA_KEY);
+  const model = request.headers.get(NVIDIA_MODEL) ?? NVIDIA_MODELS[0];
+  if (!NVIDIA_MODELS.includes(model)) return fail(400, "The server does not know that model.");
+  return { key, model };
+}
+
+const askNvidia = (send: typeof fetch, key: string, body: unknown, signal?: AbortSignal) =>
+  send(NVIDIA_API, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+    body: JSON.stringify(body),
+    signal,
+  });
+
+async function nvidiaRefused(model: string, reply: Response, key: string) {
+  console.error(model, reply.status, without(key, await reply.text()));
+  if (reply.status === 401 || reply.status === 403) return fail(403, BAD_NVIDIA_KEY);
+  if (reply.status === 402 || reply.status === 429) return fail(503, "Your NVIDIA key has reached its free limit for now. Try again later.");
+  if (BUSY.includes(reply.status)) return fail(503, "NVIDIA is busy. Try again in a minute.");
+  return fail(502, `NVIDIA could not answer that (${reply.status}).`);
+}
+
+/** NVIDIA's list of models is open to anyone, so a key is tried with a question of one word. */
+async function checkNvidia(request: Request, send: typeof fetch): Promise<Response> {
+  const own = nvidiaOf(request);
+  if (own instanceof Response) return own;
+  const reply = await askNvidia(send, own.key, {
+    model: own.model,
+    messages: [{ role: "user", content: "Hi" }],
+    max_tokens: 1,
+  }, AbortSignal.timeout(60_000));
+  if (!reply.ok) return nvidiaRefused(own.model, reply, own.key);
+  await reply.body?.cancel();
+  return Response.json({ works: true, model: own.model });
+}
+
+/** One model and no stand-in: whoever compares has to know who answered. */
+async function answerWithNvidia(request: Request, server: Server, user: string): Promise<Response> {
+  const own = nvidiaOf(request);
+  if (own instanceof Response) return own;
+  const ask: Ask | string = readAsk(await request.json().catch(() => null));
+  if (typeof ask === "string") return fail(400, ask);
+  if (!NVIDIA_ACTIONS.includes(ask.action)) return fail(400, "Only the tutor can use NVIDIA.");
+  if (ask.files?.length) return fail(400, "NVIDIA can't read added files. Turn it off in Settings for this question.");
+  if (!(await server.takeOne(user))) return fail(429, "You have used all your questions for this month.");
+
+  const patience = new AbortController();
+  const timer = setTimeout(() => patience.abort(), 90_000);
+  let reply: Response;
+  try {
+    // Never the web search of gemini.ts: find writes search links instead.
+    reply = await askNvidia(server.fetch, own.key, nvidiaRequest(own.model, buildRequest(ask, false)), AbortSignal.any([request.signal, patience.signal]));
+  } catch (e) {
+    console.error(own.model, patience.signal.aborted ? "kept us waiting" : without(own.key, String(e)));
+    await server.giveBack(user);
+    return fail(503, "NVIDIA is not answering. Try again in a minute.");
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!reply.ok || !reply.body) {
+    await server.giveBack(user);
+    return nvidiaRefused(own.model, reply, own.key);
+  }
+  return new Response(asGemini(reply.body), {
+    headers: { "content-type": "text/event-stream", "cache-control": "no-store", "x-model": own.model },
+  });
+}
+
 /** Answers with Gemini's own event stream, so the app can show words as they arrive. */
 async function answer(request: Request, server: Server, key: Key, user: string): Promise<Response> {
   const ask = readAsk(await request.json().catch(() => null));
@@ -66,9 +145,9 @@ async function answer(request: Request, server: Server, key: Key, user: string):
   for (const [i, { model, search }] of attempts.entries()) {
     if (request.signal.aborted) break;
     // A busy model can also keep a question waiting without a word. Then the next one is
-    // quicker. Checking takes the most thought and a scan the most reading, so they get longer.
+    // quicker. Checking takes the most thought, a scan or a transcript the most reading, so they get longer.
     const patience = new AbortController();
-    const timer = setTimeout(() => patience.abort(), i === attempts.length - 1 ? 60_000 : server.patience ?? (["check", "scan"].includes(ask.action) ? 12_000 : 7_000));
+    const timer = setTimeout(() => patience.abort(), i === attempts.length - 1 ? 60_000 : server.patience ?? (["check", "scan", "transcript"].includes(ask.action) ? 12_000 : 7_000));
     tried++;
     let reply: Response;
     try {

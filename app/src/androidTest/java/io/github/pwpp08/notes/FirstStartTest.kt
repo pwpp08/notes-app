@@ -63,11 +63,11 @@ class FirstStartTest : TabletTest() {
     @Test fun aCrashReportGoesNowhereByItself() {
         crash()
         show(sample(), ThemeChoice.Dark)
-        await("Notes closed by itself")
+        await("Notely closed by itself")
         assertEquals(1, count(hasText("Nothing to worry about", substring = true)))
         shot("crash-dark")
         press("Close")
-        awaitGone("Notes closed by itself")
+        awaitGone("Notely closed by itself")
 
         // Seen once, it is only in the settings, from where it can be shared or deleted.
         assertFalse(own.report.value!!.offer)
@@ -95,7 +95,7 @@ class FirstStartTest : TabletTest() {
         }
         @Suppress("DEPRECATION")
         val text = sent!!.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!.getStringExtra(Intent.EXTRA_TEXT)!!
-        assertTrue(text, text.startsWith("Notes 0.1.1 on a test") && "In a test" in text)
+        assertTrue(text, text.startsWith("Notely 0.1.1 on a test") && "In a test" in text)
 
         tap("Crash report")
         tap("Delete the report")

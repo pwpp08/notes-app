@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import io.github.pwpp08.notes.MainActivity
 import io.github.pwpp08.notes.NotesApplication
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.words.tr
 
 /** Does nothing itself. While it runs, Android lets the app go on recording with the screen off or another app in front. */
 class VoiceService : Service() {
@@ -27,14 +28,14 @@ class VoiceService : Service() {
             return START_NOT_STICKY
         }
         getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel(CHANNEL, "Recording", NotificationManager.IMPORTANCE_LOW))
+            .createNotificationChannel(NotificationChannel(CHANNEL, tr("Recording"), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE,
         )
         val stop = PendingIntent.getService(this, 1, Intent(this, VoiceService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_mic).setContentTitle("Recording").setContentText("Tap to go back to your notes.")
-            .setOngoing(true).setUsesChronometer(true).setContentIntent(open).addAction(R.drawable.ic_square, "Stop", stop).build()
+            .setSmallIcon(R.drawable.ic_mic).setContentTitle(tr("Recording")).setContentText(tr("Tap to go back to your notes."))
+            .setOngoing(true).setUsesChronometer(true).setContentIntent(open).addAction(R.drawable.ic_square, tr("Stop"), stop).build()
         ServiceCompat.startForeground(this, 1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         if (awake == null) awake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "notes:recording").apply { acquire(12 * 3_600_000L) }

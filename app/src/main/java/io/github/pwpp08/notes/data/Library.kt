@@ -3,22 +3,25 @@ package io.github.pwpp08.notes.data
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
 import java.text.Normalizer
 import java.util.UUID
 
-enum class FolderColor { Blue, Green, Orange }
+enum class FolderColor(private val said: String) { Blue(english("Blue")), Green(english("Green")), Orange(english("Orange")); val label get() = tr(said) }
 
-enum class DocType(val label: String) {
-    Canvas("Canvas"), Notebook("Notebook"), Pdf("PDF");
+enum class DocType(private val said: String) {
+    Canvas(english("Canvas")), Notebook(english("Notebook")), Pdf("PDF");
+    val label get() = tr(said)
 
     /** Sheets of paper on a desk, rather than one without edges. */
     val paged get() = this != Canvas
 }
 
 /** The color around a notebook's pages. */
-enum class Desk(val label: String) { Plain("Plain"), Sky("Sky"), Amber("Amber") }
+enum class Desk(private val said: String) { Plain(english("Plain")), Sky(english("Sky")), Amber(english("Amber")); val label get() = tr(said) }
 
-enum class ThemeChoice(val label: String) { System("System"), Light("Light"), Dark("Dark") }
+enum class ThemeChoice(private val said: String) { System(english("System")), Light(english("Light")), Dark(english("Dark")); val label get() = tr(said) }
 
 /**
  * Anything that can be named, moved to the trash and, later, synced. Ids are made on the
@@ -163,7 +166,7 @@ class Library(val rows: Rows, val userName: String = "", val theme: ThemeChoice 
         (listOfNotNull(space(spaceId)?.name) + path(folderId).map { it.name }).joinToString(" / ")
 
     fun where(item: Item) = when (item) {
-        is Space -> "Space"
+        is Space -> tr("Space")
         is Folder -> where(item.spaceId, item.parentId)
         is Doc -> where(item.spaceId, item.folderId)
     }
@@ -177,7 +180,7 @@ class Library(val rows: Rows, val userName: String = "", val theme: ThemeChoice 
 
     /** "Untitled Canvas", then "Untitled Canvas (2)" and so on. */
     fun untitled(type: DocType): String {
-        val base = "Untitled ${type.label}"
+        val base = tr("Untitled {0}", type.label)
         val taken = docs.map { it.name }.toSet()
         return if (base !in taken) base
         else generateSequence(2) { it + 1 }.map { "$base ($it)" }.first { it !in taken }

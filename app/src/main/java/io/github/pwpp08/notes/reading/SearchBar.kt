@@ -46,6 +46,8 @@ import io.github.pwpp08.notes.ui.page.tray
 import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.inSentence
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -66,8 +68,8 @@ fun Readings?.changes(docId: String? = null): Int {
 fun Readings?.hurdle(language: Language): String? {
     val all by (this ?: return null).languages.collectAsState()
     return when (all[language]) {
-        Getting.Underway -> "Downloading ${language.label}\u2026"
-        Getting.Failed -> "${language.label} needs internet once"
+        Getting.Underway -> tr("Downloading {0}\u2026", language.label)
+        Getting.Failed -> tr("{0} needs internet once", language.label)
         else -> null
     }
 }
@@ -116,7 +118,10 @@ fun PageSearchBar(doc: Doc, print: PdfText?, editor: PageEditor, view: PageView,
     LaunchedEffect(finds, at) {
         view.finds = finds
         view.currentFind = at
-        finds.getOrNull(at)?.reduceOrNull(Bounds::plus)?.let { view.reveal(it) }
+        finds.getOrNull(at)?.reduceOrNull(Bounds::plus)?.let {
+            view.reveal(it)
+            editor.uncover(it, kept = false)
+        }
     }
     DisposableEffect(view) {
         onDispose { view.finds = emptyList() }
@@ -125,7 +130,7 @@ fun PageSearchBar(doc: Doc, print: PdfText?, editor: PageEditor, view: PageView,
         if (finds.isNotEmpty()) at = (at + by).mod(finds.size)
     }
     val hurdle = readings.hurdle(Language.of(doc.language) ?: Language.default)
-    val hint = if (doc.type == DocType.Pdf) "Search in this PDF" else "Search in this ${doc.type.label.lowercase()}"
+    val hint = if (doc.type == DocType.Pdf) tr("Search in this PDF") else tr("Search in this {0}", doc.type.label.inSentence())
     Row(
         modifier.padding(horizontal = if (LocalRoom.current.phone) 8.dp else 0.dp).tray().width(480.dp).height(48.dp).clip(NotesShapes.control).background(colors.surface)
             .stopTaps(),
@@ -151,17 +156,17 @@ fun PageSearchBar(doc: Doc, print: PdfText?, editor: PageEditor, view: PageView,
         val total = editor.leaves.count { it.page.pdfPage != null }
         Txt(
             when {
-                print?.state == PdfText.State.Failed && finds.isEmpty() -> "Cannot be read"
-                finds.isNotEmpty() -> "${at + 1} of ${finds.size}"
-                print?.state == PdfText.State.Reading -> "Reading ${print.read} of $total"
+                print?.state == PdfText.State.Failed && finds.isEmpty() -> tr("Cannot be read")
+                finds.isNotEmpty() -> tr("{0} of {1}", at + 1, finds.size)
+                print?.state == PdfText.State.Reading -> tr("Reading {0} of {1}", print.read, total)
                 hurdle != null -> hurdle
-                words.isNotBlank() -> "Not found"
+                words.isNotBlank() -> tr("Not found")
                 else -> ""
             },
             Modifier.padding(horizontal = 8.dp), NotesType.caption, colors.ink3,
         )
-        IconButton(R.drawable.ic_chevron_up, "Previous", { step(-1) })
-        IconButton(R.drawable.ic_chevron_down, "Next", { step(1) })
-        IconButton(R.drawable.ic_x, "Close search", onClose)
+        IconButton(R.drawable.ic_chevron_up, tr("Previous"), { step(-1) })
+        IconButton(R.drawable.ic_chevron_down, tr("Next"), { step(1) })
+        IconButton(R.drawable.ic_x, tr("Close search"), onClose)
     }
 }
