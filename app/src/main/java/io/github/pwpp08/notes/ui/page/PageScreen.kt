@@ -445,6 +445,7 @@ private fun Page(
                     if (live == null) record() else side.show("recordings")
                 }
                 ToolButton("Image", R.drawable.ic_image, false, onClick = pictures.choose)
+                if (doc.type == DocType.Notebook) ToolButton("Scan paper", R.drawable.ic_scan, false) { actions.scanPaper(doc) }
                 if (tabs.isNotEmpty()) {
                     ToolButton("Side panel", R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
                 }

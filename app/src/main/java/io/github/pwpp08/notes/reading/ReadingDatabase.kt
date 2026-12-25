@@ -53,6 +53,7 @@ abstract class ReadingDatabase : RoomDatabase() {
 interface ReadingDao {
     @Query("SELECT * FROM read_pages WHERE docId = :docId") suspend fun pages(docId: String): List<PageRow>
     @Query("SELECT * FROM read_pages WHERE instr(haystack, :words) > 0") suspend fun with(words: String): List<PageRow>
+    @Query("SELECT * FROM read_pages ORDER BY revision DESC LIMIT :most") suspend fun latest(most: Int): List<PageRow>
     @Query("SELECT DISTINCT docId FROM read_pages") suspend fun docs(): List<String>
     @Upsert suspend fun put(page: PageRow)
     @Query("DELETE FROM read_pages WHERE pageId = :pageId") suspend fun drop(pageId: String)
@@ -87,3 +88,8 @@ internal fun readLines(json: String): List<ReadLine> = JSONArray(json).objects()
 private fun JSONArray.objects() = List(length()) { getJSONObject(it) }
 
 internal fun List<Scrap>.inkJson(): String = JSONArray(map { s -> JSONArray(s.points.map { it.toDouble() }) }).toString()
+
+/** The other way round. The strokes are in the order they were written. */
+internal fun inkFrom(json: String): List<Scrap> = JSONArray(json).let { all ->
+    List(all.length()) { i -> all.getJSONArray(i).let { p -> Scrap("$i", i.toLong(), FloatArray(p.length()) { p.getDouble(it).toFloat() }) } }
+}

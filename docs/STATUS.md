@@ -33,7 +33,7 @@ The owner chose 17 tools on 25 December 2026: fountain and brush pen, pencil, da
 
 ## Database versions
 
-12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`. 15 is taken by recordings on a page (branch `claude/project-thread-ob979n`, column `items.recording`), 16 is kept for pieces of PDFs and 17 for scanned paper, if they need one. **The next free database version is 18.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.
+12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`. 15 is taken by recordings on a page (branch `claude/project-thread-ob979n`, column `items.recording`), 16 is kept for pieces of PDFs. Scanned paper needed none, so **the next free database version is 17.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.
 
 ## Never tried
 
@@ -42,6 +42,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **A real S Pen:** the feel and delay of writing, pressure levels, its button and the double press, whether shapes snap too early (`STILL` and `near` in `ui/page/Rest.kt`), whether ordinary shading sets off the scribble (`PASSES` in `reading/Scribble.kt`). Pen feel is the app's biggest risk.
 - **Speed at 90 Hz** on the Tab S9 FE, very large books and very large photos.
 - **Real handwriting:** the reader was tested on letters drawn by a computer.
+- **Scanning paper:** Google's document scanner (the virtual tablet has none, so tests bring their own photo), the `scan` action of `ask` against the real Gemini, and how well real handwriting from a real S Pen is learned. Tracing was tried by hand on a few photos of real notes and learning on letters of the [UJI Pen Characters](https://archive.ics.uci.edu/dataset/177/uji+pen+characters+version+2) collection; neither is in this repository.
 - **Recording** with a real microphone in a lecture room.
 - **Two real devices** in sync. Sync against the real server was tried with a throwaway account, and worked.
 - **The tutor from the app** against the live server. The function itself was tried with every action.
@@ -56,6 +57,8 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 
 - Quizzes: wrong options are checked for kind, length, unit and way of asking, not for meaning. In a deck about several subjects one can come from another subject. Writing options on the card avoids it.
 - Quizzes: answers longer than 60 letters or of several lines are not typed. One that is under way is forgotten when Android closes the app; its grades are saved.
+- Scans: very small writing can close up, a pale pen on a printed line of the same color can lose pieces, and dots of a printed pattern can stay as ink. Up to 10 sheets at once.
+- Scans: rewriting knows letters, accents, digits and plain punctuation, not formulas. Without an account the device reads the sheet, and misreads more.
 - Stars and written wrong options do not go along to Anki.
 - Snapshots cannot be taken of a widget, though `PlacedItem.sourceUrl` is ready for a link back.
 - The list of cards in a deck shows formulas as plain text; the review draws them.
@@ -68,6 +71,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 
 ## Waiting for the owner
 
+- **Deploying `ask`** with the new action `scan`, once everything that changes it is joined. Until then a signed-in person gets an error when choosing "My handwriting" and can go on with "Read on this device".
 - A name for the app. "Notes" is a placeholder.
 - Billing for the Gemini key before friends join, and turning off its logs then, see [SERVER.md](SERVER.md).
 - Google's limited distribution account, see [RELEASE.md](RELEASE.md).

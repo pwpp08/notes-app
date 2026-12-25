@@ -80,6 +80,14 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - Links to YouTube go through `LocalUriHandler`, which opens them in the app chosen there.
 - Paper and the ink on it can be light in a dark app: use `colors.canvas`, `colors.paper` and `colors.pageInk` for what is on a page, never `colors.page` or `colors.ink`.
 
+## Scanned paper
+
+- `trace(photo, across)` turns a photo into `TracedPage`; `rows` in `Scans.kt` makes strokes of it. Sizes in `Tracer.kt` are set for a sheet 2200 pixels high and scale with `unit`.
+- **Ink that came off paper has `InputToolType.UNKNOWN` in its inputs.** `Readings.written()` skips it, or the app would learn the handwriting of whoever wrote the sheet, or its own copies. Whoever makes new strokes out of old ones passes the tool type on, as `Rest.kt` does; whoever makes ink that the person did not write uses UNKNOWN too.
+- `Hand` is worked out anew for each scan, in under a second, and saved nowhere. It needs 12 letters; a capital counts once it was seen, any other letter after two times. `hand.write(text, seed)` gives strokes standing on 0 with small letters 1 high, or null when a letter is missing.
+- `addScan` for an open notebook saves through `InkStore` and then calls `changedElsewhere()`, so that the open page takes the new pages over the way it does with those of another tablet.
+- The scanner is `LocalPaperScanner`. Google's needs Play services; without them the photo picker opens. Tests put their own there, with a sheet from `MadeUpSheet`. Never use a photo of real notes.
+
 ## Privacy and crash reports
 
 - **Whoever sends something new off the device, or sends it elsewhere, changes `ui/Privacy.kt` in the same pull request.** People are told that this page is complete. [SERVER.md](SERVER.md) says where its lines come from.
