@@ -28,6 +28,7 @@ import androidx.ink.strokes.Stroke
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.pwpp08.notes.cards.NewCard
+import io.github.pwpp08.notes.cards.QuizMode
 import io.github.pwpp08.notes.data.Attachment
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
@@ -221,6 +222,32 @@ class PhoneTest : TabletTest() {
         await("1 of 4")
         press("Close review")
         await("Streak")
+    }
+
+    @Test fun quizzes() {
+        tools.choices.quizMode = QuizMode.Choice
+        show(sample())
+        runBlocking { cards.addDeck("Brain Anatomy").also { cards.addCards(it.id, brain) } }
+        press("Open sidebar")
+        tap("Flashcards")
+        await("Daily review")
+        compose.onNodeWithText("Quiz all decks").performScrollTo()
+        tap("Quiz all decks")
+        await("4 of 6, the rest as flashcards")
+        shot("phone-quiz-hub")
+        compose.onNodeWithText("Start quiz with 6 cards").performScrollTo()
+        tap("Start quiz with 6 cards")
+        tap("Show options")
+        await("The temporal lobe")
+        shot("phone-quiz-choice")
+        compose.runOnIdle { tools.choices.quizMode = QuizMode.Matching }
+        await("Tap two that belong together")
+        shot("phone-quiz-matching")
+        compose.runOnIdle { tools.choices.quizMode = QuizMode.Typing }
+        await("Type the answer")
+        shot("phone-quiz-typing")
+        press("Close quiz")
+        await("Which cards")
     }
 
     @Test fun otherScreens() {

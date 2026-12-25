@@ -26,7 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +63,7 @@ import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Field
 import io.github.pwpp08.notes.ui.Gap
 import io.github.pwpp08.notes.ui.Icon
+import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.MenuButton
 import io.github.pwpp08.notes.ui.MenuItem
@@ -86,7 +88,14 @@ object CardPlace {
     fun deck(id: String) = "deck:$id"
     fun review(deckId: String) = "review:$deckId"
 
-    fun holds(place: String) = place == HOME || place.startsWith("deck:") || place.startsWith("review:")
+    /** Choosing how to study, a quiz and a practice test. Without a deck they are about all of them. */
+    fun study(deckId: String?) = "study:${deckId.orEmpty()}"
+    fun quiz(deckId: String?, test: Boolean) = (if (test) "test:" else "quiz:") + deckId.orEmpty()
+
+    /** Has a phone's whole screen to itself. */
+    fun whole(place: String) = listOf("review:", "quiz:", "test:").any(place::startsWith)
+
+    fun holds(place: String) = place == HOME || place.startsWith("deck:") || place.startsWith("study:") || whole(place)
     fun deckId(place: String) = place.substringAfter(':', "").ifEmpty { null }
 }
 
@@ -95,8 +104,17 @@ fun CardsScreen(place: String, onOpen: (String) -> Unit) {
     val store = LocalCards.current
     val loaded by store.study.collectAsState()
     val study = loaded ?: return
-    val deck = CardPlace.deckId(place)?.let(study::deck)
+    val deckId = CardPlace.deckId(place)
+    val deck = deckId?.let(study::deck)
     when {
+        // Of a deck that was deleted there is nothing left to study.
+        deckId != null && deck == null -> Overview(store, study, onOpen)
+        place.startsWith("quiz:") || place.startsWith("test:") -> {
+            val quiz = store.quizzes[place]
+            if (quiz == null) StudyScreen(store, study, deck, onOpen)
+            else QuizPane(store, study, quiz, { onOpen(CardPlace.study(deck?.id)) }) { again -> store.quizzes[place] = again }
+        }
+        place.startsWith("study:") -> StudyScreen(store, study, deck, onOpen)
         place == CardPlace.REVIEW_ALL -> ReviewPane(store, null) { onOpen(CardPlace.HOME) }
         place.startsWith("review:") && deck != null -> ReviewPane(store, deck.id) { onOpen(CardPlace.deck(deck.id)) }
         deck != null -> DeckScreen(store, study, deck, onOpen)
@@ -142,7 +160,7 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
     val phone = LocalRoom.current.phone
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 720.dp
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter)) {
+        Column(Modifier.fillMaxSize().verticalScroll(store.scrolls.getOrPut(CardPlace.HOME) { ScrollState(0) }).padding(horizontal = gutter)) {
             Row(Modifier.padding(top = 30.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt("Flashcards", Modifier.weight(1f).semantics { heading() }, NotesType.pageTitle)
                 if (wide) DeckButtons()
@@ -176,7 +194,10 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
             Gap(height = 16.dp)
             Activity(study, now)
             if (study.decks.isNotEmpty()) {
-                Txt("Decks", Modifier.padding(top = 32.dp, bottom = 12.dp).semantics { heading() }, NotesType.cardTitle)
+                Row(Modifier.padding(top = 24.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Txt("Decks", Modifier.weight(1f).semantics { heading() }, NotesType.cardTitle)
+                    Button("Quiz all decks", { onOpen(CardPlace.study(null)) }, icon = R.drawable.ic_graduation_cap)
+                }
                 if (phone && !wide) Row(Modifier.padding(bottom = 12.dp)) { DeckButtons() }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -419,7 +440,7 @@ private fun DeckScreen(store: CardStore, study: Study, deck: Deck, onOpen: (Stri
     var search by rememberSaveable { mutableStateOf("") }
     val anki = rememberAnki(store)
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = gutter)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = gutter), store.lists.getOrPut(deck.id) { LazyListState() }) {
         item {
             TitleRow({
                 Column {
@@ -434,6 +455,10 @@ private fun DeckScreen(store: CardStore, study: Study, deck: Deck, onOpen: (Stri
                 Gap(width = 8.dp)
                 if (left.total > 0) {
                     Button("Review", { onOpen(CardPlace.review(deck.id)) }, icon = R.drawable.ic_play, primary = true)
+                    Gap(width = 8.dp)
+                }
+                if (cards.isNotEmpty()) {
+                    Button("Quiz", { onOpen(CardPlace.study(deck.id)) }, icon = R.drawable.ic_graduation_cap)
                     Gap(width = 8.dp)
                 }
                 MenuButton(
@@ -458,7 +483,9 @@ private fun DeckScreen(store: CardStore, study: Study, deck: Deck, onOpen: (Stri
         val shown = if (search.isBlank()) cards else cards.filter {
             it.front.contains(search.trim(), ignoreCase = true) || it.back.contains(search.trim(), ignoreCase = true)
         }
-        items(shown, key = { it.id }) { card -> CardRow(card, study.schedule(card.id), now) { editing = card.id } }
+        items(shown, key = { it.id }) { card ->
+            CardRow(card, study.schedule(card.id), now, { scope.launch { store.star(card, card.starredAt == null) } }) { editing = card.id }
+        }
         if (shown.isEmpty()) item {
             Txt(
                 if (cards.isEmpty()) "No cards yet. Tap Add card, or circle something in your notes with the lasso and pick Flashcard."
@@ -496,7 +523,7 @@ private fun DeckScreen(store: CardStore, study: Study, deck: Deck, onOpen: (Stri
 }
 
 @Composable
-private fun CardRow(card: Card, schedule: Schedule?, now: Long, onClick: () -> Unit) {
+private fun CardRow(card: Card, schedule: Schedule?, now: Long, onStar: () -> Unit, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(NotesShapes.control)
             .clickable(onClickLabel = "Edit", role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
@@ -518,9 +545,14 @@ private fun CardRow(card: Card, schedule: Schedule?, now: Long, onClick: () -> U
             },
             style = NotesType.caption, color = colors.ink3,
         )
+        Star(card, onStar)
     }
     Line()
 }
+
+@Composable
+internal fun Star(card: Card, onStar: () -> Unit) =
+    if (card.starredAt == null) IconButton(R.drawable.ic_star, "Star", onStar, tint = colors.ink3) else IconButton(R.drawable.ic_star_filled, "Unstar", onStar, tint = colors.yellow)
 
 private const val DAY = 86_400_000L
 
