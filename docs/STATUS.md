@@ -64,6 +64,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - Billing for the Gemini key before friends join, and turning off its logs then, see [SERVER.md](SERVER.md).
 - Google's limited distribution account, see [RELEASE.md](RELEASE.md).
 - Trying the app on the tablet.
+- Which tools from other note apps to build, see [TOOL-IDEAS.md](TOOL-IDEAS.md).
 
 ## Branches
 
