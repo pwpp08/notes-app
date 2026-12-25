@@ -195,7 +195,8 @@ private fun Header(
 
 @Composable
 private fun Warning() = Txt(
-    tr("AI can make mistakes. It sees the open page."),
+    if (LocalTutor.current.account.nvidia.model.collectAsState().value == null) tr("AI can make mistakes. It sees the open page.")
+    else tr("NVIDIA answers and records what it gets. No names on the page."),
     Modifier.fillMaxWidth().padding(top = 8.dp),
     NotesType.caption.copy(textAlign = TextAlign.Center), colors.ink3, maxLines = 2,
 )

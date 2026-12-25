@@ -71,6 +71,7 @@ fun SettingsScreen(
     /** Whether the tutor and transcribing use the person's own Gemini key. */
     ownKey: Boolean = false,
     onOwnKey: () -> Unit = {},
+    onNvidia: () -> Unit = {},
 ) = Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
     val settings = tools.choices
     Column(
@@ -147,6 +148,7 @@ fun SettingsScreen(
                 color = colors.ink2, maxLines = 4,
             )
             Row { Button(if (ownKey) tr("Your Gemini key") else tr("Use your own Gemini key"), onOwnKey) }
+            Row { Button(tr("NVIDIA trial"), onNvidia) }
         }
         Group(tr("Privacy and help")) {
             // Below each other, since a phone has no room for both in one line.

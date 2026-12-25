@@ -6,6 +6,8 @@ Answers "circle to ask" and the chat in the app. The app sends the circled image
 
 A person's own Gemini key comes in the header `x-gemini-key` with any call. It is then used alone and never kept; [docs/SERVER.md](../../../docs/SERVER.md) has the rules.
 
+**NVIDIA trial.** With the header `x-nvidia-key`, the tutor's own actions (next, find, explain, check, chat) go to one of the two models in `nvidia.ts` instead, named in `x-nvidia-model`. The prompts are the same, `find` writes search links, added files are refused, and Gemini never steps in. `GET ask/key` with that header tries the key with a one-word question. The answer is turned into Gemini's stream, and `x-model` names the model.
+
 With something circled the app also sends `pages`, pictures of the whole page with the ring on it and the one before, `where` the document is in the library, and `context`, the print around it in a PDF. `cards` takes up to four `pages` to make cards from and `avoid`, the questions there are cards for already. `scan` takes a photo of a handwritten sheet as `image` and answers with its lines, `[{box: [top, left, bottom, right], text}]` in thousandths of the photo. `figure` reads a table or chart from `image`; `context` is then the print a PDF has at that place. `transcript` takes `lines`, what speech recognition heard, and `before`, what was said just before, and answers with the misheard words, `[{line, heard, text}]`, lines counted from 1. `learner` holds what the app noticed about how somebody studies. All of these are optional, so older versions of the app keep working.
 
 | Action | Model | Thinking |

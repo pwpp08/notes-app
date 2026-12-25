@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes
 
+import io.github.pwpp08.notes.ai.NvidiaModel
 import io.github.pwpp08.notes.ai.Piece
 import io.github.pwpp08.notes.ai.TutorProblem
 import io.github.pwpp08.notes.ai.TutorServer
@@ -42,6 +43,8 @@ class FakeTutorServer : TutorServer {
     override suspend fun check(key: String) {
         if (key != GOOD_KEY) throw TutorProblem("Google does not accept this key. Copy it again, all of it.")
     }
+
+    override suspend fun checkNvidia(key: String, model: NvidiaModel) = check(key)
 
     /** What is written on the sheet that is photographed. */
     @Volatile var paper = "[]"

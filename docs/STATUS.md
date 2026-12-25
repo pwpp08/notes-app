@@ -27,9 +27,11 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 Waits on `next` for the other parts of the owner's request of 25 December 2026: the highlighter's icon is black, and transcripts are corrected (pull request 27), and the 17 tools of [CHOSEN-TOOLS.md](CHOSEN-TOOLS.md), from branch `claude/project-thread-xk43tw` with database version 17. The rest is one pull request: writing together, snapshots of widgets, import from Goodnotes, Notability and OneNote, and five languages. It contains the 17 tools already.
 
-The server part of the correction is live already: **until the release, do not deploy `ask` from `main`**, which would take it away again. `next` has it. Live are `ask` version 7, from commit `d2845d6`, and `transcribe` version 4, from `4549b68`. They answer the questions of the versions before 1.0.362 too.
+The server part of the correction is live already: **until the release, do not deploy `ask` from `main`**, which would take it away again. `next` has it. Live are `ask` version 8, from the NVIDIA branch (below), and `transcribe` version 4, from `4549b68`. They answer the questions of the versions before 1.0.362 too.
 
 **The server part of writing together is live:** the owner applied `supabase/migrations/20261225160000_boards.sql` on 25 December 2026. Its functions are there and turn down whoever is not signed in; nobody has shared a page through it yet.
+
+**The NVIDIA trial** (branch `claude/project-thread-dbzkbx`, pull request to `next`) has its server part live: `ask` version 8, deployed from this branch on 25 December 2026 with the owner's go-ahead. It answers, and turns down whoever is not signed in; no signed-in question was asked of it. **Until this is in `main`, deploy `ask` only from a branch that has it.** Not tried with a real key: whether each of the seven models takes the app's WebP pictures and several of them at once, how fast they are, and how well they read handwriting, in Hungarian too. The dialog was not looked at on a device.
 
 ## Put aside
 

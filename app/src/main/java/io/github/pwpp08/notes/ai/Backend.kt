@@ -39,6 +39,12 @@ fun offline(e: IOException) = TutorProblem(tr("No connection to the tutor. Check
 /** Sends the person's own Gemini key along, for this call only. Never in the address, which servers write down. */
 fun HttpURLConnection.bring(key: OwnKey.Saved?): HttpURLConnection = apply { if (key != null) setRequestProperty("X-Gemini-Key", key.value) }
 
+/** The same for a key from NVIDIA, and which of its models to ask. */
+fun HttpURLConnection.bringNvidia(key: String, model: NvidiaModel): HttpURLConnection = apply {
+    setRequestProperty("X-Nvidia-Key", key)
+    setRequestProperty("X-Nvidia-Model", model.id)
+}
+
 /** The answer's text, whether it went well or not. */
 fun HttpURLConnection.body(): String =
     (if (responseCode < 400) inputStream else errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
