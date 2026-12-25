@@ -212,6 +212,7 @@ class TutorTest : TabletTest() {
         tap("AI Tutors")
         tap("What it learned")
         compose.onNode(hasSetTextAction() and hasContentDescription("Tell your tutor something")).performTextInput("I study in the evening")
+        Thread.sleep(1_500) // The keyboard comes up and pushes everything on, or the tap would miss.
         tap("Save")
         // The words show in the field already before they are saved.
         compose.waitUntil("it to be saved", 30_000) { autoCards.learning.learned.value.habits.isNotEmpty() }
