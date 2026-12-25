@@ -29,7 +29,7 @@ Waits on `next` for the other parts of the owner's request of 25 December 2026: 
 
 The server part of the correction is live already: **until the release, do not deploy `ask` from `main`**, which would take it away again. `next` has it. Live are `ask` version 7, from commit `d2845d6`, and `transcribe` version 4, from `4549b68`. They answer the questions of the versions before 1.0.362 too.
 
-**Writing together needs `supabase/migrations/20261225160000_boards.sql` on the server before the release.** It only adds tables and functions, so it can be applied at any time. Until then the app says "The server could not do this."
+**The server part of writing together is live:** the owner applied `supabase/migrations/20261225160000_boards.sql` on 25 December 2026. Its functions are there and turn down whoever is not signed in; nobody has shared a page through it yet.
 
 ## Put aside
 
