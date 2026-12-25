@@ -62,6 +62,9 @@ class ScanTest {
         val marker = traced.lines.single { it.marker }
         assertTrue("${marker.width}", marker.width in 16f..28f)
         assertEquals(350f, marker.points[0], 12f)
+        val color = marker.color!!
+        assertTrue("it can be seen, and seen through", color ushr 24 in 0x60..0xA0)
+        assertTrue("yellow", (color shr 16 and 0xFF) > 200 && (color shr 8 and 0xFF) > 180 && (color and 0xFF) < 60)
         assertTrue(traced.covers(MadeUpHand().words("mark", 720f, 1468f, 34f).flatMap { it.ink() }) { !it.marker } > 0.8f)
     }
 

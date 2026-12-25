@@ -19,7 +19,9 @@ import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.newId
-import io.github.pwpp08.notes.scan.InkedWord
+import io.github.pwpp08.notes.reading.InkLine
+import io.github.pwpp08.notes.reading.Language
+import io.github.pwpp08.notes.reading.Recogniser
 import io.github.pwpp08.notes.scan.LocalPaperScanner
 import io.github.pwpp08.notes.scan.MadeUpHand
 import io.github.pwpp08.notes.scan.MadeUpSheet
@@ -81,8 +83,9 @@ class ScanTabletTest : TabletTest() {
     )
 
     private fun writeNotes() = runBlocking {
+        knowsNotes = true
         val page = Page(newId(), "d", 0, 1, width = 840f, height = 1188f)
-        val rows = notes.mapIndexed { i, text -> mine.words(text, 80f, 100f + 80 * i, 16f) }.also { teach(it) }.flatten().flatMap { it.tracks }.mapIndexed { i, track ->
+        val rows = notes.mapIndexed { i, text -> mine.words(text, 80f, 100f + 80 * i, 16f) }.flatten().flatMap { it.tracks }.mapIndexed { i, track ->
             val batch = MutableStrokeInputBatch()
             for (k in 0 until track.size) batch.add(InputToolType.STYLUS, track.x(k), track.y(k), 8L * k, pressure = 0.5f)
             StrokeRow(newId(), page.id, i + 1L, StrokeKind.Pen, StrokeRow.AUTO, 2.5f, Affine(), ByteArrayOutputStream().also { batch.encode(it) }.toByteArray(), 1)
@@ -92,10 +95,16 @@ class ScanTabletTest : TabletTest() {
         compose.waitUntil("the notes to be read", 60_000) { runBlocking { readings.written().sumOf { it.size } > 30 } }
     }
 
-    /** The pretend recogniser tells lines apart by their strokes, so two of the same number get one text. */
-    private fun teach(lines: List<List<InkedWord>>) {
-        recogniser.says = lines.associate { words -> words.sumOf { it.tracks.size } to listOf(words.joinToString(" ") { it.text }) }
+    /** The ordinary stand-in tells lines apart by their strokes, of which many of these have the same number. This one knows where they are. */
+    private val reader = object : Recogniser by recogniser {
+        override suspend fun read(line: InkLine, language: Language, before: String): List<String> {
+            val i = ((line.box.top + line.box.bottom) / 2 - 90) / 80
+            val said = notes.getOrNull(i.roundToInt())?.takeIf { knowsNotes && line.scraps.size == mine.words(it, 0f, 0f, 16f).sumOf { w -> w.tracks.size } }
+            return if (said != null) listOf(said) else recogniser.read(line, language, before)
+        }
     }
+    override val testedRecogniser: Recogniser get() = reader
+    private var knowsNotes = false
 
     private fun signIn() = File(files.root, "session.json").writeText(
         JSONObject().put("id", "1").put("name", "Jo").put("email", "jo@example.com").put("access", "a").put("refresh", "r").put("endsAt", Long.MAX_VALUE).toString(),
@@ -112,8 +121,9 @@ class ScanTabletTest : TabletTest() {
         shot("scan-1-home")
         tap("Scan paper")
         await("The strokes and colors of the paper, as ink you can edit.")
-        Thread.sleep(2000)
+        awaitGone("Drawing\u2026")
         shot("scan-2-paper")
+        recogniser.says = (1..60).associateWith { listOf("some words here") }
         tap("Save")
         awaitPage()
         shot("scan-3-page")
@@ -127,7 +137,6 @@ class ScanTabletTest : TabletTest() {
         assertTrue(saved.strokes.all { Trace.of(it).inputs.getToolType() == InputToolType.UNKNOWN })
 
         // Whatever is read on it, it is nobody's handwriting to learn from.
-        recogniser.says = (1..60).associateWith { listOf("some words here") }
         ink.save(doc.id, InkChange(removed = listOf(saved.strokes.last())))
         compose.waitUntil("the page to be read", 60_000) { runBlocking { readings.textOf(doc.id).isNotEmpty() } }
         assertEquals(0, runBlocking { readings.written() }.size)
@@ -147,7 +156,8 @@ class ScanTabletTest : TabletTest() {
         await("1 of 2")
         tap("My handwriting")
         compose.waitUntil("the words", 60_000) { count(hasText("in your handwriting", substring = true)) > 0 }
-        Thread.sleep(2000)
+        assertEquals("all of them", 1, count(hasText("All 44 words are in your handwriting. Check them against the photo.")))
+        awaitGone("Drawing\u2026")
         shot("scan-5-my-handwriting")
         assertEquals("one question for each sheet", listOf("scan", "scan"), tutorServer.asked.map { it.getString("action") })
         tap("Save")

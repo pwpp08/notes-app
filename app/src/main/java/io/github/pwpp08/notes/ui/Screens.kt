@@ -210,15 +210,17 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
     }
     Row(Modifier.padding(horizontal = gutter), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val card = Modifier.weight(1f)
-        if (LocalRoom.current.viewer) NewCard("Flashcards", R.drawable.ic_gallery_vertical_end, colors.green, card) { actions.open(Place.FLASHCARDS) }
+        // Four names do not fit beside their pictures on a tablet that stands up.
+        val tall = phone || LocalRoom.current.upright
+        if (LocalRoom.current.viewer) NewCard("Flashcards", R.drawable.ic_gallery_vertical_end, colors.green, card, tall) { actions.open(Place.FLASHCARDS) }
         else {
-            NewCard("New Canvas", R.drawable.ic_square_pen, colors.blue, card) { actions.newDocument(DocType.Canvas) }
-            NewCard("New Notebook", R.drawable.ic_notebook_pen, colors.green, card) { actions.newDocument(DocType.Notebook) }
+            NewCard("New Canvas", R.drawable.ic_square_pen, colors.blue, card, tall) { actions.newDocument(DocType.Canvas) }
+            NewCard("New Notebook", R.drawable.ic_notebook_pen, colors.green, card, tall) { actions.newDocument(DocType.Notebook) }
         }
-        NewCard("Import file", R.drawable.ic_book_open, colors.orange, card) {
+        NewCard("Import file", R.drawable.ic_book_open, colors.orange, card, tall) {
             actions.importFiles()
         }
-        NewCard("Scan paper", R.drawable.ic_scan, colors.violet, card) { actions.scanPaper() }
+        NewCard("Scan paper", R.drawable.ic_scan, colors.violet, card, tall) { actions.scanPaper() }
     }
     Row(
         Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = if (phone) 24.dp else 40.dp).heightIn(min = 48.dp),
@@ -260,7 +262,7 @@ internal fun greeting(hour: Int, name: String): String {
 }
 
 @Composable
-private fun NewCard(name: String, icon: Int, tint: Color, modifier: Modifier, onClick: () -> Unit) = if (LocalRoom.current.phone) Column(
+private fun NewCard(name: String, icon: Int, tint: Color, modifier: Modifier, tall: Boolean, onClick: () -> Unit) = if (tall) Column(
     modifier.height(100.dp).clip(NotesShapes.card).background(colors.card)
         .border(1.dp, colors.line, NotesShapes.card)
         .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp),
@@ -268,7 +270,7 @@ private fun NewCard(name: String, icon: Int, tint: Color, modifier: Modifier, on
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     Icon(icon, tint = tint)
-    Txt(name, style = NotesType.caption)
+    Txt(name, style = (if (LocalRoom.current.phone) NotesType.caption else NotesType.body).copy(textAlign = TextAlign.Center), maxLines = 2)
 } else Row(
     modifier.height(100.dp).clip(NotesShapes.card).background(colors.card)
         .border(1.dp, colors.line, NotesShapes.card)

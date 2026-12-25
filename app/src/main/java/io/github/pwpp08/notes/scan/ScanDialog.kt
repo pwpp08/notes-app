@@ -143,7 +143,10 @@ fun ScanDialog(photos: List<Uri>, language: String?, onClose: () -> Unit, onSave
     val written = mine.takeIf { look == Look.Mine }
     val pages = written?.map { it.page } ?: all.map { it.traced }
     val shown = pages[at]
-    val picture by produceState<Bitmap?>(null, shown) { value = shown.picture(context, 1400f) }
+    val picture by produceState<Bitmap?>(null, shown) {
+        value = null // Never the old one beside the new words.
+        value = shown.picture(context, 1400f)
+    }
     val shape = (shown.width / shown.height).coerceIn(0.5f, 2f)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Preview("The paper", all[at].photo, shape, Modifier.weight(1f))
@@ -189,5 +192,6 @@ private fun Preview(name: String, picture: Bitmap?, shape: Float, modifier: Modi
     Txt(name, style = NotesType.caption, color = colors.ink3)
     Box(Modifier.fillMaxWidth().aspectRatio(shape).clip(NotesShapes.control).border(1.dp, colors.line, NotesShapes.control), Alignment.Center) {
         if (picture != null) Image(remember(picture) { picture.asImageBitmap() }, name, contentScale = ContentScale.Fit)
+        else Txt("Drawing\u2026", color = colors.ink3)
     }
 }

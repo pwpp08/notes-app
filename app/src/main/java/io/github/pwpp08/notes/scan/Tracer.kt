@@ -40,9 +40,27 @@ fun trace(photo: Photo, across: Float): TracedPage {
     val scale = across / photo.width
     val paths = Paths(mask, distance, sheet).all()
     val pens = Pens(paths)
-    val lines = marked.map { TracedLine(it.points.scaled(scale), it.width * scale, it.color, marker = true) } +
-        paths.mapIndexed { i, p -> TracedLine(p.smooth(unit).scaled(scale), pens.width(i) * scale, pens.color(i)) }
-    return TracedPage(across, photo.height * scale, paper, lines)
+    val lines = marked.map { TracedLine(it.points.scaled(scale), it.width * scale, seeThrough(it.color), marker = true) }
+    val drawn = paths.mapIndexed { i, p -> TracedLine(p.smooth(unit).scaled(scale), pens.width(i) * scale, pens.color(i)) }
+    return TracedPage(across, photo.height * scale, paper, lines + drawn.withoutSpecks())
+}
+
+/** What is left at the edges of highlighter and print: hair-thin and hardly longer than a dot, or as bright as a marker. */
+private fun List<TracedLine>.withoutSpecks(): List<TracedLine> {
+    if (isEmpty()) return this
+    val usual = map { it.width }.sorted()[size / 2]
+    return filterNot { l ->
+        val t = Track(l.points)
+        max(t.right - t.left, t.bottom - t.top) < 2.5f * usual && (l.width < 0.4f * usual || l.color != null && brightest(l.color) >= 235 && l.color shr 8 and 0xFF >= 200)
+    }
+}
+
+/** The color with which a highlighter looks like [color] on white paper, and still lets things show through. */
+private fun seeThrough(color: Int): Int {
+    val cover = (1 - darkest(color) / 255f).coerceIn(0.4f, 0.6f)
+    var made = (cover * 255).roundToInt()
+    for (shift in intArrayOf(16, 8, 0)) made = made shl 8 or (255 - (255 - (color shr shift and 0xFF)) / cover).roundToInt().coerceIn(0, 255)
+    return made
 }
 
 private fun FloatArray.scaled(by: Float) = FloatArray(size) { this[it] * by }
