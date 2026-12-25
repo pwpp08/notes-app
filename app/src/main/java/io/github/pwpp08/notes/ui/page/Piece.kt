@@ -117,7 +117,8 @@ class Stencil(private val columns: Int, private val rows: Int, private val side:
         val whole = tables.map { table ->
             // The headings stand above the first line.
             val near = table.copy(top = table.top - BELOW - side)
-            val own = rest.filter { it.touches(near) && it.left >= table.left - ASIDE && it.right <= table.right + ASIDE }
+            // The numbers of an axis stand outside the grid.
+            val own = rest.filter { it.touches(near) && it.left >= table.left - 3 * ASIDE && it.right <= table.right + 3 * ASIDE }
             rest = rest - own.toSet()
             val whole = own.fold(table, Bounds::plus)
             // Single words, since a line as wide as the table is a paragraph.

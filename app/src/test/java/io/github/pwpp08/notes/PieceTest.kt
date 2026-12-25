@@ -48,9 +48,10 @@ class PieceTest {
     @Test fun aChartOnAGridKeepsItsNames() {
         val grid = List(5) { Bounds(150f, 640f + 40 * it, 500f, 641f + 40 * it) }
         val bars = List(3) { Bounds(190f + 110 * it, 700f, 230f + 110 * it, 800f) }
-        val names = List(3) { Bounds(190f + 110 * it, 813f, 230f + 110 * it, 822f) } + Bounds(150f, 612f, 230f, 621f)
+        val names = List(3) { Bounds(190f + 110 * it, 813f, 230f + 110 * it, 822f) } + Bounds(128f, 612f, 208f, 621f)
+        val numbers = List(5) { Bounds(128f, 636f + 40 * it, 142f, 645f + 40 * it) }
         val text = Bounds(150f, 840f, 480f, 852f)
-        assertBox(150f, 612f, 500f, 822f, Stencil.of(paragraph + grid + bars + names + text, page).at(210f, 750f))
+        assertBox(128f, 612f, 500f, 822f, Stencil.of(paragraph + grid + bars + numbers + names + text, page).at(210f, 750f))
     }
 
     @Test fun aFrameAroundThePageIsNotMeant() {
