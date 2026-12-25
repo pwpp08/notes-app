@@ -57,12 +57,14 @@ class LanguageTest : TabletTest() {
             tap(tr("Settings"))
             await(tr("Pen and gestures"))
             shot("language-settings-$to")
+            compose.onNodeWithText("Français").performScrollTo()
+            shot("language-choice-$to")
             compose.onNodeWithText(tr("Paper of new notebooks")).performScrollTo()
             shot("language-settings-below-$to")
             tap(tr("Flashcards"))
             await(tr("Daily review"))
             shot("language-cards-$to")
-            tap(tr("Quiz all decks"))
+            compose.onNodeWithText(tr("Quiz all decks")).performScrollTo().performClick()
             await(tr("Which cards"))
             shot("language-quiz-$to")
             tap(tr("Home"))
@@ -79,7 +81,7 @@ class LanguageTest : TabletTest() {
         for (speech in Speech.entries - Speech.English) {
             val to = speech.tag
             speak(speech)
-            for ((button, inside) in listOf("Eraser" to "Erases", "More tools" to "Sticky note", "Paper" to "Margins")) {
+            for ((button, inside) in listOf("Eraser" to "Erases", "More tools" to "Sticky note", "Paper" to "Desk")) {
                 press(tr(button))
                 await(tr(inside))
                 shot("language-${button.lowercase().replace(' ', '-')}-$to")

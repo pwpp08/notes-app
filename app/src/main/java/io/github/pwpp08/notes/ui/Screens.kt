@@ -468,7 +468,7 @@ private fun WrittenRow(hit: Written, library: Library, onClick: () -> Unit) = Ro
     Column(Modifier.weight(1f)) {
         Txt(hit.find.line)
         val more = if (hit.more == 0) "" else tr(", {0} more", hit.more)
-        Txt("${hit.doc.name} in ${library.where(hit.doc)}$more", style = NotesType.caption, color = colors.ink3)
+        Txt(tr("{0} in {1}", hit.doc.name, library.where(hit.doc)) + more, style = NotesType.caption, color = colors.ink3)
     }
 }
 

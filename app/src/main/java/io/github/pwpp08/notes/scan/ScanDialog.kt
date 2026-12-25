@@ -156,7 +156,7 @@ fun ScanDialog(photos: List<Uri>, language: String?, onClose: () -> Unit, onSave
     }
     if (all.size > 1) Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
         IconButton(R.drawable.ic_chevron_left, tr("Page before"), { if (at > 0) at-- })
-        Txt("${at + 1} of ${all.size}", color = colors.ink2)
+        Txt(tr("{0} of {1}", at + 1, all.size), color = colors.ink2)
         IconButton(R.drawable.ic_chevron_right, tr("Next page"), { if (at < all.lastIndex) at++ })
     }
     Choices(Look.entries, look, { look = it }) { Txt(it.label) }

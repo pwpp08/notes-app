@@ -25,9 +25,9 @@ class Imported(val decks: List<String>, val new: Int, val updated: Int, val revi
     fun summary() = listOfNotNull(
         if (new + updated == 0) tr("There was nothing new in this file.")
         else listOfNotNull(
-            if (new > 0) "${counted(new, "card")} added" else null,
-            if (updated > 0) "${counted(updated, "card")} updated" else null,
-        ).joinToString(" and ") + if (decks.size == 1) tr(" in \u201C{0}\u201D.", decks[0]) else tr(" in {0} decks.", decks.size),
+            if (new > 0) tr("{0} added", counted(new, "card")) else null,
+            if (updated > 0) tr("{0} updated", counted(updated, "card")) else null,
+        ).joinToString(tr(" and ")) + if (decks.size == 1) tr(" in \u201C{0}\u201D.", decks[0]) else tr(" in {0} decks.", decks.size),
         if (reviews > 0) tr("Your {0} came along, so cards keep their place.", counted(reviews, "earlier review")) else null,
         if (missingPictures > 0) tr("{0} could not be read.", counted(missingPictures, "picture")) else null,
         if (sounds > 0 && new + updated > 0) tr("Sounds were left out.") else null,

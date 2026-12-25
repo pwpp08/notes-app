@@ -8,7 +8,7 @@ import io.github.pwpp08.notes.words.tr
 import java.text.Normalizer
 import java.util.UUID
 
-enum class FolderColor { Blue, Green, Orange }
+enum class FolderColor(private val said: String) { Blue(english("Blue")), Green(english("Green")), Orange(english("Orange")); val label get() = tr(said) }
 
 enum class DocType(private val said: String) {
     Canvas(english("Canvas")), Notebook(english("Notebook")), Pdf("PDF");

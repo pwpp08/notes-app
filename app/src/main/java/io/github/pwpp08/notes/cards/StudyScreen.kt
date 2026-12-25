@@ -114,7 +114,7 @@ internal fun StudyScreen(store: CardStore, study: Study, deck: Deck?, onOpen: (S
             Label(tr("Which cards"))
             Choices(Scope.entries, settings.quizScope, { settings.quizScope = it }) { scope ->
                 val count = remember(study, scope) { study.inScope(deck?.id, scope, now).size }
-                Txt("${scope.name} \u2022 $count")
+                Txt("${scope.label} \u2022 $count")
             }
             if (ids.isEmpty()) Txt(
                 when (settings.quizScope) {

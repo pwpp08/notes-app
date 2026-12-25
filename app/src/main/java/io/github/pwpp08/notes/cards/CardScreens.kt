@@ -316,7 +316,7 @@ private fun Streak(study: Study, now: Long, modifier: Modifier) = Panel(modifier
         Icon(R.drawable.ic_flame, tint = colors.orange)
         Txt(tr("Streak"), color = colors.ink3)
     }
-    Txt("${streak}d", Modifier.semantics { contentDescription = counted(streak, "day") }, NotesType.pageTitle)
+    Txt(tr("{0}d", streak), Modifier.semantics { contentDescription = counted(streak, "day") }, NotesType.pageTitle)
     Txt(
         when {
             study.reviewsOn(study.today(now)) > 0 -> tr("Safe for today")
@@ -403,7 +403,7 @@ private fun Activity(study: Study, now: Long) = Panel(Modifier.fillMaxWidth()) {
             }
             Txt(
                 if (chosen == null) tr("Card reviews in the last {0}: {1}", counted(weeks, "week"), reviews)
-                else "${counted(study.reviewsOn(chosen), "review")} on ${LocalDate.ofEpochDay(chosen).format(dayName)}",
+                else tr("{0} on {1}", counted(study.reviewsOn(chosen), "review"), LocalDate.ofEpochDay(chosen).format(dayName)),
                 Modifier.padding(top = 12.dp), NotesType.caption, colors.ink3,
             )
         }

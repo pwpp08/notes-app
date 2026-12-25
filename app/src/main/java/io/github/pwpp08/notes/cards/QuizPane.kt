@@ -80,7 +80,7 @@ internal fun QuizPane(store: CardStore, study: Study, quiz: Quiz, onClose: () ->
             // While the answer is up, its card is still the one being looked at.
             val at = quiz.done - (quiz.outcome?.known?.size ?: 0) + 1
             Txt(
-                if (quiz.finished) "" else "${minOf(at, quiz.total)} of ${quiz.total}",
+                if (quiz.finished) "" else tr("{0} of {1}", minOf(at, quiz.total), quiz.total),
                 Modifier.weight(1f), NotesType.body.copy(textAlign = TextAlign.Center), colors.ink2,
             )
             IconButton(R.drawable.ic_sliders_horizontal, tr("Quiz settings"), { choosing = true })

@@ -157,7 +157,7 @@ fun PageSearchBar(doc: Doc, print: PdfText?, editor: PageEditor, view: PageView,
         Txt(
             when {
                 print?.state == PdfText.State.Failed && finds.isEmpty() -> tr("Cannot be read")
-                finds.isNotEmpty() -> "${at + 1} of ${finds.size}"
+                finds.isNotEmpty() -> tr("{0} of {1}", at + 1, finds.size)
                 print?.state == PdfText.State.Reading -> tr("Reading {0} of {1}", print.read, total)
                 hurdle != null -> hurdle
                 words.isNotBlank() -> tr("Not found")

@@ -152,7 +152,7 @@ private fun TableSize(onChoose: (rows: Int, columns: Int) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         for (r in 1..MOST_ROWS) Row {
             for (c in 1..MOST_COLUMNS) Box(
-                Modifier.size(44.dp).clickable(role = Role.Button) { onChoose(r, c) }.semantics { contentDescription = "$r by $c" },
+                Modifier.size(44.dp).clickable(role = Role.Button) { onChoose(r, c) }.semantics { contentDescription = tr("{0} by {1}", r, c) },
                 contentAlignment = Alignment.Center,
             ) { Box(Modifier.size(36.dp).background(colors.panel, NotesShapes.button).border(1.dp, colors.line, NotesShapes.button)) }
         }

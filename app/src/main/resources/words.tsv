@@ -384,8 +384,8 @@ Medium	Közepes	Mittel	Medio	Moyen
 High	Magas	Hoch	Alto	Haut
 More tools	További eszközök	Weitere Werkzeuge	Más herramientas	Plus d'outils
 Text	Szöveg	Text	Texto	Texte
-Sticky note	Cetli	Haftnotiz	Nota adhesiva	Note adhésive
-Tape	Takarószalag	Abdeckband	Cinta	Ruban cache
+Sticky note	Cetli	Haftnotiz	Nota	Note
+Tape	Szalag	Klebeband	Cinta	Ruban
 Table	Táblázat	Tabelle	Tabla	Tableau
 Ruler	Vonalzó	Lineal	Regla	Règle
 Image	Kép	Bild	Imagen	Image
@@ -910,7 +910,7 @@ In Notes	A Notesban	In Notes	En Notes	Dans Notes
 Backup and sync	Mentés és szinkronizálás	Sicherung und Sync	Copia y sincronización	Sauvegarde et synchro
 Look#section	Megjelenés	Aussehen	Aspecto	Apparence
 Theme	Téma	Design	Tema	Thème
-How dark the dark theme is	Milyen sötét legyen a sötét téma	Wie dunkel das dunkle Design ist	Qué tan oscuro es el tema oscuro	À quel point le thème sombre est sombre
+How dark the dark theme is	Milyen sötét legyen a sötét téma	Wie dunkel das dunkle Design ist	Cuánto oscurece el tema oscuro	À quel point le thème sombre est sombre
 Soft gray	Lágy szürke	Weiches Grau	Gris suave	Gris doux
 Pure black	Teljesen fekete	Reines Schwarz	Negro puro	Noir pur
 White paper in the dark theme	Fehér papír a sötét témában	Weißes Papier im dunklen Design	Papel blanco en el tema oscuro	Papier blanc dans le thème sombre
@@ -1160,3 +1160,13 @@ Top	Fent	Oben	Arriba	Haut
 Bottom	Lent	Unten	Abajo	Bas
 Language	Nyelv	Sprache	Idioma	Langue
 Like the device	Mint az eszközé	Wie das Gerät	Como el dispositivo	Comme l'appareil
+{0} of {1}	{0} / {1}	{0} von {1}	{0} de {1}	{0} sur {1}
+{0} in {1}	{0}, itt: {1}	{0} in {1}	{0} en {1}	{0} dans {1}
+{0} by {1}	{0} × {1}	{0} mal {1}	{0} por {1}	{0} sur {1}
+{0} min	{0} perc	{0} Min.	{0} min	{0} min
+{0} on {1}	{0}, {1}	{0} am {1}	{0} el {1}	{0} le {1}
+{0} updated	{0} frissítve	{0} aktualisiert	actualizado: {0}	mis à jour : {0}
+ and 	 és 	 und 	 y 	 et 
+Starred	Csillagos	Mit Stern	Con estrella	Avec étoile
+Error	Hiba	Fehler	Error	Erreur
+focus	fókusz	Fokus	enfoque	concentration

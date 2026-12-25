@@ -113,8 +113,8 @@ private fun TimerFace(widgets: DocWidgets, row: WidgetRow, phone: Boolean) = Col
     if (phone) {
         val next = lengths[(lengths.indexOf(timer.minutes) + 1) % lengths.size]
         Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Fact("focus", R.drawable.ic_lightbulb, "${timer.minutes}m", tr("Focus for {0} minutes instead", next), Modifier.weight(1f)) { widgets.change(row.id) { Pomodoro(it).lasting(next) } }
-            Fact("break", R.drawable.ic_skip_forward, "5m", tr("Skip to the next turn"), Modifier.weight(1f)) { widgets.change(row.id) { Pomodoro(it).next() } }
+            Fact(tr("focus"), R.drawable.ic_lightbulb, tr("{0}m", timer.minutes), tr("Focus for {0} minutes instead", next), Modifier.weight(1f)) { widgets.change(row.id) { Pomodoro(it).lasting(next) } }
+            Fact(tr("break"), R.drawable.ic_skip_forward, tr("{0}m", 5), tr("Skip to the next turn"), Modifier.weight(1f)) { widgets.change(row.id) { Pomodoro(it).next() } }
             Fact("round", R.drawable.ic_rotate_ccw, "${timer.round}/4", tr("Start this turn again"), Modifier.weight(1f)) { widgets.change(row.id) { Pomodoro(it).reset() } }
         }
         Box(
@@ -130,7 +130,7 @@ private fun TimerFace(widgets: DocWidgets, row: WidgetRow, phone: Boolean) = Col
                 .clickable(role = Role.Button) { widgets.change(row.id) { Pomodoro(it).lasting(next) } }
                 .semantics { contentDescription = tr("Focus for {0} minutes instead", next) },
             contentAlignment = Alignment.Center,
-        ) { Txt("${timer.minutes} min", style = NotesType.caption) }
+        ) { Txt(tr("{0} min", timer.minutes), style = NotesType.caption) }
         IconButton(R.drawable.ic_skip_forward, tr("Skip to the next turn"), { widgets.change(row.id) { Pomodoro(it).next() } }, iconSize = 18.dp)
     }
 }
@@ -252,7 +252,7 @@ fun CalculatorWidget(calculator: Calculator, row: WidgetRow) = Column(
         ) { Txt(if (calculator.degrees) "deg" else "rad", style = NotesType.caption, color = colors.ink3) }
         val long = calculator.display.length > 11
         Txt(
-            calculator.display,
+            if (calculator.display == Calculator.ERROR) tr("Error") else calculator.display,
             Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = tr("Result {0}", calculator.display) },
             (if (long) NotesType.brand else NotesType.pageTitle).copy(textAlign = TextAlign.End),
         )

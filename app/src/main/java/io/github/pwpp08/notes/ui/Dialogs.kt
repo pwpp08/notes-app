@@ -202,7 +202,7 @@ fun CreateFolderDialog(onClose: () -> Unit, onCreate: (String, FolderColor) -> U
         Choices(FolderColor.entries, color, { color = it }) {
             Icon(R.drawable.ic_folder_filled, tint = it.color())
             Gap(width = 8.dp)
-            Txt(it.name)
+            Txt(it.label)
         }
         WideButton(tr("Create"), { onCreate(name.trim(), color) }, name.isNotBlank())
     }

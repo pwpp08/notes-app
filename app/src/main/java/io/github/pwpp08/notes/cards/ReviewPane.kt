@@ -154,7 +154,7 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
             ) {
                 fun beside(by: Int) = queue.getOrNull(at + by)?.takeIf { at >= 0 }?.let(study::card)
                 IconButton(R.drawable.ic_chevron_left, tr("Card before"), { sitting.show(beside(-1)) }, tint = if (beside(-1) == null) colors.disabled else colors.ink)
-                Txt("${minOf(finished + maxOf(at, 0) + 1, total)} of $total")
+                Txt(tr("{0} of {1}", minOf(finished + maxOf(at, 0) + 1, total), total))
                 IconButton(R.drawable.ic_chevron_right, tr("Card after"), { sitting.show(beside(1)) }, tint = if (beside(1) == null) colors.disabled else colors.ink)
             }
             Tile(R.drawable.ic_layout_grid, tr("All cards"), onCards)
@@ -187,7 +187,7 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
                 tint = if (sitting.given.isEmpty()) colors.disabled else colors.ink,
             )
             Txt(
-                if (total == 0) "" else "${minOf(finished + 1, total)} of $total",
+                if (total == 0) "" else tr("{0} of {1}", minOf(finished + 1, total), total),
                 Modifier.weight(1f), NotesType.body.copy(textAlign = TextAlign.Center), colors.ink2,
             )
             IconButton(R.drawable.ic_layout_grid, if (small) tr("Choose a deck") else tr("All cards"), onCards)

@@ -110,7 +110,7 @@ private fun Sentences(language: Language, readings: Readings, fingerWrites: Bool
     val scope = rememberCoroutineScope()
     if (at == all.size) return Result(scores, onAgain = { at = 0; scores = emptyList() }, onDone)
 
-    Txt("${at + 1} of ${all.size}", style = NotesType.caption, color = colors.ink3)
+    Txt(tr("{0} of {1}", at + 1, all.size), style = NotesType.caption, color = colors.ink3)
     Txt(all[at], style = NotesType.greeting, maxLines = 3)
     key(at, tries) {
         val context = LocalContext.current
