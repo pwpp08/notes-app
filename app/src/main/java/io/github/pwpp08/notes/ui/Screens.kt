@@ -417,13 +417,13 @@ private fun Search(library: Library, actions: Actions) =
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
         Gap(height = 24.dp)
-        Field("Search for", text, "Search names and handwriting", Modifier.focusRequester(focus)) { text = it }
+        Field("Search for", text, "Search names and notes", Modifier.focusRequester(focus)) { text = it }
         Gap(height = 12.dp)
         val found = remember(library, text) { library.search(text) }
         for (item in found) ItemRow(item, library.where(item), { actions.open(item.place()) })
         val written = writtenIn(library, text)
         if (written.isNotEmpty()) {
-            Txt("In your handwriting", Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp), NotesType.caption, colors.ink3)
+            Txt("In your notes", Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp), NotesType.caption, colors.ink3)
             for (hit in written) WrittenRow(hit, library) { actions.show(Goal(hit.doc.id, hit.find.pageId, hit.find.area)) }
         }
         if (found.isEmpty() && written.isEmpty() && text.isNotBlank()) Quiet("Nothing was found for \u201C${text.trim()}\u201D.")

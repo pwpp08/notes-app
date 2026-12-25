@@ -5,10 +5,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.res.ResourcesCompat
+import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.ImageFiles
 import io.github.pwpp08.notes.data.ItemKind
 import io.github.pwpp08.notes.data.PlacedItem
+import io.github.pwpp08.notes.data.extra
 import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.pdf.PagePicture
 import io.github.pwpp08.notes.pdf.PdfPages
@@ -65,19 +68,18 @@ suspend fun pictureOf(context: Context, editor: PageEditor, type: DocType, area:
     val items = editor.itemsIn(area).filter { it.pageId in ids }
     val faces = editor.faces
     val pictures = Pictures.of(context)
-    for (i in items) i.image?.let { pictures.awaited(it, i.wholeLength * scale) }
+    for (i in items) if (i.extra == null) i.image?.let { pictures.awaited(it, i.wholeLength * scale) }
     val prints = leaves.map { leaf -> leaf.page.pdfPage?.let { page -> pdf?.let { printOf(it, page, leaf, area, scale) } } }
     return withContext(Dispatchers.Default) {
         val bitmap = Bitmap.createBitmap((wide * scale).roundToInt().coerceAtLeast(1), (high * scale).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.WHITE)
-        val painter = Painter(1f, ImagePainter(pictures) {})
+        val painter = Painter(1f, ImagePainter(pictures) {}, ResourcesCompat.getFont(context, R.font.space_grotesk))
         val colors = paperOf(LightNotesColors, type)
         for ((leaf, print) in leaves zip prints) {
-            if (type.paged) painter.page(canvas, leaf, items, marks, v, colors, faces, print) else {
-                painter.placed(canvas, leaf, items, v, colors, faces)
-                for (m in marks) painter.stroke(canvas, m, m.at, v)
-            }
+            // The tutor, flashcards and exports get what is under the tape.
+            if (type.paged) painter.page(canvas, leaf, items, marks, v, colors, faces, print, covers = false)
+            else painter.endlessly(canvas, leaf, items, marks, v, colors, faces, covers = false)
         }
         bitmap
     }

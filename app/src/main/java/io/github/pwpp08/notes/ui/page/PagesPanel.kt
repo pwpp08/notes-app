@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
+import androidx.core.content.res.ResourcesCompat
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.ai.AutoCardsDialog
 import io.github.pwpp08.notes.ai.AutoCardsLine
@@ -210,7 +211,7 @@ private fun Thumbnail(editor: PageEditor, pdf: PdfPages?, leaf: Leaf, on: Boolea
     val density = LocalDensity.current.density
     val context = LocalContext.current
     var pictures by remember { mutableIntStateOf(0) }
-    val painter = remember(pdf) { Painter(density, ImagePainter(Pictures.of(context)) { pictures++ }).also { it.pdf = pdf?.small } }
+    val painter = remember(pdf) { Painter(density, ImagePainter(Pictures.of(context)) { pictures++ }, ResourcesCompat.getFont(context, R.font.space_grotesk)).also { it.pdf = pdf?.small } }
     val name = "Page ${leaf.index + 1}"
     Canvas(
         Modifier.fillMaxWidth().aspectRatio(leaf.bounds.aspect).clip(NotesShapes.button)

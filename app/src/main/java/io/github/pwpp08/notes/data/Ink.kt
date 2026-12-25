@@ -247,6 +247,9 @@ class Stamp(val pageId: String, val strokes: Int, val times: Long, val latest: L
     val stamp get() = "$strokes/$times/$latest"
 }
 
+/** Typed words or a table on a page, for finding what is in them. */
+class TypedRow(val docId: String, val pageId: String, val x: Float, val y: Float, val width: Float, val height: Float, val turn: Float, val data: String)
+
 /** What reading handwriting needs to know. It changes nothing. */
 @Dao
 interface InkSource {
@@ -261,4 +264,11 @@ interface InkSource {
 
     @Query("SELECT * FROM strokes WHERE pageId = :pageId AND kind = :kind ORDER BY z, id")
     suspend fun pen(pageId: String, kind: StrokeKind): List<StrokeRow>
+
+    /** Everything with typed words in it. The words are in JSON, which SQLite cannot look into without minding capitals and accents. */
+    @Query(
+        "SELECT p.docId, i.pageId, i.x, i.y, i.width, i.height, i.turn, i.data FROM items i JOIN pages p ON p.id = i.pageId " +
+            "WHERE i.data LIKE '%\"text\"%' OR i.data LIKE '%\"columns\"%'",
+    )
+    suspend fun typed(): List<TypedRow>
 }

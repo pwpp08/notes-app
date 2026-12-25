@@ -14,22 +14,33 @@ import androidx.ink.strokes.Stroke
 import androidx.ink.strokes.StrokeInput
 import androidx.ink.strokes.StrokeInputBatch
 import io.github.pwpp08.notes.data.Affine
+import io.github.pwpp08.notes.data.Extra
 import io.github.pwpp08.notes.data.InkChange
 import io.github.pwpp08.notes.data.ItemKind
+import io.github.pwpp08.notes.data.Link
 import io.github.pwpp08.notes.data.Look
+import io.github.pwpp08.notes.data.NoteColor
 import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.Page
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.PlacedItem
+import io.github.pwpp08.notes.data.Sticky
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.data.Tape
+import io.github.pwpp08.notes.data.Words
+import io.github.pwpp08.notes.data.extra
+import io.github.pwpp08.notes.data.layer
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.data.put
+import io.github.pwpp08.notes.data.stacking
 import io.github.pwpp08.notes.reading.Scrap
 import io.github.pwpp08.notes.reading.scribbledOut
 import io.github.pwpp08.notes.voice.Moment
 import java.io.ByteArrayInputStream
 import java.util.stream.Collectors
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.sqrt
 
 /** What the pen did, read from its saved form. Shared by all versions of a stroke. */
@@ -151,9 +162,9 @@ class Leaf(val page: Page, val index: Int, val top: Float) {
 
     /**
      * Whether highlighter lets the print of a PDF through here. Not once anything is placed on
-     * the page, because it then has to lie on top of that.
+     * the page under the ink, because it then has to lie on top of that.
      */
-    fun showsThrough(items: List<PlacedItem>) = page.pdfPage != null && items.none { it.pageId == page.id }
+    fun showsThrough(items: List<PlacedItem>) = page.pdfPage != null && items.none { it.pageId == page.id && it.layer == 0 }
 
     companion object {
         fun laidOut(pages: List<Page>): List<Leaf> {
@@ -180,7 +191,17 @@ class PageEditor(
     private var leafOf = leaves.associateBy { it.page.id }
 
     /** Everything placed on the pages, lowest first. */
-    var items by mutableStateOf(items)
+    var items by mutableStateOf(items.sortedWith(stacking))
+        private set
+
+    /** The sticky notes among them by their id, which is what their ink names. */
+    private var notes = notesOf(items)
+    private var foldedAny = notes.values.any(::isFolded)
+
+    private fun notesOf(items: List<PlacedItem>) = items.filter { it.extra is Sticky }.associateBy { it.id }
+
+    /** Tape that was tapped to look under it. Not saved, so all is covered when the document is opened again. */
+    var open by mutableStateOf(emptySet<String>())
         private set
 
     /** In drawing order. */
@@ -228,8 +249,27 @@ class PageEditor(
 
     val visible get() = if (rubbed.isEmpty()) marks else (marks.filter { it.row.id !in rubbed } + pieces.values).sortedWith(Mark.drawingOrder)
 
-    /** What there may be to see of ink in [area], in drawing order. */
-    fun marksIn(area: Bounds): List<Mark> = index.find(area).let { found ->
+    /** The sticky note this was written on, or null for ink of the page. */
+    fun noteOf(mark: Mark): PlacedItem? = mark.row.onItem?.let(notes::get)
+
+    private var inked: Pair<List<Mark>, Map<String?, List<Mark>>>? = null
+
+    /** The ink on a sticky note that is open, in drawing order. */
+    fun inkOn(item: PlacedItem): List<Mark> {
+        if (notes.isEmpty() || (item.extra as? Sticky)?.folded != false) return emptyList()
+        val all = inkOf(item.id)
+        if (rubbed.isEmpty()) return all
+        return (all.filter { it.row.id !in rubbed } + pieces.values.filter { it.row.onItem == item.id }).sortedWith(Mark.drawingOrder)
+    }
+
+    private fun inkOf(note: String): List<Mark> {
+        val now = inked?.takeIf { it.first === marks } ?: (marks to marks.filter { it.row.onItem != null }.groupBy { it.row.onItem }).also { inked = it }
+        return now.second[note].orEmpty()
+    }
+
+    /** What there may be to see of ink in [area], in drawing order. What is on a folded note is not. */
+    fun marksIn(area: Bounds): List<Mark> = index.find(area).let { all ->
+        val found = if (foldedAny) all.filter { m -> noteOf(m)?.let(::isFolded) != true } else all
         if (rubbed.isEmpty()) return@let found
         val left = found.filter { it.row.id !in rubbed }
         val cut = pieces.values.filter { it.reach?.touches(area) == true }
@@ -254,7 +294,19 @@ class PageEditor(
     fun boundsOf(item: PlacedItem) = (leafOf[item.pageId] ?: leaves[0]).boundsOf(item)
 
     /** The topmost item at a point of the document. */
-    fun itemAt(x: Float, y: Float) = items.lastOrNull { boundsOf(it).holds(x, y, it.turn) }
+    fun itemAt(x: Float, y: Float) = items.lastOrNull { boundsOf(it).holds(x, y, it.turn) && !it.isAway(notes) }
+
+    /** The topmost one that [fits]. */
+    fun itemAt(x: Float, y: Float, fits: (PlacedItem) -> Boolean) = items.lastOrNull { fits(it) && boundsOf(it).holds(x, y, it.turn) && !it.isAway(notes) }
+
+    /** The sticky note that ink at this point goes on. */
+    fun noteAt(x: Float, y: Float) = if (notes.isEmpty()) null else itemAt(x, y) { it.extra is Sticky && !isFolded(it) }
+
+    /** Tape that hides this point. */
+    fun coverAt(x: Float, y: Float) = itemAt(x, y) { it.extra is Tape && it.id !in open }
+
+    /** Whether something on a note is folded away with it. */
+    fun isAway(item: PlacedItem) = item.isAway(notes)
 
     fun refresh(faces: Map<String, Face>) {
         val changed = items.filter { this.faces[it.shown] !== faces[it.shown] }
@@ -274,17 +326,17 @@ class PageEditor(
         onChange()
     }
 
-    /** Takes a finished stroke, drawn from the point [x], [y] of the page it is on. */
-    fun add(stroke: Stroke, kind: StrokeKind, preset: Preset, pageId: String, x: Float = 0f, y: Float = 0f, moment: Moment? = null) {
-        if (!stroke.inputs.isEmpty()) add(markOf(stroke.inputs, kind, preset, pageId, x, y, moment, stroke))
+    /** Takes a finished stroke, drawn from the point [x], [y] of the page it is on, on that page or on a sticky [note]. */
+    fun add(stroke: Stroke, kind: StrokeKind, preset: Preset, pageId: String, x: Float = 0f, y: Float = 0f, moment: Moment? = null, note: String? = null) {
+        if (!stroke.inputs.isEmpty()) add(markOf(stroke.inputs, kind, preset, pageId, x, y, moment, stroke, note))
     }
 
     private fun add(mark: Mark) = commit(InkChange(added = listOf(mark.row)), mapOf(mark.row.id to mark))
 
     /** A stroke that is not in the document yet. [drawn] is its shape, if that is known. */
-    fun markOf(inputs: StrokeInputBatch, kind: StrokeKind, preset: Preset, pageId: String, x: Float, y: Float, moment: Moment?, drawn: Stroke? = null): Mark {
+    fun markOf(inputs: StrokeInputBatch, kind: StrokeKind, preset: Preset, pageId: String, x: Float, y: Float, moment: Moment?, drawn: Stroke? = null, note: String? = null): Mark {
         val look = preset.look?.key?.takeIf { kind == StrokeKind.Pen }
-        val row = StrokeRow(newId(), pageId, ++topZ, kind, preset.color, preset.size, Affine.move(x, y), inputs.bytes(), now(), moment?.recording, moment?.at, look)
+        val row = StrokeRow(newId(), pageId, ++topZ, kind, preset.color, preset.size, Affine.move(x, y), inputs.bytes(), now(), moment?.recording, moment?.at, look, note)
         // The stroke just drawn is reused, so the first redraw costs nothing.
         return leafOf[pageId].let { Mark(row, Trace(inputs), ink, it?.left ?: 0f, it?.top ?: 0f, drawn) }
     }
@@ -303,7 +355,7 @@ class PageEditor(
         // Shading with a pencil looks just like it.
         val scribble = marks.maxByOrNull { it.row.z }?.takeIf { it.row.kind == StrokeKind.Pen && it.look != Look.Pencil } ?: return false
         val area = scribble.reach ?: return false
-        val under = marksIn(area).filter { it !== scribble && it.row.kind == StrokeKind.Pen && it.row.pageId == scribble.row.pageId && it.path.isNotEmpty() }
+        val under = marksIn(area).filter { it !== scribble && it.row.kind == StrokeKind.Pen && it.row.pageId == scribble.row.pageId && noteOf(it) == noteOf(scribble) && it.path.isNotEmpty() }
         val gone = scribbledOut(scribble.path, under.map { Scrap(it.row.id, it.row.z, it.path) }).map { it.id }.toSet()
         if (gone.isEmpty()) return false
         commit(InkChange(removed = under.map { it.row }.filter { it.id in gone } + scribble.row))
@@ -387,7 +439,7 @@ class PageEditor(
                     }
                     for (i in placed) {
                         itemsRemoved += i
-                        itemsAdded += i.copy(x = i.x * by, y = i.y * by, width = i.width * by, height = i.height * by, changedAt = now())
+                        itemsAdded += i.scaled(by).copy(x = i.x * by, y = i.y * by, width = i.width * by, height = i.height * by, changedAt = now())
                     }
                 }
             }
@@ -409,16 +461,115 @@ class PageEditor(
     fun addItem(leaf: Leaf, make: (pageId: String, z: Long) -> PlacedItem): PlacedItem =
         make(leaf.page.id, ++topZ).also { commit(InkChange(itemsAdded = listOf(it))) }
 
+    /** Puts typed words, tape, a note or a link on the page that [box], in the measure of the document, is on. */
+    fun put(extra: Extra, box: Bounds, with: PlacedItem.() -> PlacedItem = { this }): PlacedItem = drafted(extra.json(), box).with().also { commit(InkChange(itemsAdded = listOf(it))) }
+
+    /** The same without putting it there yet. */
+    fun drafted(extra: Extra, box: Bounds) = drafted(extra.json(), box)
+
+    private fun drafted(data: String, box: Bounds): PlacedItem {
+        val leaf = leafNear(box.centerY)
+        return PlacedItem(
+            newId(), leaf.page.id, ++topZ, ItemKind.Image, box.left - leaf.left, box.top - leaf.top, box.right - box.left, box.bottom - box.top,
+            data = data, createdAt = now(),
+        )
+    }
+
+    /** Puts a table on the page, by the JSON of its Digital. */
+    fun addTable(data: String, box: Bounds) = drafted(data, box).also { commit(InkChange(itemsAdded = listOf(it))) }
+
+    /** Puts [item] where some ink was. */
+    fun replace(ink: Set<String>, item: PlacedItem) {
+        selection = null
+        commit(InkChange(removed = marks.filter { it.row.id in ink }.map { it.row }, itemsAdded = listOf(item)))
+    }
+
+    /** Shows and saves something that is still being made, such as words while they are typed. [made] turns all of it into one step. */
+    fun making(before: PlacedItem?, after: PlacedItem?) {
+        if (before != after) show(InkChange(itemsRemoved = listOfNotNull(before), itemsAdded = listOfNotNull(after)))
+    }
+
+    /** Records what [making] did since [before] as one step. */
+    fun made(before: PlacedItem?, after: PlacedItem?) {
+        if (before?.copy(changedAt = 0) != after?.copy(changedAt = 0)) history.record(InkChange(itemsRemoved = listOfNotNull(before), itemsAdded = listOfNotNull(after)))
+    }
+
+    /** Gives the notes and tape that are selected another color. */
+    fun recolor(color: NoteColor) {
+        val old = selectedItems().filter { it.extra is Sticky || it.extra is Tape }
+        val new = old.map { item ->
+            item.copy(data = item.extra.let { if (it is Sticky) it.copy(color = color) else Tape(color) }.json(), changedAt = now())
+        }
+        if (old.isNotEmpty()) commit(InkChange(itemsRemoved = old, itemsAdded = new))
+    }
+
     fun changeItem(item: PlacedItem) {
         val old = items.find { it.id == item.id } ?: return
         commit(InkChange(itemsRemoved = listOf(old), itemsAdded = listOf(item.copy(changedAt = now()))))
         selection?.ids?.let { if (item.id in it) selectOnly(it) }
     }
 
+    /** Takes an item away, and a sticky note with everything on it. */
     fun removeItem(id: String) {
         val old = items.find { it.id == id } ?: return
         if (selection?.ids?.contains(id) == true) selection = null
-        commit(InkChange(itemsRemoved = listOf(old)))
+        commit(InkChange(removed = inkOf(id).map { it.row }, itemsRemoved = listOf(old) + thingsOn(setOf(id))))
+    }
+
+    /** Typed words and links that go along with these sticky notes. */
+    private fun thingsOn(notes: Set<String>) = items.filter { it.extra?.on?.let(notes::contains) == true }
+
+    // Sticky notes and tape
+
+    private fun isFolded(item: PlacedItem) = (item.extra as? Sticky)?.folded == true
+
+    /**
+     * Folds a note away to a small square where its corner is, or opens it again. Where nothing
+     * may be changed, as on a phone, it is not [kept].
+     */
+    fun fold(id: String, away: Boolean, kept: Boolean = true) {
+        val old = items.find { it.id == id } ?: return
+        val note = old.extra as? Sticky ?: return
+        if (note.folded == away) return
+        val box = boundsOf(old)
+        // A note that was made larger, or is for a canvas seen from far, folds to a larger square.
+        val side = if (away) maxOf(old.width, old.height) * Sticky.FOLDED / Sticky.SIDE else old.width
+        val by = side / Sticky.FOLDED
+        val wide = if (away) side else note.width * by
+        val high = if (away) side else note.height * by
+        // Its upper right corner stays where it is.
+        val part = Bounds(box.right - wide, box.top, box.right, box.top + high).cutFrom(box, old.turn)
+        val new = old.copy(data = note.copy(folded = away, width = old.width / by, height = old.height / by).json()).let {
+            val leaf = leafOf[old.pageId] ?: return
+            it.copy(x = part.left - leaf.left, y = part.top - leaf.top, width = wide, height = high, changedAt = now())
+        }
+        selection = null
+        val change = InkChange(itemsRemoved = listOf(old), itemsAdded = listOf(new))
+        if (kept) commit(change) else show(change, keep = false)
+    }
+
+    /** Whether a point is on the corner by which an open note is folded away, which counts as at least [least] wide. */
+    fun onCorner(note: PlacedItem, x: Float, y: Float, least: Float): Boolean {
+        val box = boundsOf(note)
+        val back = turning(box, -note.turn)
+        val corner = maxOf((note.extra as Sticky).corner(note.width, note.height), minOf(least, minOf(note.width, note.height) / 2))
+        return Bounds(box.right - corner, box.top, box.right, box.top + corner).contains(back.x(x, y), back.y(x, y))
+    }
+
+    /** Opens tape, or covers what is under it again. */
+    fun peek(id: String, look: Boolean = id !in open) {
+        if ((id in open) == look) return
+        open = if (look) open + id else open - id
+        items.find { it.id == id }?.let { onTouched(reachOf(it)) }
+        onChange()
+    }
+
+    fun coverAll() = open.forEach { peek(it, false) }
+
+    /** Lets everything in [area] be seen: opens the tape over it, and the note it is on. */
+    fun uncover(area: Bounds, kept: Boolean) {
+        for (i in items) if (i.extra is Tape && reachOf(i).touches(area)) peek(i.id, true)
+        if (foldedAny) index.find(area).mapNotNull(::noteOf).filter(::isFolded).distinct().forEach { fold(it.id, false, kept) }
     }
 
     private fun commit(change: InkChange, ready: Map<String, Mark> = emptyMap()) {
@@ -466,7 +617,12 @@ class PageEditor(
         if (change.itemsRemoved.isNotEmpty() || change.itemsAdded.isNotEmpty()) {
             val altered = (change.itemsRemoved + change.itemsAdded).map { it.id }.toSet()
             touched += (items.filter { it.id in altered } + change.itemsAdded).map(::reachOf)
-            items = (items.filter { it.id !in altered } + change.itemsAdded).sortedWith(compareBy({ it.z }, { it.id }))
+            val before = notes
+            items = (items.filter { it.id !in altered } + change.itemsAdded).sortedWith(stacking)
+            notes = notesOf(items)
+            foldedAny = notes.values.any(::isFolded)
+            // Ink can reach over the edge of its note, and is ink of the page once that is gone.
+            for (id in altered) if (id in before || id in notes) for (m in inkOf(id)) m.reach?.let { touched += it }
         }
         val next = ArrayList(marks)
         val old = HashMap<String, Mark>()
@@ -514,7 +670,10 @@ class PageEditor(
     fun rub(x0: Float, y0: Float, x1: Float, y1: Float, radius: Float, parts: Boolean = false, onlyHighlighter: Boolean = false) {
         val area = Bounds(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1)).grown(radius)
         rubber.populateFromSegmentAndPadding(MutableSegment(MutableVec(x0, y0), MutableVec(x1, y1)), radius)
-        val near = marksIn(area).filter { !onlyHighlighter || it.row.kind == StrokeKind.Highlighter }
+        // Nothing is rubbed out that cannot be seen: what is under tape, or under the note that the eraser is on.
+        if (coverAt(x1, y1) != null) return
+        val note = noteAt(x1, y1)
+        val near = marksIn(area).filter { (!onlyHighlighter || it.row.kind == StrokeKind.Highlighter) && noteOf(it) == note }
         var any = false
         for (m in near) {
             val left = if (parts || m.look?.broken == true) m.spared(x0, y0, x1, y1, radius) else null
@@ -559,9 +718,24 @@ class PageEditor(
     // Lasso
 
     fun select(loop: Loop) {
-        val area = loop.bounds
-        val ink = area?.let(::marksIn).orEmpty().filter { loop.holds(it.path) }.map { it.row.id }
-        selectOnly((ink + items.filter { loop.holds(boundsOf(it).spread(it.turn)) }.map { it.id }).toSet())
+        val area = loop.bounds ?: return selectOnly(emptySet())
+        val placed = items.filter { loop.holds(boundsOf(it).spread(it.turn)) && !it.isAway(notes) }.map { it.id }.toSet()
+        val ink = marksIn(area).filter { loop.holds(it.path) && !isUnder(it, placed) }.map { it.row.id }.toSet()
+        // A link goes where its word goes.
+        val links = items.filter { it.extra is Link && it.id !in placed }.filter { link ->
+            val box = boundsOf(link)
+            val word = marksIn(box).filter { m -> m.bounds?.let { box.contains(it.centerX, it.centerY) } == true }
+            word.isNotEmpty() && word.all { it.row.id in ink }
+        }
+        selectOnly(ink + placed + links.map { it.id })
+    }
+
+    /** Whether ink lies hidden under a sticky note that is not among [taken] itself. */
+    private fun isUnder(mark: Mark, taken: Set<String>): Boolean {
+        if (notes.isEmpty()) return false
+        val box = mark.bounds ?: return false
+        val over = noteAt(box.centerX, box.centerY) ?: return false
+        return over.id != mark.row.onItem && over.id !in taken
     }
 
     fun selectItem(id: String) = selectOnly(setOf(id))
@@ -618,6 +792,24 @@ class PageEditor(
 
     private fun selectedItems() = selection?.let { s -> items.filter { it.id in s.ids } }.orEmpty()
 
+    /** What goes along when something is done to the selection: also what is on the notes in it. */
+    private fun taken(): Pair<List<Mark>, List<PlacedItem>> {
+        val placed = selectedItems()
+        val on = placed.filter { it.id in notes }.map { it.id }.toSet()
+        if (on.isEmpty()) return selected() to placed
+        val ids = selection?.ids.orEmpty()
+        return marks.filter { it.row.id in ids || it.row.onItem in on } to (placed + thingsOn(on)).distinct()
+    }
+
+    /** All that is lifted off the page when the selection is dragged. Notes bring their ink by themselves. */
+    val inHand: Set<String> get() = selection?.ids.orEmpty().let { ids -> if (notes.isEmpty()) ids else ids + thingsOn(ids).map { it.id } }
+
+    /** The sticky note that something at a point goes on, unless that note is being moved too. */
+    private fun onto(x: Float, y: Float, moving: Set<String>) = noteAt(x, y)?.id?.takeIf { it !in moving }
+
+    /** Letters grow and shrink with their box. */
+    private fun PlacedItem.scaled(by: Float) = (extra as? Words)?.let { copy(data = it.copy(size = it.size * by).json()) } ?: this
+
     /** The row for a stroke at [at] in the document, on the page where its middle now lies. */
     private fun StrokeRow.settled(at: Affine, middle: Float?): StrokeRow {
         val leaf = leafNear(middle ?: 0f)
@@ -636,15 +828,26 @@ class PageEditor(
     /** Moves, resizes or turns all that is selected, as one step. */
     fun place(change: Affine) {
         val ids = selection?.ids ?: return
-        val ink = selected()
-        val placed = selectedItems()
+        val (ink, placed) = taken()
         if (ink.isEmpty() && placed.isEmpty()) return
+        val moving = placed.associateBy { it.id }
         commit(
             InkChange(
                 removed = ink.map { it.row },
-                added = ink.map { it.row.settled(it.at.then(change), it.bounds?.after(change)?.centerY) },
+                added = ink.map { m ->
+                    val box = m.bounds?.after(change)
+                    val note = m.row.onItem?.let(moving::get)
+                    // It stays on the page its note is on, or it would be cut off.
+                    if (note != null) m.row.settled(m.at.then(change), boundsOf(note).placed(change).centerY)
+                    else m.row.copy(onItem = box?.let { onto(it.centerX, it.centerY, moving.keys) }, changedAt = now()).settled(m.at.then(change), box?.centerY)
+                },
                 itemsRemoved = placed,
-                itemsAdded = placed.map { it.settled(boundsOf(it).placed(change), it.turn + turnOf(change)) },
+                itemsAdded = placed.map {
+                    val box = boundsOf(it).placed(change)
+                    val extra = it.scaled(hypot(change.a, change.d)).extra
+                    val new = if (extra == null) it else it.copy(data = extra.put(extra.on?.takeIf(moving::containsKey) ?: onto(box.centerX, box.centerY, moving.keys)).json())
+                    new.settled(box, it.turn + turnOf(change))
+                },
             ),
         )
         selectOnly(ids)
@@ -668,17 +871,19 @@ class PageEditor(
     }
 
     fun delete() {
-        val rows = selected().map { it.row }
-        val placed = selectedItems()
+        val (ink, placed) = taken()
+        val rows = ink.map { it.row }
         selection = null
         if (rows.isNotEmpty() || placed.isNotEmpty()) commit(InkChange(removed = rows, itemsRemoved = placed))
     }
 
     /** Copies are placed in the measure of the document, so things from several pages keep together. */
-    fun copied() = Copied(
-        selected().map { it.row.copy(place = it.at, changedAt = it.row.changedAt) },
-        selectedItems().map { item -> boundsOf(item).let { item.copy(x = it.left, y = it.top) } },
-    )
+    fun copied() = taken().let { (ink, placed) ->
+        Copied(
+            ink.map { it.row.copy(place = it.at, changedAt = it.row.changedAt) },
+            placed.map { item -> boundsOf(item).let { item.copy(x = it.left, y = it.top) } },
+        )
+    }
 
     /** Puts a copy of what is selected next to it. */
     fun duplicate() {
@@ -694,13 +899,22 @@ class PageEditor(
         val bounds = (boxes.filterNotNull() + copied.items.zip(places) { item, box -> box.turned(item.turn) })
             .reduceOrNull(Bounds::plus) ?: return
         val shift = Affine.move(x - bounds.centerX, y - bounds.centerY)
-        val placed = copied.items.zip(places) { item, box ->
-            item.copy(id = newId(), z = ++topZ, createdAt = now()).settled(box.after(shift), item.turn)
+        // What was on a note that is copied goes on the copy.
+        val ids = copied.items.associate { it.id to newId() }
+        val spots = copied.items.zip(places).associate { (item, box) -> item.id to box.after(shift) }
+        val placed = copied.items.sortedWith(stacking).map { item ->
+            val box = spots.getValue(item.id)
+            val new = item.copy(id = ids.getValue(item.id), z = ++topZ, createdAt = now())
+            val extra = item.extra
+            (if (extra == null) new else new.copy(data = extra.put(extra.on?.let(ids::get) ?: noteAt(box.centerX, box.centerY)?.id).json())).settled(box, item.turn)
         }
         val new = rows.zip(boxes) { row, box ->
-            row.copy(id = newId(), z = ++topZ, changedAt = now()).settled(row.place.then(shift), box?.after(shift)?.centerY)
+            val at = box?.after(shift)
+            val note = row.onItem?.takeIf(ids::containsKey)
+            val on = if (note != null) ids[note] else at?.let { noteAt(it.centerX, it.centerY)?.id }
+            row.copy(id = newId(), z = ++topZ, changedAt = now(), onItem = on).settled(row.place.then(shift), (note?.let(spots::get) ?: at)?.centerY)
         }
         commit(InkChange(added = new, itemsAdded = placed))
-        selectOnly((new.map { it.id } + placed.map { it.id }).toSet())
+        selectOnly((new.filter { it.onItem !in ids.values }.map { it.id } + placed.map { it.id }).toSet())
     }
 }

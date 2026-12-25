@@ -25,6 +25,10 @@ data class Digital(
     val unit: String = "",
     /** Values were measured by eye off a picture, and the reader is told so. */
     val rough: Boolean = false,
+    /** A table made by hand, whose empty rows and columns are there to be filled in. */
+    val blank: Boolean = false,
+    /** The least width of each column, for such a table. */
+    val widths: List<Float> = emptyList(),
 ) {
     /** The numbers of one series, null where there is none. */
     fun series(column: Int): List<Double?> = rows.map { numberOf(it.getOrElse(column) { "" }) }
@@ -43,6 +47,11 @@ data class Digital(
 
     /** As it can be shown: whatever is empty is left out, every row is as long as the others. */
     fun tidy(): Digital {
+        if (blank) return copy(
+            kind = DigitalKind.Table, title = title.trim(), columns = columns.map { it.trim() },
+            rows = rows.map { row -> columns.indices.map { row.getOrElse(it) { "" }.trim() } },
+            widths = columns.indices.map { widths.getOrElse(it) { WIDTH } },
+        )
         val used = columns.indices.filter { c -> columns[c].isNotBlank() || rows.any { it.getOrElse(c) { "" }.isNotBlank() } }
         val kept = copy(
             title = title.trim(), unit = unit.trim(), columns = used.map { columns[it].trim() },
@@ -51,13 +60,27 @@ data class Digital(
         return if (kept.kind in kept.kinds) kept else kept.copy(kind = DigitalKind.Table)
     }
 
-    val isEmpty get() = columns.isEmpty() || rows.isEmpty()
+    val isEmpty get() = columns.isEmpty() || rows.isEmpty() && !blank
 
     fun json(): String = JSONObject().put("kind", kind.name).put("title", title).put("columns", JSONArray(columns))
-        .put("rows", JSONArray(rows.map(::JSONArray))).put("unit", unit).put("rough", rough).toString()
+        .put("rows", JSONArray(rows.map(::JSONArray))).put("unit", unit).put("rough", rough).apply { if (blank) put("blank", true).put("widths", JSONArray(widths.map { it.toDouble() })) }.toString()
+
+    /** This table without one of its rows, or of its columns. The last one stays. */
+    fun without(row: Int? = null, column: Int? = null) = copy(
+        rows = rows.filterIndexed { i, _ -> i != row }.map { r -> r.filterIndexed { i, _ -> i != column } },
+        columns = columns.filterIndexed { i, _ -> i != column },
+        widths = widths.filterIndexed { i, _ -> i != column },
+    ).takeIf { it.columns.isNotEmpty() } ?: this
 
     companion object {
         const val MOST_SERIES = 8
+
+        /** How wide a column of a new table is, and between what it can be changed. */
+        const val WIDTH = 110f
+        val range = 50f..420f
+
+        /** An empty table. Its first row is the one with the names of the columns. */
+        fun blank(rows: Int, columns: Int) = Digital(DigitalKind.Table, "", List(columns) { "" }, List(rows - 1) { List(columns) { "" } }, blank = true, widths = List(columns) { WIDTH })
         private const val MOST_ROWS = 60
         private const val MOST_COLUMNS = 16
 
@@ -70,7 +93,8 @@ data class Digital(
             Digital(
                 DigitalKind.entries.find { it.name.equals(o.optString("kind"), ignoreCase = true) } ?: DigitalKind.Table,
                 o.optString("title"), columns + List((rows.maxOfOrNull { it.size } ?: 0).coerceIn(columns.size, maxOf(MOST_COLUMNS, columns.size)) - columns.size) { "" },
-                rows, o.optString("unit"), o.optBoolean("rough"),
+                rows, o.optString("unit"), o.optBoolean("rough"), o.optBoolean("blank"),
+                o.optJSONArray("widths")?.let { all -> List(all.length()) { all.optDouble(it, WIDTH.toDouble()).toFloat().let { w -> if (w.isFinite()) w.coerceIn(range) else WIDTH } } }.orEmpty(),
             ).tidy().takeIf { !it.isEmpty }
         } catch (_: JSONException) {
             null

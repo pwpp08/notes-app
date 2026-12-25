@@ -8,6 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.content.edit
 import io.github.pwpp08.notes.cards.QuizMode
 import io.github.pwpp08.notes.cards.Scope
+import io.github.pwpp08.notes.data.NoteColor
 import io.github.pwpp08.notes.data.Paper
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
@@ -109,6 +110,13 @@ class Settings(private val saved: SharedPreferences) {
 
     /** How far the eraser reaches around the pen, in dp. */
     var eraserSize by choice("eraserSize", 9f) { it.toFloatOrNull()?.takeIf { size -> size in 2f..60f } }
+
+    /** The color of new tape and new sticky notes, and how high a strip of tape is, in page units. */
+    var tapeColor by choice("tapeColor", NoteColor.Yellow) { name -> NoteColor.entries.find { it.name == name } }
+    var tapeHeight by choice("tapeHeight", 30f) { it.toFloatOrNull()?.takeIf { high -> high in 5f..200f } }
+
+    /** Whether the answer to a written sum is shown behind it. */
+    var solvesSums by switch("solvesSums", true)
 
     /** The paper a new notebook starts with. */
     var paper by choice("newPaper", Paper.Grid) { name -> Paper.entries.find { it.name == name } }

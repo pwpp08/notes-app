@@ -15,7 +15,7 @@ import io.github.pwpp08.notes.settings.Palette
 import io.github.pwpp08.notes.settings.Settings
 import io.github.pwpp08.notes.ui.panel.PanelSize
 
-enum class Tool { Pen, Highlighter, Eraser, Lasso, Ask, Snapshot }
+enum class Tool { Pen, Highlighter, Eraser, Lasso, Ask, Snapshot, Text, Tape }
 
 /** Where the toolbar can be. */
 enum class Edge(val label: String) {
@@ -73,6 +73,21 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
     /** Makes sure the newest ink is on the page and on its way to being saved. */
     fun finishWriting() {
         writing?.invoke()
+        typing?.save()
+    }
+
+    /** The text box that is being typed in on the open page. */
+    var typing by mutableStateOf<Typing?>(null)
+
+    /** Takes back what was done last, also when that is a line still on its way to the page. */
+    fun undo(editor: PageEditor) {
+        finishWriting()
+        if (typing?.undo() != true) editor.undo()
+    }
+
+    fun redo(editor: PageEditor) {
+        finishWriting()
+        if (typing?.redo() != true) editor.redo()
     }
 
     var tool by mutableStateOf(Tool.Pen)

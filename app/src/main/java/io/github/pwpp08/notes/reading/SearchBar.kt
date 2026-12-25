@@ -116,7 +116,10 @@ fun PageSearchBar(doc: Doc, print: PdfText?, editor: PageEditor, view: PageView,
     LaunchedEffect(finds, at) {
         view.finds = finds
         view.currentFind = at
-        finds.getOrNull(at)?.reduceOrNull(Bounds::plus)?.let { view.reveal(it) }
+        finds.getOrNull(at)?.reduceOrNull(Bounds::plus)?.let {
+            view.reveal(it)
+            editor.uncover(it, kept = false)
+        }
     }
     DisposableEffect(view) {
         onDispose { view.finds = emptyList() }
