@@ -62,7 +62,7 @@ gh api -X POST repos/pwpp08/notes-app/actions/workflows/build.yml/dispatches -f 
 | `update.yml` | by hand, or a branch that touches the updater | Lets one build replace itself with the next |
 | `signing-key.yml` | by hand, once, already done | Made the signing key |
 
-A full run takes 26 to 40 minutes. **Opening or pushing to a pull request starts one**, unless the last commit says `[skip ci]`. Run the classes you touched while you work, and everything once when branches are joined.
+A full run takes 26 to 60 minutes. The same tests started as five or six runs side by side, each with some of the classes in `only`, take about 15; give `PicturesTest` two runs of four named tests. **Opening or pushing to a pull request starts one**, unless the last commit says `[skip ci]`. Run the classes you touched while you work, and everything once when branches are joined.
 
 ## Traps
 

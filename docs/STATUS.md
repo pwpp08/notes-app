@@ -25,7 +25,7 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## Database versions
 
-12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong` (branch `claude/project-thread-a7p21m`). **The next free database version is 15.** Whoever takes it writes here which branch has it.
+12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`. **The next free database version is 15.** Whoever takes it writes here which branch has it.
 
 ## Never tried
 
