@@ -25,7 +25,7 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## Database versions
 
-12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`. 15 is taken by recordings on a page (branch `claude/project-thread-ob979n`, column `items.recording`), 16 is kept for pieces of PDFs and 17 for scanned paper, if they need one. **The next free database version is 18.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.
+12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`. 15 is taken by recordings on a page (branch `claude/project-thread-ob979n`, column `items.recording`), 16 is for digital tables (branch `claude/project-thread-49awny`, column `items.data`; it is built there as 15 until recordings are on `main`, so whoever joins renumbers it) and 17 for scanned paper, if they need one. **The next free database version is 18.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.
 
 ## Never tried
 
@@ -43,6 +43,8 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Samsung notes** with a PDF inside, typed text or shapes. One real note with ink and photos was read in full.
 - **The viewing-only layout on a real phone.**
 - **Quizzes** with real decks, with a real keyboard, and with handwriting into the field for typed answers.
+- **Dragging pieces over** with a real finger or pen: how long to hold, and whether the box is easy to pull. Finding the edges was looked at on two scientific papers, not on scanned books.
+- **"Make digital" against the real Gemini.** The tests use a stand-in, so how well it reads charts is not known.
 
 ## Known gaps
 
@@ -55,6 +57,8 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - The timer rings only while the app is alive.
 - Upright, with the panel open beside the page, the toolbar covers a narrow strip of it.
 - PDFs with a password cannot be opened.
+- "Make digital" needs the action `figure` of the function `ask`, which is **not deployed yet**. Until then the app says that it did not work.
+- A piece is a picture: its words cannot be searched or copied as text.
 - Of a printed Gizmo deck, cards that Gizmo prints without an answer are listed but not saved.
 - A crash report about C++ code names only the signal, not the place. Android has the place in a format of its own (`traceInputStream` from Android 12).
 
@@ -64,6 +68,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - Billing for the Gemini key before friends join, and turning off its logs then, see [SERVER.md](SERVER.md).
 - Google's limited distribution account, see [RELEASE.md](RELEASE.md).
 - Trying the app on the tablet.
+- The go-ahead to deploy `ask` with the action `figure`, once it is on `main`.
 
 ## Branches
 

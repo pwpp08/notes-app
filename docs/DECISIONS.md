@@ -36,6 +36,14 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | --- | --- | --- |
 | Android's `PdfRenderer` draws, PdfBox reads words and exports. Not Jetpack PDF | Agent | Jetpack PDF only passes on to `PdfRenderer`, and its search needs Android 15 or a recent system update. PdfBox adds about 16 MB before shrinking |
 | PDFs with a password are refused with a message | Agent | Left for later |
+| Pieces of a PDF are dragged into the note from a reader beside it | Owner | |
+| The reader is a tab of the side panel, not a second full page | Agent | Left when the tablet lies, below when it stands, any size, with nothing new to learn. It only reads: writing in the PDF stays with the tabs over the page |
+| Hold to pick up, draw a box for the rest | Agent | One finger has to go on scrolling the reader |
+| The edges of a piece are found from the empty space around it, on the tablet | Agent | Works offline, at once and in scans. A PDF does not say what is one chart |
+| A piece is a picture that knows its source, like a snapshot | Agent | What it shows never changes when the PDF is written on or deleted |
+| Making a chart digital goes through Gemini, and the values are shown beside the picture before anything is replaced | Agent | Values read from a drawn chart are estimates. The picture is kept and can be shown again |
+| A digital table is a picture with values (`items.data`), not a new `ItemKind` | Agent | Version 1.0 would crash on a kind it does not know. It shows the picture instead |
+| No NVIDIA models | Agent | The terms of the free trial forbid production use and personal data |
 
 ## Widgets
 

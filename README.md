@@ -40,6 +40,10 @@ Step 5, in `pdf/`: PDFs are documents of type `Pdf` whose pages point at the pag
 
 PDFs can be attached to notebooks and canvases (`Attachment`, a row for each pair, so one book can be in several). `ui/page/Switcher.kt` shows them as tabs over the page; `Library.homeOf` says whether a PDF was opened from the notebook it is attached to, and only then does it have tabs. The editors of open tabs are kept, so switching reads nothing anew.
 
+A PDF or another document can also be read beside the note, in the side panel (`ui/page/Beside.kt`). Holding a picture, chart, table or paragraph there picks it up (`Piece.kt` finds its edges), a pen or finger can mark any other piece, and dragging it over leaves a copy on the page that knows its source.
+
+Digital tables and charts, in `digital/`: "Make digital" on a picture has Gemini read the values once. They are shown beside the picture to be checked, and can be changed and drawn as a table, bars, lines or a pie, offline from then on. It stays a picture on the page, with its values in `PlacedItem.data`.
+
 Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language at a time (`docs.language`), after a download of about 20 MB for each.
 
 - `Lines.kt` sorts strokes into lines and finds the place of each word; the recogniser returns only text. `Readings` reads a page once the pen has rested, only the lines that changed, and answers searches. `textOf` and `settled` are for whoever needs the text of notes.
