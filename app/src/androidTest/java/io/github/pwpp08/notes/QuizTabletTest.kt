@@ -35,7 +35,7 @@ class QuizTabletTest : TabletTest() {
         tools.choices.quizMode = mode
         show(sample(), theme)
         val deck = runBlocking { cards.addDeck("Brain Anatomy").also { cards.addCards(it.id, new) } }
-        press("Flashcards")
+        tap("Flashcards")
         await("Daily review")
         return deck
     }

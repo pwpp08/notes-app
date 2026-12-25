@@ -108,7 +108,6 @@ fun CardDialog(store: CardStore, deckId: String, card: Card?, onClose: () -> Uni
         Side("Front", front, frontPicture, Modifier.focusRequester(focus), { choose(true) }) { frontPicture = null }
         Side("Back", back, backPicture, Modifier, { choose(false) }) { backPicture = null }
         if (quizzing) Side("Wrong options", wrong, null, Modifier, null, "One on each line, for multiple choice") {}
-        else Button("Write wrong options", { quizzing = true }, icon = R.drawable.ic_plus)
         problem?.let { Txt(it, style = NotesType.caption, color = colors.ink2) }
         val ready = (front.text.isNotBlank() || frontPicture != null) && (back.text.isNotBlank() || backPicture != null)
         WideButton(if (card == null) "Add card" else "Save", {
@@ -132,6 +131,8 @@ fun CardDialog(store: CardStore, deckId: String, card: Card?, onClose: () -> Uni
                 }
             }
         }, ready)
+        // Below the button, which has to stay above the keyboard while cards are added one after another.
+        if (!quizzing) Button("Write wrong options", { quizzing = true }, icon = R.drawable.ic_plus)
         if (card == null) {
             if (added > 0) Txt("${counted(added, "card")} added", style = NotesType.caption, color = colors.ink3)
         } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
