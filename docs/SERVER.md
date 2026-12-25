@@ -10,8 +10,8 @@ One Supabase project does accounts, sync, the tutor and writing out recordings. 
 
 | Function | Does | Limit |
 | --- | --- | --- |
-| `ask` | Sends questions to Gemini and streams the answer. See its [README](../supabase/functions/ask/README.md) | 200 questions a month for each person, or `AI_MONTHLY_LIMIT`. A scanned sheet that is rewritten counts as one |
-| `transcribe` | Turns recordings into text with `gemini-transcribe-1` | 600 minutes a month for each person, or `VOICE_MONTHLY_MINUTES`; 15 minutes and 10 MB for one piece |
+| `ask` | Sends questions to Gemini and streams the answer. See its [README](../supabase/functions/ask/README.md) | 1,000 questions a month for each person, or `AI_MONTHLY_LIMIT`. A scanned sheet that is rewritten counts as one |
+| `transcribe` | Turns recordings into text with `gemini-transcribe-1` | 2,400 minutes a month for each person, or `VOICE_MONTHLY_MINUTES`; 15 minutes and 10 MB for one piece |
 | `join` | Makes an account for an invite code. Asks for 18 or older, as Google's terms do | Uses left on the code |
 | `delete-account` | Removes a person, their rows and their files | |
 
@@ -27,7 +27,19 @@ All have `verify_jwt = false` in `config.toml` because each checks by itself who
 
 ## Secrets
 
-`GEMINI_API_KEY`, for `ask` and `transcribe`, is typed in by the owner in the dashboard, under Edge Functions, Secrets. It is never in this repository, in the app or in a chat. The functions also use what Supabase provides by itself.
+`GEMINI_API_KEY`, for whoever brings no key of their own to `ask` and `transcribe`, is typed in by the owner in the dashboard, under Edge Functions, Secrets. It is never in this repository, in the app or in a chat. The functions also use what Supabase provides by itself.
+
+### People's own Gemini keys
+
+In the app's settings people can enter a Gemini key of their own. The tutor, automatic flashcards and transcribing then use it, and with it their own limit at Google.
+
+- The app sends it with each call in the header `x-gemini-key`, over HTTPS. The function uses it for that call and keeps it nowhere. `_shared/key.ts` does all of this for both functions; a new function that calls Gemini must use it too.
+- **A key never fills in for another one.** Whoever sends their own is never answered with the server's, not even when theirs is wrong or used up. Google's [terms](https://developers.google.com/terms), 2d, forbid getting around a limit.
+- Whoever has none uses the server's key. **Delete the secret `GEMINI_API_KEY` once everybody has their own**, and nobody shares a limit any more; people without one are then told to add theirs.
+- It is in no log. Supabase writes down only headers from a list of its own; a made-up `x-gemini-key` was sent on 25 December 2026 and did not show up in `function_edge_logs`. Google's error messages can quote a key, so log them through `without()`.
+- On the device it is encrypted with Android's key store, in `noBackupFilesDir` (`ai/OwnKey.kt`), so it is in no backup and no sync. Signing out or deleting the account removes it. Each device needs it entered once.
+- The monthly limits above count for people with their own key as well.
+- What was uploaded with one key can't be read with another, so `local_uploads` says which key a file went up with.
 
 ## What people are told
 
@@ -53,7 +65,7 @@ All have `verify_jwt = false` in `config.toml` because each checks by itself who
 - Harder questions go to `gemini-3.8-flash`, chat and cards to `gemini-3.5-flash-lite`. When one is busy or over its limit the other answers. On the free tier Flash was often busy.
 - `figure`, for "Make digital", reads a table or chart with Flash. The app sends the picture and the print that a PDF has there, and it counts as one question.
 - The free tier has no web search, so Find writes search links. With billing it searches, which has not been tried.
-- **Billing has to be on before friends in the EU use the tutor.** Google's [terms](https://ai.google.dev/gemini-api/terms) allow the free tier there only for the developer's own use.
+- **Billing has to be on before friends in the EU use the tutor.** Google's [terms](https://ai.google.dev/gemini-api/terms) allow the free tier there only for the developer's own use. This is about the server's key; somebody's own is between them and Google.
 - **When billing goes on, turn logging off** in Google AI Studio, under Logs and Datasets. It is [on by default](https://ai.google.dev/gemini-api/docs/logs-policy) for new projects with billing, and would show the owner what friends ask.
 - Writing out recordings costs about $0.19 for an hour of sound with billing, as worked out in December 2026.
 - Sound goes up as m4a in pieces of ten minutes. Raw AAC does not say how long it is, and Google then dropped the end.

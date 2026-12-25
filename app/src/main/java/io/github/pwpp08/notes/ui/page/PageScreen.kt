@@ -477,13 +477,14 @@ private fun Page(
                     if (live == null) record() else side.show("recordings")
                 }
                 ToolButton("Image", R.drawable.ic_image, false, onClick = pictures.choose)
-                if (doc.type == DocType.Notebook) ToolButton("Scan paper", R.drawable.ic_scan, false) { actions.scanPaper(doc) }
                 if (tabs.isNotEmpty()) {
                     ToolButton("Side panel", R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
                 }
                 if (searches) {
                     ToolButton(searchName, R.drawable.ic_text_search, searching) { searching = !searching }
                 }
+                // Behind the panel, since the end is out of sight on a tablet that lies, and the side panel is needed more often.
+                if (doc.type == DocType.Notebook) ToolButton("Scan paper", R.drawable.ic_scan, false) { actions.scanPaper(doc) }
                 if (onAttach != null) ToolButton("Attach a PDF", R.drawable.ic_paperclip, false, onClick = onAttach)
                 if (doc.type == DocType.Canvas) ToolButton("Add notebook", R.drawable.ic_book_plus, choosing) { choosing = true }
                 PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage, penButton, onPenButton, tools, doc)

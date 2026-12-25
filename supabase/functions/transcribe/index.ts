@@ -4,7 +4,7 @@ import { handle } from "./handler.ts";
 
 const env = (name: string) => Deno.env.get(name);
 const admin = createClient(env("SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!);
-const monthlyMinutes = Number(env("VOICE_MONTHLY_MINUTES") ?? 600);
+const monthlyMinutes = Number(env("VOICE_MONTHLY_MINUTES") ?? 2400);
 
 Deno.serve((request) =>
   handle(request, {

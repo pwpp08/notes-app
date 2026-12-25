@@ -17,10 +17,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.pwpp08.notes.ai.AndroidSafe
+import io.github.pwpp08.notes.ai.OwnKey
 import io.github.pwpp08.notes.ai.TutorProblem
 import io.github.pwpp08.notes.ai.Verdict
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.ui.page.PageView
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -272,10 +275,42 @@ class TutorTest : TabletTest() {
         show(sample())
         tap("Settings")
         tap("Account")
-        await("12 of 200 questions used this month")
+        await("12 of 1000 questions used this month")
         shot("tutor-account")
         tap("Sign out")
         await("Password")
+    }
+
+    @Test fun anOwnKeyIsTriedKeptSafeAndGoesWithThePerson() {
+        signIn()
+        show(sample())
+        tap("Settings")
+        fun open(button: String) = compose.onNodeWithText(button).performScrollTo().performClick()
+        fun type(key: String) = compose.onNode(hasSetTextAction() and hasContentDescription("Your key")).performTextReplacement(key)
+        open("Use your own Gemini key")
+        await("Get a key from Google")
+        type("AQ.not-the-right-key_000000000000")
+        tap("Save")
+        await("Google does not accept this key. Copy it again, all of it.")
+        shot("own-key")
+        type(" ${FakeTutorServer.GOOD_KEY}\n")
+        tap("Save")
+        await("They use your own Gemini key, and with it your own limit at Google.")
+        shot("own-key-settings")
+
+        // Android's real key store has it now, and nobody can read it from the file.
+        val file = File(files.root, "session.json.key")
+        assertFalse(String(file.readBytes(), Charsets.ISO_8859_1).contains(FakeTutorServer.GOOD_KEY))
+        val again = OwnKey(file, tutor.account.userId, CoroutineScope(Dispatchers.Default), AndroidSafe())
+        assertEquals(FakeTutorServer.GOOD_KEY, runBlocking { again.get()?.value })
+
+        open("Your Gemini key")
+        await("Remove my key")
+        shot("own-key-set")
+        press("Close")
+        open("Account")
+        tap("Sign out")
+        compose.waitUntil("the key to go", 30_000) { !file.exists() }
     }
 
     @Test fun aBuiltTutorTeachesWithItsFiles() {

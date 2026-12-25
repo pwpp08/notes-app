@@ -4,7 +4,7 @@ import { handle } from "./handler.ts";
 
 const env = (name: string) => Deno.env.get(name);
 const admin = createClient(env("SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!);
-const monthlyLimit = Number(env("AI_MONTHLY_LIMIT") ?? 200);
+const monthlyLimit = Number(env("AI_MONTHLY_LIMIT") ?? 1000);
 
 Deno.serve((request) =>
   handle(request, {
