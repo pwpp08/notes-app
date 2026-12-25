@@ -24,7 +24,7 @@ Notes is a note-taking app for Android tablets with a pen, written in Kotlin wit
 2. **This repository is public.** No keys, passwords, invite codes, personal details or anybody's own notes: not in code, tests, commits, pull requests or screenshots.
 3. **Never replace `app/friends.keystore` or its password.** Every installed app would stop updating, for good.
 4. **A push to `main` reaches people.** When its tests pass, the build is offered to everybody who has the app. Work on a branch.
-5. **One request, one release.** The owner often asks for several things in one message, and several agents build them side by side. Finished parts wait for each other on the branch `next`; only when all are in does it go to `main`. [docs/RELEASE.md](docs/RELEASE.md) says how, [docs/STATUS.md](docs/STATUS.md) what the next release waits for.
+5. **One request, one release.** The owner often asks for several things in one message, and several agents build them side by side. Finished parts wait for each other on the branch `next`; only when all are in does it go to `main`. On your own branch run only the tests you touched; **all tests run once, on the joined work**. [docs/RELEASE.md](docs/RELEASE.md) says how, [docs/STATUS.md](docs/STATUS.md) what the next release waits for.
 6. **Never change a database layout that has been on `main`.** Add a version. `docs/HOOKS.md` says how, `docs/STATUS.md` which number is next.
 7. **The tablet works without a connection.** Only sync, the tutor, writing out recordings, web widgets, updates and the one-time download of a handwriting language may need one.
 8. **No stroke is ever lost.** Every one is saved as it is finished, and everything that leaves a page calls `Tools.finishWriting()` first.

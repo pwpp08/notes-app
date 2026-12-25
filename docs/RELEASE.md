@@ -44,8 +44,8 @@ The owner often asks for several things at once, and they are built side by side
 
 1. Join the finished branches on one branch, such as `next`, and merge `main` into it. Push with `[skip ci]` until all are in.
 2. Give database versions their final numbers there, one for each change, in the order of joining.
-3. Start `build.yml` on it by hand without `only`, or in groups with `only` side by side, lying and with `upright`. Fix what fails and run only that again.
-4. Move `main` to it. The run on `main` publishes when it is green, so one that has `[skip ci]` needs starting by hand.
+3. Run all tests, this one time for the whole request (owner, 25 December 2026): start `build.yml` on it by hand without `only`, or in groups with `only` side by side, and what is new with `upright` too. Fix what fails and run only that again.
+4. Move `main` to it. With `[skip ci]` on the merge, start `build.yml` on `main` by hand with a few classes in `only`: it publishes when it is green, and the full test is not run a second time. Never do that with code that did not pass on `next`.
 
 A newer push to `main` cancels the run under way, unless its commit says `[skip ci]`.
 
