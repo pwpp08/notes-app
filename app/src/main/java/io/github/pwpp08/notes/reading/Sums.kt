@@ -30,6 +30,7 @@ import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.ui.widgets.Calculator
 import io.github.pwpp08.notes.ui.widgets.Formula
+import io.github.pwpp08.notes.words.tr
 
 /** A sum that ends in an equals sign: what was [read], and what comes out. */
 data class Sum(val read: String, val answer: String)
@@ -109,7 +110,7 @@ fun SumLayer(doc: Doc, editor: PageEditor, view: PageView) {
                 val left = room.left - TEXT_EDGE
                 val top = room.centerY - high / 2
                 drawForOlder(view.context, editor, editor.put(words, Bounds(left, top, left + (room.right - room.left) + 2 * TEXT_EDGE, top + high)))
-            }.defaultMinSize(48.dp, 48.dp).padding(horizontal = 6.dp).semantics(mergeDescendants = true) { contentDescription = "Keep the answer ${one.sum.answer}" },
+            }.defaultMinSize(48.dp, 48.dp).padding(horizontal = 6.dp).semantics(mergeDescendants = true) { contentDescription = tr("Keep the answer {0}", one.sum.answer) },
             horizontalAlignment = Alignment.Start,
         ) {
             Txt(one.sum.answer, style = NotesType.body.copy(fontSize = with(density) { (size * v.scale).toSp() }, lineHeight = with(density) { (size * 1.2f * v.scale).toSp() }), color = androidx.compose.ui.graphics.Color(ORANGE))

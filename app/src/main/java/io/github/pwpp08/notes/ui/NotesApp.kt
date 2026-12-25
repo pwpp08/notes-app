@@ -119,6 +119,8 @@ import io.github.pwpp08.notes.update.UpdateDialog
 import io.github.pwpp08.notes.update.Updates
 import io.github.pwpp08.notes.voice.LocalVoice
 import io.github.pwpp08.notes.voice.Voice
+import io.github.pwpp08.notes.words.Words
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -222,6 +224,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
     val browser = LocalUriHandler.current
     val links = remember(context, browser) { VideoLinks(context, tools.choices, browser) }
     val choices = tools.choices
+    LaunchedEffect(choices.speech) { Words.speech = choices.speech }
     NotesTheme(dark, choices.darkness, choices.whitePaper) {
         SystemBars(dark)
         BoxWithConstraints(Modifier.fillMaxSize().background(colors.page)) {
@@ -320,7 +323,7 @@ private fun LoadedApp(
     val full by ink.full.collectAsState()
     LaunchedEffect(full) {
         // Taken down only by itself: what is written while it shows could still be lost.
-        if (full) notice = Notice("This device is full. Make some room, or what you write may not be saved.", stays = true, full = true)
+        if (full) notice = Notice(tr("This device is full. Make some room, or what you write may not be saved."), stays = true, full = true)
         else if (notice?.full == true) notice = null
     }
 
@@ -338,14 +341,14 @@ private fun LoadedApp(
     val pictures = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { chosen ->
         val space = pictureFor?.let(library::space)
         if (chosen != null && space != null) scope.launch {
-            if (!store.setPicture(space, chosen)) notice = Notice("That picture could not be opened.")
+            if (!store.setPicture(space, chosen)) notice = Notice(tr("That picture could not be opened."))
         }
     }
 
     val context = LocalContext.current
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { chosen ->
         if (chosen.isNotEmpty()) scope.launch {
-            notice = Notice(if (chosen.size == 1) "Opening the file\u2026" else "Opening ${chosen.size} files\u2026", stays = true)
+            notice = Notice(if (chosen.size == 1) tr("Opening the file\u2026") else tr("Opening {0} files\u2026", chosen.size), stays = true)
             val done = store.importFiles(context, chosen, hereSpace, hereFolder?.id)
             done.docs.singleOrNull()?.let { go(trail + Place.doc(it.id)) }
             notice = done.summary()?.let { Notice(it) }
@@ -356,7 +359,7 @@ private fun LoadedApp(
     val attacher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { chosen ->
         val home = attachTo?.let(library::doc)
         if (chosen.isNotEmpty() && home != null) scope.launch {
-            notice = Notice(if (chosen.size == 1) "Opening the file\u2026" else "Opening ${chosen.size} files\u2026", stays = true)
+            notice = Notice(if (chosen.size == 1) tr("Opening the file\u2026") else tr("Opening {0} files\u2026", chosen.size), stays = true)
             val done = store.importFiles(context, chosen, home.spaceId, home.folderId)
             store.attach(home, done.docs.filter { it.type == DocType.Pdf })
             notice = if (done.docs.size < chosen.size) done.summary()?.let { Notice(it) } else null
@@ -369,10 +372,10 @@ private fun LoadedApp(
         val wish = exporting ?: return
         val doc = library.doc(wish.doc)
         if (to != null && doc != null) scope.launch {
-            notice = Notice("Exporting\u2026", stays = true)
+            notice = Notice(tr("Exporting\u2026"), stays = true)
             notice = try {
                 write(doc, wish, to)
-                Notice("\u201C${doc.name}\u201D was exported.")
+                Notice(tr("\u201C{0}\u201D was exported.", doc.name))
             } catch (e: PdfRefused) {
                 Notice(e.message.orEmpty())
             }
@@ -394,10 +397,10 @@ private fun LoadedApp(
     val goToSource = { item: PlacedItem ->
         // Of a widget's snapshot, the page that was open in it.
         item.sourceUrl?.takeIf { item.sourceDoc == null }?.let { url ->
-            runCatching { sites.openUri(url) }.onFailure { notice = Notice("Nothing on this device opens that page.") }
+            runCatching { sites.openUri(url) }.onFailure { notice = Notice(tr("Nothing on this device opens that page.")) }
         }
         Goal.of(item)?.let { goal ->
-            if (library.doc(goal.docId) == null) notice = Notice("The document this came from is no longer in your library.")
+            if (library.doc(goal.docId) == null) notice = Notice(tr("The document this came from is no longer in your library."))
             else {
                 tools.goal = goal
                 Place.doc(goal.docId).let { to -> trail.indexOf(to).let { seen -> go(if (seen >= 0) trail.take(seen + 1) else trail + to) } }
@@ -468,14 +471,14 @@ private fun LoadedApp(
             if (gone > 0) go(trail.take(gone))
             scope.launch {
                 store.trash(item)
-                notice = Notice("\u201C${item.name}\u201D is in the trash.") { restore(item) }
+                notice = Notice(tr("\u201C{0}\u201D is in the trash.", item.name)) { restore(item) }
             }
         }
 
         override fun restore(item: Item) {
             scope.launch {
                 store.restore(item.id)
-                notice = Notice("\u201C${item.name}\u201D is back.")
+                notice = Notice(tr("\u201C{0}\u201D is back.", item.name))
             }
         }
     }
@@ -494,7 +497,7 @@ private fun LoadedApp(
             version = updates?.currentName,
             onUpdate = {
                 // Installing ends the app, and with it the recording.
-                if (recording) notice = Notice("Finish your recording first.")
+                if (recording) notice = Notice(tr("Finish your recording first."))
                 else {
                     updates?.look(asked = true)
                     ask = Ask.Update
@@ -571,19 +574,19 @@ private fun LoadedApp(
             close()
             scope.launch { store.addFolder(name, color, a.spaceId, a.folderId) }
         }
-        Ask.NewSpace -> NameDialog("Create Space", "", "Create", close) { name ->
+        Ask.NewSpace -> NameDialog(tr("Create Space"), "", tr("Create"), close) { name ->
             close()
             scope.launch { jump(Place.space(store.addSpace(name).id)) }
         }
-        is Ask.Share -> LocalBoards.current?.let { boards -> ShareBoardDialog(a.doc, boards, library.userName.ifBlank { "Somebody" }, { ask = Ask.Account }, close) }
+        is Ask.Share -> LocalBoards.current?.let { boards -> ShareBoardDialog(a.doc, boards, library.userName.ifBlank { tr("Somebody") }, { ask = Ask.Account }, close) }
         Ask.Join -> LocalBoards.current?.let { boards ->
             JoinBoardDialog(boards, { ask = Ask.Account }, close) { code ->
-                val id = boards.join(code, library.userName.ifBlank { "Somebody" }) { board -> store.addShared(board.doc, board.name, board.type, hereSpace, hereFolder?.id) }
+                val id = boards.join(code, library.userName.ifBlank { tr("Somebody") }) { board -> store.addShared(board.doc, board.name, board.type, hereSpace, hereFolder?.id) }
                 close()
                 actions.open(Place.doc(id))
             }
         }
-        is Ask.Rename -> NameDialog("Rename", a.item.name, "Save", close) { name ->
+        is Ask.Rename -> NameDialog(tr("Rename"), a.item.name, tr("Save"), close) { name ->
             close()
             scope.launch { store.rename(a.item, name) }
         }
@@ -640,7 +643,7 @@ private fun Drawer(open: Boolean, onClose: () -> Unit, content: @Composable () -
         Box(
             Modifier.fillMaxSize().background(colors.scrim.copy(alpha = .4f))
                 .pointerInput(Unit) { detectTapGestures { onClose() } }
-                .semantics { contentDescription = "Beside the menu" },
+                .semantics { contentDescription = tr("Beside the menu") },
         )
     }
     AnimatedVisibility(open, enter = slideInHorizontally { -it }, exit = slideOutHorizontally { -it }) {
@@ -670,7 +673,7 @@ private fun NoticeBar(notice: Notice, modifier: Modifier, onDone: () -> Unit) {
                     undo()
                 },
                 contentAlignment = Alignment.Center,
-            ) { Txt("Undo", style = NotesType.bodyStrong, color = colors.onAction) }
+            ) { Txt(tr("Undo"), style = NotesType.bodyStrong, color = colors.onAction) }
         }
     }
 }

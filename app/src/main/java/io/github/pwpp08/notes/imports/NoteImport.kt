@@ -34,6 +34,7 @@ import io.github.pwpp08.notes.pdf.ImportedPdf
 import io.github.pwpp08.notes.pdf.PdfRefused
 import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
 import io.github.pwpp08.notes.ui.page.SHEET_WIDTH
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -46,7 +47,7 @@ import java.util.zip.ZipFile
 class BroughtIn(val doc: Doc, val leftOut: Int)
 
 /** The apps whose own files can be read, with what their files are called in messages. */
-internal enum class NoteApp(val file: String) { Samsung("Samsung note"), Goodnotes("Goodnotes file"), Notability("Notability note"), OneNote("OneNote section") }
+internal enum class NoteApp(val file: String) { Samsung(tr("Samsung note")), Goodnotes(tr("Goodnotes file")), Notability(tr("Notability note")), OneNote(tr("OneNote section")) }
 
 /** Turns a [file] of another [app] into a document with real ink. Throws [ImportProblem] when it cannot be read. */
 internal suspend fun LibraryStore.importNote(context: Context, file: File, app: NoteApp, name: String, spaceId: String, folderId: String?): BroughtIn =
@@ -65,10 +66,10 @@ internal suspend fun LibraryStore.importNote(context: Context, file: File, app: 
             }
         } catch (e: IOException) {
             Log.w("Import", "Not imported", e)
-            throw ImportProblem("That ${app.file} could not be read. It may be damaged, or the device may be full.", e)
+            throw ImportProblem(tr("That {0} could not be read. It may be damaged, or the device may be full.", app.file), e)
         } catch (e: OutOfMemoryError) {
             Log.w("Import", "Too large", e)
-            throw ImportProblem("This ${app.file} is too large to import.", e)
+            throw ImportProblem(tr("This {0} is too large to import.", app.file), e)
         } finally {
             work.deleteRecursively()
         }

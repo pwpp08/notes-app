@@ -11,6 +11,7 @@ import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.digital.Digital
 import io.github.pwpp08.notes.scan.PaperText
 import io.github.pwpp08.notes.voice.Correction
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +80,7 @@ class Tutor(
 
     /** Tries a Gemini key of the person's own and uses it from then on. */
     suspend fun useKey(typed: String) {
-        val key = OwnKey.tidy(typed) ?: throw TutorProblem("That doesn't look like a Gemini key. Copy it again, all of it.")
+        val key = OwnKey.tidy(typed) ?: throw TutorProblem(tr("That doesn't look like a Gemini key. Copy it again, all of it."))
         server.check(key)
         account.ownKey.keep(key)
     }
@@ -89,10 +90,10 @@ class Tutor(
     /** A new tutor, or a copy of [from] to change. */
     suspend fun build(from: Teacher? = null): String {
         val id = newId()
-        dao.putTutor(TutorRow(id, from?.name ?: "New tutor", from?.face ?: "\uD83E\uDDE0", now()))
+        dao.putTutor(TutorRow(id, from?.name ?: tr("New tutor"), from?.face ?: "\uD83E\uDDE0", now()))
         val blocks = from?.blocks ?: listOf(
-            TutorBlock("", id, BlockKind.Personality, "Personality", "Warm, patient and calm", 0, now()),
-            TutorBlock("", id, BlockKind.Outcome, "Learning goals", "", 1, now()),
+            TutorBlock("", id, BlockKind.Personality, tr("Personality"), tr("Warm, patient and calm"), 0, now()),
+            TutorBlock("", id, BlockKind.Outcome, tr("Learning goals"), "", 1, now()),
         )
         dao.putBlocks(blocks.map { it.copy(id = newId(), tutorId = id, createdAt = now(), changedAt = now()) })
         teachers.first { all -> all.any { it.id == id } }
@@ -154,7 +155,7 @@ class Tutor(
             val uri = known?.uri ?: run {
                 onReading(file.name)
                 val bytes = File(folder, file.id)
-                if (!bytes.exists()) throw TutorProblem("\u201C${file.name}\u201D is not on this device yet.")
+                if (!bytes.exists()) throw TutorProblem(tr("\u201C{0}\u201D is not on this device yet.", file.name))
                 server.upload(bytes, file.mimeType).also { dao.putUpload(LocalUpload(file.id + with, it.uri, it.expiresAt)) }.uri
             }
             all.put(JSONObject().put("uri", uri).put("mimeType", file.mimeType).put("name", file.name))
@@ -184,7 +185,7 @@ class Tutor(
         return try {
             JSONArray(answer.toString()).objects().map { MadeCard(it.getString("front").trim(), it.getString("back").trim(), CardKind.of(it.optString("kind"))) }
         } catch (e: JSONException) {
-            throw TutorProblem("The cards came back incomplete. Try again with less material.", cause = e)
+            throw TutorProblem(tr("The cards came back incomplete. Try again with less material."), cause = e)
         }.filter { it.front.isNotEmpty() && it.back.isNotEmpty() }
     }
 
@@ -198,7 +199,7 @@ class Tutor(
         val answer = StringBuilder()
         server.ask(question).collect {
             if (it is Piece.Words) answer.append(it.text)
-            if (it is Piece.CutOff) throw TutorProblem("That is too much for one table. Take a smaller piece.")
+            if (it is Piece.CutOff) throw TutorProblem(tr("That is too much for one table. Take a smaller piece."))
         }
         val none = try { JSONObject(answer.toString()).optString("kind") == "none" } catch (_: JSONException) { false }
         return if (none) null else Digital.of(answer.toString())
@@ -215,7 +216,7 @@ class Tutor(
                 PaperText(line.getString("text").trim(), left, top, right, bottom).takeIf { it.text.isNotEmpty() && right > left && bottom > top }
             }
         } catch (e: JSONException) {
-            throw TutorProblem("The page could not be read. Try again.", cause = e)
+            throw TutorProblem(tr("The page could not be read. Try again."), cause = e)
         }
     }
 
@@ -233,7 +234,7 @@ class Tutor(
         return try {
             JSONArray(answer.toString()).objects().map { Correction(it.getInt("line"), it.getString("heard"), it.getString("text")) }
         } catch (e: JSONException) {
-            throw TutorProblem("The corrections came back incomplete. Try again.", cause = e)
+            throw TutorProblem(tr("The corrections came back incomplete. Try again."), cause = e)
         }
     }
 
@@ -322,7 +323,7 @@ class Tutor(
 
         private suspend fun say(action: Action?, text: String, picture: ByteArray?, around: suspend () -> Around? = { null }) {
             val chat = current.value?.copy(changedAt = now())
-                ?: Chat(newId(), docId, nextTeacher, title = (action?.let { "${it.label}: circled notes" } ?: text).take(80), createdAt = now())
+                ?: Chat(newId(), docId, nextTeacher, title = (action?.let { tr("{0}: circled notes", it.label) } ?: text).take(80), createdAt = now())
             val before = dao.messagesNow(chat.id)
             // Never at the same moment as the one before, so the order is always clear.
             val at = maxOf(now(), (before.lastOrNull()?.createdAt ?: 0) + 1)

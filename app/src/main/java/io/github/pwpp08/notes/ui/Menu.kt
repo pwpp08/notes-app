@@ -38,28 +38,29 @@ import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.ui.theme.NotesShapes
+import io.github.pwpp08.notes.words.tr
 
 /** What can be done with [item], in the same order everywhere. */
 @Composable
 fun menuFor(item: Item, library: Library, actions: Actions): List<MenuItem> = buildList {
     val ink = colors.ink
     if (item is Folder) {
-        if (item.pinned) add(MenuItem("Unpin", R.drawable.ic_pin_off, ink) { actions.togglePin(item) })
-        else add(MenuItem("Pin", R.drawable.ic_pin, ink) { actions.togglePin(item) })
+        if (item.pinned) add(MenuItem(tr("Unpin"), R.drawable.ic_pin_off, ink) { actions.togglePin(item) })
+        else add(MenuItem(tr("Pin"), R.drawable.ic_pin, ink) { actions.togglePin(item) })
     }
-    add(MenuItem("Rename", R.drawable.ic_pencil, ink) { actions.ask(Ask.Rename(item)) })
+    add(MenuItem(tr("Rename"), R.drawable.ic_pencil, ink) { actions.ask(Ask.Rename(item)) })
     when (item) {
-        is Space -> add(MenuItem("Change picture", R.drawable.ic_image, ink) { actions.choosePicture(item) })
-        is Folder, is Doc -> add(MenuItem("Move", R.drawable.ic_folder_input, ink) { actions.ask(Ask.Move(item)) })
+        is Space -> add(MenuItem(tr("Change picture"), R.drawable.ic_image, ink) { actions.choosePicture(item) })
+        is Folder, is Doc -> add(MenuItem(tr("Move"), R.drawable.ic_folder_input, ink) { actions.ask(Ask.Move(item)) })
     }
-    if (item is Doc && LocalRoom.current.phone) add(MenuItem("Export", R.drawable.ic_upload, ink) { actions.ask(Ask.Export(item)) })
-    else if (item is Doc && item.type.paged) add(MenuItem("Export as PDF", R.drawable.ic_file_down, ink) { actions.ask(Ask.Export(item)) })
+    if (item is Doc && LocalRoom.current.phone) add(MenuItem(tr("Export"), R.drawable.ic_upload, ink) { actions.ask(Ask.Export(item)) })
+    else if (item is Doc && item.type.paged) add(MenuItem(tr("Export as PDF"), R.drawable.ic_file_down, ink) { actions.ask(Ask.Export(item)) })
     if (item is Doc && item.type != DocType.Pdf && !LocalRoom.current.viewer) {
-        add(MenuItem("Attach a PDF", R.drawable.ic_paperclip, ink) { actions.ask(Ask.Attach(item)) })
+        add(MenuItem(tr("Attach a PDF"), R.drawable.ic_paperclip, ink) { actions.ask(Ask.Attach(item)) })
     }
     // There is always one space, so that new documents have somewhere to go.
     if (item !is Space || library.spaces.size > 1) {
-        add(MenuItem("Move to trash", R.drawable.ic_trash_2, colors.red) { actions.trash(item) })
+        add(MenuItem(tr("Move to trash"), R.drawable.ic_trash_2, colors.red) { actions.trash(item) })
     }
 }
 

@@ -41,6 +41,8 @@ import io.github.pwpp08.notes.ui.icon
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.ui.tint
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.launch
 
 /**
@@ -60,7 +62,7 @@ fun webAddress(typed: String): String? {
     return whole.takeIf { '.' in host && !host.startsWith('.') && !host.endsWith('.') }
 }
 
-private enum class Way(val label: String) { Page("Page"), Document("Document"), Web("Website") }
+private enum class Way(private val said: String) { Page(english("Page")), Document(english("Document")), Web(english("Website")); val label get() = tr(said) }
 
 /** Asks where a word leads to. [over] is where it stands, in the measure of the document; [old] is a link that is changed. */
 @Composable
@@ -89,25 +91,25 @@ internal fun LinkDialog(over: Bounds, old: PlacedItem?, editor: PageEditor, view
             editor.deselect()
         }
     }
-    NotesDialog(if (old == null) "Link" else "Change link", onClose) {
+    NotesDialog(if (old == null) tr("Link") else tr("Change link"), onClose) {
         Choices(if (paged) Way.entries else Way.entries - Way.Page, way, { way = it }) { Txt(it.label) }
         when (way) {
             Way.Page -> {
                 var number by remember { mutableStateOf("") }
                 val leaf = number.trim().toIntOrNull()?.let { editor.leaves.getOrNull(it - 1) }
-                Field("Page number", number, "1 to ${editor.leaves.size}") { number = it.take(5) }
+                Field(tr("Page number"), number, tr("1 to {0}", editor.leaves.size)) { number = it.take(5) }
                 val marked = editor.leaves.filter { it.page.bookmark != null }
-                if (marked.isNotEmpty()) Txt("Bookmarks", style = NotesType.caption, color = colors.ink3)
-                Listed(marked, { it.page.bookmarkName ?: "Page ${it.index + 1}" }, { "Page ${it.index + 1}" }, { Icon(R.drawable.ic_bookmark, tint = Color(it.page.bookmark!!)) }) { to ->
+                if (marked.isNotEmpty()) Txt(tr("Bookmarks"), style = NotesType.caption, color = colors.ink3)
+                Listed(marked, { it.page.bookmarkName ?: tr("Page {0}", it.index + 1) }, { tr("Page {0}", it.index + 1) }, { Icon(R.drawable.ic_bookmark, tint = Color(it.page.bookmark!!)) }) { to ->
                     lead { copy(sourceDoc = doc.id, sourcePage = to.page.id) }
                 }
-                WideButton("Link to this page", { leaf?.let { to -> lead { copy(sourceDoc = doc.id, sourcePage = to.page.id) } } }, enabled = leaf != null)
+                WideButton(tr("Link to this page"), { leaf?.let { to -> lead { copy(sourceDoc = doc.id, sourcePage = to.page.id) } } }, enabled = leaf != null)
             }
             Way.Document -> {
                 var words by remember { mutableStateOf("") }
-                Field("Document", words, "Search") { words = it }
+                Field(tr("Document"), words, tr("Search")) { words = it }
                 val docs = library.recents.filter { it.id != doc.id && searchable(words.trim()) in searchable(it.name) }.take(40)
-                if (docs.isEmpty()) Txt("Nothing was found.", color = colors.ink3)
+                if (docs.isEmpty()) Txt(tr("Nothing was found."), color = colors.ink3)
                 Listed(docs, { it.name }, { library.where(it) }, { Icon(it.type.icon(), tint = it.type.tint()) }) { to ->
                     // A goal is always a page, so this is the first one.
                     scope.launch { store.glance(to.id, null).pages.firstOrNull()?.let { page -> lead { copy(sourceDoc = to.id, sourcePage = page.id) } } }
@@ -116,8 +118,8 @@ internal fun LinkDialog(over: Bounds, old: PlacedItem?, editor: PageEditor, view
             Way.Web -> {
                 var typed by remember { mutableStateOf(old?.sourceUrl.orEmpty()) }
                 val address = webAddress(typed)
-                Field("Address", typed, "example.com") { typed = it }
-                WideButton("Link to this website", { address?.let { to -> lead { copy(sourceUrl = to) } } }, enabled = address != null)
+                Field(tr("Address"), typed, "example.com") { typed = it }
+                WideButton(tr("Link to this website"), { address?.let { to -> lead { copy(sourceUrl = to) } } }, enabled = address != null)
             }
         }
     }

@@ -46,6 +46,7 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.gutter
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -60,13 +61,13 @@ internal val QuizMode.icon get() = when (this) {
 }
 
 private val QuizMode.about get() = when (this) {
-    QuizMode.Flashcards -> "Turn the card over and grade yourself"
-    QuizMode.Choice -> "Pick one of four"
-    QuizMode.TrueFalse -> "Is this the answer?"
-    QuizMode.Typing -> "Write the answer yourself"
-    QuizMode.Ordering -> "Put steps in their order"
-    QuizMode.Matching -> "Find what belongs together"
-    QuizMode.Mixed -> "A bit of everything that fits"
+    QuizMode.Flashcards -> tr("Turn the card over and grade yourself")
+    QuizMode.Choice -> tr("Pick one of four")
+    QuizMode.TrueFalse -> tr("Is this the answer?")
+    QuizMode.Typing -> tr("Write the answer yourself")
+    QuizMode.Ordering -> tr("Put steps in their order")
+    QuizMode.Matching -> tr("Find what belongs together")
+    QuizMode.Mixed -> tr("A bit of everything that fits")
 }
 
 /** Begins a quiz with the settings as they are, or null when no card fits them. */
@@ -107,36 +108,36 @@ internal fun StudyScreen(store: CardStore, study: Study, deck: Deck?, onOpen: (S
     ) {
         Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(top = if (LocalRoom.current.phone) 16.dp else 30.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column {
-                Txt("Quiz", Modifier.semantics { heading() }, NotesType.pageTitle)
-                Txt(deck?.name ?: "All decks", color = colors.ink3)
+                Txt(tr("Quiz"), Modifier.semantics { heading() }, NotesType.pageTitle)
+                Txt(deck?.name ?: tr("All decks"), color = colors.ink3)
             }
-            Label("Which cards")
+            Label(tr("Which cards"))
             Choices(Scope.entries, settings.quizScope, { settings.quizScope = it }) { scope ->
                 val count = remember(study, scope) { study.inScope(deck?.id, scope, now).size }
                 Txt("${scope.name} \u2022 $count")
             }
             if (ids.isEmpty()) Txt(
                 when (settings.quizScope) {
-                    Scope.Due -> "Nothing is due right now. Choose All to practise anyway."
-                    Scope.All -> "There are no cards here yet."
-                    Scope.Starred -> "No card has a star yet. Tap the star beside a card to collect it here."
+                    Scope.Due -> tr("Nothing is due right now. Choose All to practise anyway.")
+                    Scope.All -> tr("There are no cards here yet.")
+                    Scope.Starred -> tr("No card has a star yet. Tap the star beside a card to collect it here.")
                 },
                 color = colors.ink3, maxLines = 3,
             )
-            Label("How to ask")
+            Label(tr("How to ask"))
             ModeTiles(mode, fits, ids.size) { settings.quizMode = it }
 
-            Section("Quick recall", "Shows the answer after each card. Cards that are due get their grade, others are only practice.") {
+            Section(tr("Quick recall"), tr("Shows the answer after each card. Cards that are due get their grade, others are only practice.")) {
                 Going(store.quizzes[CardPlace.quiz(deck?.id, false)]) { onOpen(CardPlace.quiz(deck?.id, false)) }
-                WideButton(if (usable == 0) "Start quiz" else "Start quiz with ${counted(usable, "card")}", { begin(false) }, usable > 0)
+                WideButton(if (usable == 0) tr("Start quiz") else tr("Start quiz with {0}", counted(usable, "card")), { begin(false) }, usable > 0)
             }
-            Section("Practice test", "No answers until the end, then your score and what you missed. It never changes when cards come back.") {
-                Label("Questions")
-                Choices(listOf(10, 20, 40, 0), settings.testLength, { settings.testLength = it }) { Txt(if (it == 0) "All" else "$it") }
+            Section(tr("Practice test"), tr("No answers until the end, then your score and what you missed. It never changes when cards come back.")) {
+                Label(tr("Questions"))
+                Choices(listOf(10, 20, 40, 0), settings.testLength, { settings.testLength = it }) { Txt(if (it == 0) tr("All") else "$it") }
                 Going(store.quizzes[CardPlace.quiz(deck?.id, true)]) { onOpen(CardPlace.quiz(deck?.id, true)) }
-                WideButton("Start test", { begin(true) }, usable > 0)
+                WideButton(tr("Start test"), { begin(true) }, usable > 0)
             }
-            Section("Quiz settings", null) { QuizSettings(settings) }
+            Section(tr("Quiz settings"), null) { QuizSettings(settings) }
         }
     }
 }
@@ -159,7 +160,7 @@ private fun Section(title: String, about: String?, content: @Composable ColumnSc
 /** The way back into one that was left. */
 @Composable
 private fun Going(quiz: Quiz?, onOpen: () -> Unit) {
-    if (quiz != null && !quiz.finished) Button("Continue at ${minOf(quiz.done + 1, quiz.total)} of ${quiz.total}", onOpen, icon = R.drawable.ic_play)
+    if (quiz != null && !quiz.finished) Button(tr("Continue at {0} of {1}", minOf(quiz.done + 1, quiz.total), quiz.total), onOpen, icon = R.drawable.ic_play)
 }
 
 @Composable
@@ -184,10 +185,10 @@ private fun ModeTiles(mode: QuizMode, fits: Map<QuizMode, Int>?, all: Int, onMod
                         Txt(
                             when {
                                 count == null || all == 0 || count == all -> each.about
-                                each == QuizMode.Ordering && count == 0 -> "Needs a back that is a numbered list"
-                                each == QuizMode.Matching && count == 0 -> "Needs three short cards, or a back of pairs"
-                                each.picky -> "$count of $all cards fit"
-                                else -> "$count of $all, the rest as flashcards"
+                                each == QuizMode.Ordering && count == 0 -> tr("Needs a back that is a numbered list")
+                                each == QuizMode.Matching && count == 0 -> tr("Needs three short cards, or a back of pairs")
+                                each.picky -> tr("{0} of {1} cards fit", count, all)
+                                else -> tr("{0} of {1}, the rest as flashcards", count, all)
                             },
                             style = NotesType.caption, color = colors.ink3, maxLines = 2,
                         )
@@ -202,18 +203,18 @@ private fun ModeTiles(mode: QuizMode, fits: Map<QuizMode, Int>?, all: Int, onMod
 /** The choices about how a quiz asks and checks, on the screen before it and in the dialog during it. */
 @Composable
 internal fun QuizSettings(settings: Settings) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Toggle("Hide options until I ask", settings.hideOptions, "Think of the answer first. Practice tests always show them.") { settings.hideOptions = it }
-    Toggle("Allow spelling mistakes", settings.allowSpellingMistakes, "Off, capitals and accents have to be right too") { settings.allowSpellingMistakes = it }
+    Toggle(tr("Hide options until I ask"), settings.hideOptions, tr("Think of the answer first. Practice tests always show them.")) { settings.hideOptions = it }
+    Toggle(tr("Allow spelling mistakes"), settings.allowSpellingMistakes, tr("Off, capitals and accents have to be right too")) { settings.allowSpellingMistakes = it }
     if (settings.allowSpellingMistakes) {
-        Label("Wrong letters allowed in an answer. Short words are allowed fewer, numbers none.")
+        Label(tr("Wrong letters allowed in an answer. Short words are allowed fewer, numbers none."))
         Choices(listOf(1, 2, 3), settings.spellingSlips, { settings.spellingSlips = it }) { Txt("$it") }
     }
-    Label("Say how it is going, in a line at the top")
-    Choices(listOf(0, 5, 10, 20), settings.quizPause, { settings.quizPause = it }) { Txt(if (it == 0) "Never" else "Every $it") }
+    Label(tr("Say how it is going, in a line at the top"))
+    Choices(listOf(0, 5, 10, 20), settings.quizPause, { settings.quizPause = it }) { Txt(if (it == 0) tr("Never") else tr("Every {0}", it)) }
     if (settings.quizMode == QuizMode.Mixed) {
-        Label("In a mixed quiz")
+        Label(tr("In a mixed quiz"))
         val types = settings.quizTypes.all
-        for (type in QuizMode.types) Toggle(type.label, type in types, if (type == QuizMode.TrueFalse) "A true statement shows the answer, so this trains recall least" else null) { on ->
+        for (type in QuizMode.types) Toggle(type.label, type in types, if (type == QuizMode.TrueFalse) tr("A true statement shows the answer, so this trains recall least") else null) { on ->
             val next = if (on) types + type else types - type
             // One has to stay.
             if (next.isNotEmpty()) settings.quizTypes = QuizTypes(next)
@@ -223,8 +224,8 @@ internal fun QuizSettings(settings: Settings) = Column(verticalArrangement = Arr
 
 /** The same during a quiz, where changing the way of asking keeps the place in the list. */
 @Composable
-internal fun QuizSettingsDialog(settings: Settings, onClose: () -> Unit) = NotesDialog("Quiz settings", onClose) {
-    Label("How to ask, from this card on")
+internal fun QuizSettingsDialog(settings: Settings, onClose: () -> Unit) = NotesDialog(tr("Quiz settings"), onClose) {
+    Label(tr("How to ask, from this card on"))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (two in (listOf(QuizMode.Mixed) + QuizMode.types).chunked(2)) {
             // A single one beside an empty place would look like a wide button.

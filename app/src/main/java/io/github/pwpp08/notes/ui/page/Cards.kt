@@ -58,6 +58,7 @@ import io.github.pwpp08.notes.voice.Recording
 import io.github.pwpp08.notes.voice.Voice
 import io.github.pwpp08.notes.voice.clock
 import io.github.pwpp08.notes.voice.title
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -158,7 +159,7 @@ class Faces(
         if (doc != null) return Face(doc.name, doc.type, paperOf(colors, doc.type), ink, icon(doc))
         val lost = library().rows.docs.find { it.id == id }
         val type = lost?.type ?: DocType.Notebook
-        return Face(lost?.name.orEmpty(), type, paperOf(colors, type), ink, gone = if (lost == null) "This document was deleted" else "In the trash")
+        return Face(lost?.name.orEmpty(), type, paperOf(colors, type), ink, gone = if (lost == null) tr("This document was deleted") else tr("In the trash"))
     }
 
     /** For the id of a document or a recording, see [PlacedItem.shown]. */
@@ -256,7 +257,7 @@ class CardPainter(private val painter: Painter, font: Typeface?) {
             if (face == null) return@withSave
             val left = s.left + PLAYER_TEXT * unit
             if (face.gone != null) {
-                line(this, "This recording was deleted", s.centerX, s.centerY, 14 * unit, (PLAYER_WIDTH - 32) * unit, colors.onLabel)
+                line(this, tr("This recording was deleted"), s.centerX, s.centerY, 14 * unit, (PLAYER_WIDTH - 32) * unit, colors.onLabel)
                 return@withSave
             }
             val x = s.left + PLAYER_HEIGHT / 2 * unit
@@ -349,7 +350,7 @@ fun CardButtons(editor: PageEditor, view: PageView, onOpen: (PlacedItem) -> Unit
             val y = turned.y(box.right - inset, box.top + inset)
             val large by remember(view, item.width, least) { derivedStateOf { item.width * view.viewport.scale >= least } }
             if (large && editor.itemAt(x, y) == item) IconButton(
-                R.drawable.ic_maximize_2, "Open ${face.name}", { onOpen(item) },
+                R.drawable.ic_maximize_2, tr("Open {0}", face.name), { onOpen(item) },
                 Modifier.layout { measurable, limits ->
                     val button = measurable.measure(limits.copy(minWidth = 0, minHeight = 0))
                     layout(limits.maxWidth, limits.maxHeight) {

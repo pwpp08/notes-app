@@ -16,6 +16,7 @@ import io.github.pwpp08.notes.ui.page.Bounds
 import io.github.pwpp08.notes.ui.page.Mark
 import io.github.pwpp08.notes.ui.page.PageEditor
 import io.github.pwpp08.notes.ui.page.PageView
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -60,7 +61,7 @@ class Listening(
         scope.launch {
             val recording = voice.recording(mark.row.recording!!)
             when {
-                recording == null -> onNotice("The recording of this was deleted.")
+                recording == null -> onNotice(tr("The recording of this was deleted."))
                 !player.open(recording, at, play) -> onNotice(MISSING)
             }
         }
@@ -73,7 +74,7 @@ class Listening(
 
     /** What the button of a small player on the page does. */
     fun toggle(id: String) {
-        if (voice.live != null) return onNotice("Stop recording first.")
+        if (voice.live != null) return onNotice(tr("Stop recording first."))
         if (player.recording?.id == id) return if (player.playing) player.pause() else player.play()
         scope.launch { voice.recording(id)?.let { open(it) } }
     }
@@ -107,7 +108,7 @@ class Listening(
     }
 
     private companion object {
-        const val MISSING = "This recording is still on its way to this device."
+        val MISSING get() = tr("This recording is still on its way to this device.")
     }
 }
 

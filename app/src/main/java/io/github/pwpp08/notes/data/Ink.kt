@@ -8,6 +8,8 @@ import androidx.room3.PrimaryKey
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
 
 @Entity(tableName = "pages", indices = [Index("docId")])
 data class Page(
@@ -31,10 +33,10 @@ data class Page(
     val bookmarkName: String? = null,
 )
 
-enum class Paper(val label: String) { Grid("Squared"), Lines("Lined"), Dots("Dotted"), Blank("Blank") }
+enum class Paper(private val said: String) { Grid(english("Squared")), Lines(english("Lined")), Dots(english("Dotted")), Blank(english("Blank")); val label get() = tr(said) }
 
 /** Which way round an ordinary sheet lies. */
-enum class Orientation(val label: String) { Portrait("Portrait"), Landscape("Landscape") }
+enum class Orientation(private val said: String) { Portrait(english("Portrait")), Landscape(english("Landscape")); val label get() = tr(said) }
 
 enum class StrokeKind { Pen, Highlighter }
 
@@ -42,9 +44,10 @@ enum class StrokeKind { Pen, Highlighter }
  * What a pen's line looks like when it is not the ordinary one. Saved by [key] and not by name, and
  * a key from a newer version is read as the ordinary pen, which is also what older versions draw.
  */
-enum class Look(val key: String, val label: String) {
-    Fountain("fountain", "Fountain"), Brush("brush", "Brush"), Pencil("pencil", "Pencil"),
-    Dashed("dashed", "Dashed"), Dotted("dotted", "Dotted");
+enum class Look(val key: String, private val said: String) {
+    Fountain("fountain", english("Fountain")), Brush("brush", english("Brush")), Pencil("pencil", english("Pencil")),
+    Dashed("dashed", english("Dashed")), Dotted("dotted", english("Dotted"));
+    val label get() = tr(said)
 
     /** An ordinary pen whose line has gaps. */
     val broken get() = this == Dashed || this == Dotted

@@ -1,6 +1,7 @@
 package io.github.pwpp08.notes.ui.widgets
 
 import io.github.pwpp08.notes.data.WidgetRow
+import io.github.pwpp08.notes.words.tr
 
 /** Four turns of focus with short rests between them and a long one at the end, read from a timer's row. */
 class Pomodoro(private val row: WidgetRow) {
@@ -16,9 +17,9 @@ class Pomodoro(private val row: WidgetRow) {
         else -> 5
     }
     val label = when {
-        !resting -> "focus ${turn / 2 + 1}/4"
-        turn == 7 -> "long break"
-        else -> "break"
+        !resting -> tr("focus {0}/4", turn / 2 + 1)
+        turn == 7 -> tr("long break")
+        else -> tr("break")
     }
 
     fun left(now: Long) = (length - (row.spent ?: 0) - (row.startedAt?.let { now - it } ?: 0)).coerceIn(0, length)

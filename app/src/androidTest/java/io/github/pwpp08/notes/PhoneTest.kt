@@ -45,6 +45,9 @@ import io.github.pwpp08.notes.ui.page.PageEditor
 import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.Preset
 import io.github.pwpp08.notes.ui.page.brush
+import io.github.pwpp08.notes.words.Speech
+import io.github.pwpp08.notes.words.Words
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -257,6 +260,30 @@ class PhoneTest : TabletTest() {
         await("How dark the dark theme is")
         assertEquals(0, count(hasText("Pen and gestures")))
         shot("phone-settings")
+    }
+
+    @Test fun inOtherLanguages() {
+        show(sample())
+        runBlocking { cards.addDeck("Brain Anatomy").also { cards.addCards(it.id, brain) } }
+        for (speech in Speech.entries - Speech.English) {
+            compose.runOnUiThread { tools.choices.language = speech.tag }
+            compose.waitUntil("the app to speak ${speech.itself}", 30_000) { Words.speech == speech }
+            compose.waitForIdle()
+            shot("phone-home-${speech.tag}")
+            press(tr("Open sidebar"))
+            shot("phone-sidebar-${speech.tag}")
+            tap(tr("Flashcards"))
+            await(tr("Daily review"))
+            shot("phone-cards-${speech.tag}")
+            press(tr("Open sidebar"))
+            compose.onNodeWithText("Jo Smith").performClick()
+            await(tr("How dark the dark theme is"))
+            shot("phone-settings-${speech.tag}")
+            press(tr("Open sidebar"))
+            tap(tr("Home"))
+            await(tr("Recents"))
+        }
+        compose.runOnUiThread { Words.speech = Speech.English }
     }
 
     @Test fun readingAndItsSidePanel() {

@@ -8,6 +8,7 @@ import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.pdf.PdfRefused
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -20,13 +21,13 @@ class ImportedFiles(val docs: List<Doc>, private val problems: List<String>, pri
     fun summary(): String? {
         val behind = when (leftOut) {
             0 -> null
-            1 -> "1 thing in it could not be brought along."
-            else -> "$leftOut things could not be brought along."
+            1 -> tr("1 thing in it could not be brought along.")
+            else -> tr("{0} things could not be brought along.", leftOut)
         }
         val said = when {
             docs.size + problems.size == 1 -> listOf(problems.firstOrNull(), behind)
-            problems.isEmpty() -> listOf("${docs.size} files imported.", behind)
-            else -> listOf("${docs.size} of ${docs.size + problems.size} files imported.", problems.first(), behind)
+            problems.isEmpty() -> listOf(tr("{0} files imported.", docs.size), behind)
+            else -> listOf(tr("{0} of {1} files imported.", docs.size, docs.size + problems.size), problems.first(), behind)
         }
         return said.filterNotNull().joinToString(" ").ifEmpty { null }
     }
@@ -59,7 +60,7 @@ suspend fun LibraryStore.importFiles(context: Context, from: List<Uri>, spaceId:
                         docs += it.doc
                         leftOut += it.leftOut
                     }
-                    packed.isEmpty() -> throw ImportProblem("There are no notes in that file that Notes can read.")
+                    packed.isEmpty() -> throw ImportProblem(tr("There are no notes in that file that Notes can read."))
                     else -> for ((called, one) in packed) take(Uri.fromFile(one), called, inside = true)
                 }
             } finally {
@@ -95,10 +96,10 @@ private fun copied(context: Context, uri: Uri, work: File): File = try {
     File(work, "file").also { to -> input.use { i -> to.outputStream().use { i.copyTo(it) } } }
 } catch (e: IOException) {
     Log.w("Import", "Not copied", e)
-    throw ImportProblem("That file could not be read. It may be damaged, or the device may be full.", e)
+    throw ImportProblem(tr("That file could not be read. It may be damaged, or the device may be full."), e)
 } catch (e: SecurityException) {
     Log.w("Import", "No access", e)
-    throw ImportProblem("That file may not be read.", e)
+    throw ImportProblem(tr("That file may not be read."), e)
 }
 
 private suspend fun nameOf(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {

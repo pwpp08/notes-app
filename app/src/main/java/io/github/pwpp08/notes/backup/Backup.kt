@@ -15,6 +15,7 @@ import io.github.pwpp08.notes.together.forgetBoards
 import io.github.pwpp08.notes.sync.toJson
 import io.github.pwpp08.notes.sync.toValues
 import io.github.pwpp08.notes.sync.value
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -126,7 +127,7 @@ class Backup(
 
     private suspend fun check(): Opened {
         val file = File(scratch, MANIFEST)
-        if (!file.exists()) throw BackupException("This is not a Notes backup.")
+        if (!file.exists()) throw BackupException(tr("This is not a Notes backup."))
         val manifest = JSONObject(file.readText())
         if (manifest.getInt("format") > FORMAT) throw BackupException(NEWER)
         val known = tables.read { it.syncedTables() }.associateBy { it.name }
@@ -210,7 +211,7 @@ class Backup(
     private companion object {
         const val FORMAT = 1
         const val MANIFEST = "manifest.json"
-        const val DAMAGED = "This backup is damaged or incomplete. Your notes were not changed."
-        const val NEWER = "This backup comes from a newer version of the app. Update the app first."
+        val DAMAGED get() = tr("This backup is damaged or incomplete. Your notes were not changed.")
+        val NEWER get() = tr("This backup comes from a newer version of the app. Update the app first.")
     }
 }

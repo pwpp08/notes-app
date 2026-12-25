@@ -1,5 +1,7 @@
 package io.github.pwpp08.notes.digital
 
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -10,7 +12,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** How the values are shown. Saved by name, and a name from a newer version is read as [Table]. */
-enum class DigitalKind(val label: String) { Table("Table"), Bars("Bars"), Lines("Lines"), Pie("Pie") }
+enum class DigitalKind(private val said: String) { Table(english("Table")), Bars(english("Bars")), Lines(english("Lines")), Pie(english("Pie")); val label get() = tr(said) }
 
 /**
  * A table or chart as text and numbers instead of a picture. Both are the same underneath: the

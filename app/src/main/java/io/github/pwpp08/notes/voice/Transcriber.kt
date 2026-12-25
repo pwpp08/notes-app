@@ -6,6 +6,7 @@ import io.github.pwpp08.notes.ai.TutorProblem
 import io.github.pwpp08.notes.ai.body
 import io.github.pwpp08.notes.ai.bring
 import io.github.pwpp08.notes.ai.offline
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -24,7 +25,7 @@ fun interface Transcriber {
 /** Has Google's Gemini do it, by way of the app's server: supabase/functions/transcribe. */
 class GeminiTranscriber(private val account: Account) : Transcriber {
     private suspend fun call(method: String, path: String, key: OwnKey.Saved?, sound: File? = null): Pair<Int, JSONObject> {
-        val token = account.token() ?: throw TutorProblem("Sign in to turn recordings into text.", signIn = true)
+        val token = account.token() ?: throw TutorProblem(tr("Sign in to turn recordings into text."), signIn = true)
         return withContext(Dispatchers.IO) {
             try {
                 val call: HttpURLConnection = account.backend.open(method, "/functions/v1/transcribe$path", token).bring(key)
@@ -44,7 +45,7 @@ class GeminiTranscriber(private val account: Account) : Transcriber {
 
     private fun refused(status: Int, answer: JSONObject) = TutorProblem(
         // 404 without words of its own comes from the platform: the function is not there yet.
-        answer.optString("message").takeIf { it.isNotEmpty() && status != 404 } ?: "Turning recordings into text isn't working right now. Try again later.",
+        answer.optString("message").takeIf { it.isNotEmpty() && status != 404 } ?: tr("Turning recordings into text isn't working right now. Try again later."),
         signIn = status == 401,
     )
 
@@ -91,6 +92,6 @@ class GeminiTranscriber(private val account: Account) : Transcriber {
                 else -> throw refused(code, answer)
             }
         }
-        throw TutorProblem("Google is taking too long. Try again later.")
+        throw TutorProblem(tr("Google is taking too long. Try again later."))
     }
 }

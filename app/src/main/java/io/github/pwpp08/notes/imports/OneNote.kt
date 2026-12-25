@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.imports
 
+import io.github.pwpp08.notes.words.tr
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -22,7 +23,7 @@ internal fun readOneNote(file: File): ReadNote = try {
     val all = RandomAccessFile(file, "r").use { it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.length()) }
     readOneNote(all)
 } catch (e: IOException) {
-    throw ImportProblem("That file could not be opened as a OneNote section.", e)
+    throw ImportProblem(tr("That file could not be opened as a OneNote section."), e)
 }
 
 internal fun readOneNote(all: ByteBuffer): ReadNote = try {
@@ -46,7 +47,7 @@ private class OneNoteReader(private val store: OneStore) {
         for (series in section.props.ids(CHILDREN)) for (id in root[series]?.props?.ids(PAGES).orEmpty()) attempt {
             store.space(id)?.let { space -> page(space)?.let { pages += it } }
         }
-        if (pages.isEmpty()) throw ImportProblem("There are no pages in that OneNote section.")
+        if (pages.isEmpty()) throw ImportProblem(tr("There are no pages in that OneNote section."))
         return ReadNote(OtherNote("", null, pages, leftOut)) { name -> pictures[name]?.let { ByteArrayInputStream(it.again().bytes()) } }
     }
 

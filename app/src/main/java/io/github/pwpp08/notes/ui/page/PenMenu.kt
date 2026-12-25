@@ -64,6 +64,7 @@ import io.github.pwpp08.notes.ui.WideButton
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -158,7 +159,7 @@ internal fun PenMenu(label: String, kind: StrokeKind, tools: Tools, onDropper: (
     val pen = kind == StrokeKind.Pen
     val current = tools.current(kind)
     fun change(to: Preset) = tools.change(kind, to)
-    Caption("$label presets")
+    Caption(tr("{0} presets", label))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         tools.presets(kind).forEachIndexed { i, preset ->
             Pick("$label ${i + 1}", i == tools.chosen(kind), Modifier.weight(1f), { tools.choose(kind, i) }) { Sample(preset.color.shown(), preset.size, preset.look) }
@@ -166,32 +167,32 @@ internal fun PenMenu(label: String, kind: StrokeKind, tools: Tools, onDropper: (
     }
     if (pen) {
         val line = current.look?.broken == true
-        Caption("Kind")
+        Caption(tr("Kind"))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (look in listOf(null, Look.Fountain, Look.Brush, Look.Pencil)) {
                 val on = if (look == null) current.look == null || line else current.look == look
-                val name = look?.label ?: "Pen"
+                val name = look?.label ?: tr("Pen")
                 Pick(name, on, Modifier.weight(1f), { if (!on) change(current.copy(look = look)) }) { Txt(name, style = NotesType.caption) }
             }
         }
         // A stroke has one look, so there is no dashed brush.
         if (current.look == null || line) {
-            Caption("Line")
+            Caption(tr("Line"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (look in listOf(null, Look.Dashed, Look.Dotted)) {
-                    Pick("${look?.label ?: "Solid"} line", current.look == look, Modifier.weight(1f), { change(current.copy(look = look)) }) { Sample(colors.ink, 3f, look) }
+                    Pick(tr("{0} line", look?.label ?: tr("Solid")), current.look == look, Modifier.weight(1f), { change(current.copy(look = look)) }) { Sample(colors.ink, 3f, look) }
                 }
             }
         }
     }
-    Caption("Color")
+    Caption(tr("Color"))
     Row {
         for (color in if (pen) penColors else highlighterColors) {
             ColorDot(color, color == current.color, Modifier.weight(1f)) { change(current.copy(color = color)) }
         }
     }
     YourColors(kind, tools) { picking = true }
-    Caption("Thickness")
+    Caption(tr("Thickness"))
     Row {
         for (size in if (pen) penSizes else highlighterSizes) {
             val on = size == current.size
@@ -200,7 +201,7 @@ internal fun PenMenu(label: String, kind: StrokeKind, tools: Tools, onDropper: (
                     .background(if (on) colors.panel else colors.surface)
                     .clickable(role = Role.RadioButton) { change(current.copy(size = size)) }
                     .semantics {
-                        contentDescription = "Thickness $size"
+                        contentDescription = tr("Thickness {0}", size)
                         selected = on
                     },
                 contentAlignment = Alignment.Center,
@@ -208,10 +209,10 @@ internal fun PenMenu(label: String, kind: StrokeKind, tools: Tools, onDropper: (
         }
     }
     if (pen) {
-        Caption("Steadier lines")
-        Slider("Steadier lines", tools.choices.steadiness) { tools.choices.steadiness = if (it < 0.04f) 0f else it }
-    } else Toggle("Keep level", tools.choices.keepLevel) { tools.choices.keepLevel = it }
-    Toggle("Write with a finger", tools.fingerWrites, onChange = tools::letFingerWrite)
+        Caption(tr("Steadier lines"))
+        Slider(tr("Steadier lines"), tools.choices.steadiness) { tools.choices.steadiness = if (it < 0.04f) 0f else it }
+    } else Toggle(tr("Keep level"), tools.choices.keepLevel) { tools.choices.keepLevel = it }
+    Toggle(tr("Write with a finger"), tools.fingerWrites, onChange = tools::letFingerWrite)
 }
 
 /** The colors the person picked. Holding one offers to remove it. */
@@ -221,7 +222,7 @@ private fun YourColors(kind: StrokeKind, tools: Tools, onPick: () -> Unit) {
     val palette = tools.palette(kind)
     val current = tools.current(kind)
     var held by remember { mutableStateOf<Int?>(null) }
-    Caption("Your colors")
+    Caption(tr("Your colors"))
     FlowRow {
         for (color in palette.colors) {
             ColorDot(color, color == current.color, Modifier.width(38.dp), onHold = { held = color }) {
@@ -230,7 +231,7 @@ private fun YourColors(kind: StrokeKind, tools: Tools, onPick: () -> Unit) {
             }
         }
         if (!palette.isFull) Box(
-            Modifier.size(38.dp, 48.dp).clip(NotesShapes.button).clickable(role = Role.Button, onClick = onPick).semantics { contentDescription = "Add a color" },
+            Modifier.size(38.dp, 48.dp).clip(NotesShapes.button).clickable(role = Role.Button, onClick = onPick).semantics { contentDescription = tr("Add a color") },
             contentAlignment = Alignment.Center,
         ) {
             val line = colors.ink3
@@ -241,7 +242,7 @@ private fun YourColors(kind: StrokeKind, tools: Tools, onPick: () -> Unit) {
         }
     }
     held?.takeIf { it in palette.colors }?.let { color ->
-        Button("Remove ${codeOf(color)}", {
+        Button(tr("Remove {0}", codeOf(color)), {
             tools.keep(kind, palette - color)
             held = null
         }, icon = R.drawable.ic_trash_2)
@@ -264,16 +265,16 @@ private fun ColorPage(kind: StrokeKind, start: Int, tools: Tools, onDropper: () 
         onBack()
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(R.drawable.ic_arrow_left, "Back", onBack)
-        Txt("Your color", Modifier.weight(1f), NotesType.bodyStrong)
-        IconButton(R.drawable.ic_pipette, "Take a color from the page", onDropper)
+        IconButton(R.drawable.ic_arrow_left, tr("Back"), onBack)
+        Txt(tr("Your color"), Modifier.weight(1f), NotesType.bodyStrong)
+        IconButton(R.drawable.ic_pipette, tr("Take a color from the page"), onDropper)
     }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Wheel(now, ::turn) }
-    Caption("Brightness")
-    Slider("Brightness", now.value) { turn(now.copy(value = it)) }
+    Caption(tr("Brightness"))
+    Slider(tr("Brightness"), now.value) { turn(now.copy(value = it)) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field("Code", code, "#4D7EA8") { text ->
+            Field(tr("Code"), code, "#4D7EA8") { text ->
                 code = text.take(9)
                 colorOf(text)?.let { now = Hsv.of(it) }
             }
@@ -282,10 +283,10 @@ private fun ColorPage(kind: StrokeKind, start: Int, tools: Tools, onDropper: () 
     }
     // The fixed one is dark on light paper and light on dark, and a picked one is not.
     if (kind == StrokeKind.Pen && vanishes(now.argb())) {
-        Txt("This cannot be seen on every paper.", style = NotesType.caption, color = colors.ink3, maxLines = 2)
-        Button("Use black or white", { take(StrokeRow.AUTO, keep = false) })
+        Txt(tr("This cannot be seen on every paper."), style = NotesType.caption, color = colors.ink3, maxLines = 2)
+        Button(tr("Use black or white"), { take(StrokeRow.AUTO, keep = false) })
     }
-    WideButton("Add color", { take(now.argb(), keep = true) }, enabled = colorOf(code) != null)
+    WideButton(tr("Add color"), { take(now.argb(), keep = true) }, enabled = colorOf(code) != null)
 }
 
 /** All hues around and all strengths from the middle outwards. */
@@ -295,7 +296,7 @@ private fun Wheel(color: Hsv, onChange: (Hsv) -> Unit) {
     val change by rememberUpdatedState(onChange)
     Canvas(
         Modifier.size(200.dp).semantics {
-            contentDescription = "Color wheel"
+            contentDescription = tr("Color wheel")
             stateDescription = codeOf(color.argb())
         }.pointerInput(Unit) {
             fun to(at: Offset) {
@@ -326,19 +327,19 @@ private fun Wheel(color: Hsv, onChange: (Hsv) -> Unit) {
     }
 }
 
-private val colorNames = mapOf(
-    StrokeRow.AUTO to "Black or white", 0x0088FF to "Blue", 0xFF383C to "Red", 0x34C759 to "Green",
-    0xFF8D28 to "Orange", 0x6D5BFF to "Violet", 0xFF2D55 to "Pink", 0xFFD60A to "Yellow",
+private val colorNames get() = mapOf(
+    StrokeRow.AUTO to tr("Black or white"), 0x0088FF to tr("Blue"), 0xFF383C to tr("Red"), 0x34C759 to tr("Green"),
+    0xFF8D28 to tr("Orange"), 0x6D5BFF to tr("Violet"), 0xFF2D55 to tr("Pink"), 0xFFD60A to tr("Yellow"),
 )
 
 /** What a color is called, or its code when it has no name here. */
-internal fun nameOf(color: Int) = if (color == StrokeRow.AUTO) "Black or white" else colorNames[color and 0xFFFFFF]?.takeIf { color and 0xFFFFFF != 0 } ?: codeOf(color)
+internal fun nameOf(color: Int) = if (color == StrokeRow.AUTO) tr("Black or white") else colorNames[color and 0xFFFFFF]?.takeIf { color and 0xFFFFFF != 0 } ?: codeOf(color)
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 internal fun ColorDot(color: Int, on: Boolean, modifier: Modifier = Modifier, onHold: (() -> Unit)? = null, onClick: () -> Unit) = Box(
     modifier.height(48.dp).clip(NotesShapes.button)
-        .combinedClickable(role = Role.RadioButton, onLongClickLabel = if (onHold != null) "Remove" else null, onLongClick = onHold, onClick = onClick)
+        .combinedClickable(role = Role.RadioButton, onLongClickLabel = if (onHold != null) tr("Remove") else null, onLongClick = onHold, onClick = onClick)
         .semantics {
             contentDescription = nameOf(color)
             selected = on
@@ -358,23 +359,23 @@ internal fun EraserTool(tools: Tools, onPick: (Tool) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
     val on = tools.tool == Tool.Eraser
     val choices = tools.choices
-    Box(if (choices.onlyHighlighter) Modifier.semantics { stateDescription = "Only highlighter" } else Modifier) {
-        ToolButton("Eraser", R.drawable.ic_eraser, on) { if (on) open = true else onPick(Tool.Eraser) }
+    Box(if (choices.onlyHighlighter) Modifier.semantics { stateDescription = tr("Only highlighter") } else Modifier) {
+        ToolButton(tr("Eraser"), R.drawable.ic_eraser, on) { if (on) open = true else onPick(Tool.Eraser) }
         if (choices.onlyHighlighter) Icon(R.drawable.ic_highlighter, size = 12.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(12.dp))
     }
     if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
         ToolTray {
-            Caption("Erases")
-            Choices(listOf(false, true), choices.erasesParts, { choices.erasesParts = it }) { Txt(if (it) "What it touches" else "Whole strokes", style = NotesType.caption) }
-            Caption("Size")
+            Caption(tr("Erases"))
+            Choices(listOf(false, true), choices.erasesParts, { choices.erasesParts = it }) { Txt(if (it) tr("What it touches") else tr("Whole strokes"), style = NotesType.caption) }
+            Caption(tr("Size"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((size, name) in eraserSizes zip listOf("Small", "Medium", "Large")) {
-                    Pick("$name eraser", choices.eraserSize == size, Modifier.weight(1f), { choices.eraserSize = size }) {
+                for ((size, name) in eraserSizes zip listOf(tr("Small"), tr("Medium"), tr("Large"))) {
+                    Pick(tr("{0} eraser", name), choices.eraserSize == size, Modifier.weight(1f), { choices.eraserSize = size }) {
                         Box(Modifier.size((2 * size).dp).border(1.5.dp, colors.ink2, CircleShape))
                     }
                 }
             }
-            Toggle("Only highlighter", choices.onlyHighlighter) { choices.onlyHighlighter = it }
+            Toggle(tr("Only highlighter"), choices.onlyHighlighter) { choices.onlyHighlighter = it }
         }
     }
 }

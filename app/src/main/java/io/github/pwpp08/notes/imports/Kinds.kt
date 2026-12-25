@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.imports
 
+import io.github.pwpp08.notes.words.tr
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipFile
@@ -14,8 +15,8 @@ private fun ByteArray.startsWith(what: ByteArray) = size >= what.size && what.in
 /** What to say about a file that belongs to a note app but has no ink in it that can be read here. */
 internal fun refusal(head: ByteArray?): String? = when {
     head == null -> null
-    head.startsWith("MSCF".toByteArray()) -> "This is a whole OneNote notebook in one file. In OneNote, export its sections one by one and import those."
-    head.startsWith(guidBytes("43FF2FA1-EFD9-4C76-9EE2-10EA5722765F")) -> "This only lists the sections of a OneNote notebook. Pick the files that end with .one."
+    head.startsWith("MSCF".toByteArray()) -> tr("This is a whole OneNote notebook in one file. In OneNote, export its sections one by one and import those.")
+    head.startsWith(guidBytes("43FF2FA1-EFD9-4C76-9EE2-10EA5722765F")) -> tr("This only lists the sections of a OneNote notebook. Pick the files that end with .one.")
     else -> null
 }
 
@@ -33,7 +34,7 @@ internal fun appOf(file: File): NoteApp? = try {
         }
     }
 } catch (e: IOException) {
-    throw ImportProblem("That file could not be opened. It may be damaged.", e)
+    throw ImportProblem(tr("That file could not be opened. It may be damaged."), e)
 }
 
 private val KNOWN = setOf("goodnotes", "note", "ntb", "nbn", "sdocx", "one", "pdf")
@@ -45,5 +46,5 @@ internal fun unpacked(file: File, work: File): List<Pair<String, File>> = try {
             .mapIndexed { i, entry -> entry.name to File(File(work, "$i").apply { mkdirs() }, entry.name.substringAfterLast('/')).also { to -> zip.getInputStream(entry).use { from -> to.outputStream().use { from.copyTo(it) } } } }.toList()
     }
 } catch (e: IOException) {
-    throw ImportProblem("That file could not be read. It may be damaged, or the device may be full.", e)
+    throw ImportProblem(tr("That file could not be read. It may be damaged, or the device may be full."), e)
 }

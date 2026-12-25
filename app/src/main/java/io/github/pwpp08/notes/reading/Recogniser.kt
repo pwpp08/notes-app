@@ -11,14 +11,17 @@ import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOption
 import com.google.mlkit.vision.digitalink.recognition.Ink
 import com.google.mlkit.vision.digitalink.recognition.RecognitionContext
 import com.google.mlkit.vision.digitalink.recognition.WritingArea
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /** The languages handwriting can be read in. The recogniser knows one at a time and cannot tell which it is looking at. */
-enum class Language(val tag: String, val label: String) {
-    English("en", "English"), Hungarian("hu", "Hungarian");
+enum class Language(val tag: String, private val said: String) {
+    English("en", english("English")), Hungarian("hu", english("Hungarian"));
+    val label get() = tr(said)
 
     companion object {
         /** The tablet's own language when it is one of these, for documents where none was chosen. */

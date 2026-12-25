@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.imports
 
+import io.github.pwpp08.notes.words.tr
 import java.io.IOException
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
@@ -28,13 +29,13 @@ internal fun readNotability(zip: ZipFile, sizes: PdfSizes): OtherNote = try {
 } catch (e: IndexOutOfBoundsException) {
     throw ImportProblem(UNKNOWN_NOTABILITY, e)
 } catch (e: IOException) {
-    throw ImportProblem("That file could not be opened as a Notability note.", e)
+    throw ImportProblem(tr("That file could not be opened as a Notability note."), e)
 }
 
 private const val MOST = 200_000_000L
 
 private fun ZipFile.read(name: String): ByteArray? = getEntry(name)?.let { entry ->
-    if (entry.size > MOST) throw ImportProblem("This Notability note is too large to import.")
+    if (entry.size > MOST) throw ImportProblem(tr("This Notability note is too large to import."))
     getInputStream(entry).use { it.readBytes() }
 }
 

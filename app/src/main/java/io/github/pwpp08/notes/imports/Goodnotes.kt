@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.imports
 
+import io.github.pwpp08.notes.words.tr
 import java.io.IOException
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
@@ -8,7 +9,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 internal fun unknownGoodnotes(cause: Throwable? = null) =
-    ImportProblem("This Goodnotes file is damaged or from a version that cannot be read yet. In Goodnotes, export it as a PDF and import that.", cause)
+    ImportProblem(tr("This Goodnotes file is damaged or from a version that cannot be read yet. In Goodnotes, export it as a PDF and import that."), cause)
 
 /**
  * Reads what Goodnotes 5 and 6 export as a "Goodnotes document": a zip with one file of ink for each
@@ -24,7 +25,7 @@ internal fun readGoodnotes(zip: ZipFile): OtherNote = try {
 } catch (e: IndexOutOfBoundsException) {
     throw unknownGoodnotes(e)
 } catch (e: IOException) {
-    throw ImportProblem("That file could not be opened as a Goodnotes document.", e)
+    throw ImportProblem(tr("That file could not be opened as a Goodnotes document."), e)
 }
 
 /** One message of a protocol buffer. A field holds a number, or bytes that may be words or another message. */
@@ -189,7 +190,7 @@ private class GoodnotesReader(private val zip: ZipFile) {
     private val attached = files.filter { it.substringBeforeLast('/', "").endsWith("attachments") }.associateBy { it.substringAfterLast('/').uppercase() }
 
     private fun part(name: String) = zip.getEntry(name)?.let { entry ->
-        if (entry.size > MOST) throw ImportProblem("This Goodnotes file is too large to import.")
+        if (entry.size > MOST) throw ImportProblem(tr("This Goodnotes file is too large to import."))
         Part(ByteBuffer.wrap(zip.getInputStream(entry).use { it.readBytes() }))
     }
 

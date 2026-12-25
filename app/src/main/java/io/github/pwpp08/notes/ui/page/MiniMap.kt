@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -91,7 +92,7 @@ fun MiniMap(editor: PageEditor, view: PageView, modifier: Modifier) {
     val frame = colors.blue
     Canvas(
         modifier.graphicsLayer { alpha = strength }.tray().clip(NotesShapes.control).background(colors.canvas).size(208.dp, 136.dp)
-            .semantics { contentDescription = "Map" }
+            .semantics { contentDescription = tr("Map") }
             .pointerInput(view) {
                 awaitEachGesture {
                     var at = awaitFirstDown()

@@ -10,19 +10,23 @@ import io.github.pwpp08.notes.cards.QuizMode
 import io.github.pwpp08.notes.cards.Scope
 import io.github.pwpp08.notes.data.NoteColor
 import io.github.pwpp08.notes.data.Paper
+import io.github.pwpp08.notes.words.Speech
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
 /** What the pen does while its button is held, and what two quick presses above the page change to. */
-enum class PenButton(val label: String) {
-    Erase("Erase"), Select("Select"), Highlight("Highlight"),
-    Pen1("Pen 1"), Pen2("Pen 2"), Pen3("Pen 3"),
-    Snapshot("Snapshot"), Ask("Ask tutor"), Move("Move page"),
-    Undo("Undo"),
+enum class PenButton(private val said: String) {
+    Erase(english("Erase")), Select(english("Select")), Highlight(english("Highlight")),
+    Pen1(english("Pen 1")), Pen2(english("Pen 2")), Pen3(english("Pen 3")),
+    Snapshot(english("Snapshot")), Ask(english("Ask tutor")), Move(english("Move page")),
+    Undo(english("Undo")),
 
     /** Between the notes and the PDF that goes with them, where there is one. */
-    Flip("Switch PDF"),
-    Write("Nothing");
+    Flip(english("Switch PDF")),
+    Write(english("Nothing"));
+    val label get() = tr(said)
 
     /** Which of the pens on the toolbar writes while the button is held. */
     val pen get() = when (this) {
@@ -39,7 +43,7 @@ enum class PenButton(val label: String) {
 }
 
 /** How much harder pressing thickens a line, as a share of what the pen does by itself. */
-enum class Pressure(val label: String, val share: Float) { Off("Off", 0f), Light("Light", 0.5f), Normal("Normal", 1f), Strong("Strong", 1.6f) }
+enum class Pressure(private val said: String, val share: Float) { Off(english("Off"), 0f), Light(english("Light#pressure"), 0.5f), Normal(english("Normal"), 1f), Strong(english("Strong"), 1.6f); val label get() = tr(said) }
 
 /** The kinds of question that take turns in a mixed quiz. */
 data class QuizTypes(val all: Set<QuizMode>) {
@@ -66,7 +70,7 @@ data class Palette(val colors: List<Int> = emptyList()) {
 }
 
 /** Which app plays a video that is tapped. */
-enum class VideoApp(val label: String) { Automatic("Automatic"), Morphe("Morphe"), YouTube("YouTube"), Notes("In Notes") }
+enum class VideoApp(private val said: String) { Automatic(english("Automatic")), Morphe("Morphe"), YouTube("YouTube"), Notes(english("In Notes")); val label get() = tr(said) }
 
 /**
  * What the person has chosen on the Settings screen and in the menus of the pens. Screens that read a choice are drawn again
@@ -81,6 +85,10 @@ class Settings(private val saved: SharedPreferences) {
 
     /** Keeps the paper white, with dark ink, while the app around it is dark. */
     var whitePaper by switch("whitePaper", false)
+
+    /** The tag of a [Speech], or empty to speak what the device speaks. */
+    var language by choice("language", "") { it }
+    val speech get() = Speech.of(language) ?: Speech.ofDevice()
 
     var scribbleDeletes by switch("scribbleDeletes", true)
 

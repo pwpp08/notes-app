@@ -10,6 +10,7 @@ import androidx.core.content.edit
 import io.github.pwpp08.notes.pdf.ImportedPdf
 import io.github.pwpp08.notes.pdf.Pdfs
 import io.github.pwpp08.notes.ui.page.lying
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,7 +67,7 @@ class LibraryStore(
             }
         }
         if (dao.spaceCount() == 0) {
-            dao.save(Rows(spaces = listOf(Space(newId(), "My Space", createdAt = now()))))
+            dao.save(Rows(spaces = listOf(Space(newId(), tr("My Space"), createdAt = now()))))
         }
     }
 

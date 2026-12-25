@@ -28,6 +28,7 @@ import io.github.pwpp08.notes.data.ItemKind
 import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StoredImage
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.launch
 
 /** Where a snapshot was taken, to go back to. [area] is measured like ink, on [page]. */
@@ -76,7 +77,7 @@ fun rememberPictureTools(view: PageView?, tools: Tools, onNotice: (String) -> Un
     val notice by rememberUpdatedState(onNotice)
 
     suspend fun bring(to: PageView, from: Uri, x: Float = to.width / 2f, y: Float = to.freeHeight / 2f) {
-        if (to.placeImage(from, x, y) == null) notice("That picture could not be opened.")
+        if (to.placeImage(from, x, y) == null) notice(tr("That picture could not be opened."))
     }
 
     // Remembered, because Android may close the app while the picker is open.
@@ -129,7 +130,7 @@ fun rememberPictureTools(view: PageView?, tools: Tools, onNotice: (String) -> Un
         choose = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         paste = {
             val from = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
-            if (view != null && from != null) scope.launch { bring(view, from) } else notice("That picture could not be opened.")
+            if (view != null && from != null) scope.launch { bring(view, from) } else notice(tr("That picture could not be opened."))
         },
     )
 }

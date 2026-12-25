@@ -73,6 +73,8 @@ import io.github.pwpp08.notes.ui.page.Goal
 import io.github.pwpp08.notes.ui.theme.NotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.inSentence
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 
@@ -89,9 +91,9 @@ fun Screen(library: Library, place: String, from: Doc?, actions: Actions, onMenu
         if (!phone) TopBar(library, place, space, folder, doc, from.takeIf { home == null || home == doc }, actions)
         else if (doc == null && !CardPlace.whole(place)) PhoneBar(place, actions, onMenu ?: {})
         if (phone) when (place) {
-            Place.SETTINGS -> "Settings"
-            Place.SEARCH -> "Search"
-            Place.WRITING_TEST -> "Handwriting test"
+            Place.SETTINGS -> tr("Settings")
+            Place.SEARCH -> tr("Search")
+            Place.WRITING_TEST -> tr("Handwriting test")
             else -> null
         }?.let { Box(Modifier.padding(horizontal = gutter)) { PageTitle(it) } }
         when {
@@ -107,7 +109,7 @@ fun Screen(library: Library, place: String, from: Doc?, actions: Actions, onMenu
             doc != null -> page(doc, home)
             space != null ->
                 Contents(library, space, folder, actions)
-            else -> Empty(R.drawable.ic_folder, "Not found", "This item is no longer in your library.")
+            else -> Empty(R.drawable.ic_folder, tr("Not found"), tr("This item is no longer in your library."))
         }
     }
 }
@@ -128,21 +130,21 @@ private fun TopBar(
     val crumbs = buildList<Crumb> {
         val home = library.space(doc?.spaceId ?: "") ?: space
         when (place) {
-            Place.HOME -> add(Crumb("Home", place) { Icon(R.drawable.ic_house) })
-            Place.RECENTS -> add(Crumb("Recents", place) { Icon(R.drawable.ic_clock) })
-            Place.SEARCH -> add(Crumb("Search", place) { Icon(R.drawable.ic_search) })
-            Place.WRITING_TEST -> add(Crumb("Handwriting test", place) { Icon(R.drawable.ic_pencil) })
-            Place.TRASH -> add(Crumb("Trash", place) { Icon(R.drawable.ic_trash_2) })
-            Place.SETTINGS -> add(Crumb("Settings", place) { Icon(R.drawable.ic_sliders_horizontal) })
-            Place.TUTORS -> add(Crumb("AI Tutors", place) { Icon(R.drawable.ic_git_branch) })
+            Place.HOME -> add(Crumb(tr("Home"), place) { Icon(R.drawable.ic_house) })
+            Place.RECENTS -> add(Crumb(tr("Recents"), place) { Icon(R.drawable.ic_clock) })
+            Place.SEARCH -> add(Crumb(tr("Search"), place) { Icon(R.drawable.ic_search) })
+            Place.WRITING_TEST -> add(Crumb(tr("Handwriting test"), place) { Icon(R.drawable.ic_pencil) })
+            Place.TRASH -> add(Crumb(tr("Trash"), place) { Icon(R.drawable.ic_trash_2) })
+            Place.SETTINGS -> add(Crumb(tr("Settings"), place) { Icon(R.drawable.ic_sliders_horizontal) })
+            Place.TUTORS -> add(Crumb(tr("AI Tutors"), place) { Icon(R.drawable.ic_git_branch) })
         }
         if (CardPlace.holds(place)) {
-            add(Crumb("Flashcards", Place.FLASHCARDS) { Icon(R.drawable.ic_gallery_vertical_end) })
+            add(Crumb(tr("Flashcards"), Place.FLASHCARDS) { Icon(R.drawable.ic_gallery_vertical_end) })
             val study by LocalCards.current.study.collectAsState()
             val deck = CardPlace.deckId(place)?.let { study?.deck(it) }
             if (deck != null) add(Crumb(deck.name, CardPlace.deck(deck.id)) { Icon(R.drawable.ic_square_stack, tint = colors.green) })
-            if (place.startsWith("review:")) add(Crumb("Review", place) { Icon(R.drawable.ic_play, size = 16.dp) })
-            else if (place.startsWith("study:") || CardPlace.whole(place)) add(Crumb("Quiz", CardPlace.study(deck?.id)) { Icon(R.drawable.ic_graduation_cap, size = 16.dp) })
+            if (place.startsWith("review:")) add(Crumb(tr("Review"), place) { Icon(R.drawable.ic_play, size = 16.dp) })
+            else if (place.startsWith("study:") || CardPlace.whole(place)) add(Crumb(tr("Quiz"), CardPlace.study(deck?.id)) { Icon(R.drawable.ic_graduation_cap, size = 16.dp) })
         }
         if (home != null) {
             add(Crumb(home.name, Place.space(home.id)) { SpacePicture(home) })
@@ -153,7 +155,7 @@ private fun TopBar(
         if (doc != null) add(Crumb(doc.name, place) { Icon(doc.type.icon(), tint = doc.type.tint()) })
     }
     if (doc != null && from != null) {
-        Button("Back to ${from.name}", { actions.open(Place.doc(from.id)) }, Modifier.widthIn(max = 280.dp), R.drawable.ic_arrow_left)
+        Button(tr("Back to {0}", from.name), { actions.open(Place.doc(from.id)) }, Modifier.widthIn(max = 280.dp), R.drawable.ic_arrow_left)
         Gap(width = 8.dp)
     }
     // Deep folders scroll sideways, starting at the end so the current place is always in view.
@@ -179,18 +181,18 @@ private fun TopBar(
         }
     }
     if (doc != null) {
-        MenuButton({ open -> IconButton(R.drawable.ic_ellipsis, "More", open) }, menuFor(doc, library, actions))
+        MenuButton({ open -> IconButton(R.drawable.ic_ellipsis, tr("More"), open) }, menuFor(doc, library, actions))
     }
-    if (place != Place.SEARCH) IconButton(R.drawable.ic_search, "Search", { actions.open(Place.SEARCH) })
+    if (place != Place.SEARCH) IconButton(R.drawable.ic_search, tr("Search"), { actions.open(Place.SEARCH) })
 }
 
 /** The top of a phone's screens. Back leads up one folder. */
 @Composable
 private fun PhoneBar(place: String, actions: Actions, onMenu: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp)) {
-    Tile(R.drawable.ic_panel_left_open, "Open sidebar", onMenu)
+    Tile(R.drawable.ic_panel_left_open, tr("Open sidebar"), onMenu)
     Box(Modifier.weight(1f))
-    if (place != Place.HOME) Tile(R.drawable.ic_house, "Home", { actions.open(Place.HOME) })
-    if (place != Place.SEARCH) Tile(R.drawable.ic_search, "Search", { actions.open(Place.SEARCH) })
+    if (place != Place.HOME) Tile(R.drawable.ic_house, tr("Home"), { actions.open(Place.HOME) })
+    if (place != Place.SEARCH) Tile(R.drawable.ic_search, tr("Search"), { actions.open(Place.SEARCH) })
 }
 
 private class Crumb(val name: String, val to: String, val picture: @Composable () -> Unit)
@@ -213,15 +215,15 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
         val card = Modifier.weight(1f)
         // Four names do not fit beside their pictures on a tablet that stands up.
         val tall = phone || LocalRoom.current.upright
-        if (LocalRoom.current.viewer) NewCard("Flashcards", R.drawable.ic_gallery_vertical_end, colors.green, card, tall) { actions.open(Place.FLASHCARDS) }
+        if (LocalRoom.current.viewer) NewCard(tr("Flashcards"), R.drawable.ic_gallery_vertical_end, colors.green, card, tall) { actions.open(Place.FLASHCARDS) }
         else {
-            NewCard("New Canvas", R.drawable.ic_square_pen, colors.blue, card, tall) { actions.newDocument(DocType.Canvas) }
-            NewCard("New Notebook", R.drawable.ic_notebook_pen, colors.green, card, tall) { actions.newDocument(DocType.Notebook) }
+            NewCard(tr("New Canvas"), R.drawable.ic_square_pen, colors.blue, card, tall) { actions.newDocument(DocType.Canvas) }
+            NewCard(tr("New Notebook"), R.drawable.ic_notebook_pen, colors.green, card, tall) { actions.newDocument(DocType.Notebook) }
         }
-        NewCard("Import file", R.drawable.ic_book_open, colors.orange, card, tall) {
+        NewCard(tr("Import file"), R.drawable.ic_book_open, colors.orange, card, tall) {
             actions.importFiles()
         }
-        NewCard("Scan paper", R.drawable.ic_scan, colors.violet, card, tall) { actions.scanPaper() }
+        NewCard(tr("Scan paper"), R.drawable.ic_scan, colors.violet, card, tall) { actions.scanPaper() }
     }
     if (LocalBoards.current != null) Row(
         Modifier.padding(start = gutter - 8.dp, top = 12.dp).heightIn(min = 48.dp).clip(NotesShapes.control)
@@ -229,7 +231,7 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(R.drawable.ic_users, tint = colors.ink2)
-        Txt("Join a shared page", color = colors.ink2)
+        Txt(tr("Join a shared page"), color = colors.ink2)
     }
     Row(
         Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = if (phone) 24.dp else 40.dp).heightIn(min = 48.dp),
@@ -237,16 +239,16 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(R.drawable.ic_clock, tint = colors.ink2)
-        Txt("Recents", Modifier.weight(1f).semantics { heading() }, color = colors.ink2)
+        Txt(tr("Recents"), Modifier.weight(1f).semantics { heading() }, color = colors.ink2)
         if (library.docs.isNotEmpty()) Box(
             Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { actions.open(Place.RECENTS) },
             contentAlignment = Alignment.Center,
-        ) { Txt("View all", style = NotesType.caption, color = colors.ink3) }
+        ) { Txt(tr("View all"), style = NotesType.caption, color = colors.ink3) }
     }
     Box(Modifier.padding(horizontal = gutter).fillMaxWidth().height(1.dp).background(colors.line))
     if (library.docs.isEmpty()) {
         Txt(
-            "Documents you open will show up here.",
+            tr("Documents you open will show up here."),
             Modifier.fillMaxWidth().padding(40.dp),
             NotesType.body.copy(textAlign = TextAlign.Center), colors.ink3,
         )
@@ -263,9 +265,9 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
 
 internal fun greeting(hour: Int, name: String): String {
     val time = when (hour) {
-        in 5..11 -> "Good morning"
-        in 12..17 -> "Good afternoon"
-        else -> "Good evening"
+        in 5..11 -> tr("Good morning")
+        in 12..17 -> tr("Good afternoon")
+        else -> tr("Good evening")
     }
     return if (name.isBlank()) time else "$time, ${name.trim().substringBefore(' ')}"
 }
@@ -299,7 +301,7 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = ca
                 .border(1.dp, colors.line, NotesShapes.doc)
                 .combinedClickable(
                     role = Role.Button,
-                    onLongClickLabel = "More",
+                    onLongClickLabel = tr("More"),
                     onLongClick = openMenu,
                     onClick = { actions.open(Place.doc(doc.id)) },
                 ),
@@ -315,11 +317,11 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = ca
                 Column(Modifier.weight(1f)) {
                     Txt(doc.name)
                     Txt(
-                        "Edited ${ago(System.currentTimeMillis() - doc.editedAt)}",
+                        tr("Edited {0}", ago(System.currentTimeMillis() - doc.editedAt)),
                         style = NotesType.caption, color = colors.ink3,
                     )
                 }
-                IconButton(R.drawable.ic_ellipsis, "More about ${doc.name}", openMenu, tint = colors.ink3, iconSize = 16.dp)
+                IconButton(R.drawable.ic_ellipsis, tr("More about {0}", doc.name), openMenu, tint = colors.ink3, iconSize = 16.dp)
             }
         }
     },
@@ -375,11 +377,11 @@ private fun Modifier.squares(color: Color) = drawBehind {
 internal fun ago(millis: Long): String {
     val minutes = millis / 60_000
     return when {
-        minutes < 1 -> "just now"
-        minutes < 60 -> "${minutes}m ago"
-        minutes < 60 * 24 -> "${minutes / 60}h ago"
-        minutes < 60 * 24 * 7 -> "${minutes / (60 * 24)}d ago"
-        else -> "${minutes / (60 * 24 * 7)}w ago"
+        minutes < 1 -> tr("just now")
+        minutes < 60 -> tr("{0}m ago", minutes)
+        minutes < 60 * 24 -> tr("{0}h ago", minutes / 60)
+        minutes < 60 * 24 * 7 -> tr("{0}d ago", minutes / (60 * 24))
+        else -> tr("{0}w ago", minutes / (60 * 24 * 7))
     }
 }
 
@@ -409,7 +411,7 @@ private fun Cards(docs: List<Doc>, library: Library, actions: Actions, modifier:
 @Composable
 private fun Recents(library: Library, actions: Actions) =
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter)) {
-        PageTitle("Recents")
+        PageTitle(tr("Recents"))
         FlowRow(
             Modifier.padding(bottom = 40.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -426,18 +428,18 @@ private fun Search(library: Library, actions: Actions) =
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
         Gap(height = 24.dp)
-        Field("Search for", text, "Search names and notes", Modifier.focusRequester(focus)) { text = it }
+        Field(tr("Search for"), text, tr("Search names and notes"), Modifier.focusRequester(focus)) { text = it }
         Gap(height = 12.dp)
         val found = remember(library, text) { library.search(text) }
         for (item in found) ItemRow(item, library.where(item), { actions.open(item.place()) })
         val written = writtenIn(library, text)
         if (written.isNotEmpty()) {
-            Txt("In your notes", Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp), NotesType.caption, colors.ink3)
+            Txt(tr("In your notes"), Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp), NotesType.caption, colors.ink3)
             for (hit in written) WrittenRow(hit, library) { actions.show(Goal(hit.doc.id, hit.find.pageId, hit.find.area)) }
         }
-        if (found.isEmpty() && written.isEmpty() && text.isNotBlank()) Quiet("Nothing was found for \u201C${text.trim()}\u201D.")
+        if (found.isEmpty() && written.isEmpty() && text.isNotBlank()) Quiet(tr("Nothing was found for \u201C{0}\u201D.", text.trim()))
         val readings = LocalReadings.current
-        for (language in Language.entries) readings.hurdle(language)?.let { Quiet("$it Until then, handwriting in it is not searched.") }
+        for (language in Language.entries) readings.hurdle(language)?.let { Quiet(tr("{0} Until then, handwriting in it is not searched.", it)) }
     }
 
 /** A line of handwriting with the words that are searched for. [more] counts the other places in the same document. */
@@ -465,7 +467,7 @@ private fun WrittenRow(hit: Written, library: Library, onClick: () -> Unit) = Ro
     Icon(hit.doc.type.icon(), tint = hit.doc.type.tint())
     Column(Modifier.weight(1f)) {
         Txt(hit.find.line)
-        val more = if (hit.more == 0) "" else ", ${hit.more} more"
+        val more = if (hit.more == 0) "" else tr(", {0} more", hit.more)
         Txt("${hit.doc.name} in ${library.where(hit.doc)}$more", style = NotesType.caption, color = colors.ink3)
     }
 }
@@ -474,18 +476,18 @@ private fun WrittenRow(hit: Written, library: Library, onClick: () -> Unit) = Ro
 private fun Trash(library: Library, actions: Actions) =
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { PageTitle("Trash") }
+            Box(Modifier.weight(1f)) { PageTitle(tr("Trash")) }
             if (library.trash.isNotEmpty()) {
-                Button("Empty trash", { actions.ask(Ask.DeleteForever(library.trash)) }, icon = R.drawable.ic_trash_2)
+                Button(tr("Empty trash"), { actions.ask(Ask.DeleteForever(library.trash)) }, icon = R.drawable.ic_trash_2)
             }
         }
-        if (library.trash.isEmpty()) Quiet("The trash is empty.")
+        if (library.trash.isEmpty()) Quiet(tr("The trash is empty."))
         for (item in library.trash) {
-            val since = "Moved to the trash ${ago(System.currentTimeMillis() - (item.trashedAt ?: 0))}"
+            val since = tr("Moved to the trash {0}", ago(System.currentTimeMillis() - (item.trashedAt ?: 0)))
             ItemRow(item, since, null) {
-                Button("Restore", { actions.restore(item) }, icon = R.drawable.ic_archive_restore)
+                Button(tr("Restore"), { actions.restore(item) }, icon = R.drawable.ic_archive_restore)
                 IconButton(
-                    R.drawable.ic_trash_2, "Delete ${item.name} for good",
+                    R.drawable.ic_trash_2, tr("Delete {0} for good", item.name),
                     { actions.ask(Ask.DeleteForever(listOf(item))) }, tint = colors.red,
                 )
             }
@@ -528,11 +530,11 @@ private fun PageTitle(name: String) =
 private class Tab(val name: String, val icon: Int, val folders: Boolean, val type: DocType?)
 
 private val tabs = listOf(
-    Tab("All Items", R.drawable.ic_layout_grid, true, null),
-    Tab("Folders", R.drawable.ic_folder_minus, true, null),
-    Tab("Canvases", R.drawable.ic_square_pen, false, DocType.Canvas),
-    Tab("Notebooks", R.drawable.ic_notebook_pen, false, DocType.Notebook),
-    Tab("PDFs", R.drawable.ic_book_open, false, DocType.Pdf),
+    Tab(tr("All Items"), R.drawable.ic_layout_grid, true, null),
+    Tab(tr("Folders"), R.drawable.ic_folder_minus, true, null),
+    Tab(tr("Canvases"), R.drawable.ic_square_pen, false, DocType.Canvas),
+    Tab(tr("Notebooks"), R.drawable.ic_notebook_pen, false, DocType.Notebook),
+    Tab(tr("PDFs"), R.drawable.ic_book_open, false, DocType.Pdf),
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -559,21 +561,21 @@ private fun Contents(
         }
         if (LocalRoom.current.phone) Gap(width = 8.dp)
         MenuButton(
-            { open -> Button("New", open, icon = R.drawable.ic_plus, primary = true) },
+            { open -> Button(tr("New"), open, icon = R.drawable.ic_plus, primary = true) },
             buildList {
-                add(MenuItem("Folder", R.drawable.ic_folder, colors.ink) { actions.ask(Ask.NewFolder(space.id, folder?.id)) })
+                add(MenuItem(tr("Folder"), R.drawable.ic_folder, colors.ink) { actions.ask(Ask.NewFolder(space.id, folder?.id)) })
                 if (!LocalRoom.current.viewer) {
-                    add(MenuItem("Canvas", R.drawable.ic_square_pen, colors.blue) { actions.newDocument(DocType.Canvas) })
-                    add(MenuItem("Notebook", R.drawable.ic_notebook_pen, colors.green) { actions.newDocument(DocType.Notebook) })
+                    add(MenuItem(tr("Canvas"), R.drawable.ic_square_pen, colors.blue) { actions.newDocument(DocType.Canvas) })
+                    add(MenuItem(tr("Notebook"), R.drawable.ic_notebook_pen, colors.green) { actions.newDocument(DocType.Notebook) })
                 }
-                add(MenuItem("Import file", R.drawable.ic_book_open, colors.orange) { actions.importFiles() })
-                add(MenuItem("Scan paper", R.drawable.ic_scan, colors.violet) { actions.scanPaper() })
-                if (LocalBoards.current != null) add(MenuItem("Join a shared page", R.drawable.ic_users, colors.blue) { actions.ask(Ask.Join) })
+                add(MenuItem(tr("Import file"), R.drawable.ic_book_open, colors.orange) { actions.importFiles() })
+                add(MenuItem(tr("Scan paper"), R.drawable.ic_scan, colors.violet) { actions.scanPaper() })
+                if (LocalBoards.current != null) add(MenuItem(tr("Join a shared page"), R.drawable.ic_users, colors.blue) { actions.ask(Ask.Join) })
             },
         )
         Gap(width = 8.dp)
         MenuButton(
-            { open -> Button(null, open, icon = R.drawable.ic_ellipsis, label = "More") },
+            { open -> Button(null, open, icon = R.drawable.ic_ellipsis, label = tr("More")) },
             menuFor(folder ?: space, library, actions),
         )
     }
@@ -586,7 +588,7 @@ private fun Contents(
     }
     if (shownFolders.isEmpty() && shownDocs.isEmpty()) {
         Txt(
-            if (tab === tabs[0]) "Nothing here yet. Tap New to add a folder or a document." else "No ${if (tab.type == DocType.Pdf) tab.name else tab.name.lowercase()} here.",
+            if (tab === tabs[0]) tr("Nothing here yet. Tap New to add a folder or a document.") else tr("No {0} here.", if (tab.type == DocType.Pdf) tab.name else tab.name.inSentence()),
             Modifier.fillMaxWidth().padding(vertical = 80.dp),
             NotesType.body.copy(textAlign = TextAlign.Center), colors.ink3, maxLines = 2,
         )
@@ -618,7 +620,7 @@ private fun FolderTile(folder: Folder, library: Library, actions: Actions) = Men
             Modifier.width(cardWidth(200.dp)).clip(NotesShapes.card)
                 .combinedClickable(
                     role = Role.Button,
-                    onLongClickLabel = "More",
+                    onLongClickLabel = tr("More"),
                     onLongClick = openMenu,
                     onClick = { actions.open(Place.folder(folder.id)) },
                 )
@@ -628,7 +630,7 @@ private fun FolderTile(folder: Folder, library: Library, actions: Actions) = Men
             val count = library.itemCount(folder)
             FolderPicture(folder.color.color())
             Txt(folder.name, Modifier.padding(top = 14.dp))
-            Txt(if (count == 1) "1 item" else "$count items", style = NotesType.caption, color = colors.ink3)
+            Txt(if (count == 1) tr("1 item") else tr("{0} items", count), style = NotesType.caption, color = colors.ink3)
         }
     },
     menuFor(folder, library, actions),

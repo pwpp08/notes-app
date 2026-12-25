@@ -73,6 +73,7 @@ import io.github.pwpp08.notes.digital.DigitalPainter
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.theme.NotesShapes
+import io.github.pwpp08.notes.words.tr
 import java.io.IOException
 import kotlin.math.PI
 import kotlin.math.cos
@@ -250,7 +251,7 @@ internal fun BoxScope.TypingLayer(typing: Typing, view: PageView, tools: Tools, 
                     val line = 1.5f * density.density / v.scale
                     drawRect(blue, Offset(-line, -line), Size(size.width + 2 * line, size.height + 2 * line), style = Stroke(line))
                 }
-                .padding(TEXT_EDGE.dp).focusRequester(focus).semantics { contentDescription = "Text" },
+                .padding(TEXT_EDGE.dp).focusRequester(focus).semantics { contentDescription = tr("Text") },
             textStyle = TextStyle(
                 color = ink, fontSize = look.size.sp, fontFamily = typedFont,
                 fontWeight = FontWeight(if (look.bold) TextPainter.BOLD else TextPainter.PLAIN), textMotion = TextMotion.Animated,
@@ -270,7 +271,7 @@ internal fun BoxScope.TypingLayer(typing: Typing, view: PageView, tools: Tools, 
                 change.consume()
                 typing.widen((by.x * cos(item.turn) + by.y * sin(item.turn)) / v.scale)
             }
-        }.semantics { contentDescription = "Change width" },
+        }.semantics { contentDescription = tr("Change width") },
         contentAlignment = Alignment.Center,
     ) { Box(Modifier.size(16.dp).background(colors.surface, CircleShape).border(1.5.dp, blue, CircleShape)) }
     Row(
@@ -278,10 +279,10 @@ internal fun BoxScope.TypingLayer(typing: Typing, view: PageView, tools: Tools, 
             .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ToolButton("Smaller text", R.drawable.ic_minus, false, enabled = look.size > textSizes.first()) { typing.look = look.copy(size = textSizes.last { it < look.size - 0.01f }) }
-        ToolButton("Larger text", R.drawable.ic_plus, false, enabled = look.size < textSizes.last()) { typing.look = look.copy(size = textSizes.first { it > look.size + 0.01f }) }
-        ToolButton("Bold", R.drawable.ic_bold, look.bold) { typing.look = look.copy(bold = !look.bold) }
+        ToolButton(tr("Smaller text"), R.drawable.ic_minus, false, enabled = look.size > textSizes.first()) { typing.look = look.copy(size = textSizes.last { it < look.size - 0.01f }) }
+        ToolButton(tr("Larger text"), R.drawable.ic_plus, false, enabled = look.size < textSizes.last()) { typing.look = look.copy(size = textSizes.first { it > look.size + 0.01f }) }
+        ToolButton(tr("Bold"), R.drawable.ic_bold, look.bold) { typing.look = look.copy(bold = !look.bold) }
         for (color in penColors + tools.choices.penColors.colors) ColorDot(color, color == look.color, Modifier.width(40.dp)) { typing.look = look.copy(color = color) }
-        ToolButton("Done", R.drawable.ic_check, false, onClick = onEnd)
+        ToolButton(tr("Done"), R.drawable.ic_check, false, onClick = onEnd)
     }
 }

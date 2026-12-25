@@ -34,6 +34,7 @@ import io.github.pwpp08.notes.voice.ContextCorrector
 import io.github.pwpp08.notes.voice.GeminiTranscriber
 import io.github.pwpp08.notes.voice.Voice
 import io.github.pwpp08.notes.voice.VoiceService
+import io.github.pwpp08.notes.words.Words
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -88,6 +89,8 @@ class NotesApplication : Application() {
         super.onCreate()
         // First, so that it sees whatever goes wrong below.
         crashes.watch()
+        // Before anything is said. NotesApp follows a change.
+        Words.speech = tools.choices.speech
         scope.launch(Dispatchers.IO) { crashes.lookBack(this@NotesApplication) }
         readings.start()
         sync.start(scope, onScreen(), database.edits())

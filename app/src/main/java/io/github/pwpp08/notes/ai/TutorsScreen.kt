@@ -60,6 +60,7 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.gutter
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.launch
 
 // What the server takes.
@@ -74,9 +75,9 @@ private val BlockKind.tint: Color @Composable get() = when (this) {
 }
 
 private val BlockKind.example get() = when (this) {
-    BlockKind.Personality -> "Warm, patient and calm"
-    BlockKind.Custom -> "Build topics up step by step from first principles"
-    BlockKind.Outcome -> "I can solve last year's exam on my own"
+    BlockKind.Personality -> tr("Warm, patient and calm")
+    BlockKind.Custom -> tr("Build topics up step by step from first principles")
+    BlockKind.Outcome -> tr("I can solve last year's exam on my own")
 }
 
 private val faces = listOf(
@@ -106,12 +107,12 @@ private fun AllTutors(teachers: List<Teacher>, onOpen: (Teacher) -> Unit, onNew:
     var learned by rememberSaveable { mutableStateOf(false) }
     if (learned) LearnedDialog(LocalAutoCards.current.learning) { learned = false }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter)) {
-        TitleRow({ Txt("AI Tutors", Modifier.semantics { heading() }, NotesType.pageTitle) }) {
-            Button("What it learned", { learned = true }, icon = R.drawable.ic_lightbulb)
+        TitleRow({ Txt(tr("AI Tutors"), Modifier.semantics { heading() }, NotesType.pageTitle) }) {
+            Button(tr("What it learned"), { learned = true }, icon = R.drawable.ic_lightbulb)
             Box(Modifier.width(8.dp))
-            Button("New tutor", onNew, icon = R.drawable.ic_plus, primary = true)
+            Button(tr("New tutor"), onNew, icon = R.drawable.ic_plus, primary = true)
         }
-        Txt("Choose one in the chat beside a page, or build your own.", Modifier.padding(bottom = 24.dp), color = colors.ink3, maxLines = 2)
+        Txt(tr("Choose one in the chat beside a page, or build your own."), Modifier.padding(bottom = 24.dp), color = colors.ink3, maxLines = 2)
         FlowRow(
             Modifier.padding(bottom = 40.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -126,7 +127,7 @@ private fun AllTutors(teachers: List<Teacher>, onOpen: (Teacher) -> Unit, onNew:
                 Face(t.face, 56)
                 Txt(t.name, Modifier.padding(top = 8.dp), NotesType.cardTitle)
                 Txt(t.about, color = colors.ink3, maxLines = if (LocalRoom.current.phone) 3 else 2)
-                if (t.readyMade) Txt("Ready-made", style = NotesType.caption, color = colors.ink3)
+                if (t.readyMade) Txt(tr("Ready-made"), style = NotesType.caption, color = colors.ink3)
             }
         }
     }
@@ -152,29 +153,29 @@ private fun Builder(tutor: Tutor, teacher: Teacher, onClose: () -> Unit, onCopy:
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (LocalRoom.current.phone) 16.dp else 32.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Button("All tutors", onClose) }
+            Box(Modifier.weight(1f)) { Button(tr("All tutors"), onClose) }
             if (own) {
                 if (teacher.blocks.size < MAX_BLOCKS) MenuButton(
-                    { open -> Button("Add", open, icon = R.drawable.ic_plus, primary = true) },
+                    { open -> Button(tr("Add"), open, icon = R.drawable.ic_plus, primary = true) },
                     BlockKind.entries.map { kind -> MenuItem(kind.label, R.drawable.ic_square, kind.tint) { adding = kind } },
                 )
                 Box(Modifier.width(8.dp))
                 MenuButton(
-                    { open -> Button(null, open, icon = R.drawable.ic_ellipsis, label = "More") },
+                    { open -> Button(null, open, icon = R.drawable.ic_ellipsis, label = tr("More")) },
                     listOf(
-                        MenuItem("Name and picture", R.drawable.ic_pencil, colors.ink) { naming = true },
-                        MenuItem("Make a copy", R.drawable.ic_copy, colors.ink, onCopy),
-                        MenuItem("Delete", R.drawable.ic_trash_2, colors.red) { deleting = true },
+                        MenuItem(tr("Name and picture"), R.drawable.ic_pencil, colors.ink) { naming = true },
+                        MenuItem(tr("Make a copy"), R.drawable.ic_copy, colors.ink, onCopy),
+                        MenuItem(tr("Delete"), R.drawable.ic_trash_2, colors.red) { deleting = true },
                     ),
                 )
-            } else Button("Make it your own", onCopy, icon = R.drawable.ic_copy, primary = true)
+            } else Button(tr("Make it your own"), onCopy, icon = R.drawable.ic_copy, primary = true)
         }
         MindMap(
             Modifier.fillMaxWidth().padding(vertical = 32.dp),
             middle = {
                 Column(
                     Modifier.fillMaxWidth().clip(NotesShapes.doc).background(colors.surface).border(1.dp, colors.line, NotesShapes.doc)
-                        .clickable(own, onClickLabel = "Change name and picture") { naming = true }.padding(20.dp),
+                        .clickable(own, onClickLabel = tr("Change name and picture")) { naming = true }.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -183,10 +184,10 @@ private fun Builder(tutor: Tutor, teacher: Teacher, onClose: () -> Unit, onCopy:
                 }
             },
             around = {
-                for (block in teacher.blocks) MapCard(block.kind.label, block.kind.tint, block.title, block.text.ifBlank { "Tap to describe" }, own) { editing = block.id }
+                for (block in teacher.blocks) MapCard(block.kind.label, block.kind.tint, block.title, block.text.ifBlank { tr("Tap to describe") }, own) { editing = block.id }
                 if (own) {
                     val names = files.filter { it.ownerId == teacher.id }.map { it.name }
-                    MapCard("Files", colors.orange, "Course files", if (names.isEmpty()) "Tap to add slides or solutions" else names.joinToString(), true) { filing = true }
+                    MapCard(tr("Files"), colors.orange, tr("Course files"), if (names.isEmpty()) tr("Tap to add slides or solutions") else names.joinToString(), true) { filing = true }
                 }
             },
         )
@@ -213,10 +214,10 @@ private fun Builder(tutor: Tutor, teacher: Teacher, onClose: () -> Unit, onCopy:
         naming = false
         scope.launch { tutor.rename(teacher, name, face) }
     }
-    if (filing) FilesDialog(tutor, teacher.id!!, "Course files", "${teacher.name} reads these for every document.") { filing = false }
-    if (deleting) NotesDialog("Delete ${teacher.name}?", { deleting = false }) {
-        Txt("The tutor and its files go for good. Conversations stay.", color = colors.ink2, maxLines = 3)
-        WideButton("Delete", {
+    if (filing) FilesDialog(tutor, teacher.id!!, tr("Course files"), tr("{0} reads these for every document.", teacher.name)) { filing = false }
+    if (deleting) NotesDialog(tr("Delete {0}?", teacher.name), { deleting = false }) {
+        Txt(tr("The tutor and its files go for good. Conversations stay."), color = colors.ink2, maxLines = 3)
+        WideButton(tr("Delete"), {
             deleting = false
             onClose()
             scope.launch { tutor.delete(teacher) }
@@ -290,11 +291,11 @@ private fun BlockDialog(kind: BlockKind, title: String, text: String, onClose: (
     var newTitle by rememberSaveable { mutableStateOf(title) }
     var newText by rememberSaveable { mutableStateOf(text) }
     NotesDialog(kind.label, onClose) {
-        Field("Title", newTitle, kind.label) { newTitle = it.take(MAX_TITLE) }
-        Txt("What the tutor should do", style = NotesType.caption, color = colors.ink3)
+        Field(tr("Title"), newTitle, kind.label) { newTitle = it.take(MAX_TITLE) }
+        Txt(tr("What the tutor should do"), style = NotesType.caption, color = colors.ink3)
         BasicTextField(
             newText, { newText = it.take(MAX_TEXT) },
-            Modifier.fillMaxWidth().semantics { contentDescription = "What the tutor should do" },
+            Modifier.fillMaxWidth().semantics { contentDescription = tr("What the tutor should do") },
             minLines = 4, maxLines = 10,
             textStyle = NotesType.body.copy(color = colors.ink),
             cursorBrush = SolidColor(colors.blue),
@@ -305,8 +306,8 @@ private fun BlockDialog(kind: BlockKind, title: String, text: String, onClose: (
                 }
             },
         )
-        WideButton("Save", { onSave(newTitle.trim().ifEmpty { kind.label }, newText.trim()) }, newText.isNotBlank())
-        if (onDelete != null) Button("Remove", onDelete, icon = R.drawable.ic_trash_2)
+        WideButton(tr("Save"), { onSave(newTitle.trim().ifEmpty { kind.label }, newText.trim()) }, newText.isNotBlank())
+        if (onDelete != null) Button(tr("Remove"), onDelete, icon = R.drawable.ic_trash_2)
     }
 }
 
@@ -315,8 +316,8 @@ private fun BlockDialog(kind: BlockKind, title: String, text: String, onClose: (
 private fun FaceDialog(teacher: Teacher, onClose: () -> Unit, onSave: (String, String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(teacher.name) }
     var face by rememberSaveable { mutableStateOf(teacher.face) }
-    NotesDialog("Name and picture", onClose) {
-        Field("Name", name, "Sheldon") { name = it.take(MAX_TITLE) }
+    NotesDialog(tr("Name and picture"), onClose) {
+        Field(tr("Name"), name, "Sheldon") { name = it.take(MAX_TITLE) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (f in (listOf(teacher.face) + faces).distinct()) Box(
                 Modifier.size(52.dp).clip(NotesShapes.control).background(if (f == face) colors.panel else colors.surface)
@@ -325,6 +326,6 @@ private fun FaceDialog(teacher: Teacher, onClose: () -> Unit, onSave: (String, S
                 contentAlignment = Alignment.Center,
             ) { Txt(f, style = NotesType.brand.copy(textAlign = TextAlign.Center)) }
         }
-        WideButton("Save", { onSave(name.trim(), face) }, name.isNotBlank())
+        WideButton(tr("Save"), { onSave(name.trim(), face) }, name.isNotBlank())
     }
 }

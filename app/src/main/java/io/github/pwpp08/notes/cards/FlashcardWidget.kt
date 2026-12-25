@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 
 /** The review beside the notes. Remembers one deck, or goes through all of them. */
 @Composable
@@ -32,15 +33,15 @@ fun FlashcardWidget(store: CardStore, deckId: String?, onDeck: (String?) -> Unit
     }
     Column(Modifier.fillMaxSize().background(colors.surface).verticalScroll(rememberScrollState()).padding(12.dp)) {
         if (decks.isEmpty()) {
-            Txt("No decks yet. Circle something with the lasso and pick Flashcard.", color = colors.ink3, maxLines = 4)
+            Txt(tr("No decks yet. Circle something with the lasso and pick Flashcard."), color = colors.ink3, maxLines = 4)
             return@Column
         }
-        Txt("Review", Modifier.padding(start = 12.dp, bottom = 4.dp), NotesType.caption, colors.ink3)
+        Txt(tr("Review"), Modifier.padding(start = 12.dp, bottom = 4.dp), NotesType.caption, colors.ink3)
         fun choose(id: String?) {
             onDeck(id)
             choosing = false
         }
-        DeckLine("All decks", deck == null) { choose(null) }
+        DeckLine(tr("All decks"), deck == null) { choose(null) }
         for (d in decks) DeckLine(d.name, d.id == deck) { choose(d.id) }
     }
 }

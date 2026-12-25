@@ -44,6 +44,7 @@ import io.github.pwpp08.notes.ui.page.TextPainter
 import io.github.pwpp08.notes.ui.page.drawForOlder
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -93,29 +94,29 @@ fun ToTextDialog(ids: Set<String>, doc: Doc, editor: PageEditor, onClose: () -> 
         found = now
         text = now.text
     }
-    NotesDialog("To text", onClose) {
+    NotesDialog(tr("To text"), onClose) {
         val now = found
         if (now == null) {
             val hurdle = readings.hurdle(Language.of(doc.language) ?: Language.default)
             Txt(
-                hurdle ?: if (late) "No writing could be read here." else "Reading the writing\u2026",
+                hurdle ?: if (late) tr("No writing could be read here.") else tr("Reading the writing\u2026"),
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink3, maxLines = 3,
             )
             return@NotesDialog
         }
-        Txt("Correct what was misread.", style = NotesType.caption, color = colors.ink3)
+        Txt(tr("Correct what was misread."), style = NotesType.caption, color = colors.ink3)
         BasicTextField(
-            text, { text = it }, Modifier.fillMaxWidth().semantics { contentDescription = "What was read" },
+            text, { text = it }, Modifier.fillMaxWidth().semantics { contentDescription = tr("What was read") },
             textStyle = NotesType.body.copy(color = colors.ink), cursorBrush = SolidColor(colors.blue),
             decorationBox = { input -> Box(Modifier.heightIn(min = 96.dp).border(1.dp, colors.line, NotesShapes.button).padding(12.dp)) { input() } },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button("Copy", {
+            Button(tr("Copy"), {
                 scope.launch { clipboard.setClipEntry(ClipData.newPlainText("Notes", text).toClipEntry()) }
                 onClose()
             }, icon = R.drawable.ic_copy)
         }
-        WideButton("Replace", {
+        WideButton(tr("Replace"), {
             val marks = now.strokes.mapNotNull(pen::get)
             val box = marks.mapNotNull { it.bounds }.reduceOrNull(Bounds::plus)
             if (box != null) {

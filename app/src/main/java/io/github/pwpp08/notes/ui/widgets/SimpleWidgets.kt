@@ -63,6 +63,7 @@ import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.delay
 
 private val lengths = listOf(15, 25, 50)
@@ -94,7 +95,7 @@ private fun TimerFace(widgets: DocWidgets, row: WidgetRow, phone: Boolean) = Col
         Box(
             Modifier.size(minOf(maxWidth, maxHeight, 320.dp).let { if (phone) minOf(it, maxWidth * .72f) else it }).clip(CircleShape)
                 .clickable(role = Role.Button) { widgets.now().let { at -> widgets.change(row.id) { Pomodoro(it).toggled(at) } } }
-                .semantics { contentDescription = if (timer.running) "Pause timer" else "Start timer" },
+                .semantics { contentDescription = if (timer.running) tr("Pause timer") else tr("Start timer") },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.fillMaxSize().padding(6.dp)) {
@@ -112,25 +113,25 @@ private fun TimerFace(widgets: DocWidgets, row: WidgetRow, phone: Boolean) = Col
     if (phone) {
         val next = lengths[(lengths.indexOf(timer.minutes) + 1) % lengths.size]
         Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Fact("focus", R.drawable.ic_lightbulb, "${timer.minutes}m", "Focus for $next minutes instead", Modifier.weight(1f)) { widgets.change(row.id) { Pomodoro(it).lasting(next) } }
-            Fact("break", R.drawable.ic_skip_forward, "5m", "Skip to the next turn", Modifier.weight(1f)) { widgets.change(row.id) { Pomodoro(it).next() } }
-            Fact("round", R.drawable.ic_rotate_ccw, "${timer.round}/4", "Start this turn again", Modifier.weight(1f)) { widgets.change(row.id) { Pomodoro(it).reset() } }
+            Fact("focus", R.drawable.ic_lightbulb, "${timer.minutes}m", tr("Focus for {0} minutes instead", next), Modifier.weight(1f)) { widgets.change(row.id) { Pomodoro(it).lasting(next) } }
+            Fact("break", R.drawable.ic_skip_forward, "5m", tr("Skip to the next turn"), Modifier.weight(1f)) { widgets.change(row.id) { Pomodoro(it).next() } }
+            Fact("round", R.drawable.ic_rotate_ccw, "${timer.round}/4", tr("Start this turn again"), Modifier.weight(1f)) { widgets.change(row.id) { Pomodoro(it).reset() } }
         }
         Box(
             Modifier.padding(6.dp).padding(top = 6.dp).fillMaxWidth().height(48.dp).clip(NotesShapes.control).background(color)
                 .clickable(role = Role.Button) { widgets.now().let { at -> widgets.change(row.id) { Pomodoro(it).toggled(at) } } },
             contentAlignment = Alignment.Center,
-        ) { Txt(if (timer.running) "Pause" else "Start", style = NotesType.cardTitle, color = Color.White) }
+        ) { Txt(if (timer.running) tr("Pause") else tr("Start"), style = NotesType.cardTitle, color = Color.White) }
     } else Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(R.drawable.ic_rotate_ccw, "Start this turn again", { widgets.change(row.id) { Pomodoro(it).reset() } }, iconSize = 18.dp)
+        IconButton(R.drawable.ic_rotate_ccw, tr("Start this turn again"), { widgets.change(row.id) { Pomodoro(it).reset() } }, iconSize = 18.dp)
         val next = lengths[(lengths.indexOf(timer.minutes) + 1) % lengths.size]
         Box(
             Modifier.size(72.dp, 48.dp).clip(NotesShapes.button)
                 .clickable(role = Role.Button) { widgets.change(row.id) { Pomodoro(it).lasting(next) } }
-                .semantics { contentDescription = "Focus for $next minutes instead" },
+                .semantics { contentDescription = tr("Focus for {0} minutes instead", next) },
             contentAlignment = Alignment.Center,
         ) { Txt("${timer.minutes} min", style = NotesType.caption) }
-        IconButton(R.drawable.ic_skip_forward, "Skip to the next turn", { widgets.change(row.id) { Pomodoro(it).next() } }, iconSize = 18.dp)
+        IconButton(R.drawable.ic_skip_forward, tr("Skip to the next turn"), { widgets.change(row.id) { Pomodoro(it).next() } }, iconSize = 18.dp)
     }
 }
 
@@ -161,7 +162,7 @@ fun TodoWidget(widgets: DocWidgets, row: WidgetRow) = Box(Modifier.fillMaxSize()
         if (at >= 0) list.animateScrollToItem(at)
     }
     if (todos.isEmpty()) Txt(
-        "Nothing to do yet. Tap + to add something.",
+        tr("Nothing to do yet. Tap + to add something."),
         Modifier.align(Alignment.Center).padding(24.dp), NotesType.caption, colors.ink3, maxLines = 3,
     )
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 60.dp)) {
@@ -173,7 +174,7 @@ fun TodoWidget(widgets: DocWidgets, row: WidgetRow) = Box(Modifier.fillMaxSize()
         // Clear of the corner that changes the size.
         Modifier.align(Alignment.BottomEnd).padding(end = 34.dp, bottom = 6.dp).size(48.dp).shadow(4.dp, NotesShapes.control)
             .background(row.color.color()).clickable(role = Role.Button, onClick = ::add)
-            .semantics { contentDescription = "Add to-do" },
+            .semantics { contentDescription = tr("Add to-do") },
         contentAlignment = Alignment.Center,
     ) { Icon(R.drawable.ic_plus, tint = Color.White) }
 }
@@ -196,7 +197,7 @@ private fun TodoLine(widgets: DocWidgets, row: WidgetRow, todo: Todo, fresh: Boo
         Modifier.size(44.dp, 48.dp).clip(NotesShapes.button)
             .clickable(role = Role.Checkbox) { widgets.change(todo) { it.copy(done = !todo.done) } }
             .semantics {
-                contentDescription = if (todo.done) "Not done: $name" else "Done: $name"
+                contentDescription = if (todo.done) tr("Not done: {0}", name) else tr("Done: {0}", name)
                 selected = todo.done
             },
         contentAlignment = Alignment.Center,
@@ -209,7 +210,7 @@ private fun TodoLine(widgets: DocWidgets, row: WidgetRow, todo: Todo, fresh: Boo
     }
     BasicTextField(
         todo.text, { new -> widgets.change(todo) { it.copy(text = new.replace('\n', ' ')) } },
-        Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "To-do" }.onFocusChanged {
+        Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = tr("To-do") }.onFocusChanged {
             // A line that was left empty was not meant.
             if (typing && !it.isFocused && widgets.todos.any { t -> t.id == todo.id && t.text.isBlank() }) widgets.remove(todo)
             typing = it.isFocused
@@ -222,7 +223,7 @@ private fun TodoLine(widgets: DocWidgets, row: WidgetRow, todo: Todo, fresh: Boo
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         keyboardActions = KeyboardActions(onNext = { if (todo.text.isNotBlank()) onNext() }),
     )
-    IconButton(R.drawable.ic_x, "Delete $name", { widgets.remove(todo) }, tint = colors.ink3, iconSize = 16.dp)
+    IconButton(R.drawable.ic_x, tr("Delete {0}", name), { widgets.remove(todo) }, tint = colors.ink3, iconSize = 16.dp)
 }
 
 private val scientific = listOf(listOf("sin", "cos", "tan", "^"), listOf("ln", "log", "√", "x²"), listOf("π", "e", "1/x", "x!"))
@@ -230,10 +231,10 @@ private val plain = listOf(
     listOf("AC", "±", "%", "÷"), listOf("7", "8", "9", "×"), listOf("4", "5", "6", "−"),
     listOf("1", "2", "3", "+"), listOf(".", "0", "⌫", "="),
 )
-private val spoken = mapOf(
-    "^" to "to the power of", "√" to "square root", "x²" to "squared", "1/x" to "one over", "x!" to "factorial",
-    "AC" to "Clear", "±" to "plus or minus", "%" to "percent", "÷" to "divided by", "×" to "times", "−" to "minus",
-    "+" to "plus", "=" to "equals", "⌫" to "Delete last digit", "." to "point", "π" to "pi",
+private val spoken get() = mapOf(
+    "^" to tr("to the power of"), "√" to tr("square root"), "x²" to tr("squared"), "1/x" to tr("one over"), "x!" to tr("factorial"),
+    "AC" to tr("Clear"), "±" to tr("plus or minus"), "%" to tr("percent"), "÷" to tr("divided by"), "×" to tr("times"), "−" to tr("minus"),
+    "+" to tr("plus"), "=" to tr("equals"), "⌫" to tr("Delete last digit"), "." to tr("point"), "π" to tr("pi"),
 )
 
 @Composable
@@ -246,13 +247,13 @@ fun CalculatorWidget(calculator: Calculator, row: WidgetRow) = Column(
         if (more) Box(
             Modifier.size(48.dp).clip(NotesShapes.button)
                 .clickable(role = Role.Button) { calculator.degrees = !calculator.degrees }
-                .semantics { contentDescription = if (calculator.degrees) "Angles in degrees" else "Angles in radians" },
+                .semantics { contentDescription = if (calculator.degrees) tr("Angles in degrees") else tr("Angles in radians") },
             contentAlignment = Alignment.Center,
         ) { Txt(if (calculator.degrees) "deg" else "rad", style = NotesType.caption, color = colors.ink3) }
         val long = calculator.display.length > 11
         Txt(
             calculator.display,
-            Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = "Result ${calculator.display}" },
+            Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = tr("Result {0}", calculator.display) },
             (if (long) NotesType.brand else NotesType.pageTitle).copy(textAlign = TextAlign.End),
         )
     }

@@ -54,6 +54,7 @@ import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.launch
 
 /** One sitting: which card is up, and which grades can still be taken back. */
@@ -138,25 +139,25 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
         modifier.fillMaxSize().background(colors.app).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.padding(top = 6.dp).fillMaxWidth(), horizontalArrangement = Arrangement.End) { Tile(R.drawable.ic_x, "Close review", onCards) }
+        Row(Modifier.padding(top = 6.dp).fillMaxWidth(), horizontalArrangement = Arrangement.End) { Tile(R.drawable.ic_x, tr("Close review"), onCards) }
         val deck = deckId?.let(study::deck)
-        Txt(deck?.name ?: "Active decks", Modifier.padding(top = 20.dp).semantics { heading() }, NotesType.greeting)
-        Txt(if (deck == null) "Daily Review" else "Review", color = colors.ink3)
+        Txt(deck?.name ?: tr("Active decks"), Modifier.padding(top = 20.dp).semantics { heading() }, NotesType.greeting)
+        Txt(if (deck == null) tr("Daily Review") else tr("Review"), color = colors.ink3)
         val card = sitting.card
         val queue = waiting.toList()
         val at = queue.indexOf(card?.id)
         Row(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Tile(R.drawable.ic_rotate_ccw, "Undo last grade", { sitting.undo() }, enabled = sitting.given.isNotEmpty())
+            Tile(R.drawable.ic_rotate_ccw, tr("Undo last grade"), { sitting.undo() }, enabled = sitting.given.isNotEmpty())
             if (card != null && total > 0) Row(
                 Modifier.background(colors.surface, NotesShapes.control).border(1.dp, colors.line, NotesShapes.control),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 fun beside(by: Int) = queue.getOrNull(at + by)?.takeIf { at >= 0 }?.let(study::card)
-                IconButton(R.drawable.ic_chevron_left, "Card before", { sitting.show(beside(-1)) }, tint = if (beside(-1) == null) colors.disabled else colors.ink)
+                IconButton(R.drawable.ic_chevron_left, tr("Card before"), { sitting.show(beside(-1)) }, tint = if (beside(-1) == null) colors.disabled else colors.ink)
                 Txt("${minOf(finished + maxOf(at, 0) + 1, total)} of $total")
-                IconButton(R.drawable.ic_chevron_right, "Card after", { sitting.show(beside(1)) }, tint = if (beside(1) == null) colors.disabled else colors.ink)
+                IconButton(R.drawable.ic_chevron_right, tr("Card after"), { sitting.show(beside(1)) }, tint = if (beside(1) == null) colors.disabled else colors.ink)
             }
-            Tile(R.drawable.ic_layout_grid, "All cards", onCards)
+            Tile(R.drawable.ic_layout_grid, tr("All cards"), onCards)
         }
         Box(Modifier.padding(vertical = 18.dp).fillMaxWidth().height(3.dp).clip(CircleShape).background(colors.line)) {
             Box(Modifier.fillMaxWidth(if (card == null || total == 0) 1f else minOf(finished + maxOf(at, 0) + 1, total) / total.toFloat()).fillMaxHeight().background(colors.ink))
@@ -170,26 +171,26 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
                 for (grade in Grade.entries) Box(
                     Modifier.weight(1f).height(48.dp).clip(NotesShapes.button).background(colors.surface).border(1.dp, grade.tint(), NotesShapes.button)
                         .clickable(role = Role.Button) { sitting.grade(grade) }
-                        .semantics(mergeDescendants = true) { contentDescription = "${grade.name}, back in ${wait(next.getValue(grade))}" },
+                        .semantics(mergeDescendants = true) { contentDescription = tr("{0}, back in {1}", grade.label, wait(next.getValue(grade))) },
                     contentAlignment = Alignment.Center,
-                ) { Txt(grade.name, color = grade.tint()) }
+                ) { Txt(grade.label, color = grade.tint()) }
             } else Box(
                 Modifier.padding(vertical = 18.dp).fillMaxWidth().height(48.dp).clip(NotesShapes.button).background(colors.surface).border(1.dp, colors.line, NotesShapes.button)
                     .clickable(role = Role.Button) { sitting.flipped = true },
                 contentAlignment = Alignment.Center,
-            ) { Txt("Show answer") }
+            ) { Txt(tr("Show answer")) }
         }
     } else Column(modifier.fillMaxSize().background(colors.app), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(
-                R.drawable.ic_undo_2, "Undo last grade", { sitting.undo() },
+                R.drawable.ic_undo_2, tr("Undo last grade"), { sitting.undo() },
                 tint = if (sitting.given.isEmpty()) colors.disabled else colors.ink,
             )
             Txt(
                 if (total == 0) "" else "${minOf(finished + 1, total)} of $total",
                 Modifier.weight(1f), NotesType.body.copy(textAlign = TextAlign.Center), colors.ink2,
             )
-            IconButton(R.drawable.ic_layout_grid, if (small) "Choose a deck" else "All cards", onCards)
+            IconButton(R.drawable.ic_layout_grid, if (small) tr("Choose a deck") else tr("All cards"), onCards)
         }
         Box(Modifier.widthIn(max = 696.dp).fillMaxWidth().padding(horizontal = if (small) 12.dp else 24.dp).height(3.dp).clip(CircleShape).background(colors.line)) {
             Box(Modifier.fillMaxWidth(if (total == 0) 1f else finished / total.toFloat()).fillMaxHeight().background(colors.green))
@@ -216,7 +217,7 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
                             .border(1.dp, colors.line, NotesShapes.button)
                             .clickable(role = Role.Button) { sitting.flipped = true },
                         contentAlignment = Alignment.Center,
-                    ) { Txt("Show answer") }
+                    ) { Txt(tr("Show answer")) }
                 }
             }
         }
@@ -225,7 +226,7 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
         CardDialog(store, card.deckId, card, onClose = { editing = null })
     }
     deleting?.let { card ->
-        SureDialog("Delete this card?", "This cannot be undone. Your streak stays.", "Delete", { deleting = null }) {
+        SureDialog(tr("Delete this card?"), tr("This cannot be undone. Your streak stays."), tr("Delete"), { deleting = null }) {
             deleting = null
             scope.launch { store.deleteCard(card) }
         }
@@ -253,18 +254,18 @@ internal fun Face(
             }
             .shadow(8.dp, NotesShapes.panel).background(colors.surface, NotesShapes.panel)
             .clip(NotesShapes.panel).border(1.dp, colors.line, NotesShapes.panel)
-            .clickable(onClickLabel = if (flipped) "Show the question" else "Show the answer", onClick = onFlip),
+            .clickable(onClickLabel = if (flipped) tr("Show the question") else tr("Show the answer"), onClick = onFlip),
     ) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(R.drawable.ic_arrow_left_right, "Flip", onFlip, tint = colors.green)
-            Txt(if (back) "Answer" else "Question", Modifier.weight(1f), NotesType.caption.copy(textAlign = TextAlign.Center), colors.ink3)
+            IconButton(R.drawable.ic_arrow_left_right, tr("Flip"), onFlip, tint = colors.green)
+            Txt(if (back) tr("Answer") else tr("Question"), Modifier.weight(1f), NotesType.caption.copy(textAlign = TextAlign.Center), colors.ink3)
             MenuButton(
-                { open -> IconButton(R.drawable.ic_ellipsis, "More", open) },
+                { open -> IconButton(R.drawable.ic_ellipsis, tr("More"), open) },
                 listOf(
-                    MenuItem("Edit", R.drawable.ic_pencil, colors.ink, onEdit),
-                    MenuItem(if (card.starredAt == null) "Star" else "Unstar", R.drawable.ic_star, colors.yellow, onStar),
-                    MenuItem("Pause card", R.drawable.ic_pause, colors.ink, onPause),
-                    MenuItem("Delete", R.drawable.ic_trash_2, colors.red, onDelete),
+                    MenuItem(tr("Edit"), R.drawable.ic_pencil, colors.ink, onEdit),
+                    MenuItem(if (card.starredAt == null) tr("Star") else tr("Unstar"), R.drawable.ic_star, colors.yellow, onStar),
+                    MenuItem(tr("Pause card"), R.drawable.ic_pause, colors.ink, onPause),
+                    MenuItem(tr("Delete"), R.drawable.ic_trash_2, colors.red, onDelete),
                 ),
             )
         }
@@ -303,13 +304,13 @@ internal fun GradeButton(grade: Grade, wait: String, modifier: Modifier, onClick
         modifier.clip(NotesShapes.button).background(colors.surface)
             .border(1.dp, tint, NotesShapes.button)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = "${grade.name}, back in $wait" },
+            .semantics(mergeDescendants = true) { contentDescription = tr("{0}, back in {1}", grade.label, wait) },
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(tint, CircleShape))
-            Txt(grade.name)
+            Txt(grade.label)
         }
         Txt(wait, style = NotesType.caption, color = colors.ink3)
     }
@@ -322,27 +323,27 @@ private fun Done(study: Study, given: Int, small: Boolean, onCards: () -> Unit) 
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     Icon(R.drawable.ic_calendar_check, size = 36.dp, tint = colors.green)
-    Txt("Done for today", style = if (small) NotesType.brand else NotesType.greeting)
+    Txt(tr("Done for today"), style = if (small) NotesType.brand else NotesType.greeting)
     val streak = study.streak(System.currentTimeMillis())
     Txt(
         listOfNotNull(
-            if (given > 0) counted(given, "review") + " this time." else "Nothing is due right now.",
-            if (streak > 0) "Your streak is ${counted(streak, "day")}." else null,
+            if (given > 0) counted(given, "review") + tr(" this time.") else tr("Nothing is due right now."),
+            if (streak > 0) tr("Your streak is {0}.", counted(streak, "day")) else null,
         ).joinToString(" "),
         style = NotesType.body.copy(textAlign = TextAlign.Center), color = colors.ink3, maxLines = 3,
     )
-    Button(if (small) "Choose a deck" else "See all cards", onCards)
+    Button(if (small) tr("Choose a deck") else tr("See all cards"), onCards)
 }
 
-internal fun counted(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
+internal fun counted(n: Int, what: String) = if (n == 1) tr("1 $what") else tr("{0} ${what}s", n)
 
 /** How long until the card is back, as short as fits on a button. */
 internal fun wait(s: Schedule): String {
     fun tenth(x: Double) = (Math.round(x * 10) / 10.0).toString().removeSuffix(".0")
     return when {
-        s.days == 0 -> "${(s.due - s.reviewedAt + 30_000) / 60_000}m"
-        s.days < 30 -> "${s.days}d"
-        s.days < 365 -> "${tenth(s.days / 30.4)}mo"
-        else -> "${tenth(s.days / 365.25)}y"
+        s.days == 0 -> tr("{0}m", (s.due - s.reviewedAt + 30_000) / 60_000)
+        s.days < 30 -> tr("{0}d", s.days)
+        s.days < 365 -> tr("{0}mo", tenth(s.days / 30.4))
+        else -> tr("{0}y", tenth(s.days / 365.25))
     }
 }

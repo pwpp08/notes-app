@@ -22,6 +22,7 @@ import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.ui.page.Bounds
 import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -60,16 +61,16 @@ class Pdfs(private val context: Context, private val folder: File, private val s
             val sizes = openRenderer(file).use { pdf ->
                 List(pdf.pageCount) { i -> pdf.openPage(i).use { PageSize(it.width, it.height) } }
             }
-            if (sizes.isEmpty()) throw PdfRefused("That PDF has no pages.")
+            if (sizes.isEmpty()) throw PdfRefused(tr("That PDF has no pages."))
             ImportedPdf(file.name, nameOf(source), sizes)
         } catch (e: Exception) {
             file.delete()
             when (e) {
                 is PdfRefused -> throw e
-                is SecurityException -> throw PdfRefused("That PDF is locked with a password. Save a copy without one first.")
+                is SecurityException -> throw PdfRefused(tr("That PDF is locked with a password. Save a copy without one first."))
                 is IOException, is IllegalStateException, is IllegalArgumentException -> {
                     Log.w("Pdfs", "Not imported", e)
-                    throw PdfRefused("That file could not be opened as a PDF.")
+                    throw PdfRefused(tr("That file could not be opened as a PDF."))
                 }
                 else -> throw e
             }
@@ -193,7 +194,7 @@ class Pdfs(private val context: Context, private val folder: File, private val s
     /** Writes a document as a PDF to [to]. Throws [PdfRefused] when that fails. */
     suspend fun export(doc: Doc, contents: InkStore.Contents, margins: Boolean, to: Uri) = withContext(Dispatchers.IO) {
         val source = doc.pdf?.let(::file)
-        if (source?.exists() == false) throw PdfRefused("This PDF is still on its way to this device.")
+        if (source?.exists() == false) throw PdfRefused(tr("This PDF is still on its way to this device."))
         // Finished here first, so that a failure never leaves half a file where it was to go.
         val done = File(context.cacheDir, "${newId()}.pdf")
         try {
@@ -203,10 +204,10 @@ class Pdfs(private val context: Context, private val folder: File, private val s
             Unit
         } catch (e: Exception) {
             Log.w("Pdfs", "Not exported", e)
-            throw PdfRefused("\u201C${doc.name}\u201D could not be exported.")
+            throw PdfRefused(tr("\u201C{0}\u201D could not be exported.", doc.name))
         } catch (e: OutOfMemoryError) {
             Log.w("Pdfs", "Not exported", e)
-            throw PdfRefused("\u201C${doc.name}\u201D is too large to export on this device.")
+            throw PdfRefused(tr("\u201C{0}\u201D is too large to export on this device.", doc.name))
         } finally {
             done.delete()
         }

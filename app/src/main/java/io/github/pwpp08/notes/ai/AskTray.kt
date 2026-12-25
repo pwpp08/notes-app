@@ -41,6 +41,7 @@ import io.github.pwpp08.notes.ui.page.tray
 import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.launch
 
 /** Next, Find, Explain and Check, beside the toolbar while the tutor tool is in hand. [onSend] gets the ring as well, to look around it. */
@@ -76,7 +77,7 @@ fun AskTray(view: PageView, tools: Tools, onSend: (Action, ByteArray, Loop) -> U
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Txt("Send whole page", Modifier.weight(1f), NotesType.caption, maxLines = 2)
+            Txt(tr("Send whole page"), Modifier.weight(1f), NotesType.caption, maxLines = 2)
             SwitchMark(tools.tellAround)
         }
         val ready = view.circled != null
@@ -96,6 +97,6 @@ fun AskTray(view: PageView, tools: Tools, onSend: (Action, ByteArray, Loop) -> U
                     }
                 },
             contentAlignment = Alignment.Center,
-        ) { Txt(if (ready) "Send ${action.label}" else "Circle first", color = if (ready) colors.onAction else colors.onDisabled) }
+        ) { Txt(if (ready) tr("Send {0}", action.label) else tr("Circle first"), color = if (ready) colors.onAction else colors.onDisabled) }
     }
 }

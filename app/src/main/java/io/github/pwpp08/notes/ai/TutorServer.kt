@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.ai
 
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -43,13 +44,13 @@ class SupabaseTutorServer(private val account: Account) : TutorServer {
     private val path = "/functions/v1/ask"
 
     private suspend fun token(): String {
-        if (!account.backend.ready) throw TutorProblem("The tutor isn't connected to its server yet.")
-        return account.token() ?: throw TutorProblem("Sign in to use the tutor.", signIn = true)
+        if (!account.backend.ready) throw TutorProblem(tr("The tutor isn't connected to its server yet."))
+        return account.token() ?: throw TutorProblem(tr("Sign in to use the tutor."), signIn = true)
     }
 
     private fun refused(call: HttpURLConnection): TutorProblem {
         val said = try { JSONObject(call.body()).optString("message") } catch (_: JSONException) { "" }
-        return TutorProblem(said.ifEmpty { "The tutor is not answering. Try again in a minute." }, signIn = call.responseCode == 401)
+        return TutorProblem(said.ifEmpty { tr("The tutor is not answering. Try again in a minute.") }, signIn = call.responseCode == 401)
     }
 
     override fun ask(question: JSONObject): Flow<Piece> = callbackFlow {
@@ -111,7 +112,7 @@ class SupabaseTutorServer(private val account: Account) : TutorServer {
                 val call = account.backend.open("GET", "$path/key", token).bring(OwnKey.Saved(key, "", ""))
                 if (call.responseCode != 200) throw refused(call)
                 // A server from before own keys answers with the month's use, and would not use the key.
-                if (!JSONObject(call.body()).optBoolean("works")) throw TutorProblem("The server can't use your own key yet. Try again later.")
+                if (!JSONObject(call.body()).optBoolean("works")) throw TutorProblem(tr("The server can't use your own key yet. Try again later."))
             } catch (e: IOException) {
                 throw offline(e)
             }
@@ -128,7 +129,7 @@ internal fun pieces(lines: Sequence<String>): Sequence<Piece> = sequence {
         val event = try { JSONObject(line.removePrefix("data:").trim()) } catch (_: JSONException) { continue }
         val answer = event.optJSONArray("candidates")?.optJSONObject(0)
         if (answer == null) {
-            if (event.optJSONObject("promptFeedback")?.has("blockReason") == true) throw TutorProblem("The tutor can't answer that one.")
+            if (event.optJSONObject("promptFeedback")?.has("blockReason") == true) throw TutorProblem(tr("The tutor can't answer that one."))
             continue
         }
         val text = answer.optJSONObject("content")?.optJSONArray("parts").objects()
@@ -143,16 +144,16 @@ internal fun pieces(lines: Sequence<String>): Sequence<Piece> = sequence {
             "STOP" -> ended = true
             "MAX_TOKENS" -> {
                 ended = true
-                yield(Piece.CutOff("The answer was too long and stops here."))
+                yield(Piece.CutOff(tr("The answer was too long and stops here.")))
             }
             else -> if (spoke) {
                 ended = true
-                yield(Piece.CutOff("The tutor stopped here."))
-            } else throw TutorProblem("The tutor can't answer that one.")
+                yield(Piece.CutOff(tr("The tutor stopped here.")))
+            } else throw TutorProblem(tr("The tutor can't answer that one."))
         }
     }
-    if (!spoke) throw TutorProblem("The tutor had no answer. Try again.")
-    if (!ended) yield(Piece.CutOff("The connection was lost, so the answer stops here."))
+    if (!spoke) throw TutorProblem(tr("The tutor had no answer. Try again."))
+    if (!ended) yield(Piece.CutOff(tr("The connection was lost, so the answer stops here.")))
 }
 
 private fun sources(found: JSONObject) = Piece.Sources(

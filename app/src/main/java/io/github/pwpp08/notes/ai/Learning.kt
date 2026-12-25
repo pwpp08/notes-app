@@ -10,6 +10,7 @@ import androidx.room3.Upsert
 import io.github.pwpp08.notes.cards.CardStore
 import io.github.pwpp08.notes.cards.Grade
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -22,7 +23,7 @@ import kotlinx.coroutines.flow.stateIn
 
 /** What a flashcard asks for, by the names the server gives them. */
 enum class CardKind(val many: String) {
-    Definition("definitions"), Formula("formulas"), Step("the steps of a method"), Example("worked examples"), Reason("reasons why something holds");
+    Definition(tr("definitions")), Formula(tr("formulas")), Step(tr("the steps of a method")), Example(tr("worked examples")), Reason(tr("reasons why something holds"));
 
     companion object {
         fun of(name: String?) = entries.find { it.name.equals(name, ignoreCase = true) }
@@ -105,7 +106,7 @@ fun habitsFrom(asked: List<Asked>, suggestions: List<Suggestion>, grades: Map<St
     val circled = asked.filter { it.action != null }
     val favourite = circled.groupingBy { it.action!! }.eachCount().maxByOrNull { it.value }
     if (favourite != null && circled.size >= 10 && favourite.value * 2 >= circled.size) {
-        add(Habit("action", "You mostly ask for ${favourite.key.label} when you circle something."))
+        add(Habit("action", tr("You mostly ask for {0} when you circle something.", favourite.key.label)))
     }
     // A question typed right after an answer means the answer left something open.
     val after = asked.groupBy { it.chatId }.values.flatMap { chat -> chat.mapIndexedNotNull { i, a -> a.action?.let { it to (chat.getOrNull(i + 1)?.let { next -> next.action == null } ?: false) } } }
@@ -113,7 +114,7 @@ fun habitsFrom(asked: List<Asked>, suggestions: List<Suggestion>, grades: Map<St
     for (action in Action.entries) {
         val more = after[action].orEmpty()
         if (more.size >= 8 && more.count { it } * 2 >= more.size) {
-            add(Habit("more:${action.name}", "You often have another question after ${action.label}, so a bit more detail there helps."))
+            add(Habit("more:${action.name}", tr("You often have another question after {0}, so a bit more detail there helps.", action.label)))
         }
     }
 
@@ -122,27 +123,27 @@ fun habitsFrom(asked: List<Asked>, suggestions: List<Suggestion>, grades: Map<St
         val of = decided.filter { it.kind == kind }
         if (of.size < 6) continue
         val kept = of.count { it.verdict == Verdict.Kept } / of.size.toFloat()
-        if (kept >= .8f) add(Habit("kind:${kind.name}", "You like flashcards about ${kind.many}."))
-        if (kept <= .3f) add(Habit("kind:${kind.name}", "You drop most flashcards about ${kind.many}."))
+        if (kept >= .8f) add(Habit("kind:${kind.name}", tr("You like flashcards about {0}.", kind.many)))
+        if (kept <= .3f) add(Habit("kind:${kind.name}", tr("You drop most flashcards about {0}.", kind.many)))
     }
     val (kept, dropped) = decided.partition { it.verdict == Verdict.Kept }
     if (kept.size >= 8 && dropped.size >= 5) {
         val liked = middle(kept.map { words(it.back) })
         val not = middle(dropped.map { words(it.back) })
-        if (liked * 1.5f <= not) add(Habit("length", "You prefer flashcards with short answers, about ${counted(liked)}."))
-        if (liked >= not * 1.5f) add(Habit("length", "You prefer flashcards with fuller answers, about ${counted(liked)}."))
+        if (liked * 1.5f <= not) add(Habit("length", tr("You prefer flashcards with short answers, about {0}.", counted(liked))))
+        if (liked >= not * 1.5f) add(Habit("length", tr("You prefer flashcards with fuller answers, about {0}.", counted(liked))))
     }
     for (kind in CardKind.entries) {
         val given = suggestions.filter { it.kind == kind }.flatMap { grades[it.cardId].orEmpty() }
         if (given.size >= 15 && given.count { it == Grade.Again } * 3 >= given.size) {
-            add(Habit("hard:${kind.name}", "You often forget flashcards about ${kind.many}, so smaller steps help there."))
+            add(Habit("hard:${kind.name}", tr("You often forget flashcards about {0}, so smaller steps help there.", kind.many)))
         }
     }
 }
 
 private fun words(text: String) = text.split(Regex("\\s+")).count { it.isNotEmpty() }
 private fun middle(of: List<Int>) = of.sorted()[of.size / 2].coerceAtLeast(1)
-private fun counted(n: Int) = if (n == 1) "1 word" else "$n words"
+private fun counted(n: Int) = if (n == 1) tr("1 word") else tr("{0} words", n)
 
 /** Learns how somebody studies from what they did anyway, and lets them see, change and erase it. */
 class Learning(

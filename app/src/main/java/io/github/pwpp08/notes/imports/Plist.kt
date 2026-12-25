@@ -1,9 +1,10 @@
 package io.github.pwpp08.notes.imports
 
+import io.github.pwpp08.notes.words.tr
 import java.nio.ByteBuffer
 
 private fun unknownNotability() = ImportProblem(UNKNOWN_NOTABILITY)
-internal const val UNKNOWN_NOTABILITY = "This Notability note is damaged or from a version that cannot be read yet. In Notability, export it as a PDF and import that."
+internal val UNKNOWN_NOTABILITY get() = tr("This Notability note is damaged or from a version that cannot be read yet. In Notability, export it as a PDF and import that.")
 
 /**
  * What an app on an iPad saved with Apple's NSKeyedArchiver: a binary property list where every

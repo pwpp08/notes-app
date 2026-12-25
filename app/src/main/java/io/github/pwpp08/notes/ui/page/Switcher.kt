@@ -73,6 +73,7 @@ import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.ui.tint
+import io.github.pwpp08.notes.words.tr
 
 /** How much of a page's height the tabs take, in dp. */
 internal const val TABS = 74f
@@ -117,7 +118,7 @@ internal fun Switcher(home: Doc, attached: List<Doc>, open: Doc, tools: Tools, o
             Row(Modifier.tray().stopTaps().clip(NotesShapes.control).background(colors.surface).horizontalScroll(rememberScrollState())) {
                 for (doc in listOf(home) + attached) key(doc.id) {
                     Tab(
-                        doc, if (doc.id == home.id) "Notes" else doc.name, tools.pageNumber(doc.id).takeIf { doc.type == DocType.Pdf },
+                        doc, if (doc.id == home.id) tr("Notes") else doc.name, tools.pageNumber(doc.id).takeIf { doc.type == DocType.Pdf },
                         on = doc.id == open.id, peeking = peeking,
                         onOpen = { if (here.id != doc.id) onFlip(home, doc) },
                         onPeek = {
@@ -134,13 +135,13 @@ internal fun Switcher(home: Doc, attached: List<Doc>, open: Doc, tools: Tools, o
                         },
                     )
                 }
-                if (!LocalRoom.current.phone) ToolButton("Notes and PDF side by side", R.drawable.ic_columns_2, false) {
+                if (!LocalRoom.current.phone) ToolButton(tr("Notes and PDF side by side"), R.drawable.ic_columns_2, false) {
                     val pdf = if (here.id != home.id) here else attached.find { it.id == tools.lastBeside(home.id) } ?: attached.first()
                     tools.readBeside(home.id, pdf)
                     tools.askedBeside = home.id
                     if (here.id != home.id) onFlip(home, home)
                 }
-                if (!LocalRoom.current.viewer) ToolButton("Attached PDFs", R.drawable.ic_plus, false, onClick = onMore)
+                if (!LocalRoom.current.viewer) ToolButton(tr("Attached PDFs"), R.drawable.ic_plus, false, onClick = onMore)
             }
         }
     }
@@ -198,7 +199,7 @@ private fun Tab(doc: Doc, name: String, page: Int?, on: Boolean, peeking: Boolea
 
 /** Which PDFs are at hand in [home], and which could be. */
 @Composable
-internal fun AttachDialog(library: Library, home: Doc, attached: List<Doc>, actions: Actions, onClose: () -> Unit) = NotesDialog("Attached PDFs", onClose) {
+internal fun AttachDialog(library: Library, home: Doc, attached: List<Doc>, actions: Actions, onClose: () -> Unit) = NotesDialog(tr("Attached PDFs"), onClose) {
     @Composable
     fun Line(name: String, detail: String?, icon: Int, tint: Color, onClick: (() -> Unit)?, end: @Composable () -> Unit = {}) = Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(NotesShapes.button)
@@ -214,23 +215,23 @@ internal fun AttachDialog(library: Library, home: Doc, attached: List<Doc>, acti
         end()
     }
     Txt(
-        if (attached.isEmpty()) "Keep a book or a task sheet at hand in this notebook, one tap away from your notes."
-        else "Tap a tab to switch. Hold it to take a quick look, and let go to be back.",
+        if (attached.isEmpty()) tr("Keep a book or a task sheet at hand in this notebook, one tap away from your notes.")
+        else tr("Tap a tab to switch. Hold it to take a quick look, and let go to be back."),
         style = NotesType.caption, color = colors.ink3, maxLines = 3,
     )
     Column(Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
         for (pdf in attached) Line(pdf.name, null, pdf.type.icon(), pdf.type.tint(), null) {
-            IconButton(R.drawable.ic_x, "Take ${pdf.name} off", { actions.detach(home, pdf) }, tint = colors.ink3, iconSize = 18.dp)
+            IconButton(R.drawable.ic_x, tr("Take {0} off", pdf.name), { actions.detach(home, pdf) }, tint = colors.ink3, iconSize = 18.dp)
         }
-        Line("New file", "Saved beside this notebook", R.drawable.ic_file_plus, colors.ink, {
+        Line(tr("New file"), tr("Saved beside this notebook"), R.drawable.ic_file_plus, colors.ink, {
             onClose()
             actions.attachFiles(home)
         })
         val others = library.recents.filter { it.type == DocType.Pdf && it !in attached }
-        if (others.isNotEmpty()) Txt("From your library", Modifier.padding(top = 10.dp, bottom = 4.dp), NotesType.caption, colors.ink3)
+        if (others.isNotEmpty()) Txt(tr("From your library"), Modifier.padding(top = 10.dp, bottom = 4.dp), NotesType.caption, colors.ink3)
         for (pdf in others) Line(pdf.name, library.where(pdf), pdf.type.icon(), pdf.type.tint(), { actions.attach(home, pdf) }) {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(R.drawable.ic_plus, tint = colors.ink3, size = 18.dp) }
         }
     }
-    if (attached.isNotEmpty()) WideButton("Done", onClose)
+    if (attached.isNotEmpty()) WideButton(tr("Done"), onClose)
 }

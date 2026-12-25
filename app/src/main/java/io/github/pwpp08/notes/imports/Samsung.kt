@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.imports
 
+import io.github.pwpp08.notes.words.tr
 import java.io.File
 import java.io.IOException
 import java.nio.BufferUnderflowException
@@ -17,11 +18,11 @@ fun readSamsung(file: File): OtherNote = try {
 } catch (e: IllegalArgumentException) {
     throw unknownSamsung(e)
 } catch (e: IOException) {
-    throw ImportProblem("That file could not be opened as a Samsung note.", e)
+    throw ImportProblem(tr("That file could not be opened as a Samsung note."), e)
 }
 
 internal fun unknownSamsung(cause: Throwable? = null) =
-    ImportProblem("This Samsung note is damaged or from a version that cannot be read yet. In Samsung Notes, save it as a PDF and import that.", cause)
+    ImportProblem(tr("This Samsung note is damaged or from a version that cannot be read yet. In Samsung Notes, save it as a PDF and import that."), cause)
 
 private class Reader(private val zip: ZipFile) {
     private var media = emptyMap<Int, String>()
@@ -29,7 +30,7 @@ private class Reader(private val zip: ZipFile) {
     private var leftOut = 0
 
     private fun bytes(name: String): Bytes? = zip.getEntry(name)?.let { entry ->
-        if (entry.size > MOST) throw ImportProblem("This Samsung note is too large to import.")
+        if (entry.size > MOST) throw ImportProblem(tr("This Samsung note is too large to import."))
         Bytes(zip.getInputStream(entry).use { from -> from.readBytes() })
     }
 
@@ -42,7 +43,7 @@ private class Reader(private val zip: ZipFile) {
     fun note(): OtherNote {
         val names = zip.entries().asSequence().map { it.name }.toList()
         val pageFiles = pageOrder().filter { it in names }.ifEmpty { names.filter { it.endsWith(".page") } }
-        if (pageFiles.isEmpty()) throw ImportProblem("That file could not be opened as a Samsung note.")
+        if (pageFiles.isEmpty()) throw ImportProblem(tr("That file could not be opened as a Samsung note."))
         media = media()
 
         var title = ""

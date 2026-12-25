@@ -13,6 +13,7 @@ import io.github.pwpp08.notes.sync.RoomTables
 import io.github.pwpp08.notes.sync.Session
 import io.github.pwpp08.notes.sync.Tables
 import io.github.pwpp08.notes.sync.isFileName
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,7 +94,7 @@ class Boards(
      * in the library, so it never opens half.
      */
     suspend fun join(code: String, me: String, save: suspend (Board) -> Unit): String = honest {
-        val board = server.join(code, me) ?: throw BoardProblem("There is no shared page with this code. It may have ended.")
+        val board = server.join(code, me) ?: throw BoardProblem(tr("There is no shared page with this code. It may have ended."))
         busy.withLock {
             settle()
             rows.add(board)
@@ -133,15 +134,15 @@ class Boards(
         try {
             work()
         } catch (e: IOException) {
-            throw BoardProblem("There is no connection. Try again later.")
+            throw BoardProblem(tr("There is no connection. Try again later."))
         } catch (e: RefusedException) {
             Log.w("Boards", "Refused", e)
             throw BoardProblem(
                 when {
-                    "Too many boards" in e.message.orEmpty() -> "You share 10 pages already. Stop sharing one of them first."
-                    isFull(e) -> "This page is too full to share."
-                    e.status == 401 -> "Sign in first."
-                    else -> "The server could not do this."
+                    "Too many boards" in e.message.orEmpty() -> tr("You share 10 pages already. Stop sharing one of them first.")
+                    isFull(e) -> tr("This page is too full to share.")
+                    e.status == 401 -> tr("Sign in first.")
+                    else -> tr("The server could not do this.")
                 },
             )
         }

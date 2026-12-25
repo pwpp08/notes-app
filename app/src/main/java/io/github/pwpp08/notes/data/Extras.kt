@@ -1,6 +1,8 @@
 package io.github.pwpp08.notes.data
 
 import io.github.pwpp08.notes.digital.Digital
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -93,12 +95,13 @@ data class Link(override val on: String? = null) : Extra {
 }
 
 /** The colors of tape and sticky notes, on light paper and on dark. Ink on a note is as dark or light as on the page. */
-enum class NoteColor(val key: String, val label: String, val light: Int, val dark: Int) {
-    Yellow("yellow", "Yellow", 0xFFFFEB99.toInt(), 0xFF5C4E14.toInt()),
-    Pink("pink", "Pink", 0xFFFFCCD9.toInt(), 0xFF66293B.toInt()),
-    Green("green", "Green", 0xFFCDEFC4.toInt(), 0xFF27502A.toInt()),
-    Blue("blue", "Blue", 0xFFC5E2FF.toInt(), 0xFF1F466B.toInt()),
-    Violet("violet", "Violet", 0xFFDDD5FF.toInt(), 0xFF433A78.toInt());
+enum class NoteColor(val key: String, private val said: String, val light: Int, val dark: Int) {
+    Yellow("yellow", english("Yellow"), 0xFFFFEB99.toInt(), 0xFF5C4E14.toInt()),
+    Pink("pink", english("Pink"), 0xFFFFCCD9.toInt(), 0xFF66293B.toInt()),
+    Green("green", english("Green"), 0xFFCDEFC4.toInt(), 0xFF27502A.toInt()),
+    Blue("blue", english("Blue"), 0xFFC5E2FF.toInt(), 0xFF1F466B.toInt()),
+    Violet("violet", english("Violet"), 0xFFDDD5FF.toInt(), 0xFF433A78.toInt());
+    val label get() = tr(said)
 
     companion object {
         fun of(key: String?) = entries.find { it.key == key } ?: Yellow

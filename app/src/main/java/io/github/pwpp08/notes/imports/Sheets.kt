@@ -1,5 +1,7 @@
 package io.github.pwpp08.notes.imports
 
+import io.github.pwpp08.notes.words.tr
+
 /** A page as it will be here: the part [area] of a page in the other app, on one page of a PDF or on plain paper. */
 class OtherSheet(
     val area: Box,
@@ -70,4 +72,4 @@ internal fun isPlainInk(color: Int, darkPaper: Boolean): Boolean {
 
 /** A name for the document from that of its file. Samsung Notes ends it with the date and the time. */
 internal fun nameFrom(file: String) = file.substringAfterLast('/').replace(Regex("\\.(sdocx|goodnotes|note|ntb|nbn|one|zip)$", RegexOption.IGNORE_CASE), "")
-    .replace(Regex("_\\d{6}_\\d{6}( ?\\(\\d+\\))?$"), "").trim().ifEmpty { "Imported note" }
+    .replace(Regex("_\\d{6}_\\d{6}( ?\\(\\d+\\))?$"), "").trim().ifEmpty { tr("Imported note") }

@@ -59,6 +59,7 @@ import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -87,9 +88,9 @@ fun DocumentWidget(widgets: DocWidgets, row: WidgetRow) {
                 source.use { widgets.open(row.id, name, it) }
                 null
             } catch (_: IOException) {
-                "That file could not be opened."
+                tr("That file could not be opened.")
             } catch (_: SecurityException) {
-                "That file could not be opened."
+                tr("That file could not be opened.")
             }
         }
     }
@@ -111,9 +112,9 @@ fun DocumentWidget(widgets: DocWidgets, row: WidgetRow) {
     val open = sheets?.getOrNull()
     DisposableEffect(open) { onDispose { open?.close() } }
     when {
-        file == null -> Notice("Choose a PDF or picture to read beside your notes.", problem, "Choose a file", pick)
-        late -> Notice("This file is not on this device yet.", problem, "Choose another file", pick)
-        sheets?.isFailure == true -> Notice("This file cannot be shown. It may be locked or damaged.", problem, "Choose another file", pick)
+        file == null -> Notice(tr("Choose a PDF or picture to read beside your notes."), problem, tr("Choose a file"), pick)
+        late -> Notice(tr("This file is not on this device yet."), problem, tr("Choose another file"), pick)
+        sheets?.isFailure == true -> Notice(tr("This file cannot be shown. It may be locked or damaged."), problem, tr("Choose another file"), pick)
         open != null -> Pages(open, row.page ?: 0) { page -> widgets.change(row.id) { it.copy(page = page) } }
     }
 }
@@ -168,7 +169,7 @@ private fun Pages(sheets: Sheets, start: Int, onPage: (Int) -> Unit) = BoxWithCo
                 val picture by produceState<ImageBitmap?>(null, sheets, sharp) { value = sheets.draw(page, sharp) ?: value }
                 val (w, h) = sheets.sizes[page]
                 Box(Modifier.fillMaxSize().aspectRatio(w.toFloat() / h).background(ComposeColor.White)) {
-                    picture?.let { Image(it, "Page ${page + 1}", Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
+                    picture?.let { Image(it, tr("Page {0}", page + 1), Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
                 }
             }
         }

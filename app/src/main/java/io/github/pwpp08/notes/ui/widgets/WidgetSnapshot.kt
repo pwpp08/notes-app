@@ -43,6 +43,7 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.page.Bounds
 import io.github.pwpp08.notes.ui.page.Hold
 import io.github.pwpp08.notes.ui.page.cropped
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
@@ -123,7 +124,7 @@ internal fun SnapshotFrame(host: WidgetHost, row: WidgetRow) {
                     else -> if (start == null) now else drawn(start, change.position, whole, least)
                 }
             }
-        }.semantics { contentDescription = "Frame for the snapshot" },
+        }.semantics { contentDescription = tr("Frame for the snapshot") },
     ) {
         val part = frame
         if (part != null && !taking) {
@@ -141,8 +142,8 @@ internal fun SnapshotFrame(host: WidgetHost, row: WidgetRow) {
                 }
             }
             Row(Modifier.align(Alignment.BottomCenter).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button("Cancel", { host.framing = null })
-                Button("Put on page", { taking = true }, icon = R.drawable.ic_image_plus, primary = true)
+                Button(tr("Cancel"), { host.framing = null })
+                Button(tr("Put on page"), { taking = true }, icon = R.drawable.ic_image_plus, primary = true)
             }
         }
     }

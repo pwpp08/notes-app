@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.imports
 
+import io.github.pwpp08.notes.words.tr
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -49,7 +50,7 @@ internal class Part(whole: ByteBuffer) {
 }
 
 internal fun unknownOneNote(cause: Throwable? = null) =
-    ImportProblem("This OneNote section is damaged or from a version that cannot be read yet. In OneNote, save it as a PDF and import that.", cause)
+    ImportProblem(tr("This OneNote section is damaged or from a version that cannot be read yet. In OneNote, save it as a PDF and import that."), cause)
 
 /** A name that is unique in every OneNote file: a GUID and a number. */
 internal data class OneId(val high: Long, val low: Long, val number: Long) {
@@ -303,7 +304,7 @@ private class Desktop(private val file: Part) {
                 val id = node.body.wideId()
                 if (node.body.i32() == 1) now?.root = id
             }
-            0x07C -> throw ImportProblem("This OneNote section has a password. Take the password off in OneNote, then export it again.")
+            0x07C -> throw ImportProblem(tr("This OneNote section has a password. Take the password off in OneNote, then export it again."))
             0x0B0 -> node.to?.let { group(it, now ?: throw unknownOneNote()) }
             in OBJECTS -> now?.let { declared(node, table, it) }
         }

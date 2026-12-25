@@ -72,6 +72,8 @@ import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.ui.tint
+import io.github.pwpp08.notes.words.Words
+import io.github.pwpp08.notes.words.tr
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -94,7 +96,7 @@ internal fun PhonePanel(state: SidePanelState, tabs: List<PanelTab>) = BoxWithCo
         ) {
             val go = LocalGoTo.current
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Tile(R.drawable.ic_house, "Home", { go(Place.HOME) })
+                Tile(R.drawable.ic_house, tr("Home"), { go(Place.HOME) })
                 Box(Modifier.width(1.dp).height(24.dp).background(colors.line))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     Row(Modifier.clip(NotesShapes.control).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -109,7 +111,7 @@ internal fun PhonePanel(state: SidePanelState, tabs: List<PanelTab>) = BoxWithCo
     }
 }
 
-private val day = DateTimeFormatter.ofPattern("dd/MM/yy")
+private val day get() = DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.SHORT).withLocale(Words.speech.locale)
 
 /** All documents, with the open one below them. [menu] is what else can be done with it. */
 @Composable
@@ -129,7 +131,7 @@ private fun Documents(open: Doc, library: Library) {
     var text by rememberSaveable { mutableStateOf("") }
     val go = LocalGoTo.current
     BasicTextField(
-        text, { text = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Search documents" },
+        text, { text = it }, Modifier.fillMaxWidth().semantics { contentDescription = tr("Search documents") },
         singleLine = true, textStyle = NotesType.body.copy(color = colors.ink), cursorBrush = SolidColor(colors.blue),
         decorationBox = { input ->
             Row(
@@ -138,7 +140,7 @@ private fun Documents(open: Doc, library: Library) {
             ) {
                 Icon(R.drawable.ic_search, tint = colors.ink3, size = 18.dp)
                 Box(Modifier.weight(1f)) {
-                    if (text.isEmpty()) Txt("Search documents", color = colors.ink3)
+                    if (text.isEmpty()) Txt(tr("Search documents"), color = colors.ink3)
                     input()
                 }
             }
@@ -151,10 +153,10 @@ private fun Documents(open: Doc, library: Library) {
     if (text.isNotBlank()) {
         val found = library.search(text)
         for (item in found) Entry(item, 0)
-        if (found.isEmpty()) Txt("Nothing was found.", Modifier.padding(12.dp), color = colors.ink3)
+        if (found.isEmpty()) Txt(tr("Nothing was found."), Modifier.padding(12.dp), color = colors.ink3)
         return
     }
-    Branch("Recents", 0, true, { Icon(R.drawable.ic_clock) }) {
+    Branch(tr("Recents"), 0, true, { Icon(R.drawable.ic_clock) }) {
         for (doc in (listOf(library.doc(open.id) ?: open) + library.recents.filter { it.id != open.id }).take(4)) Entry(doc, 1)
     }
 
@@ -165,7 +167,7 @@ private fun Documents(open: Doc, library: Library) {
         }
         val docs = library.docsIn(spaceId, folderId)
         for (doc in docs) Entry(doc, depth)
-        if (docs.isEmpty() && library.foldersIn(spaceId, folderId).isEmpty()) Txt("Empty", Modifier.padding(start = 34.dp + INDENT * depth, top = 8.dp, bottom = 8.dp), NotesType.caption, colors.ink3)
+        if (docs.isEmpty() && library.foldersIn(spaceId, folderId).isEmpty()) Txt(tr("Empty"), Modifier.padding(start = 34.dp + INDENT * depth, top = 8.dp, bottom = 8.dp), NotesType.caption, colors.ink3)
     }
     for (space in library.spaces) key(space.id) {
         Branch(space.name, 0, false, { Mark(space) }) { Inside(space.id, null, 1) }
@@ -212,13 +214,13 @@ private fun About(doc: Doc, library: Library, menu: List<MenuItem>, onRename: ()
         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(doc.type.icon(), tint = doc.type.tint(), size = 18.dp)
             Txt(doc.name, Modifier.weight(1f))
-            MenuButton({ open -> IconButton(R.drawable.ic_ellipsis, "More about ${doc.name}", open, tint = colors.ink3, iconSize = 18.dp) }, menu)
+            MenuButton({ open -> IconButton(R.drawable.ic_ellipsis, tr("More about {0}", doc.name), open, tint = colors.ink3, iconSize = 18.dp) }, menu)
         }
-        Txt("Edited ${ago(System.currentTimeMillis() - doc.editedAt)}", style = NotesType.caption, color = colors.ink3)
-        Txt("Created ${day.format(Instant.ofEpochMilli(doc.createdAt).atZone(ZoneId.systemDefault()))}", style = NotesType.caption, color = colors.ink3)
+        Txt(tr("Edited {0}", ago(System.currentTimeMillis() - doc.editedAt)), style = NotesType.caption, color = colors.ink3)
+        Txt(tr("Created {0}", day.format(Instant.ofEpochMilli(doc.createdAt).atZone(ZoneId.systemDefault()))), style = NotesType.caption, color = colors.ink3)
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Wide("Rename", R.drawable.ic_pencil, Modifier.weight(1f), onRename)
-            Wide("Export", R.drawable.ic_upload, Modifier.weight(1f), onExport)
+            Wide(tr("Rename"), R.drawable.ic_pencil, Modifier.weight(1f), onRename)
+            Wide(tr("Export"), R.drawable.ic_upload, Modifier.weight(1f), onExport)
         }
     }
 }

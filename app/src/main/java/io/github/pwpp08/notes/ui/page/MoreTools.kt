@@ -38,9 +38,10 @@ import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.tr
 
 /** How high a strip of tape can be, in page units: for a line of small writing, of ordinary writing, and of a title. */
-private val tapeHeights = listOf(20f to "Low", 30f to "Medium", 44f to "High")
+private val tapeHeights get() = listOf(20f to tr("Low"), 30f to tr("Medium"), 44f to tr("High"))
 
 /** The most rows and columns that the grid offers. More can be added to a table later. */
 private const val MOST_ROWS = 6
@@ -60,7 +61,7 @@ internal fun MoreTools(tools: Tools, view: PageView, onImage: () -> Unit) = Box 
         Tool.Tape -> R.drawable.ic_bandage
         else -> R.drawable.ic_circle_plus
     }
-    ToolButton("More tools", icon, tools.tool == Tool.Text || tools.tool == Tool.Tape) {
+    ToolButton(tr("More tools"), icon, tools.tool == Tool.Text || tools.tool == Tool.Tape) {
         sizing = false
         open = true
     }
@@ -80,31 +81,31 @@ internal fun MoreTools(tools: Tools, view: PageView, onImage: () -> Unit) = Box 
                 return@ToolTray
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Thing("Text", R.drawable.ic_type, tools.tool == Tool.Text, Modifier.weight(1f)) { take(Tool.Text) }
-                Thing("Sticky note", R.drawable.ic_sticky_note, false, Modifier.weight(1f)) {
+                Thing(tr("Text"), R.drawable.ic_type, tools.tool == Tool.Text, Modifier.weight(1f)) { take(Tool.Text) }
+                Thing(tr("Sticky note"), R.drawable.ic_sticky_note, false, Modifier.weight(1f)) {
                     view.placeNote()
                     open = false
                 }
-                Thing("Tape", R.drawable.ic_bandage, tools.tool == Tool.Tape, Modifier.weight(1f)) { take(Tool.Tape) }
+                Thing(tr("Tape"), R.drawable.ic_bandage, tools.tool == Tool.Tape, Modifier.weight(1f)) { take(Tool.Tape) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Thing("Table", R.drawable.ic_table, false, Modifier.weight(1f)) { sizing = true }
-                Thing("Ruler", R.drawable.ic_ruler, view.ruler != null, Modifier.weight(1f)) {
+                Thing(tr("Table"), R.drawable.ic_table, false, Modifier.weight(1f)) { sizing = true }
+                Thing(tr("Ruler"), R.drawable.ic_ruler, view.ruler != null, Modifier.weight(1f)) {
                     view.turnRuler()
                     open = false
                 }
-                Thing("Image", R.drawable.ic_image, false, Modifier.weight(1f)) {
+                Thing(tr("Image"), R.drawable.ic_image, false, Modifier.weight(1f)) {
                     open = false
                     onImage()
                 }
             }
             if (tools.tool == Tool.Tape) {
                 val choices = tools.choices
-                Caption("Color")
+                Caption(tr("Color"))
                 NoteColors(choices.tapeColor, Modifier.fillMaxWidth()) { choices.tapeColor = it }
-                Caption("Height")
+                Caption(tr("Height"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((high, name) in tapeHeights) Pick("$name tape", choices.tapeHeight == high, Modifier.weight(1f), { choices.tapeHeight = high }) {
+                    for ((high, name) in tapeHeights) Pick(tr("{0} tape", name), choices.tapeHeight == high, Modifier.weight(1f), { choices.tapeHeight = high }) {
                         Box(Modifier.size(44.dp, (high * 0.7f).dp).background(choices.tapeColor.shown()))
                     }
                 }
@@ -134,7 +135,7 @@ internal fun NoteColor.shown() = Color(if (ColorUtils.calculateLuminance(colors.
 internal fun NoteColors(chosen: NoteColor?, modifier: Modifier = Modifier, onChoose: (NoteColor) -> Unit) = Row(modifier) {
     for (color in NoteColor.entries) Box(
         Modifier.size(48.dp).clip(NotesShapes.button).clickable(role = Role.RadioButton) { onChoose(color) }.semantics {
-            contentDescription = "${color.label} paper"
+            contentDescription = tr("{0} paper", color.label)
             selected = color == chosen
         },
         contentAlignment = Alignment.Center,
@@ -147,7 +148,7 @@ internal fun NoteColors(chosen: NoteColor?, modifier: Modifier = Modifier, onCho
 /** A grid of squares: the one that is tapped is the lower right corner of the table. */
 @Composable
 private fun TableSize(onChoose: (rows: Int, columns: Int) -> Unit) {
-    Caption("Rows and columns")
+    Caption(tr("Rows and columns"))
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         for (r in 1..MOST_ROWS) Row {
             for (c in 1..MOST_COLUMNS) Box(

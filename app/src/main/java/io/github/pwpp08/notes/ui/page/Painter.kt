@@ -36,6 +36,7 @@ import io.github.pwpp08.notes.digital.DigitalLook
 import io.github.pwpp08.notes.digital.DigitalPainter
 import io.github.pwpp08.notes.ui.theme.DarkNotesColors
 import io.github.pwpp08.notes.ui.theme.LightNotesColors
+import io.github.pwpp08.notes.words.tr
 import kotlin.math.PI
 import kotlin.math.ceil
 
@@ -385,7 +386,7 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
         canvas.drawLine(x, y - 19 * dp, x, y - dp, paint)
         text.color = colors.accent
         text.textSize = 14 * dp
-        canvas.drawText("Add page", x, y + 38 * dp, text)
+        canvas.drawText(tr("Add page"), x, y + 38 * dp, text)
     }
 
     /** The page number, in the gap below its page. */

@@ -28,6 +28,7 @@ import io.github.pwpp08.notes.ai.RichText
 import io.github.pwpp08.notes.data.awaitHere
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -63,7 +64,7 @@ fun CardPicture(name: String, modifier: Modifier = Modifier) {
     val dark = colors.surface.luminance() < .5f
     picture?.let {
         Image(
-            it, "Picture", modifier.clip(NotesShapes.button), contentScale = ContentScale.Fit,
+            it, tr("Picture"), modifier.clip(NotesShapes.button), contentScale = ContentScale.Fit,
             colorFilter = if (dark && name.endsWith(INK)) mirrored else null,
         )
     }

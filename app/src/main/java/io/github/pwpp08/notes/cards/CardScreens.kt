@@ -75,11 +75,13 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.gutter
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.Words
+import io.github.pwpp08.notes.words.Speech
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Where the flashcards live in the app, as text for the trail. */
 object CardPlace {
@@ -148,21 +150,21 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
     @Composable
     fun DeckButtons() {
         MenuButton(
-            { open -> Button("Import", open, icon = R.drawable.ic_download) },
+            { open -> Button(tr("Import"), open, icon = R.drawable.ic_download) },
             listOf(
-                MenuItem("From Anki", R.drawable.ic_square_stack, colors.blue, anki.import),
-                MenuItem("From Gizmo", R.drawable.ic_square_stack, colors.green) { fromGizmo = true },
+                MenuItem(tr("From Anki"), R.drawable.ic_square_stack, colors.blue, anki.import),
+                MenuItem(tr("From Gizmo"), R.drawable.ic_square_stack, colors.green) { fromGizmo = true },
             ),
         )
         Gap(width = 8.dp)
-        Button("New deck", { naming = true }, icon = R.drawable.ic_plus, primary = study.decks.isEmpty())
+        Button(tr("New deck"), { naming = true }, icon = R.drawable.ic_plus, primary = study.decks.isEmpty())
     }
     val phone = LocalRoom.current.phone
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 720.dp
         Column(Modifier.fillMaxSize().verticalScroll(store.scrolls.getOrPut(CardPlace.HOME) { ScrollState(0) }).padding(horizontal = gutter)) {
             Row(Modifier.padding(top = 30.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Txt("Flashcards", Modifier.weight(1f).semantics { heading() }, NotesType.pageTitle)
+                Txt(tr("Flashcards"), Modifier.weight(1f).semantics { heading() }, NotesType.pageTitle)
                 if (wide) DeckButtons()
             }
             if (!wide && !phone) Row(Modifier.padding(bottom = 8.dp)) { DeckButtons() }
@@ -195,8 +197,8 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
             Activity(study, now)
             if (study.decks.isNotEmpty()) {
                 Row(Modifier.padding(top = 24.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Txt("Decks", Modifier.weight(1f).semantics { heading() }, NotesType.cardTitle)
-                    Button("Quiz all decks", { onOpen(CardPlace.study(null)) }, icon = R.drawable.ic_graduation_cap)
+                    Txt(tr("Decks"), Modifier.weight(1f).semantics { heading() }, NotesType.cardTitle)
+                    Button(tr("Quiz all decks"), { onOpen(CardPlace.study(null)) }, icon = R.drawable.ic_graduation_cap)
                 }
                 if (phone && !wide) Row(Modifier.padding(bottom = 12.dp)) { DeckButtons() }
                 FlowRow(
@@ -207,12 +209,12 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
             Gap(height = 40.dp)
         }
     }
-    if (naming) NameDialog("Create Deck", "", "Create", { naming = false }) { name ->
+    if (naming) NameDialog(tr("Create Deck"), "", tr("Create"), { naming = false }) { name ->
         naming = false
         scope.launch { onOpen(CardPlace.deck(store.addDeck(name).id)) }
     }
     if (fromGizmo) GizmoDialog(store, { fromGizmo = false }) { added = it }
-    added?.let { MessageDialog("Flashcards", it, "OK") { added = null } }
+    added?.let { MessageDialog(tr("Flashcards"), it, tr("OK")) { added = null } }
     anki.Messages()
 }
 
@@ -226,13 +228,13 @@ private fun Suggested() {
     if (waiting.isNotEmpty()) {
         Gap(height = 16.dp)
         Panel(Modifier.fillMaxWidth()) {
-            Txt("New from your notes", Modifier.semantics { heading() }, NotesType.cardTitle)
+            Txt(tr("New from your notes"), Modifier.semantics { heading() }, NotesType.cardTitle)
             for ((doc, cards) in waiting) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Txt(doc.name, style = NotesType.bodyStrong)
-                    Txt("${counted(cards, "card")} to keep or drop", style = NotesType.caption, color = colors.ink3)
+                    Txt(tr("{0} to keep or drop", counted(cards, "card")), style = NotesType.caption, color = colors.ink3)
                 }
-                Button("Look", { open = doc.id })
+                Button(tr("Look"), { open = doc.id })
             }
         }
     }
@@ -254,18 +256,18 @@ private fun DailyReview(study: Study, now: Long, onOpen: (String) -> Unit, modif
     val todo = remember(study, now) { study.decks.map { it to study.todo(it.id, now) }.filter { it.second.total > 0 } }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Txt("Daily review", Modifier.semantics { heading() }, NotesType.cardTitle)
+            Txt(tr("Daily review"), Modifier.semantics { heading() }, NotesType.cardTitle)
             Txt(
                 when {
-                    todo.isNotEmpty() -> "Get your revision in today"
-                    study.decks.isEmpty() -> "Make a deck or import one to begin"
-                    else -> "All done for today"
+                    todo.isNotEmpty() -> tr("Get your revision in today")
+                    study.decks.isEmpty() -> tr("Make a deck or import one to begin")
+                    else -> tr("All done for today")
                 },
                 style = NotesType.caption, color = colors.ink3, maxLines = 2,
             )
         }
         if (todo.isNotEmpty() && !phone) {
-            Button("Start", { onOpen(CardPlace.REVIEW_ALL) }, icon = R.drawable.ic_play, primary = true)
+            Button(tr("Start"), { onOpen(CardPlace.REVIEW_ALL) }, icon = R.drawable.ic_play, primary = true)
         }
     }
     if (phone) {
@@ -276,19 +278,19 @@ private fun DailyReview(study: Study, now: Long, onOpen: (String) -> Unit, modif
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(R.drawable.ic_play, tint = colors.onAction, size = 16.dp)
-            Txt("Start", color = colors.onAction)
+            Txt(tr("Start"), color = colors.onAction)
         }
         for ((deck, left) in todo) Row(
             Modifier.padding(top = 8.dp).fillMaxWidth().clip(NotesShapes.toolbar).border(1.dp, colors.line, NotesShapes.toolbar)
-                .clickable(onClickLabel = "Review", role = Role.Button) { onOpen(CardPlace.review(deck.id)) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                .clickable(onClickLabel = tr("Review"), role = Role.Button) { onOpen(CardPlace.review(deck.id)) }.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
                 Txt(deck.name, style = NotesType.bodyStrong)
-                Txt("${left.total} to study \u2022 ${left.new} new", style = NotesType.caption, color = colors.ink3)
+                Txt(tr("{0} to study \u2022 {1} new", left.total, left.new), style = NotesType.caption, color = colors.ink3)
             }
             Txt("${left.total}", style = NotesType.bodyStrong)
-            Txt(" due")
+            Txt(tr(" due"))
         }
         return@Panel
     }
@@ -300,10 +302,10 @@ private fun DailyReview(study: Study, now: Long, onOpen: (String) -> Unit, modif
     ) {
         Column(Modifier.weight(1f)) {
             Txt(deck.name, style = NotesType.bodyStrong)
-            Txt("${left.total} to study \u2022 ${left.new} new", style = NotesType.caption, color = colors.ink3)
+            Txt(tr("{0} to study \u2022 {1} new", left.total, left.new), style = NotesType.caption, color = colors.ink3)
         }
-        Txt("${left.due} due", style = NotesType.bodyStrong)
-        Button("Review", { onOpen(CardPlace.review(deck.id)) })
+        Txt(tr("{0} due", left.due), style = NotesType.bodyStrong)
+        Button(tr("Review"), { onOpen(CardPlace.review(deck.id)) })
     }
 }
 
@@ -312,14 +314,14 @@ private fun Streak(study: Study, now: Long, modifier: Modifier) = Panel(modifier
     val streak = study.streak(now)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(R.drawable.ic_flame, tint = colors.orange)
-        Txt("Streak", color = colors.ink3)
+        Txt(tr("Streak"), color = colors.ink3)
     }
     Txt("${streak}d", Modifier.semantics { contentDescription = counted(streak, "day") }, NotesType.pageTitle)
     Txt(
         when {
-            study.reviewsOn(study.today(now)) > 0 -> "Safe for today"
-            streak > 0 -> "Keep today alive"
-            else -> "Review a card to start"
+            study.reviewsOn(study.today(now)) > 0 -> tr("Safe for today")
+            streak > 0 -> tr("Keep today alive")
+            else -> tr("Review a card to start")
         },
         style = NotesType.caption, color = colors.ink3, maxLines = 2,
     )
@@ -330,10 +332,10 @@ private fun Today(study: Study, now: Long, modifier: Modifier) = Panel(modifier)
     val left = remember(study, now) { study.todo(null, now) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (LocalRoom.current.phone) Icon(R.drawable.ic_book, tint = colors.blue) else Icon(R.drawable.ic_calendar_check, tint = colors.green)
-        Txt(if (LocalRoom.current.phone) "Studied" else "Today", color = colors.ink3)
+        Txt(if (LocalRoom.current.phone) tr("Studied") else tr("Today"), color = colors.ink3)
     }
     Txt("${study.reviewsOn(study.today(now))}", style = NotesType.pageTitle)
-    Txt(if (left.total == 0) "Reviews done" else "Reviews done, ${counted(left.total, "card")} left", style = NotesType.caption, color = colors.ink3, maxLines = 2)
+    Txt(if (left.total == 0) tr("Reviews done") else tr("Reviews done, {0} left", counted(left.total, "card")), style = NotesType.caption, color = colors.ink3, maxLines = 2)
 }
 
 /** How well cards are remembered, on a phone only so far. */
@@ -342,16 +344,16 @@ private fun Retention(study: Study, now: Long, modifier: Modifier) = Panel(modif
     val share = remember(study, now) { study.retention(now) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(R.drawable.ic_shield_check, tint = colors.green)
-        Txt("Retention", color = colors.ink3)
+        Txt(tr("Retention"), color = colors.ink3)
     }
     Txt(share?.let { "$it%" } ?: "\u2013", style = NotesType.pageTitle)
-    Txt(if (share == null) "Shows once cards come back another day" else "Cards you still knew, last 30 days", style = NotesType.caption, color = colors.ink3, maxLines = 2)
+    Txt(if (share == null) tr("Shows once cards come back another day") else tr("Cards you still knew, last 30 days"), style = NotesType.caption, color = colors.ink3, maxLines = 2)
 }
 
 /** A square for every day, a column for every week, this week on the right. */
 @Composable
 private fun Activity(study: Study, now: Long) = Panel(Modifier.fillMaxWidth()) {
-    Txt("Activity", Modifier.semantics { heading() }, NotesType.cardTitle)
+    Txt(tr("Activity"), Modifier.semantics { heading() }, NotesType.cardTitle)
     Gap(height = 16.dp)
     val today = study.today(now)
     // Monday is the first row.
@@ -369,7 +371,7 @@ private fun Activity(study: Study, now: Long) = Panel(Modifier.fillMaxWidth()) {
         Column {
             Canvas(
                 Modifier.width((cell + gap) * weeks - gap).height((cell + gap) * 7 - gap)
-                    .semantics { contentDescription = "${counted(reviews, "card review")} in the last ${counted(weeks, "week")}" }
+                    .semantics { contentDescription = tr("{0} in the last {1}", counted(reviews, "card review"), counted(weeks, "week")) }
                     .pointerInput(weeks, today) {
                         detectTapGestures { at ->
                             val step = (cell + gap).toPx()
@@ -400,7 +402,7 @@ private fun Activity(study: Study, now: Long) = Panel(Modifier.fillMaxWidth()) {
                 }
             }
             Txt(
-                if (chosen == null) "Card reviews in the last ${counted(weeks, "week")}: $reviews"
+                if (chosen == null) tr("Card reviews in the last {0}: {1}", counted(weeks, "week"), reviews)
                 else "${counted(study.reviewsOn(chosen), "review")} on ${LocalDate.ofEpochDay(chosen).format(dayName)}",
                 Modifier.padding(top = 12.dp), NotesType.caption, colors.ink3,
             )
@@ -408,7 +410,7 @@ private fun Activity(study: Study, now: Long) = Panel(Modifier.fillMaxWidth()) {
     }
 }
 
-private val dayName = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
+private val dayName get() = DateTimeFormatter.ofPattern(if (Words.speech == Speech.Hungarian) "MMMM d., EEEE" else "EEEE d MMMM", Words.speech.locale)
 
 @Composable
 private fun DeckCard(study: Study, deck: Deck, now: Long, onClick: () -> Unit) = Row(
@@ -422,7 +424,7 @@ private fun DeckCard(study: Study, deck: Deck, now: Long, onClick: () -> Unit) =
     Column(Modifier.weight(1f)) {
         Txt(deck.name)
         Txt(
-            counted(study.cardsIn(deck.id).size, "card") + if (left.total > 0) " \u2022 ${left.total} to study" else "",
+            counted(study.cardsIn(deck.id).size, "card") + if (left.total > 0) tr(" \u2022 {0} to study", left.total) else "",
             style = NotesType.caption, color = colors.ink3,
         )
     }
@@ -446,37 +448,37 @@ private fun DeckScreen(store: CardStore, study: Study, deck: Deck, onOpen: (Stri
                 Column {
                     Txt(deck.name, Modifier.semantics { heading() }, NotesType.pageTitle)
                     Txt(
-                        "${counted(cards.size, "card")} \u2022 ${left.due} due \u2022 ${left.new} new today",
+                        tr("{0} \u2022 {1} due \u2022 {2} new today", counted(cards.size, "card"), left.due, left.new),
                         style = NotesType.caption, color = colors.ink3,
                     )
                 }
             }) {
-                Button("Add card", { adding = true }, icon = R.drawable.ic_plus, primary = left.total == 0)
+                Button(tr("Add card"), { adding = true }, icon = R.drawable.ic_plus, primary = left.total == 0)
                 Gap(width = 8.dp)
                 if (left.total > 0) {
-                    Button("Review", { onOpen(CardPlace.review(deck.id)) }, icon = R.drawable.ic_play, primary = true)
+                    Button(tr("Review"), { onOpen(CardPlace.review(deck.id)) }, icon = R.drawable.ic_play, primary = true)
                     Gap(width = 8.dp)
                 }
                 if (cards.isNotEmpty()) {
-                    Button("Quiz", { onOpen(CardPlace.study(deck.id)) }, icon = R.drawable.ic_graduation_cap)
+                    Button(tr("Quiz"), { onOpen(CardPlace.study(deck.id)) }, icon = R.drawable.ic_graduation_cap)
                     Gap(width = 8.dp)
                 }
                 MenuButton(
-                    { open -> Button(null, open, icon = R.drawable.ic_ellipsis, label = "More") },
+                    { open -> Button(null, open, icon = R.drawable.ic_ellipsis, label = tr("More")) },
                     buildList {
-                        add(MenuItem("Rename", R.drawable.ic_pencil, colors.ink) { asking = "name" })
-                        add(MenuItem("New per day", R.drawable.ic_sliders_horizontal, colors.ink) { asking = "new" })
+                        add(MenuItem(tr("Rename"), R.drawable.ic_pencil, colors.ink) { asking = "name" })
+                        add(MenuItem(tr("New per day"), R.drawable.ic_sliders_horizontal, colors.ink) { asking = "new" })
                         if (cards.isNotEmpty()) {
-                            add(MenuItem("Export to Anki", R.drawable.ic_upload, colors.ink) { anki.export(deck) })
+                            add(MenuItem(tr("Export to Anki"), R.drawable.ic_upload, colors.ink) { anki.export(deck) })
                         }
-                        add(MenuItem("Delete deck", R.drawable.ic_trash_2, colors.red) { asking = "delete" })
+                        add(MenuItem(tr("Delete deck"), R.drawable.ic_trash_2, colors.red) { asking = "delete" })
                     },
                 )
             }
             Line()
             if (cards.size > 8) {
                 Gap(height = 20.dp)
-                Field("Search", search, "Search ${cards.size} cards") { search = it }
+                Field(tr("Search"), search, tr("Search {0} cards", cards.size)) { search = it }
                 Gap(height = 8.dp)
             }
         }
@@ -488,8 +490,8 @@ private fun DeckScreen(store: CardStore, study: Study, deck: Deck, onOpen: (Stri
         }
         if (shown.isEmpty()) item {
             Txt(
-                if (cards.isEmpty()) "No cards yet. Tap Add card, or circle something in your notes with the lasso and pick Flashcard."
-                else "No card has \u201C${search.trim()}\u201D on it.",
+                if (cards.isEmpty()) tr("No cards yet. Tap Add card, or circle something in your notes with the lasso and pick Flashcard.")
+                else tr("No card has \u201C{0}\u201D on it.", search.trim()),
                 Modifier.fillMaxWidth().padding(vertical = 80.dp),
                 NotesType.body.copy(textAlign = TextAlign.Center), colors.ink3, maxLines = 3,
             )
@@ -501,7 +503,7 @@ private fun DeckScreen(store: CardStore, study: Study, deck: Deck, onOpen: (Stri
     editing?.let(study::card)?.let { card -> CardDialog(store, deck.id, card) { editing = null } }
     val close = { asking = null }
     when (asking) {
-        "name" -> NameDialog("Rename", deck.name, "Save", close) { name ->
+        "name" -> NameDialog(tr("Rename"), deck.name, tr("Save"), close) { name ->
             close()
             scope.launch { store.changeDeck(deck.copy(name = name)) }
         }
@@ -510,9 +512,9 @@ private fun DeckScreen(store: CardStore, study: Study, deck: Deck, onOpen: (Stri
             scope.launch { store.changeDeck(deck.copy(newPerDay = n)) }
         }
         "delete" -> SureDialog(
-            "Delete this deck?",
-            "This deletes \u201C${deck.name}\u201D and its ${counted(cards.size, "card")}. It cannot be undone. Your streak stays.",
-            "Delete", close,
+            tr("Delete this deck?"),
+            tr("This deletes \u201C{0}\u201D and its {1}. It cannot be undone. Your streak stays.", deck.name, counted(cards.size, "card")),
+            tr("Delete"), close,
         ) {
             close()
             onOpen(CardPlace.HOME)
@@ -526,22 +528,22 @@ private fun DeckScreen(store: CardStore, study: Study, deck: Deck, onOpen: (Stri
 private fun CardRow(card: Card, schedule: Schedule?, now: Long, onStar: () -> Unit, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(NotesShapes.control)
-            .clickable(onClickLabel = "Edit", role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+            .clickable(onClickLabel = tr("Edit"), role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         (card.frontPicture ?: card.backPicture)?.let { CardPicture(it, Modifier.width(56.dp).heightIn(max = 48.dp)) }
         Column(Modifier.weight(1f)) {
-            Txt(oneLine(card.front).ifEmpty { "Picture" }, style = NotesType.body.copy(fontWeight = FontWeight(500)))
-            Txt(oneLine(card.back).ifEmpty { "Picture" }, style = NotesType.caption, color = colors.ink3)
+            Txt(oneLine(card.front).ifEmpty { tr("Picture") }, style = NotesType.body.copy(fontWeight = FontWeight(500)))
+            Txt(oneLine(card.back).ifEmpty { tr("Picture") }, style = NotesType.caption, color = colors.ink3)
         }
         Txt(
             when {
-                card.paused -> "Paused"
-                schedule == null -> "New"
-                schedule.due <= now -> "Due"
-                schedule.days == 0 -> "Today"
-                else -> "In ${counted(((schedule.due - now + DAY - 1) / DAY).toInt(), "day")}"
+                card.paused -> tr("Paused")
+                schedule == null -> tr("New#card")
+                schedule.due <= now -> tr("Due")
+                schedule.days == 0 -> tr("Today")
+                else -> tr("In {0}", counted(((schedule.due - now + DAY - 1) / DAY).toInt(), "day"))
             },
             style = NotesType.caption, color = colors.ink3,
         )
@@ -552,7 +554,7 @@ private fun CardRow(card: Card, schedule: Schedule?, now: Long, onStar: () -> Un
 
 @Composable
 internal fun Star(card: Card, onStar: () -> Unit) =
-    if (card.starredAt == null) IconButton(R.drawable.ic_star, "Star", onStar, tint = colors.ink3) else IconButton(R.drawable.ic_star_filled, "Unstar", onStar, tint = colors.yellow)
+    if (card.starredAt == null) IconButton(R.drawable.ic_star, tr("Star"), onStar, tint = colors.ink3) else IconButton(R.drawable.ic_star_filled, tr("Unstar"), onStar, tint = colors.yellow)
 
 private const val DAY = 86_400_000L
 
@@ -586,18 +588,18 @@ private fun rememberAnki(store: CardStore): Anki {
         val deck = leaving?.let { id -> store.study.value?.deck(id) }
         if (to != null && deck != null) work {
             store.exportAnki(context, deck, to)
-            "\u201C${deck.name}\u201D is saved. Open the file in Anki to import it."
+            tr("\u201C{0}\u201D is saved. Open the file in Anki to import it.", deck.name)
         }
     }
     return Anki(
         import = { open.launch(arrayOf("*/*")) },
         export = { deck ->
             leaving = deck.id
-            save.launch(deck.name.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { "Deck" } + ".apkg")
+            save.launch(deck.name.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { tr("Deck") } + ".apkg")
         },
         Messages = {
-            if (busy) MessageDialog("Anki", "Working on the cards. A large deck can take a minute.", null) {}
-            else message?.let { MessageDialog("Anki", it, "OK") { message = null } }
+            if (busy) MessageDialog("Anki", tr("Working on the cards. A large deck can take a minute."), null) {}
+            else message?.let { MessageDialog("Anki", it, tr("OK")) { message = null } }
         },
     )
 }

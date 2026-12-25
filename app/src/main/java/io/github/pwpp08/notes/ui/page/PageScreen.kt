@@ -131,6 +131,7 @@ import io.github.pwpp08.notes.voice.RecordingsPanel
 import io.github.pwpp08.notes.voice.VoiceBar
 import io.github.pwpp08.notes.voice.rememberListening
 import io.github.pwpp08.notes.voice.rememberRecord
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -314,12 +315,12 @@ private fun Page(
         if (!phone) side.show("beside")
     }
     val searches = doc.pdf != null || LocalReadings.current != null
-    val searchName = "Search in ${doc.type.label}"
+    val searchName = tr("Search in {0}", doc.type.label)
     val tabs = buildList {
-        if (phone) add(PanelTab("documents", "Documents", R.drawable.ic_folder) {
+        if (phone) add(PanelTab("documents", tr("Documents"), R.drawable.ic_folder) {
             // A single page needs no question about which one.
             val page = view?.takeIf { editor.leaves.size > 1 }?.let { editor.leaves.getOrNull(it.current)?.page?.id }
-            val more = menuFor(doc, library, actions).filter { it.name != "Rename" && it.name != "Export" }
+            val more = menuFor(doc, library, actions).filter { it.name != tr("Rename") && it.name != tr("Export") }
             val search = MenuItem(searchName, R.drawable.ic_text_search, colors.ink) {
                 side.close()
                 searching = true
@@ -327,15 +328,15 @@ private fun Page(
             DocumentsTab(doc, library, if (searches) listOf(search) + more else more, { actions.ask(Ask.Rename(doc)) }, { actions.ask(Ask.Export(doc, page)) })
         })
         if (doc.type.paged) view?.let {
-            add(PanelTab("pages", "Pages", if (phone) R.drawable.ic_file_text else R.drawable.ic_gallery_vertical_end, width = 232.dp) { PagesPanel(editor, it, paper) })
+            add(PanelTab("pages", tr("Pages"), if (phone) R.drawable.ic_file_text else R.drawable.ic_gallery_vertical_end, width = 232.dp) { PagesPanel(editor, it, paper) })
         }
         // A small window has no room for two documents.
-        if (!phone) add(PanelTab("beside", "Read beside", R.drawable.ic_columns_2) {
+        if (!phone) add(PanelTab("beside", tr("Read beside"), R.drawable.ic_columns_2) {
             BesidePane(doc, library, library.attached(doc), store, tools, carry, { actions.attachFiles(doc) }.takeIf { doc.type != DocType.Pdf })
         })
-        if (!viewer) add(PanelTab("tutor", "Tutor", R.drawable.ic_graduation_cap) { TutorPanel(doc, tutor, Modifier.fillMaxSize()) })
-        if (phone) add(PanelTab("cards", "Flashcards", R.drawable.ic_gallery_vertical_end) { FlashcardWidget(LocalCards.current, deck) { deck = it } })
-        if (!viewer) add(PanelTab("recordings", "Recordings", R.drawable.ic_audio_lines) { RecordingsPanel(family, listening, record) })
+        if (!viewer) add(PanelTab("tutor", tr("Tutor"), R.drawable.ic_graduation_cap) { TutorPanel(doc, tutor, Modifier.fillMaxSize()) })
+        if (phone) add(PanelTab("cards", tr("Flashcards"), R.drawable.ic_gallery_vertical_end) { FlashcardWidget(LocalCards.current, deck) { deck = it } })
+        if (!viewer) add(PanelTab("recordings", tr("Recordings"), R.drawable.ic_audio_lines) { RecordingsPanel(family, listening, record) })
         widgets?.let { addAll(it.tabs()) }
     }
     val pictures = rememberPictureTools(view, tools, onNotice)
@@ -372,7 +373,7 @@ private fun Page(
 
     widgets?.onSnapshot = { picture, row ->
         val open = view
-        if (picture == null || open == null) onNotice("The snapshot could not be taken.")
+        if (picture == null || open == null) onNotice(tr("The snapshot could not be taken."))
         else scope.launch { open.placeImage(picture, SnapshotSource(url = row.url.takeIf { row.kind == WidgetKind.Browser || row.kind == WidgetKind.YouTube })) }
     }
 
@@ -383,7 +384,7 @@ private fun Page(
     val web = LocalUriHandler.current
     val follow = { link: PlacedItem ->
         val address = link.sourceUrl?.let(::webAddress)
-        if (address != null) web.openUri(address) else if (Goal.of(link) != null) goToSource(link) else onNotice("This link leads nowhere.")
+        if (address != null) web.openUri(address) else if (Goal.of(link) != null) goToSource(link) else onNotice(tr("This link leads nowhere."))
     }
 
     /** What lies on top of the ink takes a tap first. Says whether something did. */
@@ -411,7 +412,7 @@ private fun Page(
     val life = LocalLifecycleOwner.current
     LaunchedEffect(boards, doc.id, life) {
         if (boards != null && doc.type != DocType.Pdf) life.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            boards.follow(doc.id) { onNotice("Writing together has ended. The page stays with you.") }
+            boards.follow(doc.id) { onNotice(tr("Writing together has ended. The page stays with you.")) }
         }
     }
     val pdf = pdfOf(doc)
@@ -420,7 +421,7 @@ private fun Page(
         val goal = tools.goal?.takeIf { it.docId == doc.id } ?: return@LaunchedEffect
         val page = view ?: return@LaunchedEffect
         val leaf = editor.leaf(goal.pageId)
-        if (leaf == null) onNotice("The page this leads to is no longer there.")
+        if (leaf == null) onNotice(tr("The page this leads to is no longer there."))
         else {
             if (page.width == 0) page.startAt = goal else page.show(goal)
             goal.area?.run { editor.uncover(Bounds(left + leaf.left, top + leaf.top, right + leaf.left, bottom + leaf.top), kept = false) }
@@ -541,29 +542,29 @@ private fun Page(
                 first = { widgets?.let { WidgetTools(it) } },
             ) {
                 view?.let { MoreTools(tools, it, pictures.choose) }
-                ToolButton("Ask the tutor", R.drawable.ic_sparkles, tools.tool == Tool.Ask) {
+                ToolButton(tr("Ask the tutor"), R.drawable.ic_sparkles, tools.tool == Tool.Ask) {
                     editor.deselect()
                     tools.tool = Tool.Ask
                 }
-                ToolButton("Record", R.drawable.ic_mic, live != null, tint = if (live != null) colors.red else colors.ink) {
+                ToolButton(tr("Record"), R.drawable.ic_mic, live != null, tint = if (live != null) colors.red else colors.ink) {
                     if (live == null) record() else side.show("recordings")
                 }
                 if (tabs.isNotEmpty()) {
-                    ToolButton("Side panel", R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
+                    ToolButton(tr("Side panel"), R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
                 }
                 if (searches) {
                     ToolButton(searchName, R.drawable.ic_text_search, searching) { searching = !searching }
                 }
                 // Behind the panel, since the end is out of sight on a tablet that lies, and the side panel is needed more often.
-                if (doc.type == DocType.Notebook) ToolButton("Scan paper", R.drawable.ic_scan, false) { actions.scanPaper(doc) }
-                if (onAttach != null) ToolButton("Attach a PDF", R.drawable.ic_paperclip, false, onClick = onAttach)
-                if (doc.type == DocType.Canvas) ToolButton("Add notebook", R.drawable.ic_book_plus, choosing) { choosing = true }
-                if (boards != null && doc.type != DocType.Pdf) ToolButton("Write together", R.drawable.ic_users, sharing != null, tint = if (sharing?.people?.isNotEmpty() == true) colors.blue else colors.ink) {
+                if (doc.type == DocType.Notebook) ToolButton(tr("Scan paper"), R.drawable.ic_scan, false) { actions.scanPaper(doc) }
+                if (onAttach != null) ToolButton(tr("Attach a PDF"), R.drawable.ic_paperclip, false, onClick = onAttach)
+                if (doc.type == DocType.Canvas) ToolButton(tr("Add notebook"), R.drawable.ic_book_plus, choosing) { choosing = true }
+                if (boards != null && doc.type != DocType.Pdf) ToolButton(tr("Write together"), R.drawable.ic_users, sharing != null, tint = if (sharing?.people?.isNotEmpty() == true) colors.blue else colors.ink) {
                     actions.ask(Ask.Share(doc))
                 }
                 PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage, penButton, onPenButton, tools, doc)
             }
-            if (tools.dropper != null) Hint("Tap a color on the page.", Modifier.align(Alignment.BottomCenter).padding(bottom = tools.clearBottom.dp))
+            if (tools.dropper != null) Hint(tr("Tap a color on the page."), Modifier.align(Alignment.BottomCenter).padding(bottom = tools.clearBottom.dp))
             if (tools.tool == Tool.Ask && !reading) view?.let {
                 val pdfs = LocalPdfs.current
                 AskTray(it, tools, onSend = { action, picture, ring ->
@@ -581,7 +582,7 @@ private fun Page(
                 )
                 page.ringed?.let { ring ->
                     Box(Modifier.align(Alignment.TopStart).nextTo(page.viewport.toScreen(ring), 16.dp, page.clearTop).tray().clip(NotesShapes.control).background(colors.surface)) {
-                        ToolButton("Link", R.drawable.ic_link, false) {
+                        ToolButton(tr("Link"), R.drawable.ic_link, false) {
                             linking = Linking(ring, null)
                             page.ringed = null
                         }
@@ -589,7 +590,7 @@ private fun Page(
                 }
                 typing?.let { now -> key(now) { TypingLayer(now, page, tools) { page.onLeaveText() } } }
                 if (editor.open.isNotEmpty()) Box(Modifier.align(Alignment.TopCenter).padding(top = tools.clearTop.dp + 12.dp + if (tabbed) TABS.dp else 0.dp).tray().clip(NotesShapes.control)) {
-                    Button("Cover all", editor::coverAll, icon = R.drawable.ic_eye_off)
+                    Button(tr("Cover all"), editor::coverAll, icon = R.drawable.ic_eye_off)
                 }
             }
             if (searching) view?.let {
@@ -599,7 +600,7 @@ private fun Page(
             }
             val below = Modifier.align(Alignment.BottomCenter).padding(bottom = tools.clearBottom.dp, end = if (reading) TRAY - 10.dp else 0.dp)
             VoiceBar(listening, below.padding(16.dp))
-            if (pdf.missing) Hint("This PDF is still on its way to this device.", below) else SnapshotHint(taken, below)
+            if (pdf.missing) Hint(tr("This PDF is still on its way to this device."), below) else SnapshotHint(taken, below)
             LassoCardMaker(doc.name)
             // While something is selected, its menu needs the room.
             if (reading && (editor.selection == null || side.current(tabs) != null)) PhoneTray(
@@ -663,7 +664,7 @@ private fun SnapshotHint(taken: Int, modifier: Modifier) {
         delay(5_000)
         shown = false
     }
-    if (shown) Hint("Snapshot copied. Tap Paste here or in any other note.", modifier)
+    if (shown) Hint(tr("Snapshot copied. Tap Paste here or in any other note."), modifier)
 }
 
 @Composable
@@ -749,36 +750,36 @@ private fun BoxScope.SelectionMenu(
         val papers = editor.items.filter { it.id in selection.ids && (it.extra is Sticky || it.extra is Tape) }
         if (papers.isNotEmpty() && !viewer) NoteColors(papers.map { it.extra.let { e -> if (e is Sticky) e.color else (e as Tape).color } }.distinct().singleOrNull()) { editor.recolor(it) }
         if (one != null) when (val extra = one.extra) {
-            is Sticky -> ToolButton(if (extra.folded) "Open note" else "Fold away", if (extra.folded) R.drawable.ic_maximize_2 else R.drawable.ic_minimize_2, false) { editor.fold(one.id, !extra.folded, kept = !viewer) }
-            is Tape -> (one.id in editor.open).let { open -> ToolButton(if (open) "Cover" else "Look under it", if (open) R.drawable.ic_eye_off else R.drawable.ic_eye, false) { editor.peek(one.id) } }
-            is Words -> if (!viewer) ToolButton("Edit text", R.drawable.ic_pencil, false) {
+            is Sticky -> ToolButton(if (extra.folded) tr("Open note") else tr("Fold away"), if (extra.folded) R.drawable.ic_maximize_2 else R.drawable.ic_minimize_2, false) { editor.fold(one.id, !extra.folded, kept = !viewer) }
+            is Tape -> (one.id in editor.open).let { open -> ToolButton(if (open) tr("Cover") else tr("Look under it"), if (open) R.drawable.ic_eye_off else R.drawable.ic_eye, false) { editor.peek(one.id) } }
+            is Words -> if (!viewer) ToolButton(tr("Edit text"), R.drawable.ic_pencil, false) {
                 editor.deselect()
                 onType(one)
             }
             is Link -> {
-                ToolButton("Open link", R.drawable.ic_square_arrow_out_up_right, false) { onFollow(one) }
-                if (!viewer) ToolButton("Change link", R.drawable.ic_pencil, false) { onLink(editor.boundsOf(one), one) }
+                ToolButton(tr("Open link"), R.drawable.ic_square_arrow_out_up_right, false) { onFollow(one) }
+                if (!viewer) ToolButton(tr("Change link"), R.drawable.ic_pencil, false) { onLink(editor.boundsOf(one), one) }
             }
             null -> Unit
         }
         one?.takeIf { it.extra == null && (Goal.of(it) != null || it.sourceUrl != null) }?.let { item ->
-            ToolButton("Go to source", R.drawable.ic_square_arrow_out_up_right, false) { goToSource(item) }
+            ToolButton(tr("Go to source"), R.drawable.ic_square_arrow_out_up_right, false) { goToSource(item) }
         }
         editor.items.find { it.id == selection.ids.singleOrNull() }?.takeIf { it.kind == ItemKind.Image && it.extra == null }?.let { item ->
             if (viewer) Unit
-            else if (item.data != null) ToolButton("Edit values", R.drawable.ic_pencil, false) { onValues(item.id) }
+            else if (item.data != null) ToolButton(tr("Edit values"), R.drawable.ic_pencil, false) { onValues(item.id) }
             // A piece of a book may well be a chart, so there the offer is in words. It is never done unasked: each reading counts as a question.
-            else if (item.sourceDoc != null) Button("Make digital", { onValues(item.id) }, Modifier.padding(horizontal = 8.dp), R.drawable.ic_chart_column, primary = true)
-            else ToolButton("Make digital", R.drawable.ic_chart_column, false) { onValues(item.id) }
-            if (item.data == null) ToolButton("Crop", R.drawable.ic_crop, editor.cropping) { if (editor.cropping) editor.stopCropping() else editor.startCropping(item.id) }
+            else if (item.sourceDoc != null) Button(tr("Make digital"), { onValues(item.id) }, Modifier.padding(horizontal = 8.dp), R.drawable.ic_chart_column, primary = true)
+            else ToolButton(tr("Make digital"), R.drawable.ic_chart_column, false) { onValues(item.id) }
+            if (item.data == null) ToolButton(tr("Crop"), R.drawable.ic_crop, editor.cropping) { if (editor.cropping) editor.stopCropping() else editor.startCropping(item.id) }
         }
-        ToolButton("Copy", R.drawable.ic_copy, false) { tools.copy(editor.copied()) }
-        ToolButton("Duplicate", R.drawable.ic_copy_plus, false) { editor.duplicate() }
+        ToolButton(tr("Copy"), R.drawable.ic_copy, false) { tools.copy(editor.copied()) }
+        ToolButton(tr("Duplicate"), R.drawable.ic_copy_plus, false) { editor.duplicate() }
         // The word with its link in one is a link already.
         val linked = editor.items.any { it.id in selection.ids && it.extra is Link }
-        if (!viewer && !linked && (selection.hasInk || one?.extra is Words)) ToolButton("Link", R.drawable.ic_link, false) { onLink(selection.bounds, null) }
-        if (onText != null && !viewer && selection.hasInk) ToolButton("To text", R.drawable.ic_text_cursor_input, false) { onText(selection.ids) }
+        if (!viewer && !linked && (selection.hasInk || one?.extra is Words)) ToolButton(tr("Link"), R.drawable.ic_link, false) { onLink(selection.bounds, null) }
+        if (onText != null && !viewer && selection.hasInk) ToolButton(tr("To text"), R.drawable.ic_text_cursor_input, false) { onText(selection.ids) }
         if (selection.hasInk) FlashcardTool(editor)
-        ToolButton("Delete", R.drawable.ic_trash_2, false, tint = colors.red) { editor.delete() }
+        ToolButton(tr("Delete"), R.drawable.ic_trash_2, false, tint = colors.red) { editor.delete() }
     }
 }

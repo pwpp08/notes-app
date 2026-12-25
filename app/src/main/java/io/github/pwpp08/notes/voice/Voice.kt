@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.github.pwpp08.notes.ai.TutorProblem
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -125,7 +126,7 @@ class Voice(
                 failed = true
             }
             val length = finish(recording.id, file)
-            if (failed) problem = if (length > 0) "The recording stopped by itself. What came before is saved." else "The microphone could not be used. Is another app recording?"
+            if (failed) problem = if (length > 0) tr("The recording stopped by itself. What came before is saved.") else tr("The microphone could not be used. Is another app recording?")
             live = null
             stayAwake(false)
         }
@@ -221,7 +222,7 @@ class Voice(
                 writing[recording.id] = Writing.Failed(e.message, e.signIn)
             } catch (e: Exception) {
                 Log.e("Voice", "Could not write out a recording", e)
-                writing[recording.id] = Writing.Failed("This recording could not be turned into text. Try again.", signIn = false)
+                writing[recording.id] = Writing.Failed(tr("This recording could not be turned into text. Try again."), signIn = false)
             } finally {
                 piece.delete()
             }
@@ -277,7 +278,7 @@ class Voice(
             e
         } catch (e: Exception) {
             Log.e("Voice", "Could not correct a transcript", e)
-            TutorProblem("Something went wrong. Try again.", cause = e)
+            TutorProblem(tr("Something went wrong. Try again."), cause = e)
         }
     }
 

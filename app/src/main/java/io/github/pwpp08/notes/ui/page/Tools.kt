@@ -14,12 +14,19 @@ import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.settings.Palette
 import io.github.pwpp08.notes.settings.Settings
 import io.github.pwpp08.notes.ui.panel.PanelSize
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
 
 enum class Tool { Pen, Highlighter, Eraser, Lasso, Ask, Snapshot, Text, Tape }
 
 /** Where the toolbar can be. */
-enum class Edge(val label: String) {
-    Left("To the left"), Right("To the right"), Top("To the top"), Bottom("To the bottom");
+enum class Edge(private val said: String, private val named: String) {
+    Left(english("To the left"), english("Left")), Right(english("To the right"), english("Right#edge")),
+    Top(english("To the top"), english("Top")), Bottom(english("To the bottom"), english("Bottom"));
+    val label get() = tr(said)
+
+    /** Only where it is, without the way there. */
+    val side get() = tr(named)
 
     /** True when the buttons stand one above the other. */
     val upright get() = this == Left || this == Right

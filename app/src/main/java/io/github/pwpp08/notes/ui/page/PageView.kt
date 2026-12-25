@@ -47,6 +47,7 @@ import io.github.pwpp08.notes.data.layer
 import io.github.pwpp08.notes.pdf.PdfPages
 import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.voice.Moment
+import io.github.pwpp08.notes.words.tr
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -333,7 +334,7 @@ class PageView(
             refit()
             redraw()
         }
-        contentDescription = "Page"
+        contentDescription = tr("Page")
     }
 
     /** A dragged item may leave its paper, one at rest is cut off at the edge. */

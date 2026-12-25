@@ -1,11 +1,16 @@
 package io.github.pwpp08.notes.cards
 
+import io.github.pwpp08.notes.words.english
+import io.github.pwpp08.notes.words.tr
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.round
 
-enum class Grade { Again, Hard, Good, Easy }
+enum class Grade(private val said: String) {
+    Again(english("Again#grade")), Hard(english("Hard#grade")), Good(english("Good#grade")), Easy(english("Easy#grade"));
+    val label get() = tr(said)
+}
 
 enum class Stage { Learning, Review, Relearning }
 

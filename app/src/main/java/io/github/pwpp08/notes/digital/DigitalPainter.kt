@@ -20,6 +20,7 @@ import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.ui.page.Bounds
+import io.github.pwpp08.notes.words.tr
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -136,7 +137,7 @@ class DigitalPainter(font: Typeface?) {
         drawRoundRect(x + 1, y - 5, x + 11, y + 5, 3.5f, 3.5f, line)
     }
 
-    private val roughly = "Values estimated from a picture"
+    private val roughly get() = tr("Values estimated from a picture")
 
     private inner class Table(val widths: List<Float>, val cells: List<List<StaticLayout>>, val heights: List<Float>)
 
@@ -216,7 +217,7 @@ class DigitalPainter(font: Typeface?) {
         private val of: Digital,
         private val title: StaticLayout? = heading(of, CHART_WIDTH - 2 * PAD),
         private val names: List<List<Pair<Int, String>>> =
-            if (of.kind == DigitalKind.Pie || of.numeric.size < 2) emptyList() else legend(of.numeric.map { of.columns[it].ifEmpty { "Series $it" } }, CHART_WIDTH - 2 * PAD),
+            if (of.kind == DigitalKind.Pie || of.numeric.size < 2) emptyList() else legend(of.numeric.map { of.columns[it].ifEmpty { tr("Series {0}", it) } }, CHART_WIDTH - 2 * PAD),
         /** Below the title, then below the unit, then below the names of the series. */
         private val under: Float = PAD + (title?.height ?: 0),
         private val named: Float = under + if (of.unit.isEmpty()) 0f else 22f,
