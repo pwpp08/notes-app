@@ -60,7 +60,6 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 
 ## Waiting for the owner
 
-- Whether to build live group quizzes, planned in [LIVE-QUIZ.md](LIVE-QUIZ.md). Nothing of them exists yet.
 - A name for the app. "Notes" is a placeholder.
 - Billing for the Gemini key before friends join, and turning off its logs then, see [SERVER.md](SERVER.md).
 - Google's limited distribution account, see [RELEASE.md](RELEASE.md).

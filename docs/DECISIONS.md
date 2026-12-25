@@ -63,6 +63,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Only cards that are due get a grade from a quiz. Right by typing, ordering or matching is Good, right by picking or true/false is Hard, wrong is Again | Agent | Recognising is easier than knowing, so the card comes back sooner |
 | Wrong options come from the same deck or are written by the person, not by the AI | Agent | Works offline and within the free limits of the key |
 | Up to 2 wrong letters are forgiven in a typed answer, never in numbers, short words, or where they make another word such as hypo and hyper | Agent | The person can still say "I was right" |
+| No live quizzes with friends for now | Owner | The solo quizzes come first. The plan is in [LIVE-QUIZ.md](LIVE-QUIZ.md) |
 | How a quiz is going is one line at the top, every 5 cards, and can be turned off | Owner | Nothing may interrupt |
 
 ## Tutor
