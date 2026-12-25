@@ -60,13 +60,6 @@ fun webAddress(typed: String): String? {
     return whole.takeIf { '.' in host && !host.startsWith('.') && !host.endsWith('.') }
 }
 
-/** Where a link leads, in the words of a menu. */
-internal fun PlacedItem.leadsTo(library: Library, doc: Doc, editor: PageEditor): String = when {
-    sourceUrl != null -> sourceUrl.substringAfter("://").trimEnd('/')
-    sourceDoc == doc.id -> editor.leaves.find { it.page.id == sourcePage }?.let { "Page ${it.index + 1}" } ?: "A page that is gone"
-    else -> sourceDoc?.let(library::doc)?.name ?: "A document that is gone"
-}
-
 private enum class Way(val label: String) { Page("Page"), Document("Document"), Web("Website") }
 
 /** Asks where a word leads to. [over] is where it stands, in the measure of the document; [old] is a link that is changed. */

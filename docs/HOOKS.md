@@ -58,6 +58,30 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - Over the page of a notebook with attached PDFs lie its tabs (`Switcher.kt`), `TABS` dp high below `tools.clearTop`. `tools.flip` goes from the notes to the PDF that was open last, or back; it is null when there is none. `Actions.flip` goes to a certain one.
 - A document on a page is drawn from its `Face`, in `ui/page/Cards.kt`. `rememberFaces` reads faces and reads them again after `InkStore.saved` or a change in the library; `editor.faces` holds them. A face inside a face has a name only, so nothing shows itself without end.
 
+## Pens and what moves them
+
+- `brush()` in `ui/page/Brushes.kt` makes every pen from `StrokeKind`, color, size and `Look`. **Never change a family there once people have it:** ink is shaped anew each time it is drawn, so old notes would change. Add a `Look` instead. A name that is not known reads as null, the ordinary pen.
+- A column on strokes has to be passed on by hand in `StrokeRow.copy` and compared in `StrokeRow.same`, since `StrokeRow` is no data class.
+- `Mark.reach` says where a stroke is drawn again. A pen that gets more than twice as thick as chosen needs its own `Look.widest`, or it leaves crumbs.
+- The pencil's grain is a texture that every renderer and the wet layer are given (`Grain.kt`); without it the line is smooth and nothing says why. Below Android 14 the library draws tiled textures only.
+- To move the points of the pen, write a `Guide` (`Guides.kt`). It gets each point once and in order. Set `foresees` to false when guessed points would confuse it. `Rest` sees the points as the hand made them.
+- Whoever makes new strokes of old ones passes on `look`, `onItem`, the recording and its moment, as `StrokeInputBatch.part` in `Cutting.kt` and `PageEditor.rub` do.
+
+## Text, notes, tape and links
+
+- `Extra` in `data/Extras.kt` is what an item of kind `Image` is when its `data` says so: `Words`, `Sticky`, `Tape` or `Link`. Ask with `item.extra`. `Digital.of` answers null for all of them. A new one is a class there, a `layer`, a branch in `Painter` and one in `PdfExport`.
+- Layers from below: paper, items of layer 0, ink of the page, sticky notes each with its own ink and links, words on notes, tape. `Layers` sorts them; `PageView`, `Painter.page`, `pictureOf` and `PdfExport` all go by it. `PageView.above` is the cache for what lies over the ink.
+
+  ![Order of the layers](tools/order.png)
+
+- Ink on a note names it in `StrokeRow.onItem`, and words and links on it in `on`. Move, copy and delete them in the same step; `editor.thingsOn(id)` and `inkOn(id)` find them. **When the note is not there, draw them as part of the page.** The link is left out of `Synced.links` on purpose, which would clear the ink of a note deleted elsewhere.
+- `editor.isAway(...)` says that something lies on a folded note, where nobody can see or touch it.
+- `editor.open` holds the tape that was tapped. Pictures for the tutor, cards and exports leave tape out; thumbnails show it. Search calls `editor.uncover(area)`.
+- `Typing` saves again and again without a step to undo and makes one step at the end (`editor.making`, `made`). `Tools.finishWriting()` saves it too. Undo and redo go through `tools.undo(editor)` and `tools.redo(editor)`, which ask what is being typed first.
+- Text is laid out in page units by `TextPainter`, so it breaks at the same words at every zoom and in the PDF.
+- Older versions need a picture in `items.image`. `drawForOlder` makes it once, when a change is done.
+- `Digital.blank` marks a table made by hand, whose empty rows and columns stay.
+
 ## Beside the page
 
 - `tools.readBeside(host, doc)` opens a document in the side panel; `BesidePane` shows it. The reader is a `PageView` with a `Grab`: it does not write, and its editor must not be changed.

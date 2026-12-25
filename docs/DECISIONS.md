@@ -85,9 +85,16 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 
 | Decision | By | Why |
 | --- | --- | --- |
-| 17 of 27 tools are to be built, listed in [CHOSEN-TOOLS.md](CHOSEN-TOOLS.md). The other ten are not | Owner | Chosen from a list with drawings, 25 December 2026 |
-| They are written down here first, with drawings, for another coding agent to build | Owner | |
-| How they look, are saved and follow each other in that plan | Agent | Suggestions from reading the code, free to change. The owner saw one sentence and one drawing for each |
+| 17 of 27 tools are built, listed in [CHOSEN-TOOLS.md](CHOSEN-TOOLS.md). The other ten are not | Owner | Chosen from a list with drawings, 25 December 2026 |
+| How they look, work and are saved | Agent | The owner saw one sentence and one drawing for each |
+| Fountain pen, brush, pencil, dashes and dots are a `look` of the ordinary pen in a new column, not new kinds of stroke | Agent | A tablet with an older version draws them as an ordinary line. It would crash on a new kind |
+| Text, notes, tape and links are JSON in `items.data` | Agent | For the same reason. Older versions show a picture or a gray box |
+| "Keep level", steadier lines and erasing parts start switched off | Agent | Nothing changes by itself. **Ask the owner about "Keep level"** |
+| What tape hides shows in PDFs, pictures and to the tutor | Agent | Tape is for studying in the app. **Ask the owner about PDFs** |
+| That tape is open is not saved. Everything is covered when the document is opened again | Agent | Looking makes no change, no step to undo and no sync |
+| Five tools share the button "More tools" | Agent | Five more buttons push others out of sight on a small tablet |
+| Sums are worked out on the tablet. Anything that is not plainly a sum gets no answer | Agent | A wrong answer that looks right is worse than none. So `1,000`, `200 + 10 %` and signs that were misread give nothing, and what was read stands below the answer |
+| Only `http` and `https` can be linked to | Agent | Notes also come from backups and other tablets |
 
 ## Tutor
 

@@ -27,6 +27,8 @@ The app follows the look of a reference app that the owner picked. Sizes and lig
 - **Toolbar:** four groups, namely widgets, tools, undo and redo, panel. The pen's icon shows its color; the highlighter's is `ink` like all others, and its color shows in its presets. It docks to any edge.
 - **Side panel:** floats 12dp from the edge. Tutor, pages, files and the rest are tabs in the same frame.
 - **Widgets:** a 2dp border in one accent and the soft version of it for the header. Neighbours get different colors. Writing goes on while they are open.
+- **More tools:** Text, Sticky note, Tape, Table and Ruler share one button with a tray, so that the toolbar fits a small tablet. A chosen one stays chosen until another tool is picked.
+- **Sticky note:** flat, in one of five `note-*` colors, with a folded corner at the top right that puts it away. **Tape** has the same colors.
 - **Table or chart made digital:** a card with a `line` border and round corners. A bar or slice has a 2dp border in its color and the soft version of it inside, like a widget. Numbers stand on the bars instead of along an axis where they fit; other grids are dotted like the canvas. A table has a tinted head and hairlines between rows, none between columns.
 - **Folder:** filled, flat and in its own color, which returns in the sidebar and the path. All other icons are outlines: [Lucide](https://lucide.dev) (ISC license), 20dp, a 1.75 stroke, one drawable each.
 - **Path above a folder:** earlier steps are `ink3` and can be tapped. The chosen tab has a 2dp line under it.
