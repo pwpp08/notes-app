@@ -18,7 +18,6 @@ import io.github.pwpp08.notes.ui.page.PageEditor
 import io.github.pwpp08.notes.ui.page.PageView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Ink stays marked for this long after the moment it was written, in milliseconds. */
@@ -128,13 +127,13 @@ fun rememberListening(editor: PageEditor, view: PageView?, onNotice: (String) ->
             delay(100)
         }
     }
-    val live = voice.live
-    LaunchedEffect(live) {
-        if (live == null) return@LaunchedEffect
-        player.close()
-        listening.ended = null
-        snapshotFlow { voice.live }.first { it !== live }
-        listening.ended = voice.recording(live.recording.id)?.takeIf { it.file != null }
+    LaunchedEffect(listening) {
+        var before: Voice.Live? = null
+        snapshotFlow { voice.live }.collect { live ->
+            if (live != null) player.close()
+            listening.ended = if (live != null) null else before?.let { voice.recording(it.recording.id) }?.takeIf { it.file != null }
+            before = live
+        }
     }
     LaunchedEffect(listening, view) { if (view != null) snapshotFlow { listening.boxNow() }.collect { view.heard = it } }
     val problem = voice.problem
