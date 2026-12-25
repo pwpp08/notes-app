@@ -46,10 +46,10 @@ private val PenButton.icon
         PenButton.Write -> R.drawable.ic_ban
     }
 
-/** Pens and the highlighter show the color they would write in. */
+/** Pens show the color they would write in, as on the toolbar. */
 @Composable
 private fun Picture(button: PenButton, tools: Tools) {
-    val preset = button.pen?.let(tools.pens::getOrNull) ?: if (button == PenButton.Highlight) tools.highlighters[tools.highlighter] else null
+    val preset = button.pen?.let(tools.pens::getOrNull)
     Icon(button.icon, tint = preset?.color?.shown() ?: colors.ink)
 }
 

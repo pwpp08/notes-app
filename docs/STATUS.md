@@ -25,7 +25,7 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Nothing waits. The live server functions were deployed from commit `4549b68` (`ask` version 6, `transcribe` version 4) and answer the questions of the versions before 1.0.362 too.
+Waits on `next` for the other parts of the owner's request of 25 December 2026: the highlighter's icon is black. The live server functions were deployed from commit `4549b68` (`ask` version 6, `transcribe` version 4) and answer the questions of the versions before 1.0.362 too.
 
 ## Chosen and not started
 
