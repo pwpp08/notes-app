@@ -1,0 +1,70 @@
+package io.github.pwpp08.notes
+
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.sqlite.execSQL
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.pwpp08.notes.sync.ChangeLog
+import io.github.pwpp08.notes.sync.ConnectionDb
+import io.github.pwpp08.notes.sync.RoomTables
+import io.github.pwpp08.notes.sync.first
+import io.github.pwpp08.notes.sync.run
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** What people wrote with a version they were given is still there after the update. */
+@RunWith(AndroidJUnit4::class)
+class UpgradeTest : TabletTest() {
+    /** Makes the database as [version] did, with the triggers that note what to sync, and fills it. */
+    private fun made(version: Int, fill: suspend (ConnectionDb) -> Unit) {
+        val layout = InstrumentationRegistry.getInstrumentation().context.assets
+            .open("io.github.pwpp08.notes.data.NotesDatabase/$version.json").bufferedReader().use { JSONObject(it.readText()) }.getJSONObject("database")
+        fun <T> JSONArray.all(get: JSONArray.(Int) -> T) = List(length()) { get(it) }
+        val db = AndroidSQLiteDriver().open(databaseFile.path)
+        try {
+            for (table in layout.getJSONArray("entities").all { getJSONObject(it) }) {
+                fun make(sql: JSONObject) = db.execSQL(sql.getString("createSql").replace("\${TABLE_NAME}", table.getString("tableName")))
+                make(table)
+                table.optJSONArray("indices")?.all { getJSONObject(it) }?.forEach(::make)
+            }
+            for (sql in layout.getJSONArray("setupQueries").all { getString(it) }) db.execSQL(sql)
+            db.execSQL("PRAGMA user_version = $version")
+            runBlocking {
+                ChangeLog.setUp(ConnectionDb(db))
+                fill(ConnectionDb(db))
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun decksOfTheFirstReleaseAreKept() = runBlocking<Unit> {
+        made(13) { db ->
+            db.run("INSERT INTO spaces (id, name, createdAt, changedAt) VALUES ('s', 'Egyetem', 1, 1)")
+            db.run("INSERT INTO decks (id, name, newPerDay, createdAt, changedAt) VALUES ('d', 'Biology', 20, 1, 1)")
+            for (i in 1..3) db.run("INSERT INTO cards (id, deckId, front, back, paused, createdAt, changedAt) VALUES (?, 'd', ?, 'back', ?, ?, 1)", "c$i", "front $i", if (i == 3) 1 else 0, i)
+            db.run("INSERT INTO reviews (id, cardId, grade, reviewedAt) VALUES ('r', 'c1', 'Good', 1000)")
+        }
+        val library = store().ready()
+        assertEquals(listOf("Egyetem"), library.spaces.map { it.name })
+        val study = cards.study.filterNotNull().first()
+        assertEquals(listOf("front 1", "front 2", "front 3"), study.cardsIn("d").map { it.front })
+        assertEquals(listOf(false, false, true), study.cardsIn("d").map { it.paused })
+        assertEquals(listOf("r"), database.cards().reviews().first().map { it.id })
+        assertNull(study.card("c1")!!.starredAt)
+
+        // The new columns can be used, and are noted for the other devices.
+        cards.star(study.card("c1")!!, true)
+        assertNotNull(database.cards().cards().first().single { it.id == "c1" }.starredAt)
+        val noted = RoomTables(database).read { db -> db.first("SELECT COUNT(*) FROM sync_cols WHERE tbl = 'cards' AND id = 'c1' AND col = 'starredAt'") { it.getLong(0) } }
+        assertEquals(1L, noted)
+    }
+}

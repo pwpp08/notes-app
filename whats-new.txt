@@ -2,7 +2,6 @@ Quiz yourself on your flashcards: multiple choice, typing, ordering, matching pa
 Take a practice test: no answers until the end, then your score and what you missed.
 Star cards and study only those.
 On a phone, the grades of a flashcard now wait until you have seen the answer.
-The first release: Notes 1.0.
 A short welcome for whoever opens Notes for the first time.
 See in Settings what is stored online and what goes to the AI.
 If Notes ever closes by itself, you can read a report of what happened and share it. Nothing is sent unless you do.
