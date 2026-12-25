@@ -48,9 +48,16 @@ class AttachedTest : TabletTest() {
     private fun page(): PageView? = compose.runOnUiThread { find(compose.activity.window.decorView) }
 
     private fun awaitPage(type: DocType): PageView {
-        compose.waitUntil("a $type on the screen", 30_000) { page()?.let { it.type == type && it.width > 0 && (type != DocType.Pdf || it.pdf != null) } == true }
+        var found: PageView? = null
+        fun there() = compose.waitUntil("a $type on the screen", 30_000) {
+            found = page()?.takeIf { it.type == type && it.width > 0 && (type != DocType.Pdf || it.pdf != null) }
+            found != null
+        }
+        there()
         compose.waitForIdle()
-        return page()!!
+        // After several quick switches the first one seen may only have been on its way out.
+        there()
+        return found!!
     }
 
     /** Long enough for the PDF to be drawn sharply. */
