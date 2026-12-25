@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.ai
 
+import androidx.compose.runtime.snapshotFlow
 import androidx.room3.Dao
 import androidx.room3.Entity
 import androidx.room3.Index
@@ -10,6 +11,8 @@ import androidx.room3.Upsert
 import io.github.pwpp08.notes.cards.CardStore
 import io.github.pwpp08.notes.cards.Grade
 import io.github.pwpp08.notes.data.newId
+import io.github.pwpp08.notes.words.Words
+import io.github.pwpp08.notes.words.english
 import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,8 +25,9 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
 /** What a flashcard asks for, by the names the server gives them. */
-enum class CardKind(val many: String) {
-    Definition(tr("definitions")), Formula(tr("formulas")), Step(tr("the steps of a method")), Example(tr("worked examples")), Reason(tr("reasons why something holds"));
+enum class CardKind(private val said: String) {
+    Definition(english("definitions")), Formula(english("formulas")), Step(english("the steps of a method")), Example(english("worked examples")), Reason(english("reasons why something holds"));
+    val many get() = tr(said)
 
     companion object {
         fun of(name: String?) = entries.find { it.name.equals(name, ignoreCase = true) }
@@ -156,7 +160,11 @@ class Learning(
 
     val suggestions: StateFlow<List<Suggestion>> = dao.suggestions().stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    private val found: Flow<Learned> = combine(dao.habits(), dao.asked(), dao.suggestions(), cards.study) { rows, asked, suggestions, study ->
+    private val found: Flow<Learned> = combine(
+        dao.habits(), dao.asked(), dao.suggestions(), cards.study,
+        // What was found is said anew in another language.
+        snapshotFlow { Words.speech },
+    ) { rows, asked, suggestions, study, _ ->
         val all = rows.find { it.id == ALL }
         val since = all?.erasedAt ?: 0
         val changed = rows.associateBy { it.id }

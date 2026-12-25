@@ -43,6 +43,14 @@ class WordsTest {
         }
     }
 
+    /** They are made once, and would keep the language of that moment. */
+    @Test fun noConstantKeepsATranslation() {
+        val kept = File("src/main/java").walk().filter { it.extension == "kt" }.flatMap { file ->
+            Regex("""enum class (\w+)[^{]*\{([^;}]*)""").findAll(file.readText()).filter { Regex("""\btr\(""") in it.groupValues[2] }.map { it.groupValues[1] }
+        }.toList()
+        assertEquals(emptyList<String>(), kept)
+    }
+
     private fun holes(text: String) = Regex("""\{\d\}""").findAll(text).map { it.value }.sorted().toList()
 
     @Test fun saysItInTheChosenLanguage() {

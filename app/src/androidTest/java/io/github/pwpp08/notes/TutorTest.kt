@@ -213,6 +213,8 @@ class TutorTest : TabletTest() {
         tap("What it learned")
         compose.onNode(hasSetTextAction() and hasContentDescription("Tell your tutor something")).performTextInput("I study in the evening")
         tap("Save")
+        // The words show in the field already before they are saved.
+        compose.waitUntil("it to be saved", 30_000) { autoCards.learning.learned.value.habits.isNotEmpty() }
         await("I study in the evening")
         shot("tutor-learned")
         val chat = tutor.chat("a")

@@ -34,6 +34,7 @@ import io.github.pwpp08.notes.pdf.ImportedPdf
 import io.github.pwpp08.notes.pdf.PdfRefused
 import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
 import io.github.pwpp08.notes.ui.page.SHEET_WIDTH
+import io.github.pwpp08.notes.words.english
 import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,7 +48,10 @@ import java.util.zip.ZipFile
 class BroughtIn(val doc: Doc, val leftOut: Int)
 
 /** The apps whose own files can be read, with what their files are called in messages. */
-internal enum class NoteApp(val file: String) { Samsung(tr("Samsung note")), Goodnotes(tr("Goodnotes file")), Notability(tr("Notability note")), OneNote(tr("OneNote section")) }
+internal enum class NoteApp(private val said: String) {
+    Samsung(english("Samsung note")), Goodnotes(english("Goodnotes file")), Notability(english("Notability note")), OneNote(english("OneNote section"));
+    val file get() = tr(said)
+}
 
 /** Turns a [file] of another [app] into a document with real ink. Throws [ImportProblem] when it cannot be read. */
 internal suspend fun LibraryStore.importNote(context: Context, file: File, app: NoteApp, name: String, spaceId: String, folderId: String?): BroughtIn =
