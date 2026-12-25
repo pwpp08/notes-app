@@ -61,7 +61,7 @@ class CardStore(
         scope.launch { block() }
     }
 
-    /** Grades given or taken back that the database has not shown us yet. */
+    /** Grades given or taken back that the database has not shown us yet. Changes together with [state], or a grade given just then would vanish for a moment. */
     private val ahead = MutableStateFlow<Map<Review, Boolean>>(emptyMap())
 
     /** Grades are written one after another, so taking one back always comes after giving it. */
@@ -73,8 +73,10 @@ class CardStore(
             combine(dao.decks(), dao.cards(), dao.reviews()) { decks, cards, reviews ->
                 Study.of(decks, cards, reviews, StudyDays(ZoneId.systemDefault())) to reviews.toHashSet()
             }.flowOn(Dispatchers.Default).collect { (read, reviews) ->
-                ahead.update { all -> all.filter { (review, given) -> (review in reviews) != given } }
-                state.value = ahead.value.entries.fold(read) { s, (review, given) -> if (given) s.plus(review) else s.minus(review) }
+                synchronized(ahead) {
+                    ahead.update { all -> all.filter { (review, given) -> (review in reviews) != given } }
+                    state.value = ahead.value.entries.fold(read) { s, (review, given) -> if (given) s.plus(review) else s.minus(review) }
+                }
             }
         }
     }
@@ -126,15 +128,19 @@ class CardStore(
     /** Shows in [study] at once and is saved right after, even when the screen is left. */
     fun grade(card: Card, grade: Grade): Review {
         val review = Review(newId(), card.id, grade, now())
-        ahead.update { it + (review to true) }
-        state.update { it?.plus(review) }
+        synchronized(ahead) {
+            ahead.update { it + (review to true) }
+            state.update { it?.plus(review) }
+        }
         queue.trySend { dao.putReviews(listOf(review)) }
         return review
     }
 
     fun takeBack(review: Review) {
-        ahead.update { it - review + (review to false) }
-        state.update { it?.minus(review) }
+        synchronized(ahead) {
+            ahead.update { it - review + (review to false) }
+            state.update { it?.minus(review) }
+        }
         queue.trySend { dao.dropReview(review.id) }
     }
 
