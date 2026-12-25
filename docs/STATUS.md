@@ -25,7 +25,7 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-It waits for all three of these and then goes out once: recordings as players on the page (pull request 22), scanning paper notes, and pieces of PDFs with digital tables (branch `claude/project-thread-49awny`). They are collected on `next`, which already has the fix for flashcard grades that were taken back (pull request 21). The server function `ask` is deployed once, from the joined code, with the owner's go-ahead.
+It waits for all four of these and then goes out once: recordings as players on the page (pull request 22), scanning paper notes, pieces of PDFs with digital tables (branch `claude/project-thread-49awny`), and a Gemini key of your own in the settings with higher monthly limits. They are collected on `next`, which already has the fix for flashcard grades that were taken back (pull request 21). The server functions are deployed once, from the joined code, with the owner's go-ahead.
 
 ## Chosen and not started
 
