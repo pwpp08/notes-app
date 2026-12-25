@@ -27,7 +27,7 @@ class UpgradeTest : TabletTest() {
     private fun made(version: Int, fill: suspend (ConnectionDb) -> Unit) {
         val layout = InstrumentationRegistry.getInstrumentation().context.assets
             .open("io.github.pwpp08.notes.data.NotesDatabase/$version.json").bufferedReader().use { JSONObject(it.readText()) }.getJSONObject("database")
-        fun <T> JSONArray.all(get: JSONArray.(Int) -> T) = List(length()) { get(it) }
+        fun <T> JSONArray.all(read: JSONArray.(Int) -> T) = List(length()) { read(it) }
         val db = AndroidSQLiteDriver().open(databaseFile.path)
         try {
             for (table in layout.getJSONArray("entities").all { getJSONObject(it) }) {
