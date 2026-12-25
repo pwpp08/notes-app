@@ -66,8 +66,19 @@ class UpgradeTest : TabletTest() {
         made(16) { db ->
             db.run("INSERT INTO spaces (id, name, createdAt, changedAt) VALUES ('s', 'Egyetem', 1, 1)")
             db.run("INSERT INTO pages (id, docId, position, createdAt, changedAt) VALUES ('p', 'a', 0, 1, 1)")
+            db.run(
+                "INSERT INTO strokes (id, pageId, z, kind, color, size, inputs, changedAt, place_a, place_b, place_c, place_d, place_e, place_f) " +
+                    "VALUES ('k', 'p', 7, 'Highlighter', -256, 2.5, x'0102FD', 1, 1, 0, 30, 0, 1, 40)",
+            )
+            db.run("INSERT INTO items (id, pageId, z, kind, x, y, width, height, turn, recording, createdAt, changedAt) VALUES ('i', 'p', 1, 'Document', 10, 20, 280, 64, 0, 'r', 1, 1)")
         }
         store().ready()
+        val stroke = database.ink().strokesOn("p").single()
+        assertEquals(listOf("k", 7L, -256, 2.5f, 30f, 40f), listOf(stroke.id, stroke.z, stroke.color, stroke.size, stroke.place.c, stroke.place.f))
+        assertEquals(listOf<Byte>(1, 2, -3), stroke.inputs.toList())
+        assertNull(stroke.look)
+        assertNull(stroke.onItem)
+        assertEquals("r", database.ink().itemsOn("p").single().recording)
         val page = database.ink().pages("a").single()
         assertNull(page.bookmark)
         database.ink().putPages(listOf(page.copy(bookmark = 5, bookmarkName = "Limits", changedAt = 2)))
