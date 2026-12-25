@@ -84,6 +84,44 @@ class VoiceTest {
         assertEquals(2, Voice.stretches(ten * 2).size)
     }
 
+    private fun said(text: String) = text.split(' ').mapIndexed { i, word -> Word(i * 500L, i * 500L + 400, word) }
+    private fun List<Word>.text() = joinToString(" ") { it.text }
+
+    @Test fun aMisheardWordIsCorrectedInItsPlace() {
+        val words = said("Now the four year serious. It has many terms")
+        val better = corrected(words, listOf(Correction(1, "four year serious", "Fourier series")))
+        assertEquals("Now the Fourier series. It has many terms", better.text())
+        val mended = better.single { it.heard != null }
+        assertEquals("spans what it stands for", Word(1_000, 2_400, "Fourier series.", "four year serious."), mended)
+        assertEquals(words.text(), better.asHeard().text())
+        assertEquals(better, wordsOf(better.toJson()))
+
+        // As many words as before, so each keeps its time, and the one quoted for its place is left alone.
+        val one = corrected(words, listOf(Correction(1, "many terms", "many turns")))
+        assertEquals(words.dropLast(1) + Word(4_000, 4_400, "turns", "terms"), one)
+
+        // Corrected again, what was heard first still stands.
+        val again = corrected(better, listOf(Correction(1, "Fourier", "Furrier")))
+        assertEquals("Now the Furrier series. It has many terms", again.text())
+        assertEquals(words.text(), again.asHeard().text())
+        assertEquals("and back to it leaves no trace", words.text(), corrected(one, listOf(Correction(1, "turns", "terms"))).also { all -> assertTrue(all.all { it.heard == null }) }.text())
+    }
+
+    @Test fun aCorrectionThatDoesNotFitIsLeftOut() {
+        val words = said((1..30).joinToString(" ") { "w$it" } + " same and same")
+        for (wrong in listOf(
+            Correction(1, "nothing", "something"), Correction(1, "", "x"), Correction(1, "w1", " "), Correction(9, "w1", "x"), Correction(-4, "w1", "x"),
+            Correction(3, "same", "other"), Correction(1, "w1", "a whole new sentence here"), Correction(1, "w30", "x"),
+        )) assertEquals("$wrong", words, corrected(words, listOf(wrong)))
+        // One line off is a slip in counting, and a mistake may run over the end of a line.
+        assertEquals("x", corrected(words, listOf(Correction(2, "W3,", "x")))[2].text)
+        assertEquals("ab", corrected(words, listOf(Correction(1, "w12 w13", "ab")))[11].text)
+        // Of two for the same words the first is taken.
+        assertEquals(listOf("a", "w3"), corrected(words, listOf(Correction(1, "w1 w2", "a"), Correction(1, "w2", "b"))).take(2).map { it.text })
+        assertEquals(emptyList<Word>(), corrected(emptyList(), listOf(Correction(1, "a", "b"))))
+        assertEquals(listOf(12, 12, 9), linesOf(words).map { it.split(' ').size })
+    }
+
     @Test fun wordsKeepTheirPlaceInAPassage() {
         val words = listOf(Word(0, 300, "\u00C1rv\u00EDz."), Word(400, 700, "Then"), Word(9_000, 9_200, "more"))
         assertEquals(words, wordsOf(words.toJson()))

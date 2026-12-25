@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -31,6 +32,8 @@ class Voice(
     private val scratch: File,
     private val scope: CoroutineScope,
     private val transcriber: Transcriber,
+    /** Goes over what was written out. Without one it stays as it was heard. */
+    private val corrector: Corrector? = null,
     private val sound: () -> Sound = ::Mic,
     /** Keeps the app going while it records, even with the screen off. */
     private val stayAwake: (Boolean) -> Unit = {},
@@ -60,7 +63,9 @@ class Voice(
 
     /** How writing out a recording is going. */
     sealed interface Writing {
-        data class Busy(val part: Int, val parts: Int) : Writing
+        data class Busy(val part: Int, val parts: Int, val correcting: Boolean = false) : Writing
+        /** The text is there, but these stretches of it could not be checked for misheard words. */
+        data class Unchecked(val problem: String, val signIn: Boolean, val stretches: Set<String>) : Writing
         data class Failed(val problem: String, val signIn: Boolean) : Writing
     }
 
@@ -181,7 +186,7 @@ class Voice(
         }
     }
 
-    /** Has a recording written out, in stretches that are kept one by one. Going on after a problem starts where it stopped. */
+    /** Has a recording written out and corrected, in stretches that are kept one by one. Going on after a problem starts where it stopped. */
     fun transcribe(recording: Recording) {
         if (writing[recording.id] is Writing.Busy) return
         val file = File(files, recording.file ?: return)
@@ -191,6 +196,7 @@ class Voice(
             val piece = File(scratch, "${recording.id}.piece")
             try {
                 val done = dao.written(recording.id)
+                val unchecked = Unchecked()
                 for ((i, stretch) in stretches.withIndex()) {
                     val id = "${recording.id}-$i"
                     if (id in done) continue
@@ -202,9 +208,13 @@ class Voice(
                     val words = transcriber.words(piece).map { Word(it.start + from, it.end + from, it.text) }.filter { it.start in stretch }
                     // It may have been deleted meanwhile.
                     if (dao.recording(recording.id) == null) break
-                    dao.put(Transcript(id, recording.id, stretch.first, words.toJson(), now()))
+                    val row = Transcript(id, recording.id, stretch.first, words.toJson(), now())
+                    // Saved as it was heard first, so that nothing is lost when correcting it does not work.
+                    dao.put(row)
+                    if (corrector != null) writing[recording.id] = Writing.Busy(i + 1, stretches.size, correcting = true)
+                    unchecked.note(row, mend(recording, row))
                 }
-                writing.remove(recording.id)
+                unchecked.tell(recording)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: TutorProblem) {
@@ -215,6 +225,59 @@ class Voice(
             } finally {
                 piece.delete()
             }
+        }
+    }
+
+    /** Goes over the text once more, or over those [stretches] of it. What it was first heard as is kept. */
+    fun correct(recording: Recording, stretches: Set<String>? = null) {
+        if (corrector == null || writing[recording.id] is Writing.Busy) return
+        writing[recording.id] = Writing.Busy(1, 1, correcting = true)
+        scope.launch {
+            val unchecked = Unchecked()
+            val rows = dao.transcripts(recording.id).first().filter { stretches == null || it.id in stretches }
+            for ((i, row) in rows.withIndex()) {
+                writing[recording.id] = Writing.Busy(i + 1, rows.size, correcting = true)
+                unchecked.note(row, mend(recording, row))
+            }
+            unchecked.tell(recording)
+        }
+    }
+
+    /** Gathers what could not be corrected, to say it once at the end. */
+    private inner class Unchecked {
+        private var problem: TutorProblem? = null
+        private val stretches = mutableSetOf<String>()
+
+        fun note(row: Transcript, went: TutorProblem?) {
+            if (went == null) return
+            problem = went
+            stretches += row.id
+        }
+
+        fun tell(recording: Recording) {
+            val problem = problem
+            if (problem == null) writing.remove(recording.id)
+            else writing[recording.id] = Writing.Unchecked(problem.message, problem.signIn, stretches)
+        }
+    }
+
+    /** Corrects one stretch and saves it. Gives back why that did not work, or null. */
+    private suspend fun mend(recording: Recording, row: Transcript): TutorProblem? {
+        val words = wordsOf(row.words)
+        if (corrector == null || words.isEmpty()) return null
+        return try {
+            val before = dao.transcripts(recording.id).first().lastOrNull { it.start < row.start }?.let { wordsOf(it.words) }.orEmpty()
+            val better = corrector.correct(recording, words, before)
+            // It may have been deleted meanwhile.
+            if (better != words && dao.recording(recording.id) != null) dao.put(row.copy(words = better.toJson()))
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: TutorProblem) {
+            e
+        } catch (e: Exception) {
+            Log.e("Voice", "Could not correct a transcript", e)
+            TutorProblem("Something went wrong. Try again.", cause = e)
         }
     }
 

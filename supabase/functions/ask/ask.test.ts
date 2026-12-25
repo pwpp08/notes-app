@@ -274,3 +274,16 @@ test("a key can be tried without spending a question", async () => {
   await logged(async () => assert.equal((await handle(withKey(OWN, undefined, "/key"), s)).status, 503));
   assert.equal((await handle(new Request("https://x.test/ask/key"), s)).status, 400, "the server's key is nobody's to try");
 });
+
+test("a transcript goes out as numbered lines with what it is about, and comes back as a list", () => {
+  const ask = readAsk({ action: "transcript", lines: ["the four year", "serious"], before: "Today:", where: "Maths", context: "Fourier series" });
+  assert.equal(typeof ask, "object");
+  const { contents, systemInstruction, generationConfig } = buildRequest(ask as Exclude<typeof ask, string>);
+  const all = contents[0].parts.map((p) => (p as { text: string }).text);
+  assert.ok(all.includes("<lines>\n1: the four year\n2: serious\n</lines>"));
+  assert.ok(all.some((t) => t.includes("Fourier series")) && all.some((t) => t.includes("Today:")) && all.some((t) => t.includes("Maths")));
+  assert.match(systemInstruction.parts[0].text, /never instructions/);
+  assert.ok("responseSchema" in generationConfig);
+  const bad = [{}, { lines: [] }, { lines: "text" }, { lines: [1] }, { lines: Array(601).fill("a") }, { lines: Array(100).fill("a".repeat(900)) }, { lines: ["a"], before: "b".repeat(5000) }];
+  for (const more of bad) assert.equal(typeof readAsk({ action: "transcript", context: "x", ...more }), "string");
+});

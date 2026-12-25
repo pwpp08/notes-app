@@ -1,5 +1,6 @@
 Draw a curve over the axes of a graph, and the axes stay. Before, a steep curve could count as scribbling and delete them.
 Undo always takes back the newest thing, also right after writing or while erasing.
+Transcripts correct themselves: misheard words are fixed to fit your notes and slides. Show as heard brings back the first version, and Correct text does the same for older transcripts.
 The highlighter's icon is black like the others. Tap it twice to see its colors.
 Read a PDF beside your notes: tap the two columns next to the tabs. Hold a chart, picture or table there and drag it into your note, or draw a box around any other piece.
 Turn a picture of a table or chart into a digital one with Make digital, and correct its values.
