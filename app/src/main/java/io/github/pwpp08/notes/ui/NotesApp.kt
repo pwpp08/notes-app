@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.core.net.toUri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContract
@@ -93,6 +94,9 @@ import io.github.pwpp08.notes.reading.LocalReadings
 import io.github.pwpp08.notes.reading.Readings
 import io.github.pwpp08.notes.reading.WritingTest
 import io.github.pwpp08.notes.samsung.importFiles
+import io.github.pwpp08.notes.scan.LocalPaperScanner
+import io.github.pwpp08.notes.scan.ScanDialog
+import io.github.pwpp08.notes.scan.addScan
 import io.github.pwpp08.notes.settings.LocalSettings
 import io.github.pwpp08.notes.settings.Settings
 import io.github.pwpp08.notes.settings.SettingsScreen
@@ -163,6 +167,8 @@ interface Actions {
     fun newDocument(type: DocType)
     /** PDFs and Samsung notes. */
     fun importFiles()
+    /** Takes photos of paper, for new pages of [into] or a new notebook. */
+    fun scanPaper(into: Doc? = null)
     /** Goes to another tab over [home]: the notebook itself or one of its PDFs. */
     fun flip(home: Doc, to: Doc)
     /** Picks new files and puts them at hand in [home]. */
@@ -287,12 +293,17 @@ private fun LoadedApp(
         seenRestores = restores
     }
 
+    var scanTo by rememberSaveable { mutableStateOf<String?>(null) }
+    // Photos of paper, one for each sheet. Unlike the other questions this one outlives a turned screen: photographing again is work.
+    var scanned by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val scanner = LocalPaperScanner.current.remember { photos -> scanned = photos.mapTo(ArrayList()) { it.toString() } }
+
     // A new version and a crash report come up on Home only, never while the person writes, studies or records.
     val crash = crashes?.report?.collectAsState()?.value
     val offered = updates?.state?.collectAsState()?.value?.offer == true
     val recording = LocalVoice.current.live != null
-    LaunchedEffect(crash, offered, place, ask, recording) {
-        if (recording || place != Place.HOME || ask != null) return@LaunchedEffect
+    LaunchedEffect(crash, offered, place, ask, recording, scanned) {
+        if (recording || scanned.isNotEmpty() || place != Place.HOME || ask != null) return@LaunchedEffect
         if (crash?.offer == true) ask = Ask.Crash else if (offered) ask = Ask.Update
     }
 
@@ -390,6 +401,11 @@ private fun LoadedApp(
 
         // Android does not know the type of a Samsung note, so every file can be picked and the wrong ones are turned down.
         override fun importFiles() = importer.launch(arrayOf("*/*"))
+
+        override fun scanPaper(into: Doc?) {
+            scanTo = into?.id
+            scanner()
+        }
 
         override fun flip(home: Doc, to: Doc) {
             val at = trail.lastIndexOf(home.place())
@@ -498,6 +514,22 @@ private fun LoadedApp(
             }
         }
         if (phone) Drawer(drawer, { drawer = false }) { Side(true, { drawer = false }) { drawer = false } }
+    }
+
+    if (scanned.isNotEmpty()) {
+        val into = scanTo?.let(library::doc)
+        val photos = remember(scanned) { scanned.map(String::toUri) }
+        ScanDialog(photos, into?.language, { scanned = arrayListOf() }) { scan ->
+            if (into != null) {
+                // The last of the pen has to be saved first, or the page would be read without it.
+                tools.finishWriting()
+                actions.show(Goal(into.id, ink.addScan(into.id, scan), null))
+            } else {
+                val doc = store.addScan(scan, hereSpace, hereFolder?.id)
+                go(trail + Place.doc(doc.id))
+            }
+            scanned = arrayListOf()
+        }
     }
 
     val close = { ask = null }

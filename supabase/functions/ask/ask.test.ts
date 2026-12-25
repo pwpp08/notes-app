@@ -187,3 +187,14 @@ test("what is known about a student is passed on with any tutor", () => {
   assert.match(says({ learner: "Prefers short answers.", tutor: { name: "Ada", blocks: [] } }), /Be Ada[^]*Prefers short answers/);
   assert.doesNotMatch(says({ learner: " " }), /known about/);
 });
+
+test("a scan needs a photo and comes back in a fixed shape", () => {
+  assert.equal(readAsk({ action: "scan", text: "read this" }), "There is nothing to answer.");
+  const ask = readAsk({ action: "scan", image });
+  assert.ok(typeof ask !== "string");
+  const { generationConfig, systemInstruction } = buildRequest(ask);
+  assert.equal(generationConfig.responseMimeType, "application/json");
+  assert.deepEqual(generationConfig.responseSchema?.items.required, ["box", "text"]);
+  // The tutor's style asks for Markdown and LaTeX, which nobody wrote on the paper.
+  assert.doesNotMatch(systemInstruction.parts[0].text, /LaTeX/);
+});

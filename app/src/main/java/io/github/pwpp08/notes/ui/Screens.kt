@@ -218,6 +218,7 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
         NewCard("Import file", R.drawable.ic_book_open, colors.orange, card) {
             actions.importFiles()
         }
+        NewCard("Scan paper", R.drawable.ic_scan, colors.violet, card) { actions.scanPaper() }
     }
     Row(
         Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = if (phone) 24.dp else 40.dp).heightIn(min = 48.dp),
@@ -555,6 +556,7 @@ private fun Contents(
                     add(MenuItem("Notebook", R.drawable.ic_notebook_pen, colors.green) { actions.newDocument(DocType.Notebook) })
                 }
                 add(MenuItem("Import file", R.drawable.ic_book_open, colors.orange) { actions.importFiles() })
+                add(MenuItem("Scan paper", R.drawable.ic_scan, colors.violet) { actions.scanPaper() })
             },
         )
         Gap(width = 8.dp)
