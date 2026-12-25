@@ -101,6 +101,13 @@ class LibraryStore(
         return doc
     }
 
+    /** Puts a page that somebody shares in the library, or takes it back out of the trash. Its content is here already. */
+    suspend fun addShared(id: String, name: String, type: DocType, spaceId: String, folderId: String?) {
+        if (current().rows.docs.any { it.id == id }) restore(id)
+        else dao.save(Rows(docs = listOf(Doc(id, spaceId, folderId, name, type, createdAt = now()))))
+        library.first { it?.doc(id) != null }
+    }
+
     /** Makes a document of an imported PDF, with one page for each of its pages. */
     suspend fun addPdf(pdf: ImportedPdf, spaceId: String, folderId: String?): Doc {
         val doc = Doc(newId(), spaceId, folderId, pdf.name, DocType.Pdf, createdAt = now(), pdf = pdf.file)

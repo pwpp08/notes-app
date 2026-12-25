@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,6 +70,8 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.ai.Around
 import io.github.pwpp08.notes.ai.AskTray
@@ -100,6 +103,7 @@ import io.github.pwpp08.notes.reading.PageSearchBar
 import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.ui.Actions
 import io.github.pwpp08.notes.ui.AddToCanvasDialog
+import io.github.pwpp08.notes.together.LocalBoards
 import io.github.pwpp08.notes.ui.Ask
 import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Icon
@@ -372,6 +376,14 @@ private fun Page(
     }
 
     LaunchedEffect(editor, ink) { editor.setInk(ink) }
+    val boards = LocalBoards.current
+    val sharing = boards?.shared?.collectAsState()?.value?.get(doc.id)
+    val life = LocalLifecycleOwner.current
+    LaunchedEffect(boards, doc.id, life) {
+        if (boards != null && doc.type != DocType.Pdf) life.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            boards.follow(doc.id) { onNotice("Writing together has ended. The page stays with you.") }
+        }
+    }
     val pdf = pdfOf(doc)
     var taken by remember { mutableIntStateOf(0) }
     LaunchedEffect(view, tools.goal) {
@@ -493,6 +505,9 @@ private fun Page(
                 if (doc.type == DocType.Notebook) ToolButton("Scan paper", R.drawable.ic_scan, false) { actions.scanPaper(doc) }
                 if (onAttach != null) ToolButton("Attach a PDF", R.drawable.ic_paperclip, false, onClick = onAttach)
                 if (doc.type == DocType.Canvas) ToolButton("Add notebook", R.drawable.ic_book_plus, choosing) { choosing = true }
+                if (boards != null && doc.type != DocType.Pdf) ToolButton("Write together", R.drawable.ic_users, sharing != null, tint = if (sharing?.people?.isNotEmpty() == true) colors.blue else colors.ink) {
+                    actions.ask(Ask.Share(doc))
+                }
                 PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage, penButton, onPenButton, tools, doc)
             }
             if (tools.tool == Tool.Ask && !reading) view?.let {

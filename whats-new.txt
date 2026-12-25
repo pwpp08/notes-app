@@ -1,3 +1,4 @@
+Write on one page with friends: tap Write together on the toolbar and send them the code. Everybody sees what the others write and keeps a copy.
 Put part of a website or any other widget on your page: tap the widget's name, then Snapshot, and pull the frame where you want it.
 Bring your notes from Goodnotes, Notability and OneNote with you: Import file takes their own files, and the ink stays ink you can erase and recolor.
 Draw a curve over the axes of a graph, and the axes stay. Before, a steep curve could count as scribbling and delete them.

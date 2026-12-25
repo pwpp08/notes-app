@@ -29,6 +29,8 @@ Waits on `next` for the other parts of the owner's request of 25 December 2026: 
 
 The server part of the correction is live already: **until the release, do not deploy `ask` from `main`**, which would take it away again. `next` has it. Live are `ask` version 7, from commit `d2845d6`, and `transcribe` version 4, from `4549b68`. They answer the questions of the versions before 1.0.362 too.
 
+**Writing together needs `supabase/migrations/20261225160000_boards.sql` on the server before the release.** It only adds tables and functions, so it can be applied at any time. Until then the app says "The server could not do this."
+
 ## Chosen and not started
 
 The owner chose 17 tools on 25 December 2026: fountain and brush pen, pencil, dashed and dotted lines, any color, steadier lines, a straight highlighter, erasing part of a stroke, erasing only highlighter, tape, solving a written sum, sticky notes, text boxes, tables, a ruler, handwriting to text, bookmarks and links. **[CHOSEN-TOOLS.md](CHOSEN-TOOLS.md) has a drawing and a plan for each, the order, and what other branches already bring.** No code exists for any of them, and nobody is on them yet. Whoever starts one writes the branch here.
@@ -57,6 +59,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Updating** on a real tablet. One build replacing the other works on a virtual one.
 - **Samsung notes** with a PDF inside, typed text or shapes. One real note with ink and photos was read in full.
 - **Goodnotes and Notability files from the real apps.** Their readers follow what others found out, and were only tried on files that the tests write the same way. Try one of each first: ink, a highlighter, a PDF underneath and a picture. OneNote was tried on 13 real sections, from Windows, the web and the phone.
+- **Writing together against the live server**, and by two real people. It was tried with two tablets of the tests against a local Postgres with the same functions.
 - **A snapshot of a video or of a website** as a widget. One of the graph was tried.
 - **The viewing-only layout on a real phone.**
 - **Quizzes** with real decks, with a real keyboard, and with handwriting into the field for typed answers.

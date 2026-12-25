@@ -138,6 +138,18 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | A restore replaces everything and can be undone once | Agent | |
 | Files leave the server a month after their last use | Agent | |
 
+## Writing together
+
+| Decision | By | Why |
+| --- | --- | --- |
+| Several people write on one canvas or notebook | Owner | |
+| By a code of eight letters, for people with an account | Agent | No mail and no search for people is needed, and nobody can guess one |
+| Everybody has a whole copy, writes offline too, and keeps it when sharing ends | Agent | No stroke is lost, whatever the connection or the other person does |
+| Changes are fetched every second instead of by Supabase Realtime | Agent | One second is quick enough for handwriting, it goes through the calls the app has already, and the free plan's limits on connections do not matter. A stroke shows once it is finished |
+| Whoever changes the same stroke last wins | Agent | |
+| PDFs, recordings and cards of other documents are not shared | Agent | Books are too large and often not ours to pass on, and the rest is private |
+| A board ends when its owner stops sharing, or after 30 days without a change | Agent | Nothing piles up on the free plan |
+
 ## Bringing things in
 
 | Decision | By | Why |

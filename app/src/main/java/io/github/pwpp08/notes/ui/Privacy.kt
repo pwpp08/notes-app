@@ -21,6 +21,10 @@ internal val privacy = listOf(
         "Your notes, pictures, PDFs, recordings, flashcards and chats with the tutor are copied to the app's server in Frankfurt, so that your other devices get them. " +
         "Your name and email address are kept there too. The person who runs the server could open them. " +
         "Backup and sync has a button that deletes your account and everything in it from the server.",
+    "When you write together" to
+        "A page you share goes to the server with all that is written and placed on it, except recordings, other documents and where a snapshot is from. " +
+        "Whoever has its code and an account can read it, change it and keep a copy, and sees the name you use in the app. " +
+        "Stop sharing deletes it from there. So do 30 days in which nobody writes on it.",
     "When you ask the tutor" to
         "What you circled or typed goes to Google's Gemini by way of the server. So do the pages around it, the name of the document, the conversation, " +
         "the files you gave the tutor and what it learned about how you study. You can leave out the whole page when you ask. " +

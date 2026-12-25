@@ -18,6 +18,8 @@ Step 6: widgets that float over a page or dock in the side panel: timer, to-do, 
 
 Step 7: flashcards in `cards/`. Daily review, streak, activity grid, decks, Anki import and export, and cards from circled ink. Only decks, cards and one row per grade are saved; `Study` works out due dates, the streak and today's queue from those rows with `Fsrs`, so reviews from two tablets add up. `CardStore` is the only way in and out, and `ReviewPane` is the review itself, at any size. `cards/fsrs.csv` in the test resources was made with py-fsrs, and the two `.apkg` files with Anki 26.11.
 
+Several people can write on one canvas or notebook at once: whoever shares it gets a code, others enter it under Join a shared page, and all of them keep a copy. `together/Boards.kt` sends and fetches the changes, `SharedRows.kt` finds them.
+
 On top of the review lie quizzes: flashcards, multiple choice, true or false, typing, ordering, matching pairs, or a mix, over the cards that are due, all or starred, and a practice test that tells nothing until its end. `Answers.kt` finds what a card asks for and judges what was typed, `Questions.kt` turns cards into questions or leaves them flashcards, `Quiz` is one that is under way, and `StudyScreen.kt` and `QuizPane.kt` show them. All of it works offline.
 
 Settings, in `settings/`: how dark the dark theme is, white paper, gestures, the pen's button (which any document can have its own choice for, in its Paper menu) and pressure, and the app that plays YouTube videos. Notes hands a video to Morphe or YouTube when one is installed; it brings neither along.

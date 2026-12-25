@@ -67,6 +67,7 @@ import io.github.pwpp08.notes.reading.LocalReadings
 import io.github.pwpp08.notes.reading.NoteFind
 import io.github.pwpp08.notes.reading.changes
 import io.github.pwpp08.notes.reading.hurdle
+import io.github.pwpp08.notes.together.LocalBoards
 import io.github.pwpp08.notes.ui.page.DocPicture
 import io.github.pwpp08.notes.ui.page.Goal
 import io.github.pwpp08.notes.ui.theme.NotesColors
@@ -221,6 +222,14 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
             actions.importFiles()
         }
         NewCard("Scan paper", R.drawable.ic_scan, colors.violet, card, tall) { actions.scanPaper() }
+    }
+    if (LocalBoards.current != null) Row(
+        Modifier.padding(start = gutter - 8.dp, top = 12.dp).heightIn(min = 48.dp).clip(NotesShapes.control)
+            .clickable(role = Role.Button) { actions.ask(Ask.Join) }.padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(R.drawable.ic_users, tint = colors.ink2)
+        Txt("Join a shared page", color = colors.ink2)
     }
     Row(
         Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = if (phone) 24.dp else 40.dp).heightIn(min = 48.dp),
@@ -559,6 +568,7 @@ private fun Contents(
                 }
                 add(MenuItem("Import file", R.drawable.ic_book_open, colors.orange) { actions.importFiles() })
                 add(MenuItem("Scan paper", R.drawable.ic_scan, colors.violet) { actions.scanPaper() })
+                if (LocalBoards.current != null) add(MenuItem("Join a shared page", R.drawable.ic_users, colors.blue) { actions.ask(Ask.Join) })
             },
         )
         Gap(width = 8.dp)

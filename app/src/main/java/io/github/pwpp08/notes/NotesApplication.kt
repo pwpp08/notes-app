@@ -25,6 +25,7 @@ import io.github.pwpp08.notes.sync.RoomTables
 import io.github.pwpp08.notes.sync.edits
 import io.github.pwpp08.notes.sync.onScreen
 import io.github.pwpp08.notes.sync.syncWith
+import io.github.pwpp08.notes.together.boardsWith
 import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.update.PackageUpdater
 import io.github.pwpp08.notes.update.Updates
@@ -76,6 +77,8 @@ class NotesApplication : Application() {
 
     private val sync by lazy { syncWith(AccountSession(account), database, ink, widgets, filesDir) }
     val backups by lazy { Backups(this, RoomTables(database), filesDir, store, ink, widgets, settings, scope, sync, tools) }
+
+    val boards by lazy { boardsWith(AccountSession(account), database, ink, filesDir, scope) }
 
     val updates: Updates by lazy { PackageUpdater.updates(this, settings, scope) }
 

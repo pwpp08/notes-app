@@ -22,6 +22,15 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - `InkStore.arrived` goes up when pages, ink or items came from elsewhere; an open page takes them in with `PageEditor.takeOver`. `WidgetStore.arrived` does the same for widgets and to-dos, with `DocWidgets.reload`.
 - Whatever holds rows in memory needs such a signal, or its next save puts old values over the other tablet's. Rows shown from a Room `Flow` need nothing.
 
+## Writing together
+
+`together/` shares one document between accounts. Nothing that draws, moves or undoes knows about it.
+
+- `SharedRows` finds what to send by comparing `sync_rows.changed` with `sync_shared`, two of the tables `ChangeLog.setUp` makes. A new column on `pages`, `strokes` or `items` goes along by itself.
+- **A new column that is private, or names another document or a recording, belongs in `SharedRows.private`.** A new kind of item needs something in `image` or `data`, or it counts as a card of the owner's own and stays behind.
+- **What comes in is from another person's device.** `fits` turns down what would keep the page from opening: check a new column there if a wrong value could.
+- `Boards.follow` runs while a page is on screen. The server's functions are in `supabase/migrations/20261225160000_boards.sql`. `FakeBoards` stands in for them, and `BoardTest` runs against both.
+
 ## The open document
 
 `ui/page/PageEditor.kt` holds the open document and is the only way to change it. Everything goes through `commit(InkChange(...))`, which undoes, redraws and saves. Whatever is altered goes in both lists, before and after.

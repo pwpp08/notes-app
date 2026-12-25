@@ -11,6 +11,7 @@ import io.github.pwpp08.notes.sync.run
 import io.github.pwpp08.notes.sync.first
 import io.github.pwpp08.notes.sync.list
 import io.github.pwpp08.notes.sync.syncedTables
+import io.github.pwpp08.notes.together.forgetBoards
 import io.github.pwpp08.notes.sync.toJson
 import io.github.pwpp08.notes.sync.toValues
 import io.github.pwpp08.notes.sync.value
@@ -174,6 +175,8 @@ class Backup(
         tables.write { db ->
             val known = db.syncedTables().associateBy { it.name }
             for (name in backup.rows.keys) db.replace(known.getValue(name), backup.folder)
+            // What is missing from an old backup must not be taken away from others who write on the same page.
+            db.forgetBoards()
         }
         backup.folder.deleteRecursively()
         Unit

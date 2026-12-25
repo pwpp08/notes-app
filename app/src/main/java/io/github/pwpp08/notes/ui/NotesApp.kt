@@ -102,6 +102,10 @@ import io.github.pwpp08.notes.settings.LocalSettings
 import io.github.pwpp08.notes.settings.Settings
 import io.github.pwpp08.notes.settings.SettingsScreen
 import io.github.pwpp08.notes.settings.VideoLinks
+import io.github.pwpp08.notes.together.Boards
+import io.github.pwpp08.notes.together.JoinBoardDialog
+import io.github.pwpp08.notes.together.LocalBoards
+import io.github.pwpp08.notes.together.ShareBoardDialog
 import io.github.pwpp08.notes.ui.page.AttachDialog
 import io.github.pwpp08.notes.ui.page.Goal
 import io.github.pwpp08.notes.ui.page.LocalPreviews
@@ -150,6 +154,9 @@ sealed interface Ask {
     data class Export(val doc: Doc, val page: String? = null) : Ask
     data class Attach(val home: Doc) : Ask
     data class DeleteForever(val items: List<Item>) : Ask
+    /** Writing on a document with others. */
+    data class Share(val doc: Doc) : Ask
+    data object Join : Ask
     data object Account : Ask
     data object OwnKey : Ask
     data object Backup : Ask
@@ -202,7 +209,7 @@ private object CreateFile : ActivityResultContract<Pair<String, String>, Uri?>()
 private class Notice(val text: String, val stays: Boolean = false, val full: Boolean = false, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice, backups: Backups? = null, readings: Readings? = null, updates: Updates? = null, crashes: CrashReports? = null) {
+fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice, backups: Backups? = null, readings: Readings? = null, updates: Updates? = null, crashes: CrashReports? = null, boards: Boards? = null) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -230,6 +237,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
                 LocalPictures provides store.pictures, LocalPdfs provides store.pdfs, LocalCards provides cards, LocalTutor provides tutor,
                 LocalVoice provides voice,
                 LocalReadings provides readings,
+                LocalBoards provides boards,
                 LocalAutoCards provides autoCards,
                 LocalSettings provides choices, LocalUriHandler provides links,
             ) {
@@ -566,6 +574,14 @@ private fun LoadedApp(
         Ask.NewSpace -> NameDialog("Create Space", "", "Create", close) { name ->
             close()
             scope.launch { jump(Place.space(store.addSpace(name).id)) }
+        }
+        is Ask.Share -> LocalBoards.current?.let { boards -> ShareBoardDialog(a.doc, boards, library.userName.ifBlank { "Somebody" }, { ask = Ask.Account }, close) }
+        Ask.Join -> LocalBoards.current?.let { boards ->
+            JoinBoardDialog(boards, { ask = Ask.Account }, close) { code ->
+                val id = boards.join(code, library.userName.ifBlank { "Somebody" }) { board -> store.addShared(board.doc, board.name, board.type, hereSpace, hereFolder?.id) }
+                close()
+                actions.open(Place.doc(id))
+            }
         }
         is Ask.Rename -> NameDialog("Rename", a.item.name, "Save", close) { name ->
             close()
