@@ -112,7 +112,11 @@ class AttachedTest : TabletTest() {
         assertEquals(before.y, after.y, 0.1f)
 
         // What the pen's button uses: there and back, to the PDF that was open last.
-        repeat(6) { compose.runOnUiThread { tools.flip!!() } }
+        repeat(6) {
+            compose.runOnUiThread { tools.flip!!() }
+            // Two within one frame would both go to the same place, and nobody presses that fast.
+            compose.waitForIdle()
+        }
         awaitPage(DocType.Pdf)
         compose.runOnUiThread { tools.flip!!() }
         awaitPage(DocType.Notebook)
