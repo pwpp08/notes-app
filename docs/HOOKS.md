@@ -33,6 +33,9 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 ## Clean shapes
 
 - A stroke whose pen rests becomes a `Job.Shape` in `PageView` and is saved with `editor.addShape`, in two steps, so that one undo brings back what the hand drew. It never reaches `deleteScribbled`.
+- **Undo and redo go through `tools.undo(editor)` and `tools.redo(editor)`**, never straight to the editor: they first bring the newest line to the page, or undo would take back the one before it.
+- `finishWriting()` also saves a shape that the pen still holds, and ends that touch.
+- `scribbledOut` leaves everything alone when the stroke is a curve around a straight line (`isAxisOf`), or drawing a sine would delete its axes. A scribble across a line is told from it by being lower than `CURVE_TALL` or closer together than `CURVE_APART`.
 - `shapeOf` turns down whatever goes to and fro as often as a scribble (`PASSES`).
 - A new shape is a branch in `shapeOf` that returns a `Shape`. `Shape.inputs` draws it as the pen would, with a short wait at each corner, because Ink rounds corners off otherwise.
 

@@ -505,7 +505,7 @@ class PageView(
                 if (to.pen != now.pen) tools.choose(StrokeKind.Pen, to.pen)
                 tools.tool = to.tool
             }
-            wanted == PenButton.Undo -> editor.undo()
+            wanted == PenButton.Undo -> tools.undo(editor)
             wanted == PenButton.Flip -> tools.flip?.invoke()
         }
     }
@@ -854,17 +854,7 @@ class PageView(
         under?.drop()
         rest.stop()
         when (job) {
-            Job.Shape -> formed?.let {
-                formed = null
-                if (!keep) return@let
-                if (it.drawn == null) {
-                    finishWriting()
-                    it.form()
-                }
-                val drawn = it.drawn ?: return@let
-                val clean = it.mark ?: return@let
-                it.from.run { editor.addShape(editor.markOf(drawn.inputs, kind, preset, pageId, x, y, moment, drawn), clean) }
-            }
+            Job.Shape -> if (keep) saveShape() else formed = null
             Job.Ink -> strokeId?.let {
                 if (keep && !(still && letGo)) wet?.finishStroke(event.pressed(tools.choices.pressure.share), pointer, it) else {
                     wet?.cancelStroke(it, event)
@@ -905,7 +895,7 @@ class PageView(
             Job.Grow, Job.Pan, Job.Press, null -> Unit
         }
         if (job == Job.Press && still) when (button) {
-            PenButton.Undo -> editor.undo()
+            PenButton.Undo -> tools.undo(editor)
             PenButton.Flip -> tools.flip?.let { flip -> post { flip() } }
             else -> Unit
         }
@@ -1008,6 +998,30 @@ class PageView(
     fun finishWriting() {
         // Normally a few milliseconds; the limit only matters on a tablet that is badly stuck.
         wet?.flush(2, TimeUnit.SECONDS)
+        // The pen may still be holding a shape, and nobody waits for it to lift.
+        if (job == Job.Shape) {
+            saveShape()
+            rest.stop()
+            job = null
+            pointer = -1
+            redraw()
+        }
+    }
+
+    /** Puts the shape in the pen's hand on the page as it is now. */
+    @OptIn(ExperimentalInkHandoffApi::class)
+    private fun saveShape() {
+        val held = formed ?: return
+        formed = null
+        if (held.drawn == null) {
+            wet?.flush(2, TimeUnit.SECONDS)
+            held.form()
+        }
+        val drawn = held.drawn
+        val clean = held.mark
+        // What the hand drew is still on its way, and lands as an ordinary line.
+        if (drawn == null || clean == null) held.from.formed = null
+        else held.from.run { editor.addShape(editor.markOf(drawn.inputs, kind, preset, pageId, x, y, moment, drawn), clean) }
     }
 
     /** The part of the selection's box a touch at this point takes hold of, or null when it misses. */
@@ -1155,8 +1169,8 @@ class PageView(
             if (moved || event.eventTime - since > 350) return
             when (most) {
                 1 -> if (grab != null) mark(x, y) else if (editor.selection == null && onNextPage(x, y)) growPage() else if (tools.out && tools.tool == Tool.Lasso) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
-                2 -> if (writes && tools.choices.twoFingersUndo) editor.undo()
-                3 -> if (writes && tools.choices.threeFingersRedo) editor.redo()
+                2 -> if (writes && tools.choices.twoFingersUndo) tools.undo(editor)
+                3 -> if (writes && tools.choices.threeFingersRedo) tools.redo(editor)
             }
         }
     }
