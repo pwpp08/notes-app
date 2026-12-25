@@ -15,6 +15,8 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** Who is signed in. */
 data class Person(val id: String, val email: String, val name: String)
@@ -123,7 +125,8 @@ class Account(
         // A refresh token works once, so half a file would sign the person out.
         val fresh = File(file.path + ".new")
         fresh.writeText(json.toString())
-        if (!fresh.renameTo(file)) throw IOException("The session could not be saved")
+        // Windows does not rename onto a file that is there already, but this does.
+        Files.move(fresh.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
     }
 
     private fun read(): Session? = try {

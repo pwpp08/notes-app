@@ -43,7 +43,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Build
-        run: ./gradlew testDebugUnitTest assembleDebug compileDebugAndroidTestKotlin -PbuildNumber=${{ github.run_number }}
+        run: ./gradlew testDebugUnitTest :desktop:test assembleDebug compileDebugAndroidTestKotlin -PbuildNumber=${{ github.run_number }}
       - name: Test on a virtual tablet
         if: ${{ github.event_name != 'pull_request' && !startsWith(inputs.only, 'Phone') }}
         timeout-minutes: 80

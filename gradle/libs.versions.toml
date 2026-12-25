@@ -1,6 +1,7 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.4.21"
+composeDesktop = "1.13.0"
 composeBom = "2026.12.00"
 activity = "1.13.0"
 core = "1.19.1"
@@ -11,6 +12,7 @@ ksp = "2.3.16"
 room = "3.0.3"
 sqlite = "2.7.1"
 pdfbox = "2.0.27.0"
+pdfboxDesktop = "3.0.8"
 zstd = "1.6.0-3"
 json = "20261213"
 junit = "4.13.2"
@@ -53,7 +55,16 @@ pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbo
 document-scanner = { module = "com.google.android.gms:play-services-mlkit-document-scanner", version.ref = "documentScanner" }
 digital-ink = { module = "com.google.mlkit:digital-ink-recognition", version.ref = "digitalInk" }
 
+pdfbox-desktop = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfboxDesktop" }
+kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
+ink-storage-jvm = { module = "androidx.ink:ink-storage-jvm", version.ref = "ink" }
+ink-strokes-jvm = { module = "androidx.ink:ink-strokes-jvm", version.ref = "ink" }
+ink-brush-jvm = { module = "androidx.ink:ink-brush-jvm", version.ref = "ink" }
+ink-geometry-jvm = { module = "androidx.ink:ink-geometry-jvm", version.ref = "ink" }
+
 [plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+compose-desktop = { id = "org.jetbrains.compose", version.ref = "composeDesktop" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
