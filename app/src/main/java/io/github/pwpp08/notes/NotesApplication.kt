@@ -16,6 +16,7 @@ import io.github.pwpp08.notes.data.Leftovers
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.NotesDatabase
 import io.github.pwpp08.notes.data.OldLibraryFile
+import io.github.pwpp08.notes.data.Spare
 import io.github.pwpp08.notes.data.WidgetStore
 import io.github.pwpp08.notes.reading.MlKitRecogniser
 import io.github.pwpp08.notes.reading.ReadingDatabase
@@ -43,7 +44,7 @@ class NotesApplication : Application() {
     private val database by lazy { NotesDatabase.open(this) }
     private val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
 
-    val ink by lazy { InkStore(database.ink(), scope) }
+    val ink by lazy { InkStore(database.ink(), scope, spare = Spare(File(noBackupFilesDir, "spare"))) }
     val readings by lazy { Readings(ReadingDatabase.open(this).reading(), database.inkSource(), ink, MlKitRecogniser(), scope) }
     val widgets by lazy { WidgetStore(database.widgets(), File(filesDir, "widgets"), scope) }
     val cards by lazy { CardStore(database.cards(), File(filesDir, "card-pictures"), scope) }

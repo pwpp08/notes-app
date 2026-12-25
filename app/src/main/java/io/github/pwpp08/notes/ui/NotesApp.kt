@@ -199,7 +199,7 @@ private object CreateFile : ActivityResultContract<Pair<String, String>, Uri?>()
 }
 
 /** A line at the bottom of the screen, with a way back when there is one. */
-private class Notice(val text: String, val stays: Boolean = false, val undo: (() -> Unit)? = null)
+private class Notice(val text: String, val stays: Boolean = false, val full: Boolean = false, val undo: (() -> Unit)? = null)
 
 @Composable
 fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice, backups: Backups? = null, readings: Readings? = null, updates: Updates? = null, crashes: CrashReports? = null) {
@@ -307,6 +307,13 @@ private fun LoadedApp(
     LaunchedEffect(crash, offered, place, ask, recording, scanned) {
         if (recording || scanned.isNotEmpty() || place != Place.HOME || ask != null) return@LaunchedEffect
         if (crash?.offer == true) ask = Ask.Crash else if (offered) ask = Ask.Update
+    }
+
+    val full by ink.full.collectAsState()
+    LaunchedEffect(full) {
+        // Taken down only by itself: what is written while it shows could still be lost.
+        if (full) notice = Notice("This device is full. Make some room, or what you write may not be saved.", stays = true, full = true)
+        else if (notice?.full == true) notice = null
     }
 
     BackHandler(trail.size > 1) { go(trail.dropLast(1)) }

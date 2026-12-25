@@ -69,7 +69,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - Quizzes: answers longer than 60 letters or of several lines are not typed. One that is under way is forgotten when Android closes the app; its grades are saved.
 - Scans: very small writing can close up, a pale pen on a printed line of the same color can lose pieces, and dots of a printed pattern can stay as ink. Up to 10 sheets at once.
 - Scans: rewriting knows letters, accents, digits and plain punctuation, not formulas. Without an account the device reads the sheet, and misreads more.
-- When the tablet's storage is full, saving a stroke fails and the app closes with a crash report. That stroke is lost, and nothing warns beforehand.
+- When the storage is full, ink waits in memory until there is room, and a notice says so. Whatever else is saved at that moment, such as a new folder, can still end the app. Tried with a stand-in for the database, not on a device that is really full.
 - A line or a rub of the eraser that Android breaks off, such as by a gesture at the edge of the screen, is dropped on purpose.
 - Correcting a transcript knows the pages that were written on during the recording, not the rest of an attached PDF.
 - Imported notes: drawn shapes, audio and tables of other apps come as lines, are left out, or become text. Older Goodnotes text boxes, and pictures in Notability's newer `.ntb`, are left out. The app counts what it left out.
