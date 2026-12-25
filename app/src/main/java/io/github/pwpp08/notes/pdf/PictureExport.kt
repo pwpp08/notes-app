@@ -18,6 +18,7 @@ import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.page.pictureOf
 import io.github.pwpp08.notes.ui.page.turned
 import io.github.pwpp08.notes.ui.theme.LightNotesColors
+import io.github.pwpp08.notes.voice.Voice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,7 +35,7 @@ enum class Format(val mime: String, val ending: String) {
 private const val EXPORT_MOST = 4096f
 
 /** Turns pages into picture files, and a canvas, which has no pages, into one picture or a PDF of it. */
-class PictureExport(private val context: Context, private val library: Library, private val ink: InkStore, private val tools: Tools, private val pdfs: Pdfs) {
+class PictureExport(private val context: Context, private val library: Library, private val ink: InkStore, private val tools: Tools, private val pdfs: Pdfs, private val voice: Voice) {
     /** Writes one page, or all there is on a canvas, to the file at [to]. */
     suspend fun one(doc: Doc, page: String?, format: Format, margins: Boolean, to: Uri) = write(doc, page, format, margins) { _, _ -> to }
 
@@ -53,8 +54,8 @@ class PictureExport(private val context: Context, private val library: Library, 
         try {
             val contents = ink.open(doc.id)
             val editor = PageEditor(contents.pages, contents.strokes, contents.items, Color.BLACK) { error("Only looked at") }
-            val faces = Faces(context, { library }, ink, tools, LightNotesColors, pdfs)
-            withContext(Dispatchers.Main) { editor.refresh(contents.items.mapNotNull { it.shownDoc }.distinct().associateWith { faces.load(it) }) }
+            val faces = Faces(context, { library }, ink, tools, LightNotesColors, pdfs, voice)
+            withContext(Dispatchers.Main) { editor.refresh(contents.items.mapNotNull { it.shown }.distinct().associateWith { faces.load(it) }) }
             pdf = doc.pdf?.let { pdfs.open(it) ?: throw PdfRefused("This PDF is still on its way to this device.") }
             val leaves = editor.leaves.filter { only == null || it.page.id == only }.ifEmpty { editor.leaves.take(1) }
             for ((i, leaf) in leaves.withIndex()) {

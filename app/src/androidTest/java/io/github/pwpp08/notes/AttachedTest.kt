@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -20,6 +21,7 @@ import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.ui.page.PageView
+import io.github.pwpp08.notes.voice.Recording
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -82,6 +84,33 @@ class AttachedTest : TabletTest() {
         tap("Power series")
         awaitPage(DocType.Notebook)
         return store
+    }
+
+    @Test fun recordingsOfTheNotebookAndItsPdfsAreInOneList() {
+        val store = openWithTwo()
+        val book = runBlocking { store.ready() }.docs.first { it.name == "Linear algebra" }
+        runBlocking {
+            database.voice().put(Recording("r1", "a", "First lecture", "r1.m4a", 65_000, createdAt = 1))
+            database.voice().put(Recording("r2", book.id, "Reading together", "r2.m4a", 125_000, createdAt = 2))
+        }
+        fun listed() {
+            await("First lecture")
+            await("Reading together")
+            assertEquals(1, count(hasText("02:05 \u00B7 Linear algebra")))
+            assertEquals(1, count(hasText("01:05")))
+        }
+        press("Side panel")
+        press("Recordings")
+        listed()
+        shot("attached-recordings")
+        tab("Linear algebra").performClick()
+        awaitPage(DocType.Pdf)
+        if (count(hasText("First lecture")) == 0) {
+            press("Side panel")
+            compose.waitForIdle()
+            if (count(hasText("First lecture")) == 0) press("Recordings")
+        }
+        listed()
     }
 
     @Test fun switchesAndKeepsEachPlace() {

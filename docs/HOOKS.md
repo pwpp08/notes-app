@@ -60,6 +60,9 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 - `voice/Voice.kt` records and keeps recordings, in the app's own scope; `LocalVoice` has it. `voice.moment()` is the point in the recording that something made now belongs to, or null.
 - A stroke knows its moment (`StrokeRow.recording`, `recordedAt`, in milliseconds without the pauses). It is set when the pen goes down and never changes; whoever replaces strokes with others should pass it on, or a tap on them no longer leads anywhere.
 - `Listening` ties the player to the ink: `jump` for a tap, `boxNow` for what is marked while it plays. `wordOf` in `Written.kt` decides which strokes are one word.
+- A small player on the page is a `PlacedItem` with `recording` set. Its look is a `Face` under the recording's id (`PlacedItem.shown`), drawn by `CardPainter.player`, so it is also in thumbnails and exported pictures. `PagePlayers` lies over it with the button and whatever moves. `Listening.place` puts one beside the first word written during the recording.
+- Deleting a recording leaves its players, which then say so; deleting a player leaves the recording.
+- The list shows the recordings of a notebook and of the PDFs attached to it together.
 - `voice.words(recordingId)` gives what was said, with times. `Transcriber` is the one thing to replace for another way of getting it.
 
 ## Quizzes

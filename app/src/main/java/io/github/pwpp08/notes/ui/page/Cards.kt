@@ -53,6 +53,11 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.icon
 import io.github.pwpp08.notes.ui.theme.NotesColors
 import io.github.pwpp08.notes.ui.tint
+import io.github.pwpp08.notes.voice.LocalVoice
+import io.github.pwpp08.notes.voice.Recording
+import io.github.pwpp08.notes.voice.Voice
+import io.github.pwpp08.notes.voice.clock
+import io.github.pwpp08.notes.voice.title
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -65,6 +70,13 @@ import kotlin.math.PI
 /** A card is this wide and its title this high in a measure of its own, which grows with the card. */
 private const val CARD_WIDTH = 360f
 private const val CARD_TITLE = 48f
+
+/** The same for the small player of a recording: its size, its round button, and where its words and its line are. */
+internal const val PLAYER_WIDTH = 280f
+internal const val PLAYER_HEIGHT = 64f
+internal const val PLAYER_BUTTON = 20f
+internal const val PLAYER_TEXT = 64f
+internal const val PLAYER_LINE = 37f
 
 /** What the card of a document shows. Without a [leaf] that is only its name. */
 class Face(
@@ -82,6 +94,8 @@ class Face(
     val inner: Map<String, Face> = emptyMap(),
     /** The page of a PDF under it all. */
     val print: Backdrop? = null,
+    /** How long a recording is, such as 12:34. */
+    val length: String = "",
 ) {
     /** All there is on a canvas, which has no edges of its own. */
     private val content = if (type != DocType.Canvas || leaf == null) null else
@@ -132,6 +146,7 @@ class Faces(
     private val tools: Tools,
     private val colors: NotesColors,
     private val pdfs: Pdfs,
+    private val voice: Voice,
 ) {
     private val ink = colors.pageInk.toArgb()
 
@@ -146,7 +161,11 @@ class Faces(
         return Face(lost?.name.orEmpty(), type, paperOf(colors, type), ink, gone = if (lost == null) "This document was deleted" else "In the trash")
     }
 
-    suspend fun load(id: String): Face = library().doc(id)?.let { load(it) } ?: plain(id)
+    /** For the id of a document or a recording, see [PlacedItem.shown]. */
+    suspend fun load(id: String): Face = library().doc(id)?.let { load(it) } ?: voice.recording(id)?.let(::load) ?: plain(id)
+
+    fun load(recording: Recording): Face =
+        Face(recording.title(context), DocType.Notebook, paperOf(colors, DocType.Notebook), ink, length = recording.length?.let(::clock).orEmpty())
 
     /** The page that was open last. */
     suspend fun load(doc: Doc): Face {
@@ -160,7 +179,8 @@ class Faces(
                 doc.name, doc.type, paperOf(colors.on(doc.desk ?: Desk.Plain), doc.type), ink, icon(doc), null, leaf,
                 marks,
                 seen.items,
-                seen.items.mapNotNull { it.shownDoc }.distinct().associateWith(::plain),
+                seen.items.mapNotNull { it.shownDoc }.distinct().associateWith(::plain) +
+                    seen.items.mapNotNull { it.recording }.distinct().associateWith { id -> voice.recording(id)?.let(::load) ?: plain(id) },
                 leaf.page.pdfPage?.let { page -> doc.pdf?.let { pdfs.page(it, page) } }?.let { PagePicture(it) },
             )
         }
@@ -174,7 +194,8 @@ fun rememberFaces(editor: PageEditor, library: Library, store: InkStore, tools: 
     val look = colors
     val newest by rememberUpdatedState(library)
     val pdfs = LocalPdfs.current
-    val faces = remember(store, tools, look, pdfs) { Faces(context, { newest }, store, tools, look, pdfs) }
+    val voice = LocalVoice.current
+    val faces = remember(store, tools, look, pdfs, voice) { Faces(context, { newest }, store, tools, look, pdfs, voice) }
     val shown = remember(editor.items) { editor.items.mapNotNull { it.shownDoc }.toSet() }
     // Only what a card can show, or every stroke that marks a document as edited would load them all again.
     val known = remember(library, shown) {
@@ -185,6 +206,10 @@ fun rememberFaces(editor: PageEditor, library: Library, store: InkStore, tools: 
         merge(store.saved.onSubscription { shown.forEach { emit(it) } }.filter { it in shown }, again)
             .collect { editor.refresh(editor.faces + (it to faces.load(it))) }
     }
+    val heard = remember(editor.items) { editor.items.mapNotNull { it.recording }.toSet() }
+    LaunchedEffect(editor, faces, heard) {
+        if (heard.isNotEmpty()) voice.recordings(heard).collect { editor.refresh(editor.faces + heard.associateWith { faces.load(it) }) }
+    }
     return faces
 }
 
@@ -192,6 +217,7 @@ fun rememberFaces(editor: PageEditor, library: Library, store: InkStore, tools: 
 class CardPainter(private val painter: Painter, font: Typeface?) {
     private val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = font }
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val outline = Path()
 
     /** The card at [box] in the document. Empty while its [face] is still being read. */
@@ -213,6 +239,41 @@ class CardPainter(private val painter: Painter, font: Typeface?) {
                 edge.strokeWidth = 1.5f * unit
                 drawRoundRect(s.left, s.top, s.right, s.bottom, 16 * unit, 16 * unit, edge)
             }
+        }
+    }
+
+    /** The small player of a recording at [box] in the document. What moves while it plays is drawn over it by PagePlayers. */
+    fun player(canvas: Canvas, box: Bounds, turn: Float, v: Viewport, colors: PaperColors, face: Face?) {
+        val s = v.toScreen(box)
+        val unit = (s.right - s.left) / PLAYER_WIDTH
+        canvas.withSave {
+            if (turn != 0f) rotate(turn * 180 / PI.toFloat(), s.centerX, s.centerY)
+            fill.color = colors.handle
+            drawRoundRect(s.left, s.top, s.right, s.bottom, 16 * unit, 16 * unit, fill)
+            edge.color = colors.dot
+            edge.strokeWidth = 1.5f * unit
+            drawRoundRect(s.left, s.top, s.right, s.bottom, 16 * unit, 16 * unit, edge)
+            if (face == null) return@withSave
+            val left = s.left + PLAYER_TEXT * unit
+            if (face.gone != null) {
+                line(this, "This recording was deleted", s.centerX, s.centerY, 14 * unit, (PLAYER_WIDTH - 32) * unit, colors.onLabel)
+                return@withSave
+            }
+            val x = s.left + PLAYER_HEIGHT / 2 * unit
+            fill.color = face.ink
+            drawCircle(x, s.centerY, PLAYER_BUTTON * unit, fill)
+            fill.color = colors.handle
+            outline.rewind()
+            outline.moveTo(x - 5 * unit, s.centerY - 8 * unit)
+            outline.lineTo(x + 8.5f * unit, s.centerY)
+            outline.lineTo(x - 5 * unit, s.centerY + 8 * unit)
+            outline.close()
+            drawPath(outline, fill)
+            line(this, face.name, left, s.top + 19 * unit, 15 * unit, (PLAYER_WIDTH - PLAYER_TEXT - 16) * unit, face.ink, Paint.Align.LEFT)
+            fill.color = colors.dot
+            val y = s.top + PLAYER_LINE * unit
+            drawRoundRect(left, y - 1.5f * unit, s.right - 16 * unit, y + 1.5f * unit, 1.5f * unit, 1.5f * unit, fill)
+            line(this, face.length, left, s.top + 52 * unit, 11 * unit, (PLAYER_WIDTH - PLAYER_TEXT - 16) * unit, colors.onLabel, Paint.Align.LEFT)
         }
     }
 

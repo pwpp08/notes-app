@@ -3,8 +3,11 @@ package io.github.pwpp08.notes.voice
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -15,10 +18,13 @@ import io.github.pwpp08.notes.ui.page.PageEditor
 import io.github.pwpp08.notes.ui.page.PageView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Ink stays marked for this long after the moment it was written, in milliseconds. */
 private const val MARKED = 4_000
+
+internal val Mark.written get() = Written(row.id, row.recordedAt ?: 0, reach ?: Bounds(0f, 0f, 0f, 0f))
 
 /** Ties the player to the ink on the open page. */
 class Listening(
@@ -28,7 +34,14 @@ class Listening(
     private val scope: CoroutineScope,
     private val onNotice: (String) -> Unit,
 ) {
-    private val Mark.written get() = Written(row.id, row.recordedAt ?: 0, reach ?: Bounds(0f, 0f, 0f, 0f))
+    /** The page on the screen, once there is one. */
+    internal var view by mutableStateOf<PageView?>(null)
+
+    /** The recording that was just made, until it is said whether it goes on the page. */
+    var ended by mutableStateOf<Recording?>(null)
+
+    /** A recording that the list in the side panel should open. */
+    var look by mutableStateOf<String?>(null)
 
     private fun wordAround(mark: Mark): List<Written> {
         val box = mark.reach ?: return listOf(mark.written)
@@ -57,6 +70,23 @@ class Listening(
 
     fun open(recording: Recording, at: Long = 0, play: Boolean = true) {
         if (voice.live == null && !player.open(recording, at, play)) onNotice(MISSING)
+    }
+
+    /** What the button of a small player on the page does. */
+    fun toggle(id: String) {
+        if (voice.live != null) return onNotice("Stop recording first.")
+        if (player.recording?.id == id) return if (player.playing) player.pause() else player.play()
+        scope.launch { voice.recording(id)?.let { open(it) } }
+    }
+
+    /** The small player of a recording on the open document, if it has one. */
+    fun placed(recording: Recording) = editor.items.find { it.recording == recording.id }
+
+    /** Puts a small player on the page, or shows the one that is there. */
+    fun place(recording: Recording) {
+        val page = view ?: return
+        val there = placed(recording)
+        if (there == null) editor.placePlayer(recording, page) else page.reveal(editor.reachOf(there))
     }
 
     private var sorted: List<Mark> = emptyList()
@@ -88,6 +118,7 @@ fun rememberListening(editor: PageEditor, view: PageView?, onNotice: (String) ->
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listening = remember(voice, editor) { Listening(voice, Player(context, voice.files), editor, scope, onNotice) }
+    LaunchedEffect(listening, view) { listening.view = view }
     val player = listening.player
     DisposableEffect(player) { onDispose { player.close() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
@@ -98,7 +129,13 @@ fun rememberListening(editor: PageEditor, view: PageView?, onNotice: (String) ->
         }
     }
     val live = voice.live
-    LaunchedEffect(live) { if (live != null) player.close() }
+    LaunchedEffect(live) {
+        if (live == null) return@LaunchedEffect
+        player.close()
+        listening.ended = null
+        snapshotFlow { voice.live }.first { it !== live }
+        listening.ended = voice.recording(live.recording.id)?.takeIf { it.file != null }
+    }
     LaunchedEffect(listening, view) { if (view != null) snapshotFlow { listening.boxNow() }.collect { view.heard = it } }
     val problem = voice.problem
     LaunchedEffect(problem) {

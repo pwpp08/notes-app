@@ -88,6 +88,8 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Decision | By | Why |
 | --- | --- | --- |
 | Tapping a word opens the player at that moment, paused | Agent | Nothing plays aloud in class. With the player open, a tap plays |
+| A recording can stay on the page as a small player, and all of a notebook's are in one list | Owner | It stays with the notes it belongs to |
+| It is offered when a recording ends, and never put there by itself | Agent | The owner asked for it "if you want to" |
 | 48 kbit/s, about 22 MB an hour | Agent | Files over 50 MB, about two hours, do not sync on the free plan |
 
 ## Backup and sync
