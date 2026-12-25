@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -445,8 +444,6 @@ private fun Page(
     // The page itself runs on under the bars at the bottom of a phone, and what floats over it does not.
     val low = if (phone) WindowInsets.safeDrawing.getBottom(LocalDensity.current) else 0
     val bar = if (phone) WindowInsets.navigationBars.getBottom(LocalDensity.current) else 0
-    // While typing, the last lines of a page have to come up from under the keyboard.
-    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
     // Beside the panel the toolbar would only be in the way.
     val reading = phone && (!tools.out || side.current(tabs) != null)
     WithSidePanel(side, tabs, tools.panel) {
@@ -478,7 +475,7 @@ private fun Page(
                             }
                         }
                         val dp = it.resources.displayMetrics.density
-                        it.keepClear((tools.clearTop + if (tabbed) TABS else 0f) * dp, tools.clearBottom * dp + bar + under + if (typing == null) 0 else keyboard)
+                        it.keepClear((tools.clearTop + if (tabbed) TABS else 0f) * dp, tools.clearBottom * dp + bar + under)
                         it.penButton = penButton
                         it.onDrop = { x, y ->
                             val kind = tools.dropper
@@ -522,7 +519,7 @@ private fun Page(
                 onPaste = { if (pictures.copied) pictures.paste() else view?.paste() },
                 first = { widgets?.let { WidgetTools(it) } },
             ) {
-                view?.let { MoreTools(tools, it) }
+                view?.let { MoreTools(tools, it, pictures.choose) }
                 ToolButton("Ask the tutor", R.drawable.ic_sparkles, tools.tool == Tool.Ask) {
                     editor.deselect()
                     tools.tool = Tool.Ask
@@ -530,7 +527,6 @@ private fun Page(
                 ToolButton("Record", R.drawable.ic_mic, live != null, tint = if (live != null) colors.red else colors.ink) {
                     if (live == null) record() else side.show("recordings")
                 }
-                ToolButton("Image", R.drawable.ic_image, false, onClick = pictures.choose)
                 if (tabs.isNotEmpty()) {
                     ToolButton("Side panel", R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
                 }

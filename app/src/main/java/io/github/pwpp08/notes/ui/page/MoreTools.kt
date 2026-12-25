@@ -51,7 +51,7 @@ private const val MOST_COLUMNS = 6
  * looks like it, and opens its choices.
  */
 @Composable
-internal fun MoreTools(tools: Tools, view: PageView) = Box {
+internal fun MoreTools(tools: Tools, view: PageView, onImage: () -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
     var sizing by remember { mutableStateOf(false) }
     val editor = view.editor
@@ -93,7 +93,10 @@ internal fun MoreTools(tools: Tools, view: PageView) = Box {
                     view.turnRuler()
                     open = false
                 }
-                Box(Modifier.weight(1f))
+                Thing("Image", R.drawable.ic_image, false, Modifier.weight(1f)) {
+                    open = false
+                    onImage()
+                }
             }
             if (tools.tool == Tool.Tape) {
                 val choices = tools.choices

@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes
 
+import android.accessibilityservice.AccessibilityService
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
@@ -16,6 +17,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.Affine
@@ -158,7 +160,10 @@ class PicturesTest : TabletTest() {
     @Test fun aPictureIsPlacedMovedResizedAndReopened() {
         show(sample())
         openDoc("Mind map")
-        assertEquals(1, count(hasContentDescription("Image")))
+        press("More tools")
+        assertEquals(1, count(hasText("Image")))
+        device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        compose.waitUntil("the menu to close", 30_000) { count(hasText("Image")) == 0 }
         val placed = place(SnapshotSource(doc = "a", area = Bounds(1f, 2f, 3f, 4f)))
         assertEquals("1.0,2.0,3.0,4.0", awaitItems("b", "the picture to be saved") { it.size == 1 }.single().sourceArea)
         assertEquals(setOf(placed.id), page().editor.selection!!.ids)

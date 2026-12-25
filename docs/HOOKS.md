@@ -138,7 +138,7 @@ For anyone adding a feature on a branch. `main` always builds. Start with [AGENT
 
 ## The rest
 
-- Tools: the toolbar is in `Toolbar.kt`; add a `ToolButton` in the group passed as `more` in `PageScreen.kt`. Put a new one at the end: anywhere before "Side panel" pushes that out of sight on a tablet that lies, and `KeyboardTest` and `BackupSyncTest` then fail. Trays open with `Popup(towardsPage(), ...)`.
+- Tools: the toolbar is in `Toolbar.kt`; add a `ToolButton` in the group passed as `more` in `PageScreen.kt`. Put a new one behind "More tools" or at the end: anywhere before "Side panel" pushes that out of sight on a tablet that lies, and `KeyboardTest` and `BackupSyncTest` then fail. Trays open with `Popup(towardsPage(), ...)`.
 - Places in the app: `Place` and `Screen` in `ui/NotesApp.kt` and `ui/Screens.kt`. All moves go through `go`, which finishes the last stroke first.
 - Look: only colors, type and shapes from `ui/theme`. Icons are Lucide, 20dp, one drawable each. Touch areas are 48dp.
 - Build minutes are limited, so compile on your own machine when you can. On GitHub, run only the tests you need: start the Build workflow on your branch with `only` set to a test class (the command is at the top of `.github/workflows/build.yml`). The full run comes when a branch is joined to `main`.

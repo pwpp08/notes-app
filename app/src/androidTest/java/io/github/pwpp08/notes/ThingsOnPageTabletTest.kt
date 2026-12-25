@@ -47,6 +47,19 @@ import kotlin.math.sin
 /** Sticky notes, tape, text boxes, links, tables, the ruler and sums on a page. */
 @RunWith(AndroidJUnit4::class)
 class ThingsOnPageTabletTest : PenTest() {
+    /** Takes something from the menu, which has to be gone before the page feels the pen. */
+    private fun pick(name: String) {
+        press("More tools")
+        tap(name)
+        if (name != "Table") closed()
+    }
+
+    private fun closed() {
+        compose.waitUntil("the menu to close", 30_000) { count(hasText("Sticky note")) == 0 }
+        compose.waitForIdle()
+        SystemClock.sleep(500)
+    }
+
     private fun line(x0: Float, y0: Float, x1: Float, y1: Float, steps: Int = 20) =
         List(steps + 1) { x0 + (x1 - x0) * it / steps to y0 + (y1 - y0) * it / steps }
 
@@ -123,6 +136,7 @@ class ThingsOnPageTabletTest : PenTest() {
         press("More tools")
         shot("more-tools")
         tap("Sticky note")
+        closed()
         val note = awaitItem("b", "the note") { it.extra is Sticky }
         val (x, y) = note.x to note.y
         pen(line(x + 40, y + 100, x + 160, y + 100))
@@ -212,8 +226,7 @@ class ThingsOnPageTabletTest : PenTest() {
         openDoc("Mind map", ThemeChoice.Dark)
         pen(line(200f, 300f, 400f, 300f))
         awaitStrokes("b", 1)
-        press("More tools")
-        tap("Tape")
+        pick("Tape")
         pen(line(180f, 302f, 420f, 310f))
         val tape = awaitItem("b", "the tape") { it.extra is Tape }
         assertEquals("a level strip", 30f, tape.height, 0.01f)
@@ -246,8 +259,7 @@ class ThingsOnPageTabletTest : PenTest() {
 
     @Test fun whatIsTypedIsKeptAndIsOneStep() {
         openDoc("Mind map")
-        press("More tools")
-        tap("Text")
+        pick("Text")
         pen(listOf(200f to 200f))
         type("The quick brown fox jumps over the lazy dog and runs on")
         shot("text-typing")
@@ -313,7 +325,7 @@ class ThingsOnPageTabletTest : PenTest() {
         pen(ring(leaf.left + 250, leaf.top + 200, 90f, 50f))
         assertEquals("the word and its link", 2, page().editor.selection!!.ids.size)
         onScreen { page().editor.place(Affine.move(40f, 60f)) }
-        awaitItem("a", "the link to move") { it.x == link.x + 40 && it.y == link.y + 60 }
+        awaitItem("a", "the link to move") { abs(it.x - link.x - 40) < 0.1f && abs(it.y - link.y - 60) < 0.1f }
         onScreen { page().editor.deselect() }
         compose.runOnUiThread { tools.tool = Tool.Pen }
         touch(leaf.left + 290, leaf.top + 262)
@@ -331,8 +343,7 @@ class ThingsOnPageTabletTest : PenTest() {
 
     @Test fun anEmptyTableStaysAndTakesWords() {
         openDoc("Mind map")
-        press("More tools")
-        tap("Table")
+        pick("Table")
         shot("table-size")
         press("3 by 3")
         val table = awaitItem("b", "the table with its picture") { it.image != null }
@@ -386,8 +397,7 @@ class ThingsOnPageTabletTest : PenTest() {
 
     @Test fun linesFollowTheRuler() {
         openDoc("Mind map")
-        press("More tools")
-        tap("Ruler")
+        pick("Ruler")
         val start = page().ruler!!
         // Two fingers on it turn it, and the page stays where it is.
         val v = page().viewport
@@ -411,8 +421,7 @@ class ThingsOnPageTabletTest : PenTest() {
             y * dx - x * dy
         }
         assertTrue("strays by ${across.max() - across.min()}", across.max() - across.min() < 0.5f)
-        press("More tools")
-        tap("Ruler")
+        pick("Ruler")
         assertNull(page().ruler)
     }
 

@@ -493,7 +493,7 @@ class PageView(
             val open = freeHeight.toInt()
             if (keyboard == 0) return open
             val at = IntArray(2).also(::getLocationInWindow)
-            return (rootView.height - keyboard - at[1]).coerceIn(open / 4, open)
+            return (rootView.height - keyboard - at[1]).coerceAtMost(open).coerceAtLeast(open / 4)
         }
 
     /** Brings an area into view, a little above the middle. Stays put when it is in view already. */
