@@ -2,6 +2,18 @@
 
 For anyone adding a feature on a branch. `main` always builds. Start with [AGENTS.md](../AGENTS.md) if you are new here, and add to this page whatever the next one has to know.
 
+## Words
+
+The app speaks five languages. Every text a person sees or hears read out is written in English inside `tr("…")`, and has a line in `app/src/main/resources/words.tsv`: English, Hungarian, German, Spanish, French, with a tab between them. `WordsTest` fails when a line is missing, is no longer used or has other holes.
+
+- What changes goes in holes: `tr("Page {0}", n)`, never `"Page $n"` or two pieces put together. Other languages put it elsewhere, and add endings to words, so keep names apart from the rest ("Törlöd: {0}?").
+- One and many are two texts. `counted(n, "card")` in `ReviewPane.kt` says both.
+- **Never keep a translated text** in a top-level `val`, an enum or a `remember`, or it stays in the old language. Write `val … get() = tr(…)`; an enum keeps `english("…")` and says it in `label`.
+- Where one English word is two elsewhere, tell them apart after a `#`, which is never shown: `tr("Back#card")`.
+- Inside a sentence use `inSentence()`, not `lowercase()`: German keeps its capitals.
+- Compare and save names of constants, never texts. Prompts, logs and messages for developers stay English without `tr`.
+- Tests run in English. Look at a new screen in German too, which is the longest; `LanguageTest` takes pictures.
+
 ## Database
 
 - The model lives in `data/Library.kt` (spaces, folders, docs) and `data/Ink.kt` (pages, strokes, placed items).

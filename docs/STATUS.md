@@ -19,13 +19,13 @@ The ten steps the app was planned in. Each is described in the [README](../READM
 | 9 | Backup and sync | Done |
 | 10 | Polish and sharing with friends | Done as far as it can be without a real tablet; see what waits for the owner |
 
-Added since, at the owner's wish: recordings tied to handwriting, reading and searching handwriting, scribble to delete, import from Samsung Notes, Goodnotes, Notability, OneNote and Gizmo, updates inside the app, settings, the phone version, cropping, and widgets like floating windows.
+Added since, at the owner's wish: recordings tied to handwriting, reading and searching handwriting, scribble to delete, import from Samsung Notes, Goodnotes, Notability, OneNote and Gizmo, updates inside the app, settings, five languages, the phone version, cropping, and widgets like floating windows.
 
 The first release is 1.0: build 300, made from commit `1965dd7`, database version 13. The newest build checked when this was written is 1.0.362, database version 16. It brought recordings as players on the page, scanning of paper notes, pieces of PDFs with digital tables and charts, and a Gemini key of your own. The [public page](https://github.com/pwpp08/notes-updates/releases) shows the newest build.
 
 ## The next release
 
-Waits on `next` for the other parts of the owner's request of 25 December 2026: the highlighter's icon is black, and transcripts are corrected (pull request 27), and the 17 tools of [CHOSEN-TOOLS.md](CHOSEN-TOOLS.md), from branch `claude/project-thread-xk43tw` with database version 17.
+Waits on `next` for the other parts of the owner's request of 25 December 2026: the highlighter's icon is black, and transcripts are corrected (pull request 27), and the 17 tools of [CHOSEN-TOOLS.md](CHOSEN-TOOLS.md), from branch `claude/project-thread-xk43tw` with database version 17. The rest is one pull request: writing together, snapshots of widgets, import from Goodnotes, Notability and OneNote, and five languages. It contains the 17 tools already.
 
 The server part of the correction is live already: **until the release, do not deploy `ask` from `main`**, which would take it away again. `next` has it. Live are `ask` version 7, from commit `d2845d6`, and `transcribe` version 4, from `4549b68`. They answer the questions of the versions before 1.0.362 too.
 
@@ -63,6 +63,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Updating** on a real tablet. One build replacing the other works on a virtual one.
 - **Samsung notes** with a PDF inside, typed text or shapes. One real note with ink and photos was read in full.
 - **Goodnotes and Notability files from the real apps.** Their readers follow what others found out, and were only tried on files that the tests write the same way. Try one of each first: ink, a highlighter, a PDF underneath and a picture. OneNote was tried on 13 real sections, from Windows, the web and the phone.
+- **The words in Hungarian, German, Spanish and French.** An agent translated them, and nobody who grew up with the languages has read them. The names of Samsung's and Android's own settings in them are from memory. Corrections go in `words.tsv`.
 - **Writing together against the live server**, and by two real people. It was tried with two tablets of the tests against a local Postgres with the same functions.
 - **A snapshot of a video or of a website** as a widget. One of the graph was tried.
 - **The viewing-only layout on a real phone.**
@@ -72,6 +73,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 
 ## Known gaps
 
+- "What is new", a few messages from the server and the name under the icon are in English in every language.
 - Pencil strokes come out solid in a PDF, without their grain, and typed words as a picture that cannot be searched there.
 - Ink over a table does not belong to it: catch both with the lasso to move them. It does not follow its cell when a row is taken out.
 - A text box on a sticky note lies above all notes, also above another note that covers its own.

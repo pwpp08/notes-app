@@ -168,6 +168,16 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Gizmo by its printed PDF, a list or pasted text, never by share link | Agent | Its terms forbid automatic access |
 | No code or files from GPL projects that read other apps' files | Agent | Only MIT-licensed work was drawn on |
 
+## Languages
+
+| Decision | By | Why |
+| --- | --- | --- |
+| Hungarian, German, Spanish and French beside English | Owner | Chosen from a drawing of the setting |
+| As the device speaks, until one is chosen in Settings | Agent | Nobody has to look for it |
+| One table of texts with the English as the key, not Android's `strings.xml` | Agent | The code stays readable, texts are also needed where there is no Android context, and the language changes without a restart |
+| The informal "you" in every language | Agent | The English speaks that way, and the app is for friends |
+| The app's name, the list of what is new and the server's own messages stay English | Agent | Few see them, and each would need a way of its own |
+
 ## Welcome, privacy and crash reports
 
 | Decision | By | Why |

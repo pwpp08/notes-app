@@ -24,6 +24,8 @@ On top of the review lie quizzes: flashcards, multiple choice, true or false, ty
 
 Settings, in `settings/`: how dark the dark theme is, white paper, gestures, the pen's button (which any document can have its own choice for, in its Paper menu) and pressure, and the app that plays YouTube videos. Notes hands a video to Morphe or YouTube when one is installed; it brings neither along.
 
+The app speaks English, Hungarian, German, Spanish and French: as the device does, or as chosen in Settings. The English stands in the code inside `tr(…)`, the others in `app/src/main/resources/words.tsv`; `words/Words.kt` puts them together.
+
 Pens, in `ui/page/Brushes.kt`: an ordinary pen, fountain pen, brush, pencil, and dashed and dotted lines, in any color. `Guides.kt` steadies lines, keeps highlights level and `Ruler.kt` leads them along a ruler, before they become ink. The eraser takes whole strokes or, with `Cutting.kt`, only what it touches, and can leave everything but highlighter alone.
 
 Things on a page, in `data/Extras.kt`: text boxes (`Typing.kt`, `TextPainter.kt`), sticky notes that carry their ink and fold away, tape that hides what is under it until it is tapped, and links to pages, documents and websites (`Links.kt`). Tables can be made by hand too. All but links are behind "More tools" (`MoreTools.kt`); links are made from what the lasso caught. Pages of notebooks and PDFs can have a bookmark with a name and a color.
