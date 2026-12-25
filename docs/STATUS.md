@@ -21,17 +21,11 @@ The ten steps the app was planned in. Each is described in the [README](../READM
 
 Added since, at the owner's wish: recordings tied to handwriting, reading and searching handwriting, scribble to delete, import from Samsung Notes, Goodnotes, Notability, OneNote and Gizmo, updates inside the app, settings, five languages, the phone version, cropping, and widgets like floating windows.
 
-The first release is 1.0: build 300, made from commit `1965dd7`, database version 13. The newest build checked when this was written is 1.0.362, database version 16. It brought recordings as players on the page, scanning of paper notes, pieces of PDFs with digital tables and charts, and a Gemini key of your own. The [public page](https://github.com/pwpp08/notes-updates/releases) shows the newest build.
+The first release is 1.0: build 300, made from commit `1965dd7`, database version 13. The newest build checked when this was written is 1.0.418, database version 17. It is the first called Notely, with its own icon, and brought the 17 tools, writing together, more imports, five languages, corrected transcripts and the NVIDIA trial. The [public page](https://github.com/pwpp08/notes-updates/releases) shows the newest build.
 
 ## The next release
 
-Waits on `next` for the other parts of the owner's request of 25 December 2026: the highlighter's icon is black, and transcripts are corrected (pull request 27), and the 17 tools of [CHOSEN-TOOLS.md](CHOSEN-TOOLS.md), from branch `claude/project-thread-xk43tw` with database version 17. The rest is one pull request: writing together, snapshots of widgets, import from Goodnotes, Notability and OneNote, and five languages. It contains the 17 tools already.
-
-The server part of the correction is live already: **until the release, do not deploy `ask` from `main`**, which would take it away again. `next` has it. Live are `ask` version 8, from the NVIDIA branch (below), and `transcribe` version 4, from `4549b68`. They answer the questions of the versions before 1.0.362 too.
-
-**The server part of writing together is live:** the owner applied `supabase/migrations/20261225160000_boards.sql` on 25 December 2026. Its functions are there and turn down whoever is not signed in; nobody has shared a page through it yet.
-
-**The NVIDIA trial** (branch `claude/project-thread-dbzkbx`, pull request to `next`) has its server part live: `ask` version 8, deployed from this branch on 25 December 2026 with the owner's go-ahead. It answers, and turns down whoever is not signed in; no signed-in question was asked of it. **Until this is in `main`, deploy `ask` only from a branch that has it.** Not tried with a real key: whether each of the seven models takes the app's WebP pictures and several of them at once, how fast they are, and how well they read handwriting, in Hungarian too. The dialog was not looked at on a device.
+Nothing waits. The live server has `ask` version 8 and `transcribe` version 4, both of which `main` matches, and the functions for writing together.
 
 ## Put aside
 
@@ -59,6 +53,8 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **A player on a page in an older version of the app** that receives it through sync. It should draw nothing there.
 - **Two real devices** in sync. Sync against the real server was tried with a throwaway account, and worked.
 - **The tutor from the app** against the live server. The function itself was tried with every action.
+- **NVIDIA with a real key**: whether each of the seven models takes the app's WebP pictures and several of them at once, how fast they are, and how well they read handwriting, in Hungarian too. No signed-in question was asked of the server, and the dialog was not looked at on a device.
+- **The icon on a real launcher**, with its own shape and Android's themed icons.
 - **An own Gemini key from the app** against the live server, and one that is really used up or taken back. Google's answers to made-up keys were looked at.
 - **Android's own windows:** file and photo pickers, dragging in from other apps, split screen, videos handed to YouTube or Morphe.
 - **A crash report from a real crash in C++ or from the app not answering.** Those from Kotlin are tested.
