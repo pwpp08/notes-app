@@ -25,7 +25,7 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-It waits for all four of these and then goes out once: recordings as players on the page (pull request 22), scanning paper notes, pieces of PDFs with digital tables (branch `claude/project-thread-49awny`), and a Gemini key of your own in the settings with higher monthly limits. They are collected on `next`, which already has the fix for flashcard grades that were taken back (pull request 21). The server functions are deployed once, from the joined code, with the owner's go-ahead.
+It waits for all four of these and then goes out once: recordings as players on the page (pull request 22), scanning paper notes, pieces of PDFs with digital tables (branch `claude/project-thread-49awny`), and a Gemini key of your own in the settings with higher monthly limits. They are collected on `next`. In so far: the players (22), scanning (23) and the fix for flashcard grades that were taken back (21). The server functions are deployed once, from the joined code, with the owner's go-ahead.
 
 ## Chosen and not started
 
@@ -33,7 +33,7 @@ The owner chose 17 tools on 25 December 2026: fountain and brush pen, pencil, da
 
 ## Database versions
 
-12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`. 15 is taken by recordings on a page (branch `claude/project-thread-ob979n`, column `items.recording`), 16 is kept for pieces of PDFs. Scanned paper needed none, so **the next free database version is 17.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.
+12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`, 15 the column `items.recording`. 16 is kept for pieces of PDFs (branch `claude/project-thread-49awny`, column `items.data`). Scanned paper needed none, so **the next free database version is 17.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.
 
 ## Never tried
 
@@ -44,6 +44,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Real handwriting:** the reader was tested on letters drawn by a computer.
 - **Scanning paper:** Google's document scanner (the virtual tablet has none, so tests bring their own photo), the `scan` action of `ask` against the real Gemini, and how well real handwriting from a real S Pen is learned. Tracing was tried by hand on a few photos of real notes and learning on letters of the [UJI Pen Characters](https://archive.ics.uci.edu/dataset/177/uji+pen+characters+version+2) collection; neither is in this repository.
 - **Recording** with a real microphone in a lecture room.
+- **A player on a page in an older version of the app** that receives it through sync. It should draw nothing there.
 - **Two real devices** in sync. Sync against the real server was tried with a throwaway account, and worked.
 - **The tutor from the app** against the live server. The function itself was tried with every action.
 - **Android's own windows:** file and photo pickers, dragging in from other apps, split screen, videos handed to YouTube or Morphe.

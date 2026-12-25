@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -78,7 +79,11 @@ class Voice(
     /** The point in the recording that something written now belongs to. */
     fun moment(): Moment? = live?.takeIf { !it.paused && !it.ending }?.let { Moment(it.recording.id, it.position) }
 
-    fun recordings(docId: String): Flow<List<Recording>> = dao.recordings(docId)
+    /** Those made in any of these documents, the oldest first. */
+    fun recordingsIn(docIds: Collection<String>): Flow<List<Recording>> = dao.recordings(docIds)
+
+    /** These, as long as they exist. */
+    fun recordings(ids: Collection<String>): Flow<List<Recording>> = dao.some(ids).distinctUntilChanged()
     suspend fun recording(id: String) = dao.recording(id)
     fun words(recordingId: String): Flow<List<Word>?> = dao.transcripts(recordingId).map { rows -> if (rows.isEmpty()) null else rows.flatMap { wordsOf(it.words) } }
 

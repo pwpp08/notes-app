@@ -224,7 +224,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
             }
             CompositionLocalProvider(
                 LocalRoom provides room,
-                LocalPreviews provides remember(ink, tools) { Previews(ink, tools) },
+                LocalPreviews provides remember(ink, tools, voice) { Previews(ink, tools, voice) },
                 LocalPictures provides store.pictures, LocalPdfs provides store.pdfs, LocalCards provides cards, LocalTutor provides tutor,
                 LocalVoice provides voice,
                 LocalReadings provides readings,
@@ -361,7 +361,8 @@ private fun LoadedApp(
             }
         }
     }
-    val pictureExport = remember(library, ink) { PictureExport(context, library, ink, tools, store.pdfs) }
+    val said = LocalVoice.current
+    val pictureExport = remember(library, ink, said) { PictureExport(context, library, ink, tools, store.pdfs, said) }
     val exporter = rememberLauncherForActivityResult(CreateFile) { chosen ->
         export(chosen) { doc, wish, to ->
             if (wish.format == Format.PDF && doc.type.paged) store.pdfs.export(doc, ink.open(doc.id), wish.margins, to)

@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.voice
 
+import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.ai.AccountDialog
 import io.github.pwpp08.notes.ai.LocalTutor
+import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
@@ -54,11 +56,15 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 
-/** The recordings of a document, and what was said in the one that is open. */
+/**
+ * The recordings made in [docs], and what was said in the one that is open. The first is the
+ * document itself or its notebook, the others are the PDFs attached to it.
+ */
 @Composable
-fun RecordingsPanel(docId: String, listening: Listening, onRecord: () -> Unit) {
+fun RecordingsPanel(docs: List<Doc>, listening: Listening, onRecord: () -> Unit) {
     val voice = listening.voice
-    val all by remember(voice, docId) { voice.recordings(docId) }.collectAsState(null)
+    val ids = docs.map { it.id }
+    val all by remember(voice, ids) { voice.recordingsIn(ids) }.collectAsState(null)
     var shown by rememberSaveable { mutableStateOf<String?>(null) }
     var naming by remember { mutableStateOf<Recording?>(null) }
     var deleting by remember { mutableStateOf<Recording?>(null) }
@@ -66,6 +72,10 @@ fun RecordingsPanel(docId: String, listening: Listening, onRecord: () -> Unit) {
     // A tap on ink opens its recording here too.
     val played = listening.player.recording?.id
     LaunchedEffect(played) { if (played != null) shown = played }
+    LaunchedEffect(listening.look) {
+        listening.look?.let { shown = it }
+        listening.look = null
+    }
 
     val open = list.find { it.id == shown }
     if (open == null) Column(Modifier.fillMaxSize()) {
@@ -80,9 +90,11 @@ fun RecordingsPanel(docId: String, listening: Listening, onRecord: () -> Unit) {
                     Icon(R.drawable.ic_audio_lines, tint = if (recording.id == voice.live?.recording?.id) colors.red else colors.ink)
                     Column(Modifier.weight(1f)) {
                         Txt(recording.label())
-                        Txt(recording.detail(voice), style = NotesType.caption, color = colors.ink3)
+                        // Which PDF it was made in; without a name it was the notes.
+                        val where = docs.drop(1).find { it.id == recording.docId }?.name
+                        Txt(listOfNotNull(recording.detail(voice), where).joinToString(" \u00B7 "), style = NotesType.caption, color = colors.ink3)
                     }
-                    Menu(recording, voice, { naming = recording }) { deleting = recording }
+                    Menu(recording, listening, { naming = recording }) { deleting = recording }
                 }
             }
             if (list.isEmpty()) item {
@@ -106,7 +118,7 @@ fun RecordingsPanel(docId: String, listening: Listening, onRecord: () -> Unit) {
                 Txt(open.detail(voice), style = NotesType.caption, color = colors.ink3)
             }
             if (open.file != null && voice.live == null && played != open.id) IconButton(R.drawable.ic_play, "Play recording", { listening.open(open) })
-            Menu(open, voice, { naming = open }) { deleting = open }
+            Menu(open, listening, { naming = open }) { deleting = open }
         }
         Said(open, listening, Modifier.weight(1f).fillMaxWidth())
     }
@@ -130,10 +142,12 @@ fun RecordingsPanel(docId: String, listening: Listening, onRecord: () -> Unit) {
     }
 }
 
+/** Its name, or else when it was made. */
+internal fun Recording.title(context: Context) =
+    name ?: DateUtils.formatDateTime(context, createdAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH)
+
 @Composable
-private fun Recording.label() = name ?: DateUtils.formatDateTime(
-    LocalContext.current, createdAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
-)
+private fun Recording.label() = title(LocalContext.current)
 
 private fun Recording.detail(voice: Voice) = when {
     length != null -> clock(length)
@@ -142,11 +156,15 @@ private fun Recording.detail(voice: Voice) = when {
 }
 
 @Composable
-private fun Menu(recording: Recording, voice: Voice, onRename: () -> Unit, onDelete: () -> Unit) {
-    if (recording.id == voice.live?.recording?.id) return
+private fun Menu(recording: Recording, listening: Listening, onRename: () -> Unit, onDelete: () -> Unit) {
+    if (recording.id == listening.voice.live?.recording?.id) return
     MenuButton(
         { IconButton(R.drawable.ic_ellipsis, "More for ${recording.label()}", it) },
-        listOf(MenuItem("Rename", R.drawable.ic_pencil, colors.ink, onRename), MenuItem("Delete", R.drawable.ic_trash_2, colors.red, onDelete)),
+        listOf(
+            MenuItem(if (listening.placed(recording) == null) "Put on page" else "Show on page", R.drawable.ic_pin, colors.ink) { listening.place(recording) },
+            MenuItem("Rename", R.drawable.ic_pencil, colors.ink, onRename),
+            MenuItem("Delete", R.drawable.ic_trash_2, colors.red, onDelete),
+        ),
     )
 }
 

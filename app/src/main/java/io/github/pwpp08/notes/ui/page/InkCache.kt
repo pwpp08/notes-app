@@ -174,7 +174,7 @@ class InkCache(
             val items = if (takesItems) editor.itemsIn(area).filter { it.id !in lifted } else emptyList()
             // The frame being drawn may still need what the cards showed before.
             val before = faces
-            faces = items.mapNotNull { editor.faces[it.shownDoc] }
+            faces = items.mapNotNull { editor.faces[it.shown] }
             if (before.isNotEmpty()) view.postDelayed({ before.size }, 1000)
             if (chunks.isEmpty() && items.isEmpty()) {
                 node = null

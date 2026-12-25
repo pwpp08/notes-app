@@ -120,6 +120,7 @@ import io.github.pwpp08.notes.ui.widgets.WidgetTools
 import io.github.pwpp08.notes.ui.widgets.rememberWidgets
 import io.github.pwpp08.notes.ui.widgets.simpleWidgets
 import io.github.pwpp08.notes.voice.LocalVoice
+import io.github.pwpp08.notes.voice.PagePlayers
 import io.github.pwpp08.notes.voice.RecordingsPanel
 import io.github.pwpp08.notes.voice.VoiceBar
 import io.github.pwpp08.notes.voice.rememberListening
@@ -158,7 +159,7 @@ fun PageScreen(
     // One document can lead straight to another, and nothing of the first may stay.
     key(doc.id) {
         OpenDoc(
-            doc, kept.takeIf { attached.isNotEmpty() }, library, store, widgets, tools, actions, onNotice, onDesk, onLanguage,
+            doc, home, kept.takeIf { attached.isNotEmpty() }, library, store, widgets, tools, actions, onNotice, onDesk, onLanguage,
             // A notebook and its PDFs are used as one, so the way back is under the same button.
             PenButton.of((home ?: doc).penButton), onPenButton, onOpen, onNew,
             tabs = attached.isNotEmpty(),
@@ -173,6 +174,7 @@ fun PageScreen(
 @Composable
 private fun OpenDoc(
     doc: Doc,
+    home: Doc?,
     kept: MutableMap<String, PageEditor>?,
     library: Library,
     store: InkStore,
@@ -240,7 +242,7 @@ private fun OpenDoc(
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk).let { if (phone && desk == Desk.Plain) it.copy(desk = it.thumb) else it }) {
         Box(Modifier.fillMaxSize().padding(top = if (phone) 0.dp else 12.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.desk)) {
             val open = editor
-            if (open != null) Page(doc, open, library, store, widgets, tools, ink, desk, actions, onNotice, onDesk, onLanguage, penButton, onPenButton, onOpen, onNew, tabs, onAttach)
+            if (open != null) Page(doc, home, open, library, store, widgets, tools, ink, desk, actions, onNotice, onDesk, onLanguage, penButton, onPenButton, onOpen, onNew, tabs, onAttach)
             else tools.arriving?.takeIf { it.doc.id == doc.id }?.let { Box(if (phone) Modifier.safeDrawingPadding() else Modifier) { Grown(it, tools) } }
         }
     }
@@ -262,6 +264,7 @@ internal fun paperOf(colors: NotesColors, type: DocType) = PaperColors(
 @Composable
 private fun Page(
     doc: Doc,
+    home: Doc?,
     editor: PageEditor,
     library: Library,
     store: InkStore,
@@ -291,6 +294,8 @@ private fun Page(
     var deck by rememberSaveable { mutableStateOf<String?>(null) }
     val widgets = rememberWidgets(doc.id, widgetStore, side)
     widgets?.kinds = if (viewer) simpleWidgets else WidgetKind.entries
+    // A notebook and its PDFs share one list.
+    val family = remember(home, doc, library) { (home ?: doc).let { listOf(it) + library.attached(it) } }
     val listening = rememberListening(editor, view, onNotice)
     val record = rememberRecord(doc.id, onNotice)
     val live = LocalVoice.current.live
@@ -312,7 +317,7 @@ private fun Page(
         }
         if (!viewer) add(PanelTab("tutor", "Tutor", R.drawable.ic_graduation_cap) { TutorPanel(doc, tutor, Modifier.fillMaxSize()) })
         if (phone) add(PanelTab("cards", "Flashcards", R.drawable.ic_gallery_vertical_end) { FlashcardWidget(LocalCards.current, deck) { deck = it } })
-        if (!viewer) add(PanelTab("recordings", "Recordings", R.drawable.ic_audio_lines) { RecordingsPanel(doc.id, listening, record) })
+        if (!viewer) add(PanelTab("recordings", "Recordings", R.drawable.ic_audio_lines) { RecordingsPanel(family, listening, record) })
         widgets?.let { addAll(it.tabs()) }
     }
     val pictures = rememberPictureTools(view, tools, onNotice)
@@ -322,6 +327,15 @@ private fun Page(
     var growing by remember { mutableStateOf<Growing?>(null) }
 
     fun openCard(item: PlacedItem) {
+        item.recording?.let { id ->
+            // The recording can be of a document that this was copied from, whose list is elsewhere.
+            if (!viewer && editor.faces[id]?.gone == null) scope.launch {
+                if (family.none { it.id == listening.voice.recording(id)?.docId }) return@launch
+                listening.look = id
+                side.show("recordings")
+            }
+            return
+        }
         val shown = library.doc(item.shownDoc ?: return) ?: return
         val face = editor.faces[shown.id]?.takeIf { it.leaf != null } ?: return
         if (growing == null) view?.let { growing = Growing.of(shown, face, item, editor, it.viewport) }
@@ -425,7 +439,10 @@ private fun Page(
             // Beside the toolbar, which stays in reach whatever is open.
             // Or beside the tray, which would cover the corner that changes a widget's size.
             widgets?.let { WidgetLayer(it, if (reading) PaddingValues(end = TRAY - 12.dp) else tools.edge.clear, windows = !viewer) }
-            view?.let { CardButtons(editor, it, ::openCard) }
+            view?.let {
+                CardButtons(editor, it, ::openCard)
+                PagePlayers(editor, it, listening)
+            }
             if (doc.type == DocType.Canvas && !reading) view?.let {
                 // In a corner that the toolbar leaves free.
                 val corner = if (tools.edge == Edge.Left) Alignment.BottomEnd else Alignment.BottomStart

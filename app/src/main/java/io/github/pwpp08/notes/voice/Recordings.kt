@@ -96,8 +96,11 @@ class Passage(val words: List<Word>) {
 
 @Dao
 interface VoiceDao {
-    @Query("SELECT * FROM recordings WHERE docId = :docId ORDER BY createdAt, id")
-    fun recordings(docId: String): Flow<List<Recording>>
+    @Query("SELECT * FROM recordings WHERE docId IN (:docIds) ORDER BY createdAt, id")
+    fun recordings(docIds: Collection<String>): Flow<List<Recording>>
+
+    @Query("SELECT * FROM recordings WHERE id IN (:ids)")
+    fun some(ids: Collection<String>): Flow<List<Recording>>
 
     @Query("SELECT * FROM recordings WHERE id = :id")
     suspend fun recording(id: String): Recording?

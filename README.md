@@ -53,6 +53,8 @@ Paper notes, in `scan/`: "Scan paper" on Home, in the New menu and on a notebook
 - "My handwriting" writes the words anew the way the person writes in the app. `Letters.kt` cuts their own notes into letters with the help of the text that was read from them, `Hand.kt` keeps the best examples and joins them to new words, `PaperText.kt` puts those where the old words stood. Drawings, formulas and words that cannot be written stay as on paper.
 - What the sheet says comes from Gemini (action `scan`) when signed in, else from the handwriting reader on the device.
 
+Recordings, in `voice/`: record while writing, tap a word to hear the moment it was written, and have what was said written out. A recording can stay on the page as a small player (`PagePlayers.kt`). The side panel lists all recordings of a notebook and of the PDFs attached to it.
+
 The first start, in `ui/Welcome.kt`: three lines about the app and a question for a name, shown while `LibraryStore.isNew`. `ui/Privacy.kt` says what is stored online and what goes to the AI; it opens from the welcome, from Settings and when joining.
 
 Crash reports, in `crash/`: `CrashReports` writes down what ended the app and offers it on Home at the next start. The report is shown in full and leaves the device only when the person shares it with an app of their own.
