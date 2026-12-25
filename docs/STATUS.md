@@ -25,7 +25,7 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-It waits for all four of these and then goes out once: recordings as players on the page (pull request 22), scanning paper notes, pieces of PDFs with digital tables (pull request 25), and a Gemini key of your own in the settings with higher monthly limits. They are all on `next` since 25 December, with the fix for flashcard grades that were taken back (21), and go out after one full test. The server functions are deployed once, from the joined code, with the owner's go-ahead.
+It waits for all four of these and then goes out once: recordings as players on the page (pull request 22), scanning paper notes, pieces of PDFs with digital tables (pull request 25), and a Gemini key of your own in the settings with higher monthly limits. They are all on `next` since 25 December, with the fix for flashcard grades that were taken back (21), and go out after one full test. The server functions were deployed for it from commit `4549b68` (`ask` version 6, `transcribe` version 4) and checked with the questions of the installed versions too.
 
 ## Chosen and not started
 
@@ -42,7 +42,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **A real S Pen:** the feel and delay of writing, pressure levels, its button and the double press, whether shapes snap too early (`STILL` and `near` in `ui/page/Rest.kt`), whether ordinary shading sets off the scribble (`PASSES` in `reading/Scribble.kt`). Pen feel is the app's biggest risk.
 - **Speed at 90 Hz** on the Tab S9 FE, very large books and very large photos.
 - **Real handwriting:** the reader was tested on letters drawn by a computer.
-- **Scanning paper:** Google's document scanner (the virtual tablet has none, so tests bring their own photo), the `scan` action of `ask` against the real Gemini, and how well real handwriting from a real S Pen is learned. Tracing was tried by hand on a few photos of real notes and learning on letters of the [UJI Pen Characters](https://archive.ics.uci.edu/dataset/177/uji+pen+characters+version+2) collection; neither is in this repository.
+- **Scanning paper:** Google's document scanner (the virtual tablet has none, so tests bring their own photo), `scan` on real handwriting (the live server read typeset lines without a mistake), and how well real handwriting from a real S Pen is learned. Tracing was tried by hand on a few photos of real notes and learning on letters of the [UJI Pen Characters](https://archive.ics.uci.edu/dataset/177/uji+pen+characters+version+2) collection; neither is in this repository.
 - **Recording** with a real microphone in a lecture room.
 - **A player on a page in an older version of the app** that receives it through sync. It should draw nothing there.
 - **Two real devices** in sync. Sync against the real server was tried with a throwaway account, and worked.
@@ -55,7 +55,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **The viewing-only layout on a real phone.**
 - **Quizzes** with real decks, with a real keyboard, and with handwriting into the field for typed answers.
 - **Dragging pieces over** with a real finger or pen: how long to hold, and whether the box is easy to pull. Finding the edges was looked at on two scientific papers, not on scanned books.
-- **"Make digital" against the real Gemini.** The tests use a stand-in, so how well it reads charts is not known.
+- **"Make digital" with real charts.** The live server read one made-up bar chart with all values right. How well it does with those in books is not known.
 
 ## Known gaps
 
@@ -70,14 +70,12 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - The timer rings only while the app is alive.
 - Upright, with the panel open beside the page, the toolbar covers a narrow strip of it.
 - PDFs with a password cannot be opened.
-- "Make digital" needs the action `figure` of the function `ask`, which is **not deployed yet**. Until then the app says that it did not work.
 - A piece is a picture: its words cannot be searched or copied as text.
 - Of a printed Gizmo deck, cards that Gizmo prints without an answer are listed but not saved.
 - A crash report about C++ code names only the signal, not the place. Android has the place in a format of its own (`traceInputStream` from Android 12).
 
 ## Waiting for the owner
 
-- **Deploying `ask` and `transcribe`** from the joined code, before the app goes out: the actions `scan` and `figure`, own Gemini keys and the higher limits. Until then a signed-in person gets an error when choosing "My handwriting" and can go on with "Read on this device".
 - A name for the app. "Notes" is a placeholder.
 - Everybody's own Gemini key entered in the app, and then the server's deleted, or else billing for the server's key before friends join, and turning off its logs then, see [SERVER.md](SERVER.md).
 - Google's limited distribution account, see [RELEASE.md](RELEASE.md).
