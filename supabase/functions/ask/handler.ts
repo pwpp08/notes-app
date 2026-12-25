@@ -66,9 +66,9 @@ async function answer(request: Request, server: Server, key: Key, user: string):
   for (const [i, { model, search }] of attempts.entries()) {
     if (request.signal.aborted) break;
     // A busy model can also keep a question waiting without a word. Then the next one is
-    // quicker. Checking takes the most thought and a scan the most reading, so they get longer.
+    // quicker. Checking takes the most thought, a scan or a transcript the most reading, so they get longer.
     const patience = new AbortController();
-    const timer = setTimeout(() => patience.abort(), i === attempts.length - 1 ? 60_000 : server.patience ?? (["check", "scan"].includes(ask.action) ? 12_000 : 7_000));
+    const timer = setTimeout(() => patience.abort(), i === attempts.length - 1 ? 60_000 : server.patience ?? (["check", "scan", "transcript"].includes(ask.action) ? 12_000 : 7_000));
     tried++;
     let reply: Response;
     try {

@@ -19,10 +19,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.pwpp08.notes.ai.TutorProblem
+import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.NotesDatabase
 import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.ui.page.PageView
+import io.github.pwpp08.notes.voice.ContextCorrector
 import io.github.pwpp08.notes.voice.Mic
 import io.github.pwpp08.notes.voice.Recording
 import io.github.pwpp08.notes.voice.Sound
@@ -83,11 +86,13 @@ class VoiceTabletTest : TabletTest() {
             assertTrue(piece.length() > 1_000)
             listOf(Word(0, 400, "Today"), Word(500, 900, "we"), Word(1_000, 1_500, "look"), Word(1_600, 1_800, "at"), Word(2_000, 2_600, "waves."))
         },
+        corrector = { recording, words, before -> ContextCorrector(tutor, db.voice(), readings, library.library, library.pdfs).correct(recording, words, before) },
         sound = { if (realMicrophone) Mic() else Tone() },
         stayAwake = { if (realMicrophone) VoiceService.run(context, it) },
     )
 
     private var realMicrophone = false
+    private lateinit var library: LibraryStore
 
     @Before fun allow() = device.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)
 
@@ -138,7 +143,7 @@ class VoiceTabletTest : TabletTest() {
     private fun awaitButton(button: String) = compose.waitUntil("the button \"$button\"", 30_000) { there(button) }
 
     private fun openNotebook(theme: ThemeChoice = ThemeChoice.Light) {
-        show(sample(), theme)
+        library = show(sample(), theme)
         tap("Power series")
         awaitButton("Eraser")
         compose.waitUntil("the page to be laid out", 30_000) { page().width > 0 }
@@ -239,6 +244,52 @@ class VoiceTabletTest : TabletTest() {
         await("No recordings yet")
         compose.waitUntil("the file to go", 30_000) { voice.files.list().isNullOrEmpty() }
         assertTrue(!there("Close player"))
+    }
+
+    @Test fun misheardWordsAreCorrectedAndWhatWasHeardIsKept() {
+        recogniser.says = mapOf(4 to listOf("Fourier"))
+        openNotebook()
+        press("Record")
+        awaitButton("Stop recording")
+        SystemClock.sleep(1_000)
+        write(4, 120f, 260f)
+        SystemClock.sleep(2_500)
+        press("Stop recording")
+        await("Put on page")
+        press("Close")
+        val id = recordings().single().id
+        compose.waitUntil("the ink to be saved", 30_000) { strokes().count { it.recording == id } == 4 }
+        compose.waitUntil("the handwriting to be read", 30_000) { runBlocking { readings.textOf("a") }.isNotEmpty() }
+        press("Side panel")
+        press("Recordings")
+        compose.waitUntil("the recording to be listed", 30_000) { there("More for ${label()}") }
+        tap(label())
+
+        // The text is there even when it can't be checked.
+        tutorServer.problem = TutorProblem("The tutor is busy. Try again in a minute.")
+        tap("Transcribe")
+        await("The text was not checked for misheard words. The tutor is busy. Try again in a minute.")
+        await("Today we look at waves.")
+        shot("voice-unchecked")
+
+        tutorServer.problem = null
+        tutorServer.misheard = """[{"line":1,"heard":"look at waves","text":"look at wavelets"},{"line":1,"heard":"never said","text":"nonsense"}]"""
+        tap("Correct text")
+        await("Today we look at wavelets.")
+        awaitGone("Correct text")
+        val asked = tutorServer.asked.last { it.getString("action") == "transcript" }
+        assertEquals("Today we look at waves.", asked.getJSONArray("lines").getString(0))
+        assertEquals("University / Year 1 / Engineering Mathematics / Power series", asked.getString("where"))
+        assertTrue(asked.getString("context"), "Fourier" in asked.getString("context"))
+        shot("voice-corrected")
+
+        press("More for ${label()}")
+        shot("voice-corrected-menu")
+        tap("Show as heard")
+        await("Today we look at waves.")
+        press("More for ${label()}")
+        tap("Show corrected")
+        await("Today we look at wavelets.")
     }
 
     @Test fun aRecordingStaysOnThePageAsASmallPlayer() {
