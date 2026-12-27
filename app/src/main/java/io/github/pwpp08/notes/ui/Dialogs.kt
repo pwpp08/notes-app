@@ -402,23 +402,26 @@ fun DeleteForeverDialog(items: List<Item>, onClose: () -> Unit, onDelete: () -> 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CreateFolderDialog(onClose: () -> Unit, onCreate: (String, FolderColor, colorArgb: Int?, icon: String?) -> Unit) {
+fun CreateFolderDialog(
+    library: Library,
+    initialSpaceId: String,
+    initialFolderId: String?,
+    onClose: () -> Unit,
+    onCreate: (String, FolderColor, spaceId: String, folderId: String?, colorArgb: Int?, icon: String?) -> Unit,
+) {
     var name by rememberSaveable { mutableStateOf("") }
     var colorArgb by rememberSaveable { mutableIntStateOf(folderPalette.first()) }
     var icon by rememberSaveable { mutableStateOf<String?>(null) }
     var pickingCustom by rememberSaveable { mutableStateOf(false) }
-    NotesDialog(tr("Create Folder"), onClose) {
-        if (pickingCustom) {
-            FolderCustomColor(colorArgb, onBack = { pickingCustom = false }) { chosen ->
-                colorArgb = chosen
-                pickingCustom = false
-            }
-            return@NotesDialog
-        }
+    var spaceId by rememberSaveable { mutableStateOf(initialSpaceId) }
+    var folderId by rememberSaveable { mutableStateOf(initialFolderId) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val twoColumns = !LocalRoom.current.phone
+
+    val appearance: @Composable () -> Unit = {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             FolderPicture(Color(colorArgb), Modifier.size(110.dp, 80.dp), icon = icon)
         }
-        Field(tr("Name"), name, tr("Enter name")) { name = it }
         Txt(tr("Color"), style = NotesType.caption, color = colors.ink3)
         val isCustom = colorArgb !in folderPalette
         FlowRow(
@@ -461,7 +464,50 @@ fun CreateFolderDialog(onClose: () -> Unit, onCreate: (String, FolderColor, colo
                 IconOption(res, key, icon == key) { icon = key }
             }
         }
-        WideButton(tr("Create"), { onCreate(name.trim(), fallbackFolderColor(colorArgb), colorArgb, icon) }, name.isNotBlank())
+    }
+
+    val details: @Composable () -> Unit = {
+        Field(tr("Name"), name, tr("Enter name")) { name = it }
+        Txt(tr("Save in"), style = NotesType.caption, color = colors.ink3)
+        Row(
+            Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button)
+                .border(1.dp, colors.line, NotesShapes.button)
+                .clickable(onClickLabel = tr("Choose where to save"), role = Role.Button) { choosing = !choosing }
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Txt(library.where(spaceId, folderId), Modifier.weight(1f))
+            Icon(R.drawable.ic_chevron_down, tint = colors.ink3)
+        }
+        if (choosing) PlaceList(library, spaceId, folderId, maxHeight = if (twoColumns) 220.dp else 288.dp) { space, folder ->
+            spaceId = space
+            folderId = folder
+            choosing = false
+        }
+        WideButton(
+            tr("Create"),
+            { onCreate(name.trim(), fallbackFolderColor(colorArgb), spaceId, folderId, colorArgb, icon) },
+            name.isNotBlank(),
+        )
+    }
+
+    NotesDialog(tr("Create Folder"), onClose, wide = if (twoColumns && !pickingCustom) 680.dp else 420.dp) {
+        if (pickingCustom) {
+            FolderCustomColor(colorArgb, onBack = { pickingCustom = false }) { chosen ->
+                colorArgb = chosen
+                pickingCustom = false
+            }
+            return@NotesDialog
+        }
+        if (twoColumns) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(Modifier.weight(1.1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { appearance() }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { details() }
+            }
+        } else {
+            appearance()
+            details()
+        }
     }
 }
 

@@ -617,9 +617,9 @@ private fun LoadedApp(
                 actions.open(Place.doc(store.addDoc(name, type, spaceId, folderId, way, chosenPaper, paperTint, cover).id))
             }
         }
-        is Ask.NewFolder -> CreateFolderDialog(close) { name, color, colorArgb, icon ->
+        is Ask.NewFolder -> CreateFolderDialog(library, a.spaceId, a.folderId, close) { name, color, spaceId, folderId, colorArgb, icon ->
             close()
-            scope.launch { store.addFolder(name, color, a.spaceId, a.folderId, colorArgb, icon) }
+            scope.launch { store.addFolder(name, color, spaceId, folderId, colorArgb, icon) }
         }
         Ask.NewSpace -> NameDialog(tr("Create Space"), "", tr("Create"), close) { name ->
             close()

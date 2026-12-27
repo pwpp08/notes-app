@@ -199,9 +199,11 @@ private fun PhoneBar(place: String, actions: Actions, onMenu: () -> Unit) = Row(
 
 private class Crumb(val name: String, val to: String, val picture: @Composable () -> Unit)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 40.dp)) {
-    val phone = LocalRoom.current.phone
+    val room = LocalRoom.current
+    val phone = room.phone
     Column(
         Modifier.fillMaxWidth().padding(vertical = if (phone) 28.dp else 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -213,14 +215,22 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
             NotesType.greeting.copy(textAlign = TextAlign.Center), maxLines = 2,
         )
     }
-    Row(Modifier.padding(horizontal = gutter), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = gutter),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        maxItemsInEachRow = if (phone) 2 else if (room.upright || room.compact) 3 else 5,
+    ) {
         val card = Modifier.weight(1f)
-        // Four names do not fit beside their pictures on a tablet that stands up.
-        val tall = phone || LocalRoom.current.upright
-        if (LocalRoom.current.viewer) NewCard(tr("Flashcards"), R.drawable.ic_gallery_vertical_end, colors.green, card, tall) { actions.open(Place.FLASHCARDS) }
+        // Names do not fit beside their pictures on a phone, a narrow tablet, or one that stands up.
+        val tall = phone || room.upright || room.compact
+        if (room.viewer) NewCard(tr("Flashcards"), R.drawable.ic_gallery_vertical_end, colors.green, card, tall) { actions.open(Place.FLASHCARDS) }
         else {
             NewCard(tr("New Canvas"), R.drawable.ic_square_pen, colors.blue, card, tall) { actions.newDocument(DocType.Canvas) }
             NewCard(tr("New Notebook"), R.drawable.ic_notebook_pen, colors.green, card, tall) { actions.newDocument(DocType.Notebook) }
+        }
+        if (library.spaces.isNotEmpty()) {
+            NewCard(tr("New Folder"), R.drawable.ic_folder, colors.ink, card, tall) { actions.ask(Ask.NewFolder(library.spaces.first().id, null)) }
         }
         NewCard(tr("Import file"), R.drawable.ic_book_open, colors.orange, card, tall) {
             actions.importFiles()

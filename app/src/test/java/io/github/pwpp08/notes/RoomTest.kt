@@ -25,4 +25,12 @@ class RoomTest {
         }
         assertEquals(180.dp, sharing(373.dp, 150.dp))
     }
+
+    @Test fun compactAndWideTablets() {
+        assertTrue(Room.of(720.dp, 1100.dp, 0.dp).run { !phone && compact && !wide })
+        assertTrue(Room.of(800.dp, 620.dp, 0.dp).run { !phone && compact && !wide })
+        assertTrue(Room.of(960.dp, 720.dp, 0.dp).run { !phone && !compact && !wide })
+        assertTrue(Room.of(1280.dp, 800.dp, 0.dp).run { !phone && !compact && wide })
+        assertFalse(Room.of(800.dp, 405.dp, 0.dp).run { compact || wide })
+    }
 }
