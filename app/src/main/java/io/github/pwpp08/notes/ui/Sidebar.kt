@@ -87,7 +87,7 @@ fun Sidebar(
                 for (folder in pinned) {
                     val to = Place.folder(folder.id)
                     NavRow(folder.name, expanded, place == to, { onJump(to) }, R.drawable.ic_pin) {
-                        Icon(R.drawable.ic_folder_filled, tint = folder.color.color())
+                        FolderBadge(folder)
                     }
                 }
             }

@@ -1,10 +1,13 @@
 package io.github.pwpp08.notes.ui
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -179,6 +182,10 @@ interface Actions {
     fun open(place: String)
     fun show(goal: Goal)
     fun newDocument(type: DocType)
+    /** 1-tap notebook in the current space or folder, opened right away. */
+    fun quickNote()
+    /** 1-tap notebook opened right away with a voice recording started. */
+    fun quickRecord()
     /** PDFs and the notes of other apps. */
     fun importFiles()
     /** Takes photos of paper, for new pages of [into] or a new notebook. */
@@ -191,6 +198,7 @@ interface Actions {
     fun detach(home: Doc, pdf: Doc)
     fun ask(ask: Ask)
     fun togglePin(folder: Folder)
+    fun toggleStar(doc: Doc)
     fun choosePicture(space: Space)
     fun trash(item: Item)
     fun restore(item: Item)
@@ -414,6 +422,14 @@ private fun LoadedApp(
         Unit
     }
 
+    var recordTo by rememberSaveable { mutableStateOf<String?>(null) }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        val id = recordTo
+        recordTo = null
+        if (allowed && id != null) said.start(id)
+        else if (!allowed) notice = Notice(tr("Notely may not use the microphone. You can allow it in Android's settings, under Apps."))
+    }
+
     val show = { next: Ask -> ask = next }
     val actions = object : Actions {
         override fun open(place: String) {
@@ -428,6 +444,26 @@ private fun LoadedApp(
 
         override fun newDocument(type: DocType) {
             ask = Ask.NewDocument(type, hereSpace, hereFolder?.id)
+        }
+
+        override fun quickNote() {
+            scope.launch {
+                val doc = store.addDoc(library.untitled(DocType.Notebook), DocType.Notebook, hereSpace, hereFolder?.id, paper = tools.choices.paperFor(DocType.Notebook))
+                open(Place.doc(doc.id))
+            }
+        }
+
+        override fun quickRecord() {
+            scope.launch {
+                val doc = store.addDoc(library.untitled(DocType.Notebook), DocType.Notebook, hereSpace, hereFolder?.id, paper = tools.choices.paperFor(DocType.Notebook))
+                open(Place.doc(doc.id))
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    said.start(doc.id)
+                } else {
+                    recordTo = doc.id
+                    micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }
         }
 
         // Android does not know the types of other apps' notes, so every file can be picked and the wrong ones are turned down.
@@ -463,6 +499,10 @@ private fun LoadedApp(
 
         override fun togglePin(folder: Folder) {
             scope.launch { store.togglePin(folder) }
+        }
+
+        override fun toggleStar(doc: Doc) {
+            scope.launch { store.toggleStar(doc) }
         }
 
         override fun choosePicture(space: Space) {
@@ -570,15 +610,16 @@ private fun LoadedApp(
     val close = { ask = null }
     when (val a = ask) {
         null -> Unit
-        is Ask.NewDocument -> CreateDocumentDialog(library, a, close) { type, way, name, spaceId, folderId ->
+        is Ask.NewDocument -> CreateDocumentDialog(library, a, close) { type, way, name, spaceId, folderId, paper, paperTint, cover ->
             close()
             scope.launch {
-                actions.open(Place.doc(store.addDoc(name, type, spaceId, folderId, way, tools.choices.paperFor(type)).id))
+                val chosenPaper = if (type.paged) paper else tools.choices.paperFor(type)
+                actions.open(Place.doc(store.addDoc(name, type, spaceId, folderId, way, chosenPaper, paperTint, cover).id))
             }
         }
-        is Ask.NewFolder -> CreateFolderDialog(close) { name, color ->
+        is Ask.NewFolder -> CreateFolderDialog(close) { name, color, colorArgb, icon ->
             close()
-            scope.launch { store.addFolder(name, color, a.spaceId, a.folderId) }
+            scope.launch { store.addFolder(name, color, a.spaceId, a.folderId, colorArgb, icon) }
         }
         Ask.NewSpace -> NameDialog(tr("Create Space"), "", tr("Create"), close) { name ->
             close()

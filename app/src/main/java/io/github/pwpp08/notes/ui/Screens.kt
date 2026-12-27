@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -149,7 +151,7 @@ private fun TopBar(
         if (home != null) {
             add(Crumb(home.name, Place.space(home.id)) { SpacePicture(home) })
             for (f in library.path(doc?.folderId ?: folder?.id)) {
-                add(Crumb(f.name, Place.folder(f.id)) { Icon(R.drawable.ic_folder_filled, tint = f.color.color()) })
+                add(Crumb(f.name, Place.folder(f.id)) { FolderBadge(f) })
             }
         }
         if (doc != null) add(Crumb(doc.name, place) { Icon(doc.type.icon(), tint = doc.type.tint()) })
@@ -233,6 +235,9 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
         Icon(R.drawable.ic_users, tint = colors.ink2)
         Txt(tr("Join a shared page"), color = colors.ink2)
     }
+    val hasStarred = library.starred.isNotEmpty()
+    var onlyStarred by rememberSaveable { mutableStateOf(false) }
+    val showStarred = onlyStarred && hasStarred
     Row(
         Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = if (phone) 24.dp else 40.dp).heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -240,26 +245,47 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
     ) {
         Icon(R.drawable.ic_clock, tint = colors.ink2)
         Txt(tr("Recents"), Modifier.weight(1f).semantics { heading() }, color = colors.ink2)
+        if (hasStarred) StarredChip(showStarred) { onlyStarred = !showStarred }
         if (library.docs.isNotEmpty()) Box(
             Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { actions.open(Place.RECENTS) },
             contentAlignment = Alignment.Center,
         ) { Txt(tr("View all"), style = NotesType.caption, color = colors.ink3) }
     }
     Box(Modifier.padding(horizontal = gutter).fillMaxWidth().height(1.dp).background(colors.line))
+    val shown = if (showStarred) library.starred else library.recents
     if (library.docs.isEmpty()) {
         Txt(
             tr("Documents you open will show up here."),
             Modifier.fillMaxWidth().padding(40.dp),
             NotesType.body.copy(textAlign = TextAlign.Center), colors.ink3,
         )
-    } else if (phone) Cards(library.recents.take(6), library, actions, Modifier.padding(horizontal = gutter, vertical = 20.dp))
+    } else if (phone) Cards(shown.take(6), library, actions, Modifier.padding(horizontal = gutter, vertical = 20.dp))
     else {
         Row(
             Modifier.padding(top = 20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = gutter),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            for (doc in library.recents.take(12)) DocCard(doc, library, actions, 280.dp)
+            for (doc in shown.take(12)) DocCard(doc, library, actions, 280.dp)
         }
+    }
+}
+
+@Composable
+private fun StarredChip(on: Boolean, onClick: () -> Unit) = Box(
+    Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
+        .semantics { selected = on },
+    contentAlignment = Alignment.Center,
+) {
+    Row(
+        Modifier.height(32.dp)
+            .background(if (on) colors.panel else colors.surface, NotesShapes.chip)
+            .border(if (on) 1.5.dp else 1.dp, if (on) colors.ink2 else colors.line, NotesShapes.chip)
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (on) R.drawable.ic_star_filled else R.drawable.ic_star, tint = if (on) colors.yellow else colors.ink3, size = 14.dp)
+        Txt(tr("Starred"), style = NotesType.caption, color = if (on) colors.ink else colors.ink2)
     }
 }
 
@@ -329,20 +355,51 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = ca
 )
 
 @Composable
-private fun Thumbnail(doc: Doc, library: Library) = if (LocalRoom.current.phone) Box(
-    Modifier.fillMaxWidth().height(168.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.thumb),
-    contentAlignment = Alignment.BottomCenter,
-) {
-    // A page lies on its desk, a canvas has no edges.
-    DocPicture(doc, library, if (doc.type == DocType.Canvas) Modifier.fillMaxSize() else Modifier.padding(top = 20.dp).fillMaxWidth(.76f).fillMaxHeight())
-} else Box(
-    Modifier.fillMaxWidth().height(140.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.thumb),
-    contentAlignment = Alignment.Center,
-) {
-    when (doc.type) {
-        DocType.Canvas -> Box(Modifier.fillMaxSize().dots(colors.dot))
-        DocType.Notebook -> Box(Modifier.width(168.dp).fillMaxHeight().background(colors.paper).squares(colors.grid))
-        DocType.Pdf -> FirstPage(doc.pdf, Modifier.width(168.dp).fillMaxHeight().clipToBounds())
+private fun Thumbnail(doc: Doc, library: Library) {
+    val phone = LocalRoom.current.phone
+    val height = if (phone) 168.dp else 140.dp
+    val cover = doc.cover
+    Box(
+        Modifier.fillMaxWidth().height(height)
+            .background(if (doc.type == DocType.Canvas && cover == null) colors.canvas else colors.thumb),
+        contentAlignment = if (phone && cover == null) Alignment.BottomCenter else Alignment.Center,
+    ) {
+        if (cover != null) {
+            CoverPreview(doc, cover)
+        } else if (phone) {
+            // A page lies on its desk, a canvas has no edges.
+            DocPicture(doc, library, if (doc.type == DocType.Canvas) Modifier.fillMaxSize() else Modifier.padding(top = 20.dp).fillMaxWidth(.76f).fillMaxHeight())
+        } else {
+            when (doc.type) {
+                DocType.Canvas -> Box(Modifier.fillMaxSize().dots(colors.dot))
+                DocType.Notebook -> Box(Modifier.width(168.dp).fillMaxHeight().background(colors.paper).squares(colors.grid))
+                DocType.Pdf -> FirstPage(doc.pdf, Modifier.width(168.dp).fillMaxHeight().clipToBounds())
+            }
+        }
+        if (doc.starred) {
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp)
+                    .background(colors.surface.copy(alpha = 0.92f), CircleShape)
+                    .border(1.dp, colors.line, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(R.drawable.ic_star_filled, tr("Starred"), colors.yellow, 14.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverPreview(doc: Doc, cover: String) {
+    val shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 10.dp, bottomEnd = 10.dp)
+    Row(
+        Modifier.padding(vertical = 12.dp).width(if (LocalRoom.current.phone) 124.dp else 108.dp).fillMaxHeight()
+            .clip(shape).background(coverColor(cover)),
+    ) {
+        Box(Modifier.width(12.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.16f)))
+        Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 10.dp, vertical = 12.dp), contentAlignment = Alignment.TopStart) {
+            Txt(doc.name, style = NotesType.caption, color = Color.White, maxLines = 3)
+        }
     }
 }
 
@@ -505,7 +562,7 @@ private fun ItemRow(item: Item, detail: String, onClick: (() -> Unit)?, end: @Co
     ) {
         when (item) {
             is Space -> SpacePicture(item)
-            is Folder -> Icon(R.drawable.ic_folder_filled, tint = item.color.color())
+            is Folder -> FolderBadge(item)
             is Doc -> Icon(item.type.icon(), tint = item.type.tint())
         }
         Column(Modifier.weight(1f)) {
@@ -551,13 +608,20 @@ private fun Contents(
     val shownTabs = if (docs.isEmpty()) tabs.take(1) else tabs
     var chosen by rememberSaveable(space.id, folder?.id) { mutableIntStateOf(0) }
     val tab = shownTabs.getOrElse(chosen) { tabs[0] }
+    val hasStarred = docs.any { it.starred }
+    var onlyStarred by rememberSaveable(space.id, folder?.id) { mutableStateOf(false) }
+    val showStarred = onlyStarred && hasStarred
 
     PageTitle(folder?.name ?: space.name)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
             // An upright tablet has room for the names alone.
             val slim = LocalRoom.current.run { upright && !phone }
-            for ((i, t) in shownTabs.withIndex()) TabLabel(t, t === tab, slim) { chosen = i }
+            for ((i, t) in shownTabs.withIndex()) TabLabel(t, t === tab && !showStarred, slim) {
+                chosen = i
+                onlyStarred = false
+            }
+            if (hasStarred) StarredChip(showStarred) { onlyStarred = !showStarred }
         }
         if (LocalRoom.current.phone) Gap(width = 8.dp)
         MenuButton(
@@ -565,6 +629,8 @@ private fun Contents(
             buildList {
                 add(MenuItem(tr("Folder"), R.drawable.ic_folder, colors.ink) { actions.ask(Ask.NewFolder(space.id, folder?.id)) })
                 if (!LocalRoom.current.viewer) {
+                    add(MenuItem(tr("Quick note"), R.drawable.ic_notebook_pen, colors.green) { actions.quickNote() })
+                    add(MenuItem(tr("Quick record"), R.drawable.ic_mic, colors.red) { actions.quickRecord() })
                     add(MenuItem(tr("Canvas"), R.drawable.ic_square_pen, colors.blue) { actions.newDocument(DocType.Canvas) })
                     add(MenuItem(tr("Notebook"), R.drawable.ic_notebook_pen, colors.green) { actions.newDocument(DocType.Notebook) })
                 }
@@ -581,8 +647,9 @@ private fun Contents(
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
 
-    val shownFolders = if (tab.folders) folders else emptyList()
+    val shownFolders = if (tab.folders && !showStarred) folders else emptyList()
     val shownDocs = when {
+        showStarred -> docs.filter { it.starred }
         tab === tabs[0] -> docs
         else -> docs.filter { it.type == tab.type }
     }
@@ -628,7 +695,7 @@ private fun FolderTile(folder: Folder, library: Library, actions: Actions) = Men
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val count = library.itemCount(folder)
-            FolderPicture(folder.color.color())
+            FolderPicture(folder.tint(), icon = folder.icon)
             Txt(folder.name, Modifier.padding(top = 14.dp))
             Txt(if (count == 1) tr("1 item") else tr("{0} items", count), style = NotesType.caption, color = colors.ink3)
         }

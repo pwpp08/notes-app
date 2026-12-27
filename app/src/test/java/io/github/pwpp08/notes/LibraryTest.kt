@@ -11,6 +11,7 @@ import io.github.pwpp08.notes.data.Rows
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.ui.ago
 import io.github.pwpp08.notes.ui.greeting
+import io.github.pwpp08.notes.ui.page.tinted
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -126,5 +127,48 @@ class LibraryTest {
         assertEquals("3h ago", ago(3 * 3_600_000L))
         val untitled = library.with(library.renamed(note, "Untitled Canvas", 9))
         assertEquals("Untitled Canvas (2)", untitled.untitled(DocType.Canvas))
+    }
+
+    @Test fun starredDocumentsExcludeTrashedAndSortByRecency() {
+        val older = Doc("a", "home", null, "Older", DocType.Notebook, createdAt = 1, editedAt = 10, starred = true, cover = "blue")
+        val newer = Doc("b", "home", "inner", "Newer", DocType.Notebook, createdAt = 2, editedAt = 20, starred = true, cover = "green")
+        val plain = Doc("c", "home", null, "Plain", DocType.Canvas, createdAt = 3, editedAt = 30, starred = false)
+        val trashed = Doc("d", "home", null, "Gone", DocType.Notebook, createdAt = 4, editedAt = 40, trashedAt = 50, starred = true)
+        val lib = Library(Rows(listOf(home), listOf(outer, inner), listOf(older, newer, plain, trashed)))
+
+        assertEquals(listOf("b", "a"), lib.starred.map { it.id })
+        assertEquals("blue", lib.doc("a")!!.cover)
+
+        // Trashing a folder hides starred documents inside it.
+        val after = lib.with(lib.trashed(outer, 60))
+        assertEquals(listOf("a"), after.starred.map { it.id })
+    }
+
+    @Test fun folderCustomColorAndIconSurviveRenameAndMove() {
+        val custom = Folder("custom", "home", null, "Physics", FolderColor.Blue, createdAt = 3, colorArgb = 0xFF6D5BFF.toInt(), icon = "lightbulb")
+        val lib = Library(Rows(listOf(home, other), listOf(custom), emptyList()))
+
+        val renamed = lib.with(lib.renamed(custom, "Quantum", 10))
+        assertEquals(0xFF6D5BFF.toInt(), renamed.folder("custom")!!.colorArgb)
+        assertEquals("lightbulb", renamed.folder("custom")!!.icon)
+
+        val moved = renamed.with(renamed.moved(renamed.folder("custom")!!, "other", null, 11))
+        assertEquals(0xFF6D5BFF.toInt(), moved.folder("custom")!!.colorArgb)
+        assertEquals("lightbulb", moved.folder("custom")!!.icon)
+    }
+
+    @Test fun folderIconsAndPaperTints() {
+        assertEquals(10, io.github.pwpp08.notes.ui.folderIcons.size)
+        assertEquals(12, io.github.pwpp08.notes.ui.folderPalette.size)
+        for ((key, _) in io.github.pwpp08.notes.ui.folderIcons) {
+            assert(io.github.pwpp08.notes.ui.folderIconRes(key) != null) { "Missing icon for $key" }
+        }
+        assertNull(io.github.pwpp08.notes.ui.folderIconRes("unknown"))
+
+        val base = io.github.pwpp08.notes.ui.page.PaperColors(0, 0xFF123456.toInt(), 1, 2, 3, 4, 5, 6)
+        assertEquals(base.paper, base.tinted(null).paper)
+        assertEquals(0xFFFFFFFF.toInt(), base.tinted("white").paper)
+        assertEquals(0xFFFAF3E0.toInt(), base.tinted("cream").paper)
+        assertEquals(0xFF1E1E22.toInt(), base.tinted("dark").paper)
     }
 }

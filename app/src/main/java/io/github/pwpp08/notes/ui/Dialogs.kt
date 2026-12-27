@@ -1,11 +1,17 @@
 package io.github.pwpp08.notes.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,19 +19,31 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
@@ -36,20 +54,35 @@ import io.github.pwpp08.notes.data.FolderColor
 import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.Orientation
+import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.Space
+import io.github.pwpp08.notes.settings.LocalSettings
+import io.github.pwpp08.notes.ui.page.Hsv
+import io.github.pwpp08.notes.ui.page.codeOf
+import io.github.pwpp08.notes.ui.page.colorOf
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.words.tr
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 
 @Composable
 fun CreateDocumentDialog(
     library: Library,
     ask: Ask.NewDocument,
     onClose: () -> Unit,
-    onCreate: (DocType, Orientation, String, spaceId: String, folderId: String?) -> Unit,
+    onCreate: (DocType, Orientation, String, spaceId: String, folderId: String?, paper: Paper?, paperTint: String?, cover: String?) -> Unit,
 ) {
+    val defaultPaper = LocalSettings.current.paper
     var type by rememberSaveable { mutableStateOf(ask.type) }
     var way by rememberSaveable { mutableStateOf(Orientation.Portrait) }
+    var paper by rememberSaveable { mutableStateOf(defaultPaper) }
+    var paperTint by rememberSaveable { mutableStateOf<String?>(null) }
+    var hasCover by rememberSaveable { mutableStateOf(false) }
+    var cover by rememberSaveable { mutableStateOf(coverPresets.first().first) }
     var name by rememberSaveable { mutableStateOf("") }
     NotesDialog(tr("Create {0}", type.label), onClose) {
         Choices(DocType.entries - DocType.Pdf, type, { type = it }) {
@@ -58,10 +91,39 @@ fun CreateDocumentDialog(
             Txt(it.label)
         }
         Txt(if (type.paged) tr("Pages, one below the other") else tr("One endless sheet, without pages"), style = NotesType.caption, color = colors.ink3)
-        if (type.paged) Choices(Orientation.entries, way, { way = it }) {
-            Sheet(it)
-            Gap(width = 10.dp)
-            Txt(it.label)
+        if (type.paged) {
+            Choices(Orientation.entries, way, { way = it }) {
+                Sheet(it)
+                Gap(width = 10.dp)
+                Txt(it.label)
+            }
+            Txt(tr("Paper"), style = NotesType.caption, color = colors.ink3)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (option in listOf(Paper.Blank, Paper.Dots, Paper.Grid, Paper.Lines)) {
+                    PaperTile(option, paperTint, option == paper, Modifier.weight(1f)) { paper = option }
+                }
+            }
+            Txt(tr("Paper color"), style = NotesType.caption, color = colors.ink3)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val tints = listOf(
+                    Triple(null, tr("Auto"), colors.paper),
+                    Triple("white", tr("White"), Color(0xFFFFFFFF)),
+                    Triple("cream", tr("Cream"), Color(0xFFFAF3E0)),
+                    Triple("dark", tr("Dark"), Color(0xFF1E1E22)),
+                )
+                for ((key, label, swatch) in tints) {
+                    TintSwatch(swatch, label, paperTint == key, Modifier.weight(1f)) { paperTint = key }
+                }
+            }
+            Toggle(tr("Cover#book"), hasCover) { hasCover = it }
+            if (hasCover) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    for ((key, swatch) in coverPresets) {
+                        val label = coverName(key)
+                        SwatchCircle(swatch, label, cover == key) { cover = key }
+                    }
+                }
+            }
         }
         val suggested = library.untitled(type)
         Field(tr("Name"), name, suggested) { name = it }
@@ -84,8 +146,134 @@ fun CreateDocumentDialog(
             folderId = folder
             choosing = false
         }
-        WideButton(tr("Create"), { onCreate(type, if (type.paged) way else Orientation.Portrait, name.trim().ifEmpty { suggested }, spaceId, folderId) })
+        WideButton(
+            tr("Create"),
+            {
+                onCreate(
+                    type,
+                    if (type.paged) way else Orientation.Portrait,
+                    name.trim().ifEmpty { suggested },
+                    spaceId,
+                    folderId,
+                    if (type.paged) paper else null,
+                    if (type.paged) paperTint else null,
+                    if (type.paged && hasCover) cover else null,
+                )
+            },
+        )
     }
+}
+
+private fun coverName(key: String) = when (key) {
+    "blue" -> tr("Blue")
+    "green" -> tr("Green")
+    "orange" -> tr("Orange")
+    "purple" -> tr("Purple")
+    "rose" -> tr("Rose")
+    "slate" -> tr("Slate")
+    else -> key
+}
+
+@Composable
+private fun PaperTile(paper: Paper, tint: String?, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val bg = when (tint) {
+        "white" -> Color(0xFFFFFFFF)
+        "cream" -> Color(0xFFFAF3E0)
+        "dark" -> Color(0xFF1E1E22)
+        else -> colors.paper
+    }
+    val mark = when (tint) {
+        "white" -> Color(0xFFD0D6DF)
+        "cream" -> Color(0xFFD5CBB3)
+        "dark" -> Color(0xFF42444C)
+        else -> colors.dot
+    }
+    Column(
+        modifier.heightIn(min = 76.dp).clip(NotesShapes.button)
+            .background(if (on) colors.panel else colors.surface)
+            .border(if (on) 1.5.dp else 1.dp, if (on) colors.ink2 else colors.line, NotesShapes.button)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics { selected = on }
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Canvas(
+            Modifier.size(34.dp, 42.dp).clip(RoundedCornerShape(4.dp))
+                .background(bg)
+                .border(1.dp, colors.line, RoundedCornerShape(4.dp)),
+        ) {
+            val step = 8.dp.toPx()
+            val stroke = 1.dp.toPx()
+            when (paper) {
+                Paper.Blank -> Unit
+                Paper.Grid -> {
+                    var x = step
+                    while (x < size.width) {
+                        drawLine(mark, Offset(x, 0f), Offset(x, size.height), stroke)
+                        x += step
+                    }
+                    var y = step
+                    while (y < size.height) {
+                        drawLine(mark, Offset(0f, y), Offset(size.width, y), stroke)
+                        y += step
+                    }
+                }
+                Paper.Lines -> {
+                    var y = step
+                    while (y < size.height) {
+                        drawLine(mark, Offset(0f, y), Offset(size.width, y), stroke)
+                        y += step
+                    }
+                }
+                Paper.Dots -> {
+                    var y = step
+                    while (y < size.height) {
+                        var x = step
+                        while (x < size.width) {
+                            drawCircle(mark, 1.dp.toPx(), Offset(x, y))
+                            x += step
+                        }
+                        y += step
+                    }
+                }
+            }
+        }
+        Txt(paper.label, style = NotesType.caption, color = if (on) colors.ink else colors.ink2)
+    }
+}
+
+@Composable
+private fun TintSwatch(swatch: Color, label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = Column(
+    modifier.heightIn(min = 56.dp).clip(NotesShapes.button)
+        .clickable(role = Role.RadioButton, onClick = onClick)
+        .semantics {
+            contentDescription = label
+            selected = on
+        }
+        .padding(vertical = 4.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+) {
+    Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+        if (on) Box(Modifier.size(32.dp).border(1.5.dp, colors.ink2, CircleShape))
+        Box(Modifier.size(24.dp).background(swatch, CircleShape).border(1.dp, colors.line, CircleShape))
+    }
+    Txt(label, style = NotesType.caption, color = if (on) colors.ink else colors.ink3)
+}
+
+@Composable
+private fun SwatchCircle(swatch: Color, label: String, on: Boolean, onClick: () -> Unit) = Box(
+    Modifier.size(48.dp).clip(NotesShapes.button)
+        .clickable(role = Role.RadioButton, onClick = onClick)
+        .semantics {
+            contentDescription = label
+            selected = on
+        },
+    contentAlignment = Alignment.Center,
+) {
+    if (on) Box(Modifier.size(34.dp).border(1.5.dp, colors.ink2, CircleShape))
+    Box(Modifier.size(26.dp).background(swatch, CircleShape).border(1.dp, colors.line, CircleShape))
 }
 
 /** A small sheet of paper, upright or on its side. */
@@ -124,7 +312,7 @@ private fun PlaceList(
         for (f in library.foldersIn(space.id, parent)) {
             if (f.id in blocked) continue
             Line(depth, f.name, f.id == folderId, { onChoose(space.id, f.id) }) {
-                Icon(R.drawable.ic_folder_filled, tint = f.color.color())
+                FolderBadge(f)
             }
             Folders(space, f.id, depth + 1)
         }
@@ -192,19 +380,151 @@ fun DeleteForeverDialog(items: List<Item>, onClose: () -> Unit, onDelete: () -> 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CreateFolderDialog(onClose: () -> Unit, onCreate: (String, FolderColor) -> Unit) {
+fun CreateFolderDialog(onClose: () -> Unit, onCreate: (String, FolderColor, colorArgb: Int?, icon: String?) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    var color by rememberSaveable { mutableStateOf(FolderColor.Blue) }
+    var colorArgb by rememberSaveable { mutableIntStateOf(folderPalette.first()) }
+    var icon by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickingCustom by rememberSaveable { mutableStateOf(false) }
     NotesDialog(tr("Create Folder"), onClose) {
+        if (pickingCustom) {
+            FolderCustomColor(colorArgb, onBack = { pickingCustom = false }) { chosen ->
+                colorArgb = chosen
+                pickingCustom = false
+            }
+            return@NotesDialog
+        }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            FolderPicture(Color(colorArgb), Modifier.size(110.dp, 80.dp), icon = icon)
+        }
         Field(tr("Name"), name, tr("Enter name")) { name = it }
         Txt(tr("Color"), style = NotesType.caption, color = colors.ink3)
-        Choices(FolderColor.entries, color, { color = it }) {
-            Icon(R.drawable.ic_folder_filled, tint = it.color())
-            Gap(width = 8.dp)
-            Txt(it.label)
+        val isCustom = colorArgb !in folderPalette
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            for (swatch in folderPalette) {
+                SwatchCircle(Color(swatch), codeOf(swatch), colorArgb == swatch) { colorArgb = swatch }
+            }
+            Box(
+                Modifier.size(48.dp).clip(NotesShapes.button)
+                    .clickable(role = Role.Button) { pickingCustom = true }
+                    .semantics {
+                        contentDescription = tr("Custom")
+                        selected = isCustom
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isCustom) {
+                    Box(Modifier.size(34.dp).border(1.5.dp, colors.ink2, CircleShape))
+                    Box(Modifier.size(26.dp).background(Color(colorArgb), CircleShape).border(1.dp, colors.line, CircleShape))
+                } else {
+                    val line = colors.ink3
+                    Canvas(Modifier.size(26.dp)) {
+                        drawCircle(line, size.width / 2 - 1.dp.toPx(), style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))))
+                    }
+                    Icon(R.drawable.ic_plus, tint = line, size = 14.dp)
+                }
+            }
         }
-        WideButton(tr("Create"), { onCreate(name.trim(), color) }, name.isNotBlank())
+        Txt(tr("Icon"), style = NotesType.caption, color = colors.ink3)
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            IconOption(R.drawable.ic_folder, tr("None"), icon == null) { icon = null }
+            for ((key, res) in folderIcons) {
+                IconOption(res, key, icon == key) { icon = key }
+            }
+        }
+        WideButton(tr("Create"), { onCreate(name.trim(), fallbackFolderColor(colorArgb), colorArgb, icon) }, name.isNotBlank())
+    }
+}
+
+private fun fallbackFolderColor(argb: Int): FolderColor = when (argb) {
+    folderPalette[1] -> FolderColor.Green
+    folderPalette[2] -> FolderColor.Orange
+    else -> FolderColor.Blue
+}
+
+@Composable
+private fun IconOption(res: Int, label: String, on: Boolean, onClick: () -> Unit) = Box(
+    Modifier.size(48.dp).clip(NotesShapes.button)
+        .background(if (on) colors.panel else colors.surface)
+        .border(if (on) 1.5.dp else 1.dp, if (on) colors.ink2 else colors.line, NotesShapes.button)
+        .clickable(role = Role.RadioButton, onClick = onClick)
+        .semantics {
+            contentDescription = label
+            selected = on
+        },
+    contentAlignment = Alignment.Center,
+) { Icon(res, tint = if (on) colors.ink else colors.ink2) }
+
+@Composable
+private fun FolderCustomColor(start: Int, onBack: () -> Unit, onChoose: (Int) -> Unit) {
+    var now by remember { mutableStateOf(Hsv.of(start)) }
+    var code by remember { mutableStateOf(codeOf(now.argb())) }
+    fun turn(to: Hsv) {
+        now = to
+        code = codeOf(to.argb())
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(R.drawable.ic_arrow_left, tr("Back"), onBack)
+        Txt(tr("Custom"), Modifier.weight(1f), NotesType.bodyStrong)
+    }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { FolderColorWheel(now, ::turn) }
+    Txt(tr("Brightness"), style = NotesType.caption, color = colors.ink3)
+    Slider(tr("Brightness"), now.value) { turn(now.copy(value = it)) }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Field(tr("Code"), code, "#2784FF") { text ->
+                code = text.take(9)
+                colorOf(text)?.let { now = Hsv.of(it) }
+            }
+        }
+        Box(Modifier.size(48.dp).background(Color(now.argb()), NotesShapes.button).border(1.dp, colors.line, NotesShapes.button))
+    }
+    WideButton(tr("Done"), { onChoose(now.argb()) }, enabled = colorOf(code) != null)
+}
+
+@Composable
+private fun FolderColorWheel(color: Hsv, onChange: (Hsv) -> Unit) {
+    val now by rememberUpdatedState(color)
+    val change by rememberUpdatedState(onChange)
+    Canvas(
+        Modifier.size(180.dp).semantics {
+            contentDescription = tr("Color wheel")
+            stateDescription = codeOf(color.argb())
+        }.pointerInput(Unit) {
+            fun to(at: Offset) {
+                val x = at.x - size.width / 2f
+                val y = at.y - size.height / 2f
+                change(now.copy(hue = (atan2(y, x) * 180 / PI.toFloat()).mod(360f), saturation = (hypot(x, y) / (size.width / 2f)).coerceAtMost(1f)))
+            }
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                down.consume()
+                to(down.position)
+                drag(down.id) {
+                    it.consume()
+                    to(it.position)
+                }
+            }
+        },
+    ) {
+        val far = size.width / 2
+        drawCircle(Brush.sweepGradient(List(13) { Color(Hsv(it * 30f % 360, 1f, 1f).argb()) }), far)
+        drawCircle(Brush.radialGradient(listOf(Color.White, Color.White.copy(alpha = 0f)), radius = far), far)
+        drawCircle(Color.Black.copy(alpha = 1 - color.value), far)
+        val turn = color.hue * PI.toFloat() / 180
+        val at = center + Offset(cos(turn), sin(turn)) * (color.saturation * (far - 8.dp.toPx()))
+        drawCircle(Color.White, 10.dp.toPx(), at)
+        drawCircle(Color(color.argb()), 8.dp.toPx(), at)
+        drawCircle(Color.Black.copy(alpha = 0.4f), 10.dp.toPx(), at, style = Stroke(1.dp.toPx()))
     }
 }
 

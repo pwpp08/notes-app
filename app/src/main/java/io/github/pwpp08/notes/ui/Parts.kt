@@ -73,7 +73,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.ColorUtils
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.data.Folder
 import io.github.pwpp08.notes.data.FolderColor
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.awaitHere
@@ -184,19 +187,81 @@ fun FolderColor.color() = when (this) {
     FolderColor.Orange -> colors.folderOrange
 }
 
+@Composable
+fun Folder.tint(): Color = colorArgb?.let(::Color) ?: color.color()
+
+/** Curated folder color palette as ARGB integers. */
+val folderPalette: List<Int> = listOf(
+    0xFF2784FF.toInt(),
+    0xFF49C766.toInt(),
+    0xFFFF9B25.toInt(),
+    0xFFFF383C.toInt(),
+    0xFFFF2D55.toInt(),
+    0xFF6D5BFF.toInt(),
+    0xFF4F46E5.toInt(),
+    0xFF00B894.toInt(),
+    0xFF06B6D4.toInt(),
+    0xFFE5B800.toInt(),
+    0xFFA16207.toInt(),
+    0xFF64748B.toInt(),
+)
+
+/** Folder icon keys and their Lucide vector drawables. */
+val folderIcons: List<Pair<String, Int>> = listOf(
+    "book" to R.drawable.ic_book,
+    "star" to R.drawable.ic_star,
+    "heart" to R.drawable.ic_heart,
+    "code" to R.drawable.ic_code,
+    "music" to R.drawable.ic_music,
+    "globe" to R.drawable.ic_globe,
+    "calculator" to R.drawable.ic_calculator,
+    "lightbulb" to R.drawable.ic_lightbulb,
+    "briefcase" to R.drawable.ic_briefcase,
+    "calendar" to R.drawable.ic_calendar,
+)
+
+fun folderIconRes(key: String?): Int? = folderIcons.find { it.first == key }?.second
+
+/** Preset notebook cover keys and their display colors. */
+val coverPresets: List<Pair<String, Color>> = listOf(
+    "blue" to Color(0xFF1D6FE2),
+    "green" to Color(0xFF248A3D),
+    "orange" to Color(0xFFC96A14),
+    "purple" to Color(0xFF5B4BDB),
+    "rose" to Color(0xFFC83B64),
+    "slate" to Color(0xFF475569),
+)
+
+fun coverColor(key: String): Color = coverPresets.find { it.first == key }?.second ?: Color(0xFF1D6FE2)
+
+/** Small folder icon for lists, breadcrumbs and sidebar, using its custom color and icon if chosen. */
+@Composable
+fun FolderBadge(folder: Folder, size: Dp = 20.dp) =
+    Icon(folderIconRes(folder.icon) ?: R.drawable.ic_folder_filled, tint = folder.tint(), size = size)
+
 private val folderBack = PathParser()
     .parsePathString("M1 18Q1 1 18 1H54C70 1 78 17 94 17H144Q169 17 169 44V80H1Z").toPath()
 
-/** The large folder, 170 by 124dp, in two flat tones. */
+/** The large folder, 170 by 124dp, in two flat tones, with an optional emblem on its face. */
 @Composable
-fun FolderPicture(color: Color, modifier: Modifier = Modifier) {
+fun FolderPicture(color: Color, modifier: Modifier = Modifier, icon: String? = null) {
     val shade = colors.ink.copy(alpha = .07f)
-    Canvas(modifier.size(170.dp, 124.dp)) {
-        scale(size.width / 170f, size.height / 124f, Offset.Zero) {
-            drawPath(folderBack, color)
-            for (tone in listOf(color, shade)) {
-                drawRoundRect(tone, Offset(0f, 35f), Size(170f, 89f), CornerRadius(16f))
+    val iconRes = folderIconRes(icon)
+    BoxWithConstraints(modifier.size(170.dp, 124.dp), contentAlignment = Alignment.Center) {
+        val iconSize = maxWidth * 0.22f
+        val topOffset = maxHeight * 0.22f
+        Canvas(Modifier.matchParentSize()) {
+            scale(size.width / 170f, size.height / 124f, Offset.Zero) {
+                drawPath(folderBack, color)
+                for (tone in listOf(color, shade)) {
+                    drawRoundRect(tone, Offset(0f, 35f), Size(170f, 89f), CornerRadius(16f))
+                }
             }
+        }
+        if (iconRes != null) {
+            val light = ColorUtils.calculateLuminance(color.toArgb()) > 0.6
+            val iconTint = if (light) Color(0xFF111111).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.92f)
+            Icon(iconRes, tint = iconTint, size = iconSize, modifier = Modifier.padding(top = topOffset))
         }
     }
 }

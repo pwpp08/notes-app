@@ -48,6 +48,10 @@ fun menuFor(item: Item, library: Library, actions: Actions): List<MenuItem> = bu
         if (item.pinned) add(MenuItem(tr("Unpin"), R.drawable.ic_pin_off, ink) { actions.togglePin(item) })
         else add(MenuItem(tr("Pin"), R.drawable.ic_pin, ink) { actions.togglePin(item) })
     }
+    if (item is Doc) {
+        if (item.starred) add(MenuItem(tr("Unstar"), R.drawable.ic_star_filled, colors.yellow) { actions.toggleStar(item) })
+        else add(MenuItem(tr("Star"), R.drawable.ic_star, ink) { actions.toggleStar(item) })
+    }
     add(MenuItem(tr("Rename"), R.drawable.ic_pencil, ink) { actions.ask(Ask.Rename(item)) })
     when (item) {
         is Space -> add(MenuItem(tr("Change picture"), R.drawable.ic_image, ink) { actions.choosePicture(item) })

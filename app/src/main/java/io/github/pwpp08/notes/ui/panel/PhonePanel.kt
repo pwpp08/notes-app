@@ -51,6 +51,7 @@ import io.github.pwpp08.notes.data.Folder
 import io.github.pwpp08.notes.data.Item
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.Space
+import io.github.pwpp08.notes.ui.FolderBadge
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.LocalGoTo
@@ -179,7 +180,7 @@ private val INDENT = 18.dp
 @Composable
 private fun Mark(item: Item) = when (item) {
     is Space -> SpacePicture(item)
-    is Folder -> Icon(R.drawable.ic_folder_filled, tint = item.color.color())
+    is Folder -> FolderBadge(item)
     is Doc -> Icon(item.type.icon(), tint = item.type.tint(), size = 18.dp)
 }
 

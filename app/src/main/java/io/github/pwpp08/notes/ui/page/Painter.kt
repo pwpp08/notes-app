@@ -56,6 +56,14 @@ val PaperColors.night get() = ColorUtils.calculateLuminance(paper) < 0.5
 /** How highlighter goes over the print of a PDF: as if it lay under it, so that words stay fully black. */
 val PaperColors.through get() = if (night) BlendMode.SCREEN else BlendMode.MULTIPLY
 
+/** Applies an explicit page [tint] ("white", "cream", "dark"), or keeps theme defaults when null. */
+fun PaperColors.tinted(tint: String?): PaperColors = when (tint) {
+    "white" -> PaperColors(desk, 0xFFFFFFFF.toInt(), 0xFFE9EDF3.toInt(), 0xFFD9D9D9.toInt(), accent, handle, label, onLabel)
+    "cream" -> PaperColors(desk, 0xFFFAF3E0.toInt(), 0xFFE8DFC8.toInt(), 0xFFD5CBB3.toInt(), accent, handle, label, onLabel)
+    "dark" -> PaperColors(desk, 0xFF1E1E22.toInt(), 0xFF2D2E34.toInt(), 0xFF42444C.toInt(), accent, handle, label, onLabel)
+    else -> this
+}
+
 /** The corner that is turned over on a sticky note, in page units. */
 const val NOTE_CORNER = 26f
 
@@ -238,12 +246,13 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
     /** What lies under everything placed or drawn on a page. The open page draws this anew each time and keeps the rest in an [InkCache]. */
     fun sheet(canvas: Canvas, leaf: Leaf, v: Viewport, colors: PaperColors, pdf: Backdrop? = this.pdf) {
         val s = v.toScreen(leaf.bounds)
+        val tinted = colors.tinted(leaf.page.paperTint)
         canvas.withSave {
             clipRect(s.left, s.top, s.right, s.bottom)
-            drawColor(colors.paper)
+            drawColor(tinted.paper)
             val print = leaf.page.pdfPage
-            if (print != null) pdf?.draw(this, print, v.toScreen(leaf.printed), colors.night)
-            else pattern(this, leaf.page.paper ?: Paper.Grid, v, s, colors)
+            if (print != null) pdf?.draw(this, print, v.toScreen(leaf.printed), tinted.night)
+            else pattern(this, leaf.page.paper ?: Paper.Grid, v, s, tinted)
         }
     }
 

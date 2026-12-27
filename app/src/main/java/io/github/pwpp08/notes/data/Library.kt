@@ -130,6 +130,7 @@ class Library(val rows: Rows, val userName: String = "", val theme: ThemeChoice 
         (rows.spaces + rows.folders + rows.docs).filter { it.trashedAt != null }.sortedByDescending { it.trashedAt }
 
     val recents = docs.sortedByDescending { it.editedAt }
+    val starred = recents.filter { it.starred }
     val pinned = folders.filter { it.pinned }
 
     /** The folder and all above it, outermost first. Empty when one of them no longer exists. */

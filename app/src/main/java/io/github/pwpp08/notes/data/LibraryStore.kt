@@ -90,15 +90,24 @@ class LibraryStore(
         return space
     }
 
-    suspend fun addFolder(name: String, color: FolderColor, spaceId: String, parentId: String?) {
-        dao.save(Rows(folders = listOf(Folder(newId(), spaceId, parentId, name, color, createdAt = now()))))
+    suspend fun addFolder(name: String, color: FolderColor, spaceId: String, parentId: String?, colorArgb: Int? = null, icon: String? = null) {
+        dao.save(Rows(folders = listOf(Folder(newId(), spaceId, parentId, name, color, createdAt = now(), colorArgb = colorArgb, icon = icon))))
     }
 
-    suspend fun addDoc(name: String, type: DocType, spaceId: String, folderId: String?, way: Orientation = Orientation.Portrait, paper: Paper? = null): Doc {
-        val doc = Doc(newId(), spaceId, folderId, name, type, createdAt = now())
+    suspend fun addDoc(
+        name: String,
+        type: DocType,
+        spaceId: String,
+        folderId: String?,
+        way: Orientation = Orientation.Portrait,
+        paper: Paper? = null,
+        paperTint: String? = null,
+        cover: String? = null,
+    ): Doc {
+        val doc = Doc(newId(), spaceId, folderId, name, type, createdAt = now(), cover = cover)
         // A document without pages gets an upright one when it is first opened.
-        if (way == Orientation.Portrait && paper == null) dao.save(Rows(docs = listOf(doc)))
-        else dao.save(doc, listOf(Page(newId(), doc.id, 0, now(), paper = paper).lying(way)))
+        if (way == Orientation.Portrait && paper == null && paperTint == null) dao.save(Rows(docs = listOf(doc)))
+        else dao.save(doc, listOf(Page(newId(), doc.id, 0, now(), paper = paper, paperTint = paperTint).lying(way)))
         library.first { it?.doc(doc.id) != null }
         return doc
     }
@@ -133,6 +142,9 @@ class LibraryStore(
 
     suspend fun togglePin(folder: Folder) =
         dao.save(Rows(folders = listOf(folder.copy(pinned = !folder.pinned, changedAt = now()))))
+
+    suspend fun toggleStar(doc: Doc) =
+        dao.save(Rows(docs = listOf(doc.copy(starred = !doc.starred, changedAt = now()))))
 
     suspend fun setDesk(doc: Doc, desk: Desk) =
         dao.save(Rows(docs = listOf(doc.copy(desk = desk, changedAt = now()))))
