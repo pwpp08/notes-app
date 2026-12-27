@@ -1,3 +1,7 @@
+Lasso now selects by rectangle as well as freehand, lets you choose which kinds of items to include, and has side handles to reflow handwriting into a narrower or wider column. Tap the lasso twice.
+Eraser adds Precision for fine partial erasing, Only tape, Clear page, and Auto-deselect to switch back to your pen after a stroke. Tap the eraser twice.
+Pick paper style, paper color (white, cream or dark) and a cover when creating a notebook.
+Give folders their own color and icon, star documents to filter them on Home and in spaces, and start a Quick note or Quick record from the New menu.
 Notes is now called Notely and has a new icon. It is the same app: your notes stay.
 To compare, the tutor can ask NVIDIA's free models instead of Gemini: enter a key from NVIDIA in Settings.
 Notely now speaks Hungarian, German, Spanish and French too. It follows your device, or choose one in Settings under Look.

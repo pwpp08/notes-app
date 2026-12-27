@@ -8,11 +8,11 @@ This page says what the app does and which part of the code does it. The code is
 
 ## What there is
 
-Steps 1 and 2: Home, spaces with pictures, nested folders, pins, search, rename, move, trash and restore, light and dark.
+Steps 1 and 2: Home, spaces with pictures, nested folders with custom colors and icons, pins, starred documents, Quick note and Quick record shortcuts, search, rename, move, trash and restore, light and dark.
 
 Step 3: pages with pen, highlighter, eraser, lasso, undo and redo, and three presets each for pen and highlighter.
 
-Step 4: notebooks with many pages, upright or on their side, paper styles and desk colors; a canvas without edges, with deep zoom and a small map; pictures, kept in `filesDir/images`; documents placed on a canvas that open full screen; a toolbar that docks to any edge.
+Step 4: notebooks with many pages, upright or on their side, paper styles, paper tints (white, cream, dark), notebook covers and desk colors; a canvas without edges, with deep zoom and a small map; pictures, kept in `filesDir/images`; documents placed on a canvas that open full screen; a toolbar that docks to any edge.
 
 Step 6: widgets that float over a page or dock in the side panel: timer, to-do, calculator, browser, YouTube, document, graph and flashcards. They live in `ui/widgets`; `data/Widgets.kt` saves them. Wolfram Alpha is left out because its terms forbid showing it inside another app, and the graph is our own because Desmos charges for apps with other users. On a tablet they behave like floating windows: dragged over a side they become a tab there, pulled below their least size they become a mini picture that a tap enlarges, and a thin handle at the side pulls out a strip with all of them (`WidgetEdges.kt`). A side with the toolbar has no tabs, since the toolbar has a button for every widget.
 
@@ -26,7 +26,7 @@ Settings, in `settings/`: how dark the dark theme is, white paper, gestures, the
 
 The app speaks English, Hungarian, German, Spanish and French: as the device does, or as chosen in Settings. The English stands in the code inside `tr(…)`, the others in `app/src/main/resources/words.tsv`; `words/Words.kt` puts them together.
 
-Pens, in `ui/page/Brushes.kt`: an ordinary pen, fountain pen, brush, pencil, and dashed and dotted lines, in any color. `Guides.kt` steadies lines, keeps highlights level and `Ruler.kt` leads them along a ruler, before they become ink. The eraser takes whole strokes or, with `Cutting.kt`, only what it touches, and can leave everything but highlighter alone.
+Pens, in `ui/page/Brushes.kt`: an ordinary pen, fountain pen, brush, pencil, and dashed and dotted lines, in any color. `Guides.kt` steadies lines, keeps highlights level and `Ruler.kt` leads them along a ruler, before they become ink. The eraser takes whole strokes or, with `Cutting.kt`, only what it touches (including a precision mode), can limit itself to highlighter or tape, clear the current page, and auto-deselect back to the previous tool. The lasso selects freehand or by rectangle, filters by handwriting, images, text boxes, and notes & tape, and reflows selected handwriting into a narrower or wider column via side handles (`ui/page/Reflow.kt`).
 
 Things on a page, in `data/Extras.kt`: text boxes (`Typing.kt`, `TextPainter.kt`), sticky notes that carry their ink and fold away, tape that hides what is under it until it is tapped, and links to pages, documents and websites (`Links.kt`). Tables can be made by hand too. All but links are behind "More tools" (`MoreTools.kt`); links are made from what the lasso caught. Pages of notebooks and PDFs can have a bookmark with a name and a color.
 
