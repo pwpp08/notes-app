@@ -13,9 +13,6 @@ import java.io.IOException
 enum class NvidiaModel(val id: String, val label: String) {
     Nemotron("nvidia/nemotron-3.5-super-vl-120b-a12b", "Nemotron 3.5 Super VL"),
     Qwen("qwen/qwen4-35b-a3b", "Qwen4 35B"),
-    Step("stepfun-ai/step-5-preview", "Step 5"),
-    MiniMax("minimaxai/minimax-m3.1-flash", "MiniMax M3.1 Flash"),
-    InklingSmall("thinkingmachines/inkling-2-small", "Inkling 2 Small"),
     InklingMini("thinkingmachines/inkling-2-mini", "Inkling 2 Mini"),
     NanoOmni("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "Nemotron 3 Nano Omni"),
 }

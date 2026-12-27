@@ -53,7 +53,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **A player on a page in an older version of the app** that receives it through sync. It should draw nothing there.
 - **Two real devices** in sync. Sync against the real server was tried with a throwaway account, and worked.
 - **The tutor from the app** against the live server. The function itself was tried with every action.
-- **NVIDIA with a real key**: whether each of the seven models takes the app's WebP pictures and several of them at once, how fast they are, and how well they read handwriting, in Hungarian too. No signed-in question was asked of the server, and the dialog was not looked at on a device.
+- **NVIDIA with a real key**: whether each of the four models takes the app's WebP pictures and several of them at once, how fast they are, and how well they read handwriting, in Hungarian too. No signed-in question was asked of the server, and the dialog was not looked at on a device.
 - **The icon on a real launcher**, with its own shape, Android's themed icons, and switching between Classic and Forest.
 - **An own Gemini key from the app** against the live server, and one that is really used up or taken back. Google's answers to made-up keys were looked at.
 - **Android's own windows:** file and photo pickers, dragging in from other apps, split screen, videos handed to YouTube or Morphe.

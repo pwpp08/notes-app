@@ -17,9 +17,6 @@ export const NVIDIA_MODEL = "x-nvidia-model";
 export const NVIDIA_MODELS = [
   "nvidia/nemotron-3.5-super-vl-120b-a12b",
   "qwen/qwen4-35b-a3b",
-  "stepfun-ai/step-5-preview",
-  "minimaxai/minimax-m3.1-flash",
-  "thinkingmachines/inkling-2-small",
   "thinkingmachines/inkling-2-mini",
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
 ];
