@@ -63,13 +63,13 @@ import kotlin.math.sin
 fun opening(type: DocType, left: Viewport?, leaf: Leaf?, width: Float, dp: Float, top: Float, paper: Float = SHEET_WIDTH): Viewport {
     if (left != null) return left
     if (type == DocType.Canvas) return Viewport(dp, 0f, 0f)
-    val scale = minOf(1.25f * dp, (width - besidePaper(width, dp)) / paper)
+    val scale = minOf(1.5f * dp, (width - besidePaper(width, dp)) / paper)
     val down = if (leaf == null || leaf.index == 0) 0f else 24 * dp - leaf.top * scale
     return Viewport(scale, (width - SHEET_WIDTH * scale) / 2, top + down)
 }
 
-/** What is left free beside a sheet that is shown whole. A phone has little to spare. */
-private fun besidePaper(width: Float, dp: Float) = if (width < 600 * dp) 32 * dp else 160 * dp
+/** What is left free beside a sheet that is shown whole. Scales smoothly from compact 8" to large 14.6" tablets. */
+private fun besidePaper(width: Float, dp: Float) = if (width < 600 * dp) 32 * dp else minOf(200 * dp, width * 0.14f)
 
 /**
  * Shows a document and turns pen and finger into ink, erasing, selecting and moving about.
@@ -419,7 +419,7 @@ class PageView(
     /** Pages with margins added or taken away are shown whole again, if they were before. */
     private var paperWidth = SHEET_WIDTH
 
-    private fun fit(width: Int = this.width) = minOf(1.25f * dp, (width - besidePaper(width.toFloat(), dp)) / paperWidth).coerceIn(zoomLimits)
+    private fun fit(width: Int = this.width) = minOf(1.5f * dp, (width - besidePaper(width.toFloat(), dp)) / paperWidth).coerceIn(zoomLimits)
 
     private fun refit() {
         val now = stack?.run { right - left } ?: return

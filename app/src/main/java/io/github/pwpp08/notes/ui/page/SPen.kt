@@ -1,6 +1,7 @@
 package io.github.pwpp08.notes.ui.page
 
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.MotionEvent
 
 /**
@@ -8,8 +9,14 @@ import android.view.MotionEvent
  * every event first, including the pen hovering above the screen.
  */
 object SPen {
+    private const val STYLUS_BUTTONS = MotionEvent.BUTTON_STYLUS_PRIMARY or
+        MotionEvent.BUTTON_STYLUS_SECONDARY or
+        MotionEvent.BUTTON_TERTIARY or
+        MotionEvent.BUTTON_SECONDARY
+
     private var lastSeen = 0L
     private var heldInSamsungsWay = false
+    private var keyButtonHeld = false
 
     private val button = PressTwice()
 
@@ -40,23 +47,51 @@ object SPen {
         return MotionEvent.obtain(event).apply { action = usual }
     }
 
+    /**
+     * Modern Android styluses (USI 2.0, Xiaomi, OnePlus, Lenovo, Wacom) often report barrel
+     * and tail buttons as KeyEvents rather than MotionEvent.buttonState.
+     */
+    fun readKey(event: KeyEvent): Boolean = readKey(event.action, event.keyCode, event.repeatCount, event.eventTime)
+
+    fun readKey(action: Int, keyCode: Int, repeatCount: Int, eventTime: Long): Boolean {
+        if (!keyCode.isStylusKey()) return false
+        val near = isNear
+        when (action) {
+            KeyEvent.ACTION_DOWN -> {
+                if (repeatCount == 0) {
+                    keyButtonHeld = true
+                    if (near && button.sees(true, above = true, at = eventTime)) onPressTwice?.invoke()
+                }
+                return near
+            }
+            KeyEvent.ACTION_UP -> {
+                keyButtonHeld = false
+                button.sees(false, above = near, at = eventTime)
+                return near
+            }
+            else -> return false
+        }
+    }
+
     private fun watchButton(event: MotionEvent) {
-        if (event.getToolType(event.actionIndex) != MotionEvent.TOOL_TYPE_STYLUS) return
+        if (!event.getToolType(event.actionIndex).isPen()) return
         val above = when (event.actionMasked) {
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> true
             // It comes before a touch too, and does not say reliably whether the button is held.
             MotionEvent.ACTION_HOVER_EXIT -> return
             else -> false
         }
-        val held = event.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_STYLUS_SECONDARY) != 0
+        val held = event.buttonState and STYLUS_BUTTONS != 0
         if (button.sees(held, above, event.eventTime)) onPressTwice?.invoke()
     }
 
     /** The other end of the pen, on pens that have an eraser there. */
     fun erases(event: MotionEvent, index: Int) = event.getToolType(index) == MotionEvent.TOOL_TYPE_ERASER
 
-    fun buttonHeld(event: MotionEvent, index: Int) = event.getToolType(index).isPen() && (heldInSamsungsWay ||
-        event.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_STYLUS_SECONDARY) != 0)
+    fun buttonHeld(event: MotionEvent, index: Int) = buttonHeld(event.getToolType(index), event.buttonState)
+
+    fun buttonHeld(toolType: Int, buttonState: Int) = toolType.isPen() &&
+        (heldInSamsungsWay || keyButtonHeld || buttonState and STYLUS_BUTTONS != 0)
 }
 
 /** Tells two quick presses from the stream of reports on whether the button is held. */
@@ -77,3 +112,8 @@ class PressTwice {
 }
 
 fun Int.isPen() = this == MotionEvent.TOOL_TYPE_STYLUS || this == MotionEvent.TOOL_TYPE_ERASER
+
+fun Int.isStylusKey() = this == KeyEvent.KEYCODE_STYLUS_BUTTON_PRIMARY ||
+    this == KeyEvent.KEYCODE_STYLUS_BUTTON_SECONDARY ||
+    this == KeyEvent.KEYCODE_STYLUS_BUTTON_TERTIARY ||
+    this == KeyEvent.KEYCODE_STYLUS_BUTTON_TAIL

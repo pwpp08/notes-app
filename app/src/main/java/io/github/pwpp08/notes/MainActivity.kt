@@ -1,6 +1,7 @@
 package io.github.pwpp08.notes
 
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,4 +25,9 @@ class MainActivity : ComponentActivity() {
     override fun dispatchTouchEvent(event: MotionEvent) = super.dispatchTouchEvent(SPen.read(event))
 
     override fun dispatchGenericMotionEvent(event: MotionEvent) = super.dispatchGenericMotionEvent(SPen.read(event))
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (SPen.readKey(event)) return true
+        return super.dispatchKeyEvent(event)
+    }
 }

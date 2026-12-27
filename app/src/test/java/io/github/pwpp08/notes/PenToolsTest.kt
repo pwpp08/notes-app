@@ -1,18 +1,27 @@
 package io.github.pwpp08.notes
 
+import android.view.KeyEvent
+import android.view.MotionEvent
 import io.github.pwpp08.notes.data.Affine
+import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Look
 import io.github.pwpp08.notes.settings.Palette
 import io.github.pwpp08.notes.ui.page.Hsv
 import io.github.pwpp08.notes.ui.page.Level
+import io.github.pwpp08.notes.ui.page.PressTwice
 import io.github.pwpp08.notes.ui.page.Preset
+import io.github.pwpp08.notes.ui.page.SHEET_WIDTH
+import io.github.pwpp08.notes.ui.page.SPen
 import io.github.pwpp08.notes.ui.page.Spot
 import io.github.pwpp08.notes.ui.page.Steady
 import io.github.pwpp08.notes.ui.page.Stretch
 import io.github.pwpp08.notes.ui.page.codeOf
 import io.github.pwpp08.notes.ui.page.colorOf
 import io.github.pwpp08.notes.ui.page.grain
+import io.github.pwpp08.notes.ui.page.isPen
+import io.github.pwpp08.notes.ui.page.isStylusKey
 import io.github.pwpp08.notes.ui.page.lengthOf
+import io.github.pwpp08.notes.ui.page.opening
 import io.github.pwpp08.notes.ui.page.spared
 import io.github.pwpp08.notes.ui.page.vanishes
 import org.junit.Assert.assertEquals
@@ -149,5 +158,99 @@ class PenToolsTest {
         val across = (0 until side).sumOf { jump(it * side, it * side + side - 1) } / side
         val inside = (0 until side).sumOf { jump(it * side + 30, it * side + 31) } / side
         assertTrue("the edge jumps by $across, the middle by $inside", across < inside * 2)
+    }
+
+    @Test fun stylusKeyCodesAndToolTypesAreRecognized() {
+        for (key in listOf(
+            KeyEvent.KEYCODE_STYLUS_BUTTON_PRIMARY,
+            KeyEvent.KEYCODE_STYLUS_BUTTON_SECONDARY,
+            KeyEvent.KEYCODE_STYLUS_BUTTON_TERTIARY,
+            KeyEvent.KEYCODE_STYLUS_BUTTON_TAIL,
+        )) {
+            assertTrue("key $key", key.isStylusKey())
+        }
+        assertFalse(KeyEvent.KEYCODE_VOLUME_UP.isStylusKey())
+        assertFalse(KeyEvent.KEYCODE_BACK.isStylusKey())
+
+        assertTrue(MotionEvent.TOOL_TYPE_STYLUS.isPen())
+        assertTrue(MotionEvent.TOOL_TYPE_ERASER.isPen())
+        assertFalse(MotionEvent.TOOL_TYPE_FINGER.isPen())
+        assertFalse(MotionEvent.TOOL_TYPE_MOUSE.isPen())
+    }
+
+    @Test fun pressTwiceDetectsDoublePressesAndIgnoresRepeats() {
+        val pt = PressTwice()
+        assertFalse(pt.sees(true, above = true, at = 100L))
+        assertFalse(pt.sees(true, above = true, at = 150L)) // held repeat
+        assertFalse(pt.sees(false, above = true, at = 200L))
+        assertTrue(pt.sees(true, above = true, at = 350L))
+        assertFalse(pt.sees(false, above = true, at = 400L))
+        // After a double press, a third press starts a new pair rather than firing immediately.
+        assertFalse(pt.sees(true, above = true, at = 500L))
+        assertFalse(pt.sees(false, above = true, at = 550L))
+        // Too slow (> 500ms) does not fire.
+        assertFalse(pt.sees(true, above = true, at = 1100L))
+        // Touching the screen resets pending first press.
+        assertFalse(pt.sees(false, above = false, at = 1150L))
+        assertFalse(pt.sees(true, above = true, at = 1250L))
+    }
+
+    @Test fun sPenSupportsKeyEventsAndAllStylusButtonMasks() {
+        var doublePresses = 0
+        SPen.onPressTwice = { doublePresses++ }
+        try {
+            assertTrue(SPen.isNear)
+            assertFalse(SPen.buttonHeld(MotionEvent.TOOL_TYPE_STYLUS, 0))
+
+            // Key down with repeatCount == 0 sets keyButtonHeld.
+            assertTrue(SPen.readKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_STYLUS_BUTTON_PRIMARY, 0, 1000L))
+            assertTrue(SPen.buttonHeld(MotionEvent.TOOL_TYPE_STYLUS, 0))
+            assertTrue(SPen.buttonHeld(MotionEvent.TOOL_TYPE_ERASER, 0))
+            assertFalse(SPen.buttonHeld(MotionEvent.TOOL_TYPE_FINGER, 0))
+            assertEquals(0, doublePresses)
+
+            // Key repeat does not trigger double-press.
+            assertTrue(SPen.readKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_STYLUS_BUTTON_PRIMARY, 1, 1050L))
+            assertEquals(0, doublePresses)
+
+            // Key up clears keyButtonHeld.
+            assertTrue(SPen.readKey(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_STYLUS_BUTTON_PRIMARY, 0, 1100L))
+            assertFalse(SPen.buttonHeld(MotionEvent.TOOL_TYPE_STYLUS, 0))
+
+            // Second quick press within 500ms triggers onPressTwice.
+            assertTrue(SPen.readKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_STYLUS_BUTTON_TAIL, 0, 1250L))
+            assertEquals(1, doublePresses)
+            assertTrue(SPen.readKey(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_STYLUS_BUTTON_TAIL, 0, 1300L))
+            assertFalse(SPen.buttonHeld(MotionEvent.TOOL_TYPE_STYLUS, 0))
+
+            // Non-stylus keys are ignored.
+            assertFalse(SPen.readKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_DOWN, 0, 1400L))
+            assertFalse(SPen.buttonHeld(MotionEvent.TOOL_TYPE_STYLUS, 0))
+
+            // All MotionEvent stylus button masks are recognized for both stylus and eraser.
+            for (mask in listOf(
+                MotionEvent.BUTTON_STYLUS_PRIMARY,
+                MotionEvent.BUTTON_STYLUS_SECONDARY,
+                MotionEvent.BUTTON_TERTIARY,
+                MotionEvent.BUTTON_SECONDARY,
+            )) {
+                assertTrue("stylus mask $mask", SPen.buttonHeld(MotionEvent.TOOL_TYPE_STYLUS, mask))
+                assertTrue("eraser mask $mask", SPen.buttonHeld(MotionEvent.TOOL_TYPE_ERASER, mask))
+                assertFalse("finger mask $mask", SPen.buttonHeld(MotionEvent.TOOL_TYPE_FINGER, mask))
+            }
+        } finally {
+            SPen.onPressTwice = null
+        }
+    }
+
+    @Test fun openingAdaptsToCompactAndLargeTablets() {
+        val phone = opening(DocType.Notebook, null, null, width = 400f, dp = 1f, top = 0f)
+        assertEquals((400f - 32f) / SHEET_WIDTH, phone.scale, 1e-4f)
+
+        val compactTablet = opening(DocType.Notebook, null, null, width = 800f, dp = 1f, top = 0f)
+        assertEquals(minOf(1.5f, (800f - 800f * 0.14f) / SHEET_WIDTH), compactTablet.scale, 1e-4f)
+
+        val largeTablet = opening(DocType.Notebook, null, null, width = 1600f, dp = 1f, top = 0f)
+        assertEquals(1.5f, largeTablet.scale, 1e-4f)
     }
 }
