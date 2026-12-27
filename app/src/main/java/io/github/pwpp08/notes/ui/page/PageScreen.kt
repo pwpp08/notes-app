@@ -540,6 +540,11 @@ private fun Page(
                 editor, tools,
                 canPaste = pictures.copied || (tools.tool == Tool.Lasso || tools.snapped) && !tools.clipboard.isEmpty,
                 onPaste = { if (pictures.copied) pictures.paste() else view?.paste() },
+                onClearPage = {
+                    tools.finishWriting()
+                    val pageId = view?.let { editor.leaves.getOrNull(it.current)?.page?.id } ?: editor.leaves.firstOrNull()?.page?.id
+                    if (pageId != null) editor.clearPage(pageId)
+                },
                 first = { widgets?.let { WidgetTools(it) } },
             ) {
                 view?.let { MoreTools(tools, it, pictures.choose) }

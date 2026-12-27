@@ -796,8 +796,10 @@ class PageView(
             Job.Lasso, Job.Circle -> {
                 if (job == Job.Circle) circled = null
                 loop.clear()
-                loop += px
-                loop += py
+                if (job == Job.Circle || !tools.choices.lassoRectangular) {
+                    loop += px
+                    loop += py
+                }
             }
             Job.Snap, Job.Grow, Job.Pan, Job.Press, Job.Type, Job.Tape -> Unit
             // The picture itself stays as it is until the end. What changes is drawn over it.
@@ -892,7 +894,7 @@ class PageView(
             Job.Erase -> rubTo(x, y)
             Job.Trim -> trimTo(x, y)
             Job.Pan -> look(viewport.moved(x - lastX, y - lastY, 1f, x, y, zoomLimits))
-            Job.Lasso, Job.Circle -> {
+            Job.Lasso, Job.Circle -> if (job == Job.Circle || !tools.choices.lassoRectangular) {
                 loop += viewport.toPageX(x)
                 loop += viewport.toPageY(y)
             }
@@ -924,7 +926,7 @@ class PageView(
 
     private fun rubTo(x: Float, y: Float) = editor.rub(
         viewport.toPageX(lastX), viewport.toPageY(lastY), viewport.toPageX(x), viewport.toPageY(y),
-        eraserRadius / viewport.scale, tools.choices.erasesParts, tools.choices.onlyHighlighter,
+        eraserRadius / viewport.scale, tools.choices.erasesParts, tools.choices.onlyHighlighter, tools.choices.eraserOnlyTape,
     )
 
     /** What moves the points of the stroke under way before they become ink. */
@@ -959,13 +961,28 @@ class PageView(
                 strokeId = null
                 guide = null
             }
-            Job.Erase -> editor.finishRubbing(keep)
+            Job.Erase -> {
+                editor.finishRubbing(keep)
+                if (keep && button == null && tools.tool == Tool.Eraser && tools.choices.eraserAutoDeselect) {
+                    tools.tool = tools.previousTool
+                }
+            }
             Job.Lasso -> {
                 if (still) tap(startX, startY) else if (keep) {
-                    val ring = Loop(loop.toFloatArray())
-                    editor.select(ring)
+                    val c = tools.choices
+                    val area = if (c.lassoRectangular) {
+                        val box = viewport.run {
+                            Bounds(toPageX(minOf(startX, lastX)), toPageY(minOf(startY, lastY)), toPageX(maxOf(startX, lastX)), toPageY(maxOf(startY, lastY)))
+                        }
+                        editor.selectRect(box, c.lassoInk, c.lassoImages, c.lassoText, c.lassoExtras)
+                        box
+                    } else {
+                        val ring = Loop(loop.toFloatArray())
+                        editor.select(ring, c.lassoInk, c.lassoImages, c.lassoText, c.lassoExtras)
+                        ring.bounds
+                    }
                     // Print cannot be selected, but it can become a link.
-                    if (editor.selection == null) ringed = ring.bounds?.takeIf { minOf(it.right - it.left, it.bottom - it.top) * viewport.scale > 12 * dp && editor.leafNear(it.centerY).page.pdfPage != null }
+                    if (editor.selection == null) ringed = area?.takeIf { minOf(it.right - it.left, it.bottom - it.top) * viewport.scale > 12 * dp && editor.leafNear(it.centerY).page.pdfPage != null }
                 }
                 loop.clear()
             }
@@ -1367,7 +1384,7 @@ class PageView(
 
     // Drawing
 
-    private val eraserRadius get() = tools.choices.eraserSize * dp
+    private val eraserRadius get() = tools.choices.eraserSize * dp * if (tools.choices.erasesParts && tools.choices.eraserPrecision) 0.45f else 1f
 
     /** The paper, and all finished ink from the [cache]. */
     private inner class Dry : View(context) {
@@ -1576,16 +1593,24 @@ class PageView(
             }
             if (job == Job.Drop) canvas.drawCircle(lastX, lastY, 14 * dp, line)
             if (job == Job.Erase) canvas.drawCircle(lastX, lastY, eraserRadius, line)
-            if (job == Job.Lasso && loop.size >= 4) {
-                line.pathEffect = dashes
-                canvas.drawPath(
-                    Path().apply {
-                        moveTo(loop[0] * viewport.scale + viewport.x, loop[1] * viewport.scale + viewport.y)
-                        for (i in 2 until loop.size step 2) lineTo(loop[i] * viewport.scale + viewport.x, loop[i + 1] * viewport.scale + viewport.y)
-                    },
-                    line,
-                )
-                line.pathEffect = null
+            if (job == Job.Lasso) {
+                if (tools.choices.lassoRectangular) {
+                    if (hypot(lastX - startX, lastY - startY) > slop) {
+                        line.pathEffect = dashes
+                        canvas.drawRect(minOf(startX, lastX), minOf(startY, lastY), maxOf(startX, lastX), maxOf(startY, lastY), line)
+                        line.pathEffect = null
+                    }
+                } else if (loop.size >= 4) {
+                    line.pathEffect = dashes
+                    canvas.drawPath(
+                        Path().apply {
+                            moveTo(loop[0] * viewport.scale + viewport.x, loop[1] * viewport.scale + viewport.y)
+                            for (i in 2 until loop.size step 2) lineTo(loop[i] * viewport.scale + viewport.x, loop[i + 1] * viewport.scale + viewport.y)
+                        },
+                        line,
+                    )
+                    line.pathEffect = null
+                }
             }
             val selection = editor.selection ?: return
             val v = viewport

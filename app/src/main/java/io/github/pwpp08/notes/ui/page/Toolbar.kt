@@ -93,7 +93,7 @@ private val Edge.icon
  * Where it lies is in [Tools.toolbarAt], for whatever else floats over the page.
  */
 @Composable
-internal fun Toolbar(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste: () -> Unit, first: @Composable () -> Unit, more: @Composable () -> Unit) {
+internal fun Toolbar(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste: () -> Unit, onClearPage: () -> Unit, first: @Composable () -> Unit, more: @Composable () -> Unit) {
     val edge = tools.edge
     val spots = remember { Spots() }
     // The finger that drags the toolbar: where it began and where it is on the page.
@@ -150,13 +150,13 @@ internal fun Toolbar(editor: PageEditor, tools: Tools, canPaste: Boolean, onPast
                 Column(
                     Modifier.weight(1f, fill = false).clip(NotesShapes.control).hint(scroll, colors.glass).verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) { Groups(editor, tools, canPaste, onPaste, first, more) }
+                ) { Groups(editor, tools, canPaste, onPaste, onClearPage, first, more) }
             } else Row(bar) {
                 if (handle) Handle()
                 Row(
                     Modifier.weight(1f, fill = false).clip(NotesShapes.control).hint(scroll, colors.glass).horizontalScroll(scroll),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) { Groups(editor, tools, canPaste, onPaste, first, more) }
+                ) { Groups(editor, tools, canPaste, onPaste, onClearPage, first, more) }
             }
         }
     }
@@ -198,7 +198,7 @@ private class Spots {
 }
 
 @Composable
-private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste: () -> Unit, first: @Composable () -> Unit, more: @Composable () -> Unit) {
+private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste: () -> Unit, onClearPage: () -> Unit, first: @Composable () -> Unit, more: @Composable () -> Unit) {
     fun pick(tool: Tool) {
         if (tool != Tool.Lasso) editor.deselect()
         tools.tool = tool
@@ -213,8 +213,8 @@ private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste:
     Group {
         PenTool(tr("Pen"), R.drawable.ic_pen_tool, Tool.Pen, StrokeKind.Pen, tools, ::pick)
         PenTool(tr("Highlighter"), R.drawable.ic_highlighter, Tool.Highlighter, StrokeKind.Highlighter, tools, ::pick)
-        EraserTool(tools, ::pick)
-        ToolButton(tr("Lasso"), R.drawable.ic_lasso, tools.tool == Tool.Lasso) { pick(Tool.Lasso) }
+        EraserTool(tools, ::pick, onClearPage)
+        LassoTool(tools, ::pick)
         if (!phone) Snapshot()
     }
     if (canPaste) Group {

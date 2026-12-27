@@ -34,6 +34,7 @@ import io.github.pwpp08.notes.data.layer
 import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.data.put
 import io.github.pwpp08.notes.data.stacking
+import io.github.pwpp08.notes.digital.Digital
 import io.github.pwpp08.notes.reading.Scrap
 import io.github.pwpp08.notes.reading.scribbledOut
 import io.github.pwpp08.notes.voice.Moment
@@ -247,6 +248,9 @@ class PageEditor(
     /** What that left of strokes that were only touched in part. */
     private val pieces = linkedMapOf<String, Mark>()
 
+    /** Tape items rubbed out in the gesture under way; saved together when it ends. */
+    private val rubbedItems = linkedMapOf<String, PlacedItem>()
+
     val visible get() = if (rubbed.isEmpty()) marks else (marks.filter { it.row.id !in rubbed } + pieces.values).sortedWith(Mark.drawingOrder)
 
     /** The sticky note this was written on, or null for ink of the page. */
@@ -280,7 +284,7 @@ class PageEditor(
     fun prepare(area: Bounds) = marksIn(area).parallelStream().forEach { it.shape(fine = false) }
 
     /** The items that may show in [area], lowest first. */
-    fun itemsIn(area: Bounds) = if (items.isEmpty()) items else items.filter { reachOf(it).touches(area) }
+    fun itemsIn(area: Bounds) = if (items.isEmpty()) items else items.filter { it.id !in rubbedItems && reachOf(it).touches(area) }
 
     /** The upright box around an item as it lies on the page. */
     fun reachOf(item: PlacedItem) = boundsOf(item).turned(item.turn)
@@ -668,10 +672,22 @@ class PageEditor(
 
     /**
      * Rubs out every stroke touched between two points of the eraser's path, or with [parts] only
-     * what it touches of them. With [onlyHighlighter] writing stays.
+     * what it touches of them. With [onlyHighlighter] writing stays; with [onlyTape] only tape goes.
      */
-    fun rub(x0: Float, y0: Float, x1: Float, y1: Float, radius: Float, parts: Boolean = false, onlyHighlighter: Boolean = false) {
+    fun rub(x0: Float, y0: Float, x1: Float, y1: Float, radius: Float, parts: Boolean = false, onlyHighlighter: Boolean = false, onlyTape: Boolean = false) {
         val area = Bounds(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1)).grown(radius)
+        if (onlyTape) {
+            var any = false
+            for (item in itemsIn(area)) {
+                if (item.extra !is Tape) continue
+                if (!itemTouched(item, x0, y0, x1, y1, radius)) continue
+                rubbedItems[item.id] = item
+                onTouched(reachOf(item))
+                any = true
+            }
+            if (any) onChange()
+            return
+        }
         rubber.populateFromSegmentAndPadding(MutableSegment(MutableVec(x0, y0), MutableVec(x1, y1)), radius)
         // Nothing is rubbed out that cannot be seen: what is under tape, or under the note that the eraser is on.
         if (coverAt(x1, y1) != null) return
@@ -689,6 +705,14 @@ class PageEditor(
             m.reach?.let(onTouched)
         }
         if (any) onChange()
+    }
+
+    /** Whether a segment padded by [radius] reaches an item's box, respecting its rotation. */
+    private fun itemTouched(item: PlacedItem, x0: Float, y0: Float, x1: Float, y1: Float, radius: Float): Boolean {
+        val box = boundsOf(item)
+        if (item.turn == 0f) return segmentTouches(x0, y0, x1, y1, box.grown(radius))
+        val back = turning(box, -item.turn)
+        return segmentTouches(back.x(x0, y0), back.y(x0, y0), back.x(x1, y1), back.y(x1, y1), box.grown(radius))
     }
 
     /** What stays of a stroke, or null when the eraser does not touch it. Its round ends stop where the eraser was. */
@@ -712,26 +736,64 @@ class PageEditor(
     fun finishRubbing(keep: Boolean) {
         val gone = rubbed.values.toList()
         val left = pieces.toMap()
+        val goneItems = rubbedItems.values.toList()
         rubbed.clear()
         pieces.clear()
-        if (keep && gone.isNotEmpty()) return commit(InkChange(removed = gone.map { it.row }, added = left.values.map { it.row }), left)
+        rubbedItems.clear()
+        if (keep && (gone.isNotEmpty() || goneItems.isNotEmpty())) {
+            if (goneItems.isNotEmpty()) {
+                val ids = goneItems.map { it.id }.toSet()
+                if (selection?.ids?.any { it in ids } == true) selection = null
+                open = open - ids
+            }
+            return commit(InkChange(removed = gone.map { it.row }, added = left.values.map { it.row }, itemsRemoved = goneItems), left)
+        }
         for (m in gone) m.reach?.let(onTouched)
+        for (i in goneItems) onTouched(reachOf(i))
         onChange()
+    }
+
+    /** Removes all ink and items on the given page, as one undoable step. Does nothing when it is already empty. */
+    fun clearPage(pageId: String) {
+        finishRubbing(keep = true)
+        val rows = marks.map { it.row }.filter { it.pageId == pageId }
+        val placed = items.filter { it.pageId == pageId }
+        if (rows.isEmpty() && placed.isEmpty()) return
+        val ids = rows.map { it.id }.toSet() + placed.map { it.id }
+        if (selection?.ids?.any { it in ids } == true) selection = null
+        open = open - placed.map { it.id }.toSet()
+        commit(InkChange(removed = rows, itemsRemoved = placed))
     }
 
     // Lasso
 
-    fun select(loop: Loop) {
+    private fun PlacedItem.matches(images: Boolean, text: Boolean, extras: Boolean): Boolean = when (extra) {
+        is Words -> text
+        is Sticky, is Tape, is Link -> extras
+        null -> if (data?.let(Digital::of) != null) extras else images
+    }
+
+    fun select(loop: Loop, ink: Boolean = true, images: Boolean = true, text: Boolean = true, extras: Boolean = true) {
         val area = loop.bounds ?: return selectOnly(emptySet())
-        val placed = items.filter { loop.holds(boundsOf(it).spread(it.turn)) && !it.isAway(notes) }.map { it.id }.toSet()
-        val ink = marksIn(area).filter { loop.holds(it.path) && !isUnder(it, placed) }.map { it.row.id }.toSet()
-        // A link goes where its word goes.
-        val links = items.filter { it.extra is Link && it.id !in placed }.filter { link ->
+        val placed = items.filter { it.matches(images, text, extras) && loop.holds(boundsOf(it).spread(it.turn)) && !it.isAway(notes) }.map { it.id }.toSet()
+        val strokes = if (!ink) emptySet() else marksIn(area).filter { loop.holds(it.path) && !isUnder(it, placed) }.map { it.row.id }.toSet()
+        selectOnly(strokes + placed + linkedTo(strokes, placed, extras))
+    }
+
+    fun selectRect(bounds: Bounds, ink: Boolean = true, images: Boolean = true, text: Boolean = true, extras: Boolean = true) {
+        val placed = items.filter { it.matches(images, text, extras) && reachOf(it).touches(bounds) && !it.isAway(notes) }.map { it.id }.toSet()
+        val strokes = if (!ink) emptySet() else marksIn(bounds).filter { pathTouches(it.path, bounds) && !isUnder(it, placed) }.map { it.row.id }.toSet()
+        selectOnly(strokes + placed + linkedTo(strokes, placed, extras))
+    }
+
+    /** A link goes where its word goes. */
+    private fun linkedTo(strokes: Set<String>, placed: Set<String>, extras: Boolean): List<String> {
+        if (!extras || strokes.isEmpty()) return emptyList()
+        return items.filter { it.extra is Link && it.id !in placed }.filter { link ->
             val box = boundsOf(link)
             val word = marksIn(box).filter { m -> m.bounds?.let { box.contains(it.centerX, it.centerY) } == true }
-            word.isNotEmpty() && word.all { it.row.id in ink }
-        }
-        selectOnly(ink + placed + links.map { it.id })
+            word.isNotEmpty() && word.all { it.row.id in strokes }
+        }.map { it.id }
     }
 
     /** Whether ink lies hidden under a sticky note that is not among [taken] itself. */
@@ -922,3 +984,35 @@ class PageEditor(
         selectOnly((new.filter { it.onItem !in ids.values }.map { it.id } + placed.map { it.id }).toSet())
     }
 }
+
+/** Whether a line segment intersects an axis-aligned box. */
+internal fun segmentTouches(x0: Float, y0: Float, x1: Float, y1: Float, box: Bounds): Boolean {
+    var t0 = 0f
+    var t1 = 1f
+    val dx = x1 - x0
+    val dy = y1 - y0
+    fun clip(p: Float, q: Float): Boolean {
+        if (p == 0f) return q >= 0f
+        val r = q / p
+        if (p < 0f) {
+            if (r > t1) return false
+            if (r > t0) t0 = r
+        } else {
+            if (r < t0) return false
+            if (r < t1) t1 = r
+        }
+        return true
+    }
+    return clip(-dx, x0 - box.left) && clip(dx, box.right - x0) && clip(-dy, y0 - box.top) && clip(dy, box.bottom - y0)
+}
+
+/** Whether a stroke path (x, y pairs) intersects an axis-aligned box. */
+internal fun pathTouches(path: FloatArray, box: Bounds): Boolean {
+    if (path.size < 2) return false
+    if (path.size == 2) return box.contains(path[0], path[1])
+    for (i in 0 until path.size - 2 step 2) {
+        if (segmentTouches(path[i], path[i + 1], path[i + 2], path[i + 3], box)) return true
+    }
+    return false
+}
+

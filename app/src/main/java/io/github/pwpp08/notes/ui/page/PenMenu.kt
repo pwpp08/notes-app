@@ -353,20 +353,26 @@ internal fun ColorDot(color: Int, on: Boolean, modifier: Modifier = Modifier, on
 /** What the eraser can be told to leave, and how far it reaches in dp. */
 val eraserSizes = listOf(5f, 9f, 16f)
 
-/** The eraser on the toolbar. A second tap opens its menu. A small highlighter on it says that writing stays. */
+/** The eraser on the toolbar. A second tap opens its menu. A small badge says when only highlighter or tape is erased. */
 @Composable
-internal fun EraserTool(tools: Tools, onPick: (Tool) -> Unit) = Box {
+internal fun EraserTool(tools: Tools, onPick: (Tool) -> Unit, onClearPage: () -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
     val on = tools.tool == Tool.Eraser
     val choices = tools.choices
-    Box(if (choices.onlyHighlighter) Modifier.semantics { stateDescription = tr("Only highlighter") } else Modifier) {
+    val badge = when {
+        choices.onlyHighlighter -> R.drawable.ic_highlighter to tr("Only highlighter")
+        choices.eraserOnlyTape -> R.drawable.ic_bandage to tr("Only tape")
+        else -> null
+    }
+    Box(if (badge != null) Modifier.semantics { stateDescription = badge.second } else Modifier) {
         ToolButton(tr("Eraser"), R.drawable.ic_eraser, on) { if (on) open = true else onPick(Tool.Eraser) }
-        if (choices.onlyHighlighter) Icon(R.drawable.ic_highlighter, size = 12.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(12.dp))
+        if (badge != null) Icon(badge.first, size = 12.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(12.dp))
     }
     if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
         ToolTray {
             Caption(tr("Erases"))
             Choices(listOf(false, true), choices.erasesParts, { choices.erasesParts = it }) { Txt(if (it) tr("What it touches") else tr("Whole strokes"), style = NotesType.caption) }
+            if (choices.erasesParts) Toggle(tr("Precision"), choices.eraserPrecision) { choices.eraserPrecision = it }
             Caption(tr("Size"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((size, name) in eraserSizes zip listOf(tr("Small"), tr("Medium"), tr("Large"))) {
@@ -375,7 +381,50 @@ internal fun EraserTool(tools: Tools, onPick: (Tool) -> Unit) = Box {
                     }
                 }
             }
-            Toggle(tr("Only highlighter"), choices.onlyHighlighter) { choices.onlyHighlighter = it }
+            Toggle(tr("Only highlighter"), choices.onlyHighlighter) {
+                choices.onlyHighlighter = it
+                if (it) choices.eraserOnlyTape = false
+            }
+            Toggle(tr("Only tape"), choices.eraserOnlyTape) {
+                choices.eraserOnlyTape = it
+                if (it) choices.onlyHighlighter = false
+            }
+            Toggle(tr("Auto-deselect"), choices.eraserAutoDeselect) { choices.eraserAutoDeselect = it }
+            Row(
+                Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button).background(colors.surface)
+                    .border(1.dp, colors.red, NotesShapes.button)
+                    .clickable(role = Role.Button) {
+                        onClearPage()
+                        open = false
+                    },
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(R.drawable.ic_trash_2, tint = colors.red, size = 16.dp)
+                Txt(tr("Clear page"), color = colors.red)
+            }
+        }
+    }
+}
+
+/** The lasso on the toolbar. A second tap opens its menu for selection shape and filters. */
+@Composable
+internal fun LassoTool(tools: Tools, onPick: (Tool) -> Unit) = Box {
+    var open by remember { mutableStateOf(false) }
+    val on = tools.tool == Tool.Lasso
+    val choices = tools.choices
+    ToolButton(tr("Lasso"), R.drawable.ic_lasso, on) { if (on) open = true else onPick(Tool.Lasso) }
+    if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
+        ToolTray {
+            Caption(tr("Selection"))
+            Choices(listOf(false, true), choices.lassoRectangular, { choices.lassoRectangular = it }) {
+                Txt(if (it) tr("Rectangle") else tr("Freehand"), style = NotesType.caption)
+            }
+            Caption(tr("Include"))
+            Toggle(tr("Handwriting"), choices.lassoInk) { choices.lassoInk = it }
+            Toggle(tr("Images"), choices.lassoImages) { choices.lassoImages = it }
+            Toggle(tr("Text boxes"), choices.lassoText) { choices.lassoText = it }
+            Toggle(tr("Notes & tape"), choices.lassoExtras) { choices.lassoExtras = it }
         }
     }
 }

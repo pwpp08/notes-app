@@ -97,7 +97,18 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
         if (typing?.redo() != true) editor.redo()
     }
 
-    var tool by mutableStateOf(Tool.Pen)
+    private var activeTool by mutableStateOf(Tool.Pen)
+
+    /** The last non-eraser tool in use, for returning to it when the eraser auto-deselects. */
+    var previousTool by mutableStateOf(Tool.Pen)
+        private set
+
+    var tool: Tool
+        get() = activeTool
+        set(value) {
+            if (value != Tool.Eraser) previousTool = value
+            activeTool = value
+        }
 
     var pens by mutableStateOf(read("pens") ?: listOf(Preset(penColors[0], 2.5f), Preset(penColors[1], 2.5f), Preset(penColors[2], 2.5f)))
         private set
