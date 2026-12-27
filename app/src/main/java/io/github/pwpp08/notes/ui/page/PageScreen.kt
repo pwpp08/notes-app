@@ -446,6 +446,7 @@ private fun Page(
         val finish = open?.let { it::finishWriting }
         tools.writing = finish
         onDispose {
+            open?.finishWriting()
             if (tools.writing === finish) tools.writing = null
             leave(open)
         }

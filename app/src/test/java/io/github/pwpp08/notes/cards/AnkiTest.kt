@@ -64,6 +64,16 @@ class AnkiTest {
             it.closeEntry()
         }
         assertThrows(AnkiProblem::class.java) { AnkiFile.open(zip, files.root) }
+        val damaged = files.newFile("damaged.apkg")
+        java.util.zip.ZipOutputStream(damaged.outputStream()).use {
+            it.putNextEntry(java.util.zip.ZipEntry("collection.anki21b"))
+            it.closeEntry()
+            it.putNextEntry(java.util.zip.ZipEntry("media"))
+            // Field 1 (length-delimited) containing an inner entry with no field 1 name.
+            it.write(com.github.luben.zstd.Zstd.compress(byteArrayOf(0x0A, 0x02, 0x10, 0x01)))
+            it.closeEntry()
+        }
+        assertThrows(AnkiProblem::class.java) { AnkiFile.open(damaged, files.root) }
     }
 
     @Test fun whatIsExportedReadsBackTheSame() {

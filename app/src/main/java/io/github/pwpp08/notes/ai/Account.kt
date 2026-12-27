@@ -101,13 +101,17 @@ class Account(
     }
 
     private suspend fun keep(answer: JSONObject): Session {
-        val user = answer.getJSONObject("user")
-        val email = user.optString("email")
-        val made = Session(
-            Person(user.getString("id"), email, user.optJSONObject("user_metadata")?.optString("name").orEmpty()),
-            answer.getString("access_token"), answer.getString("refresh_token"),
-            now() + answer.getLong("expires_in") * 1000,
-        )
+        val made = try {
+            val user = answer.getJSONObject("user")
+            val email = user.optString("email")
+            Session(
+                Person(user.getString("id"), email, user.optJSONObject("user_metadata")?.optString("name").orEmpty()),
+                answer.getString("access_token"), answer.getString("refresh_token"),
+                now() + answer.getLong("expires_in") * 1000,
+            )
+        } catch (e: JSONException) {
+            throw TutorProblem(tr("The tutor's server is not answering. Try again in a minute."))
+        }
         withContext(Dispatchers.IO) { write(made) }
         session.value = made
         return made
@@ -133,6 +137,9 @@ class Account(
             Session(Person(getString("id"), getString("email"), getString("name")), getString("access"), getString("refresh"), getLong("endsAt"))
         }
     } catch (e: JSONException) {
+        Log.w("Account", "The saved session could not be read", e)
+        null
+    } catch (e: IOException) {
         Log.w("Account", "The saved session could not be read", e)
         null
     }

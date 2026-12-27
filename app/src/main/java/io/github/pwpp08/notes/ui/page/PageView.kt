@@ -356,8 +356,13 @@ class PageView(
     var typing: String? = null
         set(value) {
             if (value == field) return
-            for (id in listOfNotNull(field, value)) editor.items.find { it.id == id }?.let { cache.touch(editor.reachOf(it)) }
+            val old = field
             field = value
+            for (id in listOfNotNull(old, value)) editor.items.find { it.id == id }?.let {
+                val reach = editor.reachOf(it)
+                cache.touch(reach)
+                above.touch(reach)
+            }
         }
 
     /** A picture has been read from its file. */
@@ -1098,7 +1103,7 @@ class PageView(
             val from = pending.remove(id) ?: continue
             from.formed?.let {
                 it.drawn = stroke
-                it.form()
+                if (it === formed) it.form()
                 continue
             }
             editor.add(stroke, from.kind, from.preset, from.pageId, from.x, from.y, from.moment, from.note)
@@ -1209,6 +1214,10 @@ class PageView(
             // It can be dragged on without lifting the finger.
             job = Job.Move
             busy = true
+            val taken = editor.inHand
+            cache.lift(taken, shown = false)
+            under?.lift(taken, shown = false)
+            above.lift(taken)
             pointer = finger
             startX = x
             startY = y

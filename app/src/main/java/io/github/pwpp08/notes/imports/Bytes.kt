@@ -35,7 +35,7 @@ internal class Bytes(private val all: ByteArray) {
     }
 
     private fun wide(letters: Int): String {
-        if (2 * letters > left) throw unknownSamsung()
+        if (letters < 0 || letters > left / 2) throw unknownSamsung()
         return String(all, at, 2 * letters, Charsets.UTF_16LE).also { skip(2 * letters) }
     }
 
@@ -45,7 +45,7 @@ internal class Bytes(private val all: ByteArray) {
 
     /** The next [size] bytes on their own. */
     fun part(size: Int): Bytes {
-        if (size > left) throw unknownSamsung()
+        if (size < 0 || size > left) throw unknownSamsung()
         return Bytes(all.copyOfRange(at, at + size)).also { skip(size) }
     }
 

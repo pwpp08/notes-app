@@ -535,6 +535,7 @@ class PageEditor(
         // A note that was made larger, or is for a canvas seen from far, folds to a larger square.
         val side = if (away) maxOf(old.width, old.height) * Sticky.FOLDED / Sticky.SIDE else old.width
         val by = side / Sticky.FOLDED
+        if (by <= 0f) return
         val wide = if (away) side else note.width * by
         val high = if (away) side else note.height * by
         // Its upper right corner stays where it is.
@@ -693,6 +694,7 @@ class PageEditor(
     /** What stays of a stroke, or null when the eraser does not touch it. Its round ends stop where the eraser was. */
     private fun Mark.spared(x0: Float, y0: Float, x1: Float, y1: Float, radius: Float): List<Stretch>? {
         val back = at.inverse() ?: return null
+        if (width <= 0f) return null
         val path = trace.points
         val reach = radius * row.size / width + row.size / 2
         val left = spared(path, back.x(x0, y0), back.y(x0, y0), back.x(x1, y1), back.y(x1, y1), reach)

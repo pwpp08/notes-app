@@ -127,7 +127,8 @@ class StrokeRow(
 
     /** Whether nothing about it differs from [o], as when it comes back from another tablet unchanged. */
     fun same(o: StrokeRow) = changedAt == o.changedAt && pageId == o.pageId && z == o.z && color == o.color && size == o.size &&
-        kind == o.kind && look == o.look && onItem == o.onItem && place == o.place && inputs.contentEquals(o.inputs)
+        kind == o.kind && look == o.look && onItem == o.onItem && recording == o.recording && recordedAt == o.recordedAt &&
+        place == o.place && inputs.contentEquals(o.inputs)
 
     companion object {
         const val AUTO = 0

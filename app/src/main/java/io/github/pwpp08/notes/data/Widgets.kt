@@ -118,18 +118,8 @@ class WidgetStore(
 
     init {
         scope.launch {
-            tidy()
             for (write in queue) write()
         }
-    }
-
-    /**
-     * Files whose widget went away with its document. New ones are left alone for a day, since
-     * a file can be here before its widget is.
-     */
-    private suspend fun tidy() = withContext(Dispatchers.IO) {
-        val used = dao.files().toSet()
-        files.listFiles()?.filter { it.name !in used && now() - it.lastModified() > 86_400_000 }?.forEach { it.delete() }
     }
 
     fun write(change: suspend WidgetDao.() -> Unit) {

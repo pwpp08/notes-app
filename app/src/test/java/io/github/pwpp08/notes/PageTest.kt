@@ -64,4 +64,11 @@ class PageTest {
         history.record(InkChange(emptyList(), listOf(row("d"))))
         assertFalse("a new stroke ends redo", history.canRedo)
     }
+
+    @Test fun strokeRowSameNoticesRecordingChanges() {
+        val base = StrokeRow("a", "p", 1, StrokeKind.Pen, 0, 2f, Affine(), byteArrayOf(1, 2), 10, recording = "r1", recordedAt = 100)
+        assertTrue(base.same(base.copy(changedAt = 10)))
+        assertFalse(base.same(base.copy(changedAt = 10, recordedAt = 200)))
+        assertFalse(base.same(StrokeRow("a", "p", 1, StrokeKind.Pen, 0, 2f, Affine(), byteArrayOf(1, 2), 10, recording = "r2", recordedAt = 100)))
+    }
 }

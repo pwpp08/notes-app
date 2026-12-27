@@ -113,6 +113,7 @@ import io.github.pwpp08.notes.ui.page.LocalPreviews
 import io.github.pwpp08.notes.ui.page.PageScreen
 import io.github.pwpp08.notes.ui.page.Previews
 import io.github.pwpp08.notes.ui.page.Tools
+import io.github.pwpp08.notes.ui.page.webAddress
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesTheme
 import io.github.pwpp08.notes.ui.theme.NotesType
@@ -398,8 +399,10 @@ private fun LoadedApp(
     val sites = LocalUriHandler.current
     val goToSource = { item: PlacedItem ->
         // Of a widget's snapshot, the page that was open in it.
-        item.sourceUrl?.takeIf { item.sourceDoc == null }?.let { url ->
-            runCatching { sites.openUri(url) }.onFailure { notice = Notice(tr("Nothing on this device opens that page.")) }
+        item.sourceUrl?.takeIf { item.sourceDoc == null }?.let { raw ->
+            val url = webAddress(raw)
+            if (url == null) notice = Notice(tr("Nothing on this device opens that page."))
+            else runCatching { sites.openUri(url) }.onFailure { notice = Notice(tr("Nothing on this device opens that page.")) }
         }
         Goal.of(item)?.let { goal ->
             if (library.doc(goal.docId) == null) notice = Notice(tr("The document this came from is no longer in your library."))

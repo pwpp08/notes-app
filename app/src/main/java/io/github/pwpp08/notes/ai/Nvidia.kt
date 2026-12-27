@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.IOException
 
 /** A model the server can ask at NVIDIA. The list in supabase/functions/ask/nvidia.ts has to match. */
 enum class NvidiaModel(val id: String, val label: String) {
@@ -29,7 +30,13 @@ internal val NVIDIA_ACTIONS = setOf("next", "find", "explain", "check", "chat")
 class NvidiaTrial(private val choice: File, keyFile: File, userId: StateFlow<String?>, scope: CoroutineScope, safe: OwnKey.Safe) {
     val key = OwnKey(keyFile, userId, scope, safe)
 
-    private val chosen = MutableStateFlow(NvidiaModel.entries.find { choice.exists() && it.id == choice.readText() })
+    private val chosen = MutableStateFlow(readChoice())
+
+    private fun readChoice(): NvidiaModel? = try {
+        if (!choice.exists()) null else choice.readText().let { id -> NvidiaModel.entries.find { it.id == id } }
+    } catch (_: IOException) {
+        null
+    }
 
     /** The model the tutor is to ask. Null while the switch is off. */
     val model = chosen.asStateFlow()

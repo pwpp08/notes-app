@@ -101,6 +101,7 @@ interface TutorDao {
     @Upsert suspend fun putMessage(message: ChatMessage)
     @Query("DELETE FROM chat_messages WHERE id = :id") suspend fun dropMessage(id: String)
     @Query("DELETE FROM chat_messages WHERE chatId = :chatId") suspend fun dropMessagesOf(chatId: String)
+    @Query("SELECT EXISTS(SELECT 1 FROM chats WHERE id = :id)") suspend fun hasChat(id: String): Boolean
     @Query("DELETE FROM chats WHERE id = :id") suspend fun dropChatRow(id: String)
 
     @Transaction

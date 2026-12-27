@@ -85,6 +85,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Letter sizes to step through, in page units. A box that was scaled by its corners can have any other. */
 private val textSizes = listOf(10f, 12f, 14f, 16f, 20f, 24f, 32f, 44f, 60f, 80f)
@@ -154,7 +155,8 @@ private val drawing = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 fun drawForOlder(context: Context, editor: PageEditor, item: PlacedItem) {
     drawing.launch {
         try {
-            val name = ImageFiles(context).add(drawnOnWhite(context, item)).name
+            val bitmap = withContext(Dispatchers.Default) { drawnOnWhite(context, item) }
+            val name = try { ImageFiles(context).add(bitmap).name } finally { bitmap.recycle() }
             // Unless it was changed again meanwhile.
             val now = editor.items.find { it.id == item.id }?.takeIf { it.data == item.data } ?: return@launch
             editor.making(now, now.copy(image = name, crop = null, changedAt = System.currentTimeMillis()))
@@ -279,8 +281,8 @@ internal fun BoxScope.TypingLayer(typing: Typing, view: PageView, tools: Tools, 
             .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ToolButton(tr("Smaller text"), R.drawable.ic_minus, false, enabled = look.size > textSizes.first()) { typing.look = look.copy(size = textSizes.last { it < look.size - 0.01f }) }
-        ToolButton(tr("Larger text"), R.drawable.ic_plus, false, enabled = look.size < textSizes.last()) { typing.look = look.copy(size = textSizes.first { it > look.size + 0.01f }) }
+        ToolButton(tr("Smaller text"), R.drawable.ic_minus, false, enabled = look.size > textSizes.first() + 0.01f) { textSizes.lastOrNull { it < look.size - 0.01f }?.let { typing.look = look.copy(size = it) } }
+        ToolButton(tr("Larger text"), R.drawable.ic_plus, false, enabled = look.size < textSizes.last() - 0.01f) { textSizes.firstOrNull { it > look.size + 0.01f }?.let { typing.look = look.copy(size = it) } }
         ToolButton(tr("Bold"), R.drawable.ic_bold, look.bold) { typing.look = look.copy(bold = !look.bold) }
         for (color in penColors + tools.choices.penColors.colors) ColorDot(color, color == look.color, Modifier.width(40.dp)) { typing.look = look.copy(color = color) }
         ToolButton(tr("Done"), R.drawable.ic_check, false, onClick = onEnd)

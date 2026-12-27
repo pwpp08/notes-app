@@ -129,10 +129,10 @@ object Synced {
     /** Columns that only make sense as a set, so that a move and a turn never mix into neither. */
     val together = mapOf(
         "strokes" to listOf(listOf("place_a", "place_b", "place_c", "place_d", "place_e", "place_f"), listOf("recording", "recordedAt")),
-        "pages" to listOf(listOf("bookmark", "bookmarkName")),
+        "pages" to listOf(listOf("width", "height"), listOf("bookmark", "bookmarkName")),
         "recordings" to listOf(listOf("file", "length")),
         "items" to listOf(listOf("x", "y", "width", "height", "turn", "crop", "data")),
-        "widgets" to listOf(listOf("x", "y", "width", "height"), listOf("file", "title"), listOf("turn", "startedAt", "spent")),
+        "widgets" to listOf(listOf("x", "y", "width", "height"), listOf("file", "title", "page"), listOf("turn", "startedAt", "spent")),
     )
 
     /** These arrive after everything else, in this order, so a document shows only once its pages are here. */

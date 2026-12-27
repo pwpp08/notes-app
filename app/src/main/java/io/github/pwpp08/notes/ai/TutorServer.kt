@@ -15,6 +15,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.time.Instant
+import java.time.format.DateTimeParseException
 
 /** A bit of an answer, as it arrives. */
 sealed interface Piece {
@@ -95,6 +96,10 @@ class SupabaseTutorServer(private val account: Account) : TutorServer {
                 JSONObject(call.body()).run { Uploaded(getString("uri"), Instant.parse(getString("expiresAt")).toEpochMilli()) }
             } catch (e: IOException) {
                 throw offline(e)
+            } catch (_: JSONException) {
+                throw TutorProblem(tr("The tutor is not answering. Try again in a minute."))
+            } catch (_: DateTimeParseException) {
+                throw TutorProblem(tr("The tutor is not answering. Try again in a minute."))
             }
         }
     }
@@ -108,6 +113,8 @@ class SupabaseTutorServer(private val account: Account) : TutorServer {
                 JSONObject(call.body()).run { Usage(getInt("used"), getInt("limit")) }
             } catch (e: IOException) {
                 throw offline(e)
+            } catch (_: JSONException) {
+                throw TutorProblem(tr("The tutor is not answering. Try again in a minute."))
             }
         }
     }
@@ -122,6 +129,8 @@ class SupabaseTutorServer(private val account: Account) : TutorServer {
                 if (!JSONObject(call.body()).optBoolean("works")) throw TutorProblem(tr("The server can't use your own key yet. Try again later."))
             } catch (e: IOException) {
                 throw offline(e)
+            } catch (_: JSONException) {
+                throw TutorProblem(tr("The tutor is not answering. Try again in a minute."))
             }
         }
     }
@@ -138,6 +147,8 @@ class SupabaseTutorServer(private val account: Account) : TutorServer {
                 if (call.responseCode != 200) throw refused(call)
             } catch (e: IOException) {
                 throw offline(e)
+            } catch (_: JSONException) {
+                throw TutorProblem(tr("The tutor is not answering. Try again in a minute."))
             }
         }
     }

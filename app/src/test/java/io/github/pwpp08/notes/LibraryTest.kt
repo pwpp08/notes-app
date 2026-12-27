@@ -54,6 +54,16 @@ class LibraryTest {
         val noteThenSpace = library.with(library.trashed(note, 8)).let { it.with(it.trashed(home, 9)) }
         val moved = noteThenSpace.with(noteThenSpace.restored(noteThenSpace.trash.first { it.id == "note" }, 10))
         assertEquals("other", moved.doc("note")!!.spaceId)
+
+        // A document hidden only because its folder is trashed can still be rescued on its own.
+        val folderOnly = library.with(library.trashed(outer, 9))
+        val rescued = folderOnly.with(folderOnly.restored(folderOnly.rows.docs.single { it.id == "note" }, 10))
+        assertEquals("home", rescued.doc("note")!!.spaceId)
+        assertNull(rescued.doc("note")!!.folderId)
+
+        // Even if every space is trashed temporarily, restoring does not crash.
+        val noLiveSpaces = noteThenSpace.with(noteThenSpace.trashed(other, 10))
+        assertEquals("home", noLiveSpaces.restored(noLiveSpaces.rows.docs.single { it.id == "note" }, 11).docs.single().spaceId)
     }
 
     @Test fun attachedPdfsAreInOrderAndOnlyOnesThatCanBeOpened() {

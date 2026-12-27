@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.core.content.edit
 import io.github.pwpp08.notes.pdf.ImportedPdf
 import io.github.pwpp08.notes.pdf.Pdfs
+import io.github.pwpp08.notes.sync.isFileName
 import io.github.pwpp08.notes.ui.page.lying
 import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
@@ -104,7 +105,10 @@ class LibraryStore(
 
     /** Puts a page that somebody shares in the library, or takes it back out of the trash. Its content is here already. */
     suspend fun addShared(id: String, name: String, type: DocType, spaceId: String, folderId: String?) {
-        if (current().rows.docs.any { it.id == id }) restore(id)
+        val now = current()
+        if (now.doc(id) != null) return
+        val existing = now.rows.docs.find { it.id == id }
+        if (existing != null) dao.save(now.restored(existing, now()))
         else dao.save(Rows(docs = listOf(Doc(id, spaceId, folderId, name, type, createdAt = now()))))
         library.first { it?.doc(id) != null }
     }
@@ -169,7 +173,7 @@ class LibraryStore(
         dao.delete(rows)
         onDeleted(rows.docs)
         withContext(Dispatchers.IO) {
-            for (space in rows.spaces) space.picture?.let { File(pictures, it).delete() }
+            for (space in rows.spaces) space.picture?.takeIf(::isFileName)?.let { File(pictures, it).delete() }
         }
         for (doc in rows.docs) doc.pdf?.let { pdfs.delete(it) }
     }
@@ -187,7 +191,7 @@ class LibraryStore(
             return false
         }
         dao.save(Rows(spaces = listOf(space.copy(picture = file, changedAt = now()))))
-        withContext(Dispatchers.IO) { space.picture?.let { File(pictures, it).delete() } }
+        withContext(Dispatchers.IO) { space.picture?.takeIf(::isFileName)?.let { File(pictures, it).delete() } }
         return true
     }
 

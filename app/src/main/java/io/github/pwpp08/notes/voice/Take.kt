@@ -79,8 +79,9 @@ class Take(private val sound: Sound, private val file: File) {
 
     /** Records until [end]. What came before a problem stays in the file. */
     fun run() {
-        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+        var codec: MediaCodec? = null
         try {
+            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
             codec.configure(
                 MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sound.rate, 1).apply {
                     setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
@@ -93,7 +94,7 @@ class Take(private val sound: Sound, private val file: File) {
             file.outputStream().use { record(codec, it) }
             codec.stop()
         } finally {
-            codec.release()
+            codec?.release()
             sound.close()
         }
     }

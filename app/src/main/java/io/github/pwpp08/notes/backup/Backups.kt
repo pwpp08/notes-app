@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -109,11 +110,11 @@ class Backups(
     }
 
     fun cancel() {
-        if (state.value.busy == null) _state.value = state.value.copy(opened = null)
+        _state.update { if (it.busy == null) it.copy(opened = null) else it }
     }
 
     fun forgetMessage() {
-        _state.value = state.value.copy(message = null)
+        _state.update { it.copy(message = null) }
     }
 
     private suspend fun write(file: File): Backup.Summary {
@@ -133,29 +134,29 @@ class Backups(
         withContext(Dispatchers.Main) { tools?.restore(opened.summary.settings) }
         ink.changedElsewhere()
         widgets.changedElsewhere()
-        _state.value = state.value.copy(restores = state.value.restores + 1)
+        _state.update { it.copy(restores = it.restores + 1) }
     }
 
     private fun work(what: String, block: suspend (State) -> State) {
         if (state.value.busy != null) return
-        _state.value = state.value.copy(busy = what, message = null)
+        _state.update { it.copy(busy = what, message = null) }
         scope.launch {
-            val done = try {
-                withContext(Dispatchers.IO) { block(state.value) }.copy(restores = state.value.restores)
+            try {
+                val done = withContext(Dispatchers.IO) { block(state.value) }
+                _state.update { done.copy(busy = null, restores = it.restores) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BackupException) {
                 Log.w("Backups", "Not a usable backup", e)
-                state.value.copy(opened = null, message = e.message)
+                _state.update { it.copy(busy = null, opened = null, message = e.message) }
             } catch (e: Exception) {
                 Log.e("Backups", "$what failed", e)
                 val why = when (e) {
                     is IOException, is SecurityException -> tr("That file could not be used. Check that there is enough space, or choose another place.")
                     else -> tr("That did not work. Your notes were not changed.")
                 }
-                state.value.copy(opened = null, message = why)
+                _state.update { it.copy(busy = null, opened = null, message = why) }
             }
-            _state.value = done.copy(busy = null)
         }
     }
 

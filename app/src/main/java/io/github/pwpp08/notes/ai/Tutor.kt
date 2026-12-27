@@ -145,7 +145,7 @@ class Tutor(
     /** For documents that were deleted for good. */
     suspend fun forget(docIds: List<String>) {
         for (id in docIds) {
-            chats.remove(id)?.stop()
+            chats.remove(id)?.forget()
             dropFilesOf(id)
             dao.dropAllOf(id)
         }
@@ -272,6 +272,8 @@ class Tutor(
         var see: (suspend () -> ByteArray?)? = null
 
         private var job: Job? = null
+        private val dropped = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        @Volatile private var forgotten = false
 
         fun newChat() = open("")
 
@@ -282,6 +284,7 @@ class Tutor(
         }
 
         fun delete(chat: Chat) {
+            dropped += chat.id
             if (current.value?.id == chat.id) newChat()
             scope.launch { dao.dropChat(chat.id) }
         }
@@ -311,6 +314,11 @@ class Tutor(
 
         fun stop() {
             job?.cancel()
+        }
+
+        internal fun forget() {
+            forgotten = true
+            stop()
         }
 
         private fun start(block: suspend () -> Unit) {
@@ -351,7 +359,7 @@ class Tutor(
             var sources: Piece.Sources? = null
             var thought: Long? = null
             suspend fun keep() {
-                if (words.isBlank()) return
+                if (words.isBlank() || forgotten || chat.id in dropped || !dao.hasChat(chat.id)) return
                 val links = sources?.pages.orEmpty().joinToString("\n") { "- [${it.title.replace(Regex("[\\[\\]]"), "")}](${it.url})" }
                 val text = words.toString().trim() + if (links.isEmpty()) "" else "\n\n**Sources**\n\n$links"
                 dao.putMessage(

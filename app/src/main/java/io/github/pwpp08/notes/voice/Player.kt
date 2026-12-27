@@ -12,7 +12,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
-import java.io.IOException
 
 /** Plays one recording at a time. Use from the screen's thread. */
 class Player(context: Context, private val files: File) {
@@ -45,7 +44,7 @@ class Player(context: Context, private val files: File) {
                 new.setDataSource(file.path)
                 // From the tablet's own disk, so this is a matter of milliseconds.
                 new.prepare()
-            } catch (e: IOException) {
+            } catch (e: Exception) {
                 Log.e("Player", "Could not open a recording", e)
                 new.release()
                 return false

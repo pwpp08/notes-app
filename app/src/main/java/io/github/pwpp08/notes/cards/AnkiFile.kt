@@ -61,7 +61,9 @@ class AnkiFile private constructor(private val zip: ZipFile, private val work: F
             return list.keys().asSequence().associateBy { list.getString(it) }
         }
         return Proto.of(bytes).filter { it.number == 1 }.mapIndexed { i, file ->
-            Proto.of(file.bytes).first { it.number == 1 }.bytes.decodeToString() to "$i"
+            val name = Proto.of(file.bytes).firstOrNull { it.number == 1 }?.bytes?.decodeToString()
+                ?: throw AnkiProblem(tr("This Anki file is damaged."))
+            name to "$i"
         }.toMap()
     }
 

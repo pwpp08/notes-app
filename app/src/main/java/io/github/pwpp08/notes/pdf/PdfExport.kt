@@ -230,18 +230,26 @@ class PdfExport(private val context: Context, private val images: File) {
             // As a picture, sharp enough for print: the PDF would need every letter's font otherwise.
             val by = 3f.coerceAtMost(3000 / maxOf(item.width, item.height))
             val drawn = Bitmap.createBitmap((item.width * by).toInt().coerceAtLeast(1), (item.height * by).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-            val box = Bounds(0f, 0f, drawn.width.toFloat(), drawn.height.toFloat())
-            if (words != null) texts.draw(Canvas(drawn), words, box, item.width, if (words.color == StrokeRow.AUTO) Color.BLACK else words.color)
-            if (values != null) tables.draw(Canvas(drawn), values, box, DigitalLook(night = false, Color.WHITE, 0xFFD9D9D9.toInt()))
+            val embedded = try {
+                val box = Bounds(0f, 0f, drawn.width.toFloat(), drawn.height.toFloat())
+                if (words != null) texts.draw(Canvas(drawn), words, box, item.width, if (words.color == StrokeRow.AUTO) Color.BLACK else words.color)
+                if (values != null) tables.draw(Canvas(drawn), values, box, DigitalLook(night = false, Color.WHITE, 0xFFD9D9D9.toInt()))
+                LosslessFactory.createFromImage(pdf, drawn)
+            } finally {
+                drawn.recycle()
+            }
             val turned = Affine.rotate(item.turn, item.x + item.width / 2, item.y + item.height / 2)
             val at = Affine(item.width, 0f, item.x, 0f, -item.height, item.y + item.height).then(turned)
-            out.drawImage(LosslessFactory.createFromImage(pdf, drawn), Matrix(at.a, at.d, at.b, at.e, at.c, at.f))
+            out.drawImage(embedded, Matrix(at.a, at.d, at.b, at.e, at.c, at.f))
             return
         }
         val file = item.image?.takeIf { item.kind == ItemKind.Image }?.let { File(images, it) }?.takeIf { it.exists() } ?: return
         val start = file.inputStream().use { from -> List(2) { from.read() } }
         val image = if (start == listOf(0xFF, 0xD8)) file.inputStream().use { JPEGFactory.createFromStream(pdf, it) }
-        else LosslessFactory.createFromImage(pdf, BitmapFactory.decodeFile(file.path) ?: return)
+        else {
+            val decoded = BitmapFactory.decodeFile(file.path) ?: return
+            try { LosslessFactory.createFromImage(pdf, decoded) } finally { decoded.recycle() }
+        }
         val turned = Affine.rotate(item.turn, item.x + item.width / 2, item.y + item.height / 2)
         val box = Bounds(item.x, item.y, item.x + item.width, item.y + item.height)
         val whole = item.wholeOf(box)

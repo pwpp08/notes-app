@@ -206,7 +206,8 @@ class Voice(
                         scratch.mkdirs()
                         cut(file, stretch.first, minOf(stretch.last + OVERLAP, recording.length), piece)
                     }
-                    val words = transcriber.words(piece).map { Word(it.start + from, it.end + from, it.text) }.filter { it.start in stretch }
+                    val words = if (from < 0) emptyList()
+                    else transcriber.words(piece).map { Word(it.start + from, it.end + from, it.text) }.filter { it.start in stretch }
                     // It may have been deleted meanwhile.
                     if (dao.recording(recording.id) == null) break
                     val row = Transcript(id, recording.id, stretch.first, words.toJson(), now())

@@ -249,7 +249,11 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
     /** A part of a page on its own, [area] in shares of the page from 0 to 1, for a snapshot [pixels] wide. */
     suspend fun part(index: Int, area: Bounds, pixels: Int): Bitmap = withContext(lane) {
         val page = page(index)
-        val scale = pixels / ((area.right - area.left) * page.width)
+        val span = (area.right - area.left) * page.width
+        if (span <= 0f || area.bottom <= area.top || page.height <= 0) {
+            return@withContext Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+        }
+        val scale = pixels / span
         render(
             page, scale, area.left * page.width * scale, area.top * page.height * scale,
             pixels, ((area.bottom - area.top) * page.height * scale).roundToInt(),

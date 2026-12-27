@@ -2,6 +2,7 @@ package io.github.pwpp08.notes.data
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Saves ink the moment it is made. Changes are written one after another in the order they
@@ -43,13 +45,17 @@ class InkStore(
         } catch (e: Exception) {
             if (!e.isFull()) throw e
             _full.value = true
-            if (spare?.give() != true) delay(RETRY)
+            if (spare == null || !withContext(Dispatchers.IO) { spare.give() }) delay(RETRY)
         }
+    }
+
+    private suspend fun checkRoom() {
+        _full.value = spare != null && withContext(Dispatchers.IO) { spare.check() }
     }
 
     init {
         scope.launch {
-            _full.value = spare?.check() == true
+            checkRoom()
             for (write in queue) write()
         }
     }
@@ -97,8 +103,8 @@ class InkStore(
             if (now() - (touched[docId] ?: 0) > 30_000) {
                 touched[docId] = now()
                 untilSaved { dao.touchDoc(docId, now()) }
-                _full.value = spare?.check() == true
-            } else if (_full.value) _full.value = spare?.check() == true
+                checkRoom()
+            } else if (_full.value) checkRoom()
         }
     }
 

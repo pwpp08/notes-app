@@ -84,6 +84,9 @@ class SamsungTest {
         whole.writeTo(file)
         file.writeBytes(file.readBytes().let { it.copyOf(it.size / 2) })
         assertThrows(ImportProblem::class.java) { readSamsung(file) }
+        // Overflowing UTF-16 character count or negative slice size must fail as ImportProblem.
+        assertThrows(ImportProblem::class.java) { Bytes(byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x7F)).longWords() }
+        assertThrows(ImportProblem::class.java) { Bytes(ByteArray(4)).part(-1) }
     }
 
     @Test fun plainInkFollowsTheTheme() {

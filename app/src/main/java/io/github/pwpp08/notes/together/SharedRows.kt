@@ -16,6 +16,7 @@ import io.github.pwpp08.notes.sync.plain
 import io.github.pwpp08.notes.sync.run
 import io.github.pwpp08.notes.sync.syncedTables
 import io.github.pwpp08.notes.sync.value
+import io.github.pwpp08.notes.ui.page.webAddress
 
 /** Which documents are on a board, for this device alone: a restored or deleted note is never shared by surprise. */
 class SharedDoc(val doc: String, val board: String, val code: String, val own: Boolean, val rev: Long)
@@ -41,8 +42,8 @@ class SharedRows(private val tables: Tables, private val readable: (ByteArray) -
         "strokes" to "pageId IN (SELECT id FROM pages WHERE docId = ?)",
     )
 
-    /** What means nothing to others, or is none of their business: recordings, other documents, own bookmarks and where a snapshot is from. */
-    private val private = setOf("recording", "recordedAt", "shownDoc", "sourceDoc", "sourcePage", "sourceArea", "sourceUrl", "bookmark", "bookmarkName")
+    /** What means nothing to others, or is none of their business: recordings, other documents, own bookmarks, PDF pages and where a snapshot is from. */
+    private val private = setOf("recording", "recordedAt", "shownDoc", "sourceDoc", "sourcePage", "sourceArea", "sourceUrl", "bookmark", "bookmarkName", "pdfPage")
 
     /** A link to a website was put there to be followed, by whoever sees it. */
     private fun shown(row: Map<String, Any?>) = if (Extra.of(row["data"] as? String) is Link) row - (private - "sourceUrl") else row - private
@@ -164,13 +165,15 @@ class SharedRows(private val tables: Tables, private val readable: (ByteArray) -
         fun <T : Enum<T>> one(column: String, of: List<T>) = of.any { it.name == data[column] }
         val anywhere = -1e6..1e6
         return when (table) {
-            "pages" -> number("position", 0.0..100_000.0) && maybe("width", 50.0..20_000.0) && maybe("height", 50.0..20_000.0) &&
+            "pages" -> (data["position"] as? Long)?.let { it in 0L..100_000L } == true && data["createdAt"] is Long && data["changedAt"] is Long &&
+                maybe("width", 50.0..20_000.0) && maybe("height", 50.0..20_000.0) &&
                 maybe("margin", 0.0..5_000.0) && (data["paper"] == null || one("paper", Paper.entries))
             "strokes" -> one("kind", StrokeKind.entries) && number("size", 0.001..2_000.0) && data["color"] is Long && data["z"] is Long &&
-                "abcdef".all { number("place_$it", anywhere) } && (data["inputs"] as? ByteArray)?.let(readable) == true
+                data["changedAt"] is Long && "abcdef".all { number("place_$it", anywhere) } && (data["inputs"] as? ByteArray)?.let(readable) == true
             "items" -> one("kind", ItemKind.entries) && number("x", anywhere) && number("y", anywhere) && number("width", 0.0..1e6) &&
-                number("height", 0.0..1e6) && maybe("turn", anywhere) && data["z"] is Long &&
-                data["image"].let { it == null || it is String && isFileName(it) }
+                number("height", 0.0..1e6) && maybe("turn", anywhere) && data["z"] is Long && data["createdAt"] is Long && data["changedAt"] is Long &&
+                data["image"].let { it == null || it is String && isFileName(it) } &&
+                data["sourceUrl"].let { it == null || it is String && webAddress(it) != null }
             else -> false
         }
     }

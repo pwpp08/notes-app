@@ -234,7 +234,7 @@ class Library(val rows: Rows, val userName: String = "", val theme: ThemeChoice 
     }
 
     private fun nearest(spaceId: String, folderId: String?): Pair<String, String?> =
-        if (spaceId in spaceIds) spaceId to folderId.takeIf { isLive(spaceId, it) } else spaces.first().id to null
+        if (spaceId in spaceIds) spaceId to folderId.takeIf { isLive(spaceId, it) } else (spaces.firstOrNull()?.id ?: spaceId) to null
 
     /**
      * The rows that go when [item] is deleted for good. Things inside it that were trashed

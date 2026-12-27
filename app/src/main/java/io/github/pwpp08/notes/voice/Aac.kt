@@ -116,6 +116,7 @@ fun cut(from: File, start: Long, end: Long, into: File): Long {
         file.seekTo(start * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         val first = maxOf(0, file.sampleTime)
         val muxer = MediaMuxer(into.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        var written = false
         try {
             val copy = muxer.addTrack(file.getTrackFormat(track))
             muxer.start()
@@ -126,13 +127,15 @@ fun cut(from: File, start: Long, end: Long, into: File): Long {
                 if (size < 0 || file.sampleTime >= end * 1000) break
                 info.set(0, size, file.sampleTime - first, MediaCodec.BUFFER_FLAG_KEY_FRAME)
                 muxer.writeSampleData(copy, buffer, info)
+                written = true
                 file.advance()
             }
-            muxer.stop()
+            if (written) muxer.stop()
         } finally {
             muxer.release()
         }
-        return first / 1000
+        if (!written) into.delete()
+        return if (written) first / 1000 else -1L
     } finally {
         file.release()
     }
