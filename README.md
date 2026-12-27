@@ -94,7 +94,7 @@ In the app, everything is in the `ai` package. `Tutor` keeps the conversations, 
 
 ## Updates
 
-`update/` looks for a newer version when the app opens, fetches it over Wi-Fi, offers it on Home and hands it to Android. Every green build of `main` goes to the public repository `pwpp08/notes-updates` with `.github/publish-update.sh`, which needs the secret `UPDATES_TOKEN`. What people read in the popup is `whats-new.txt`; change it with every feature. The workflow "Update check" lets one build replace itself with the next. Updates only work between builds with the same signature and the same app id.
+`update/` looks for a newer version when the app opens, fetches it over Wi-Fi, offers it on Home and hands it to Android. Every green build of `main` publishes `build-<number>` on this repository's releases (`pwpp08/notes-app/releases`) with `.github/publish-update.sh`, using the built-in `github.token`. While the old `pwpp08/notes-updates` repository still exists for the transition, it is mirrored there too when `UPDATES_TOKEN` is set. What people read in the popup is `whats-new.txt`; change it with every feature. The workflow "Update check" lets one build replace itself with the next. Updates only work between builds with the same signature and the same app id.
 
 ## Sync server
 

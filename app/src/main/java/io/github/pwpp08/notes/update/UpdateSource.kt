@@ -34,10 +34,10 @@ interface UpdateSource {
 }
 
 /**
- * The public repository that holds nothing but install files; the build fills it. Its plain
- * download addresses need no key and do not count against GitHub's limit for its API.
+ * The repository's releases hold the install files; the build publishes them as `build-<number>`.
+ * Its plain download addresses need no key and do not count against GitHub's limit for its API.
  */
-class GitHubReleases(private val releases: String = "https://github.com/pwpp08/notes-updates/releases") : UpdateSource {
+class GitHubReleases(private val releases: String = "https://github.com/pwpp08/notes-app/releases") : UpdateSource {
     override fun newest(): Update? = open("$releases/latest/download/version.json") { call ->
         if (call.responseCode == 404) null else Update.of(call.checked().inputStream.bufferedReader().use { it.readText() })
     }

@@ -8,16 +8,16 @@
 | App id | `io.github.pwpp08.notes` | `io.github.pwpp08.notes.test` |
 | Signed with | `app/friends.keystore`, locked with `SIGNING_PASSWORD` | `app/test-builds.keystore`, whose password is public |
 | Shrunk | Yes, by R8 with `app/keep.pro` | No |
-| Found at | [notes-updates](https://github.com/pwpp08/notes-updates/releases/latest/download/notes.apk) | This repository's releases, `test-<n>` |
+| Found at | [notes-app releases](https://github.com/pwpp08/notes-app/releases/latest/download/notes.apk) (`build-<n>`) | This repository's releases, `test-<n>` (prerelease) |
 
 Android sees two separate apps. Notes move from one to the other by backup file or sync. Do not hand test builds to people: anybody could sign an update for them.
 
 ## What a green `main` does
 
 1. `build.yml` runs all tests, or only those named in `only`.
-2. It makes the release `test-<run number>` here, with screenshots.
-3. It builds the version for people and puts it on the public repository `pwpp08/notes-updates`, with `.github/publish-update.sh`. Only the install file, `version.json` and the text of `whats-new.txt` go there.
-4. The app looks there when it opens and offers the new version on Home.
+2. It makes the prerelease `test-<run number>` here, with screenshots.
+3. It builds the version for people and publishes `build-<run number>` as the latest release on `pwpp08/notes-app`, with `.github/publish-update.sh` (only the install file, `version.json` and the text of `whats-new.txt` are attached). While `pwpp08/notes-updates` still exists for the transition, it mirrors the release there too if `UPDATES_TOKEN` is set.
+4. The app looks at `pwpp08/notes-app/releases/latest/download/version.json` when it opens and offers the new version on Home.
 
 The run number is the version for Android (`versionCode`), so it only ever grows. **There is no way back to an older version:** Android refuses it. Undo the change on `main` and let a new build go out.
 
@@ -32,7 +32,7 @@ On the public page the title of a release has the name and its tag is `build-<n>
 | Name | For | If it is lost |
 | --- | --- | --- |
 | `SIGNING_PASSWORD` | Opens `app/friends.keystore`. The owner keeps a copy | Nobody who has the app can get another update. They would have to back up, remove the app and install a new one |
-| `UPDATES_TOKEN` | Writes to `pwpp08/notes-updates` only | Make a new token with write access to that repository |
+| `UPDATES_TOKEN` | Optional transition mirror to `pwpp08/notes-updates` only | Only needed until `pwpp08/notes-updates` is deleted; remove it afterward |
 
 The signing certificate's SHA-256 starts with `D8:7A:9B:E6`. Check an install file with `apksigner verify --print-certs notes.apk`.
 

@@ -21,7 +21,7 @@ The ten steps the app was planned in. Each is described in the [README](../READM
 
 Added since, at the owner's wish: recordings tied to handwriting, reading and searching handwriting, scribble to delete, import from Samsung Notes, Goodnotes, Notability, OneNote and Gizmo, updates inside the app, settings, five languages, the phone version, cropping, and widgets like floating windows.
 
-The first release is 1.0: build 300, made from commit `1965dd7`, database version 13. The newest build checked when this was written is 1.0.418, database version 17. It is the first called Notely, with its own icon, and brought the 17 tools, writing together, more imports, five languages, corrected transcripts and the NVIDIA trial. The [public page](https://github.com/pwpp08/notes-updates/releases) shows the newest build.
+The first release is 1.0: build 300, made from commit `1965dd7`, database version 13. The newest build checked when this was written is 1.0.418, database version 17. It is the first called Notely, with its own icon, and brought the 17 tools, writing together, more imports, five languages, corrected transcripts and the NVIDIA trial. The [public page](https://github.com/pwpp08/notes-app/releases) shows the newest build.
 
 ## The next release
 

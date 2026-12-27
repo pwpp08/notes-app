@@ -127,5 +127,6 @@ jobs:
       - name: Offer it as an update
         if: steps.friends.outcome == 'success'
         env:
-          GH_TOKEN: ${{ secrets.UPDATES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_TOKEN: ${{ secrets.UPDATES_TOKEN }}
         run: .github/publish-update.sh app/build/outputs/apk/release/app-release.apk ${{ github.run_number }} "${{ steps.friends.outputs.name }}"
