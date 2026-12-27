@@ -188,5 +188,15 @@ class PageTest {
         assertTrue(pathTouches(floatArrayOf(0f, 0f, 0f, 30f, 100f, 30f), box))
         assertFalse(pathTouches(floatArrayOf(0f, 0f, 100f, 0f, 100f, 5f), box))
     }
+
+    @Test fun itemSelectionIsNotOnlyInkAndReflowNoOps() {
+        val img = item("img", "p1", 20f, 20f, 40f, 40f)
+        val saved = mutableListOf<InkChange>()
+        val editor = PageEditor(listOf(page("p1")), emptyList(), listOf(img), 0) { saved += it }
+        editor.selectItem("img")
+        assertFalse(editor.selection!!.onlyInk)
+        editor.reflow(mapOf("img" to Affine.move(10f, 10f)))
+        assertEquals(0, saved.size)
+    }
 }
 

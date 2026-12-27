@@ -843,8 +843,10 @@ class PageEditor(
         val ink = marks.filter { it.row.id in ids }.mapNotNull { it.bounds }
         val placed = items.filter { it.id in ids }
         val one = placed.singleOrNull().takeIf { ink.isEmpty() }
-        selection = if (one != null) Selection(ids, boundsOf(one), one.turn, hasInk = false)
-        else (ink + placed.map { boundsOf(it).turned(it.turn) }).reduceOrNull(Bounds::plus)?.let { Selection(ids, it, hasInk = ink.isNotEmpty()) }
+        selection = if (one != null) Selection(ids, boundsOf(one), one.turn, hasInk = false, onlyInk = false)
+        else (ink + placed.map { boundsOf(it).turned(it.turn) }).reduceOrNull(Bounds::plus)?.let {
+            Selection(ids, it, hasInk = ink.isNotEmpty(), onlyInk = ink.isNotEmpty() && placed.isEmpty())
+        }
         onChange()
     }
 
@@ -913,6 +915,26 @@ class PageEditor(
                     val extra = it.scaled(hypot(change.a, change.d)).extra
                     val new = if (extra == null) it else it.copy(data = extra.put(extra.on?.takeIf(moving::containsKey) ?: onto(box.centerX, box.centerY, moving.keys)).json())
                     new.settled(box, it.turn + turnOf(change))
+                },
+            ),
+        )
+        selectOnly(ids)
+    }
+
+    /** Moves each selected stroke by its own reflow translation, as one undoable step. */
+    fun reflow(moves: Map<String, Affine>) {
+        if (moves.isEmpty() || moves.values.all { it == Affine() }) return
+        val ids = selection?.ids ?: return
+        val ink = selected().filter { it.row.id in moves }
+        if (ink.isEmpty()) return
+        commit(
+            InkChange(
+                removed = ink.map { it.row },
+                added = ink.map { m ->
+                    val change = moves.getValue(m.row.id)
+                    val box = m.bounds?.after(change)
+                    m.row.copy(onItem = box?.let { onto(it.centerX, it.centerY, emptySet()) }, changedAt = now())
+                        .settled(m.at.then(change), box?.centerY)
                 },
             ),
         )

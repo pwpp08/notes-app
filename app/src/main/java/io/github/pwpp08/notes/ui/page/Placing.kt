@@ -18,7 +18,13 @@ class Copied(val strokes: List<StrokeRow> = emptyList(), val items: List<PlacedI
  * What is selected: strokes and items by id. [frame] is the box around it before it is turned.
  * Only a single item has a [turn], so that its box lies along its edges.
  */
-class Selection(val ids: Set<String>, val frame: Bounds, val turn: Float = 0f, val hasInk: Boolean = true) {
+class Selection(
+    val ids: Set<String>,
+    val frame: Bounds,
+    val turn: Float = 0f,
+    val hasInk: Boolean = true,
+    val onlyInk: Boolean = hasInk,
+) {
     /** The upright box around all of it. */
     val bounds = frame.turned(turn)
 }
@@ -88,6 +94,9 @@ sealed interface Hold {
 
     /** An edge of a picture being cropped, or two of them at a corner: -1 for left or top, 1 for right or bottom. */
     data class Edge(val x: Int, val y: Int) : Hold
+
+    /** Left or right side handle on an ink-only selection, to reflow handwriting into a new width. */
+    data class Side(val left: Boolean) : Hold
 }
 
 /** The box around a selection in pixels, before it is turned around its middle, and its handles. */
@@ -97,6 +106,10 @@ class SelectionBox(private val selection: Selection, v: Viewport, private val dp
 
     /** Clockwise, so the one opposite is two further. */
     val corners = box.run { listOf(left to top, right to top, right to bottom, left to bottom) }
+
+    /** Left and right side handles for reflowing handwriting when only strokes are selected. */
+    val sides: List<Pair<Float, Float>> =
+        if (selection.onlyInk) listOf(box.left to box.centerY, box.right to box.centerY) else emptyList()
 
     fun holdAt(x: Float, y: Float): Hold? {
         val back = turning(box, -selection.turn)
@@ -112,6 +125,8 @@ class SelectionBox(private val selection: Selection, v: Viewport, private val dp
             val ay = if (corner < 2) bottom else top
             turning(this, selection.turn).let { Hold.Corner(it.x(ax, ay), it.y(ax, ay)) }
         }
+        val side = sides.indexOfFirst { (sx, sy) -> hypot(px - sx, py - sy) < reach }
+        if (side >= 0) return Hold.Side(left = side == 0)
         return if (inside) Hold.Middle else null
     }
 }

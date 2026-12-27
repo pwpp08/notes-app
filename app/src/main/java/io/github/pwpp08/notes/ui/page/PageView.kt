@@ -578,7 +578,7 @@ class PageView(
         if (SPen.onPressTwice === pressedTwice) SPen.onPressTwice = null
     }
 
-    private enum class Job { Ink, Shape, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Crop, Grow, Pan, Press, Trim, Carry, Drop, Type, Tape }
+    private enum class Job { Ink, Shape, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Reflow, Crop, Grow, Pan, Press, Trim, Carry, Drop, Type, Tape }
 
     /** What the pen's button makes of the touch under way. Null while it is not held. */
     private var button: PenButton? = null
@@ -597,6 +597,12 @@ class PageView(
 
     /** The point that stays where it is while a corner is dragged. */
     private var anchor = Hold.Corner(0f, 0f)
+
+    /** Live handwriting reflow while a side handle is dragged. */
+    private var reflowLeft = false
+    private var reflowPlan: ReflowPlan? = null
+    private var reflowResult: ReflowResult? = null
+    private var reflowMarks: List<Mark> = emptyList()
 
     /** Tells a tap from a drag. */
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -756,6 +762,7 @@ class PageView(
         onNext = held == null && !letGo && onNextPage(x, y)
         if (held is Hold.Corner) anchor = held
         if (held is Hold.Edge) edge = held
+        if (held is Hold.Side) reflowLeft = held.left
         job = if (held != null) held.job() else when (tool) {
             Tool.Pen, Tool.Highlighter -> {
                 if (!type.paged || leaf.bounds.contains(px, py)) Job.Ink else if (onNext) Job.Grow else return
@@ -806,6 +813,18 @@ class PageView(
             Job.Crop -> {
                 busy = true
                 cut = editor.selection?.frame
+            }
+            Job.Reflow -> {
+                busy = true
+                val ids = editor.selection?.ids.orEmpty()
+                reflowMarks = editor.marks.filter { it.row.id in ids }
+                val plan = ReflowPlan.of(reflowMarks.mapNotNull { m -> m.bounds?.let { ReflowStroke(m.row.id, it) } })
+                reflowPlan = plan
+                reflowResult = plan.originalBounds?.let { plan.layout(it.right - it.left) }
+                val taken = editor.inHand
+                cache.lift(taken, shown = false)
+                under?.lift(taken, shown = false)
+                above.lift(taken, shown = false)
             }
             else -> {
                 busy = true
@@ -917,6 +936,17 @@ class PageView(
                 val turn = atan2(y - s.centerY, x - s.centerX) - atan2(startY - s.centerY, startX - s.centerX)
                 live = Affine.rotate(settledTurn(selection.turn, turn), box.centerX, box.centerY)
             }
+            Job.Reflow -> reflowPlan?.let { plan ->
+                val orig = plan.originalBounds ?: return@let
+                val px = viewport.toPageX(x)
+                val (targetWidth, originLeft) = if (reflowLeft) {
+                    val w = maxOf(plan.minWidth, orig.right - px)
+                    w to (orig.right - w)
+                } else {
+                    maxOf(plan.minWidth, px - orig.left) to orig.left
+                }
+                reflowResult = plan.layout(targetWidth, originLeft, plan.originTop)
+            }
             else -> Unit
         }
         lastX = x
@@ -941,7 +971,11 @@ class PageView(
     private fun endJob(event: MotionEvent, keep: Boolean) {
         val change = live
         val part = cut
+        val reflowed = reflowResult
         cut = null
+        reflowPlan = null
+        reflowResult = null
+        reflowMarks = emptyList()
         val still = keep && travelled < slop
         // A slow, small drag is a careful nudge.
         val tapped = still && event.eventTime - since < 350
@@ -1015,6 +1049,7 @@ class PageView(
             // A tap on a picture may be meant for something small lying on top of it.
             Job.Move -> if (tapped && editor.selection?.hasInk == false) tap(startX, startY) else if (keep && change != Affine()) editor.place(change)
             Job.Scale, Job.Rotate -> if (keep && !tapped && change != Affine()) editor.place(change)
+            Job.Reflow -> if (keep && !tapped && reflowed != null) editor.reflow(reflowed.moves)
             Job.Crop -> if (keep && !tapped && part != null) editor.crop(part)
             Job.Drop -> if (keep) onDrop(viewport.toPageX(lastX), viewport.toPageY(lastY)) else tools.dropper = null
             Job.Grow, Job.Pan, Job.Press, null -> Unit
@@ -1175,6 +1210,7 @@ class PageView(
         Hold.Knob -> Job.Rotate
         is Hold.Corner -> Job.Scale
         is Hold.Edge -> Job.Crop
+        is Hold.Side -> Job.Reflow
     }
 
     /** One finger drags the page, two also zoom. A quick tap with two undoes, with three redoes. Resting on an item picks it up. */
@@ -1410,6 +1446,13 @@ class PageView(
             under?.draw(canvas, v)
             cache.draw(canvas, v)
             above.draw(canvas, v, live)
+            if (job == Job.Reflow) {
+                val moves = reflowResult?.moves.orEmpty()
+                for (mark in reflowMarks) {
+                    val move = moves[mark.row.id] ?: Affine()
+                    painter.stroke(canvas, mark, mark.at.then(move), v)
+                }
+            }
         }
     }
 
@@ -1619,7 +1662,10 @@ class PageView(
                 if (job != Job.Move) drawCrop(canvas, selection, v)
                 return
             }
-            val frame = SelectionBox(selection, v, dp)
+            val shownSelection = if (job == Job.Reflow) {
+                reflowResult?.bounds?.let { Selection(selection.ids, it, hasInk = selection.hasInk, onlyInk = selection.onlyInk) } ?: selection
+            } else selection
+            val frame = SelectionBox(shownSelection, v, dp)
             val s = frame.box
             // The live change happens on the page; the box is drawn in pixels.
             val onScreen = Matrix().apply {
@@ -1629,7 +1675,7 @@ class PageView(
                 postScale(v.scale, v.scale)
                 postTranslate(v.x, v.y)
             }
-            onScreen.preConcat(Matrix().apply { setRotate(Math.toDegrees(selection.turn.toDouble()).toFloat(), s.centerX, s.centerY) })
+            onScreen.preConcat(Matrix().apply { setRotate(Math.toDegrees(shownSelection.turn.toDouble()).toFloat(), s.centerX, s.centerY) })
             canvas.withMatrix(onScreen) {
                 line.pathEffect = dashes
                 drawRoundRect(s.left, s.top, s.right, s.bottom, 6 * dp, 6 * dp, line)
@@ -1639,6 +1685,12 @@ class PageView(
                 for ((hx, hy) in frame.corners + (s.centerX to frame.knobY)) {
                     drawCircle(hx, hy, 7 * dp, fill)
                     drawCircle(hx, hy, 7 * dp, line)
+                }
+                for ((sx, sy) in frame.sides) {
+                    val hw = 3.5f * dp
+                    val hh = 11f * dp
+                    drawRoundRect(sx - hw, sy - hh, sx + hw, sy + hh, hw, hw, fill)
+                    drawRoundRect(sx - hw, sy - hh, sx + hw, sy + hh, hw, hw, line)
                 }
             }
         }

@@ -1,8 +1,12 @@
 package io.github.pwpp08.notes
 
 import io.github.pwpp08.notes.ui.page.Bounds
+import io.github.pwpp08.notes.ui.page.Hold
 import io.github.pwpp08.notes.ui.page.ReflowPlan
 import io.github.pwpp08.notes.ui.page.ReflowStroke
+import io.github.pwpp08.notes.ui.page.Selection
+import io.github.pwpp08.notes.ui.page.SelectionBox
+import io.github.pwpp08.notes.ui.page.Viewport
 import io.github.pwpp08.notes.ui.page.reflow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -222,5 +226,19 @@ class ReflowTest {
         assertEquals(1, shifted.lines.size)
         assertEquals(60f, shifted.bounds!!.left, 0.01f)
         assertEquals(-40f, shifted.moves.getValue(strokes.first().id).c, 0.01f)
+    }
+
+    @Test fun sideHandlesOnlyAppearForInkOnlySelections() {
+        val frame = Bounds(100f, 100f, 300f, 200f)
+        val v = Viewport(2f, 0f, 0f)
+        // Screen box is (200..600, 200..400) grown by 8dp -> (192..608, 192..408), centerY = 300.
+        val inkOnly = SelectionBox(Selection(setOf("s1"), frame, hasInk = true, onlyInk = true), v, 1f)
+        assertEquals(2, inkOnly.sides.size)
+        assertEquals(Hold.Side(left = true), inkOnly.holdAt(192f, 300f))
+        assertEquals(Hold.Side(left = false), inkOnly.holdAt(608f, 300f))
+
+        val mixed = SelectionBox(Selection(setOf("s1", "img1"), frame, hasInk = true, onlyInk = false), v, 1f)
+        assertTrue(mixed.sides.isEmpty())
+        assertEquals(Hold.Middle, mixed.holdAt(196f, 300f))
     }
 }
