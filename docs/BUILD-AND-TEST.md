@@ -22,6 +22,15 @@ node --test supabase/functions/*/*.test.ts                                # serv
 
 The install file is `app/build/outputs/apk/debug/app-debug.apk`. `-PbuildNumber=<n>` sets its version.
 
+## Try it on a virtual Galaxy Tab S9 FE
+
+If you don't have a tablet at hand, the launcher scripts in `scripts/` create and boot an Android Emulator matching the Galaxy Tab S9 FE's exact screen (**10.9", 2304×1440, 249 dpi, landscape**) and install the newest compatible build automatically:
+
+- **macOS / Linux:** `./scripts/tab-s9-fe.sh` (or pass a local `.apk`: `./scripts/tab-s9-fe.sh path/to/app.apk`)
+- **Windows (PowerShell):** `.\scripts\tab-s9-fe.ps1` (or pass a local `.apk`: `.\scripts\tab-s9-fe.ps1 -Apk path\to\app.apk`)
+
+On Apple Silicon / ARM hosts it fetches `notes.apk` from the latest release; on Intel/AMD (`x86_64`) hosts it fetches the newest `notes-test-*.apk`, which includes `x86_64` libraries for the Ink engine. An emulator still cannot reproduce real S Pen pressure, tilt, or latency — verify those on the physical tablet.
+
 **Maven Central turns cloud machines away** with 429 or a 404 and a long wait. Google's mirror works. Put this in `~/.gradle/init.d/mirror.gradle` on your machine, never in the repository:
 
 ```groovy
