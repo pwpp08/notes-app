@@ -140,7 +140,8 @@ The app speaks five languages. Every text a person sees or hears read out is wri
 ## Settings
 
 - A choice of the person's is one line in `settings/Settings.kt` and a row in `settings/SettingsScreen.kt`. It is kept in the preferences, redraws whoever reads it and goes along in backups. Read it with `LocalSettings.current`, or `tools.choices` outside Compose.
-- What the pen's button does is a `PenButton`. A document's own choice (`Doc.penButton`) comes before the one in the settings; the PDFs attached to a notebook follow the notebook. A new one needs a label there, an icon in `ui/page/PenButtons.kt` and its work in `PageView.startJob`. `tools.flip` is what "Switch PDF" calls; it is offered only while that is set. Two quick presses above the page (`penButtonTwice`) are told by `SPen` from the hovering pen and done by `PageView.pressedTwice`.
+- What the pen's button does is a `PenButton`. A document's own choice (`Doc.penButton`) comes before the one in the settings; the PDFs attached to a notebook follow the notebook. A new one needs a label there, an icon in `ui/page/PenButtons.kt` and its work in `PageView.startJob`. `tools.flip` is what "Switch PDF" calls; it is offered only while that is set. Two quick presses above the page (`penButtonTwice`) are told by `SPen` from the hovering pen (handling both motion buttons in `watchButton` / `buttonHeld` and standard Android stylus key events via `SPen.readKey` wired in `MainActivity.dispatchKeyEvent`) and done by `PageView.pressedTwice`.
+- `AppIcon` (`Default` / `Forest`) switches the launcher icon via `applyAppIcon(context, icon)`, toggling the `.MainActivityDefault` and `.MainActivityForest` `<activity-alias>` entries with `PackageManager.setComponentEnabledSetting(..., DONT_KILL_APP)`.
 - Links to YouTube go through `LocalUriHandler`, which opens them in the app chosen there.
 - Paper and the ink on it can be light in a dark app: use `colors.canvas`, `colors.paper` and `colors.pageInk` for what is on a page, never `colors.page` or `colors.ink`.
 
@@ -162,7 +163,7 @@ The app speaks five languages. Every text a person sees or hears read out is wri
 ## The rest
 
 - Tools: the toolbar is in `Toolbar.kt`; add a `ToolButton` in the group passed as `more` in `PageScreen.kt`. Put a new one behind "More tools" or at the end: anywhere before "Side panel" pushes that out of sight on a tablet that lies, and `KeyboardTest` and `BackupSyncTest` then fail. Trays open with `Popup(towardsPage(), ...)`.
-- Places in the app: `Place` and `Screen` in `ui/NotesApp.kt` and `ui/Screens.kt`. All moves go through `go`, which finishes the last stroke first.
+- Places in the app: `Place` and `Screen` in `ui/NotesApp.kt` and `ui/Screens.kt`. All moves go through `go`, which finishes the last stroke first. `Room.compact` (`!phone && width < 840.dp`) and `Room.wide` (`!phone && width >= 1100.dp`) tune card grids and `Home` rows, and `PageView.besidePaper` scales page margins and zoom (`1.5f * dp` max) across tablet sizes.
 - Look: only colors, type and shapes from `ui/theme`. Icons are Lucide, 20dp, one drawable each. Touch areas are 48dp.
 - Build minutes are limited, so compile on your own machine when you can. On GitHub, run only the tests you need: start the Build workflow on your branch with `only` set to a test class (the command is at the top of `.github/workflows/build.yml`). The full run comes when a branch is joined to `main`.
 - Tests: extend `TabletTest` for screens, on the `junit4.v2` rule only. Give screenshots a name with `shot("name")`; look at them on the `screenshots` branch, or on `shots-<your-branch>`.

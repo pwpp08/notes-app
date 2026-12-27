@@ -39,7 +39,7 @@ Nothing waits. The live server has `ask` version 8 and `transcribe` version 4, b
 
 All of this passed on virtual devices or was never run at all. Nobody has reported back from a real tablet yet.
 
-- **A real S Pen:** the feel and delay of writing, pressure levels, its button and the double press, whether shapes snap too early (`STILL` and `near` in `ui/page/Rest.kt`), whether ordinary shading sets off the scribble (`PASSES` in `reading/Scribble.kt`). Pen feel is the app's biggest risk.
+- **A real S Pen (or another Android stylus):** the feel and delay of writing, pressure levels, its button and the double press, whether shapes snap too early (`STILL` and `near` in `ui/page/Rest.kt`), whether ordinary shading sets off the scribble (`PASSES` in `reading/Scribble.kt`). Pen feel is the app's biggest risk.
 - **What users of a similar app complained about** (December 2026), with a real pen: write and close the app at once, small fast handwriting, a very full canvas zoomed far out, and curves drawn over axes. The code was read for all of them and three faults were corrected.
 - **The new pens with a real S Pen:** how the fountain pen, the brush and the pencil answer to pressure, whether the pencil gets broad when leaned over as a hand does it (`Brushes.kt`), the delay that steadier lines bring (`Steady.LONGEST`), and whether hand and ruler get in each other's way. All numbers are guesses. **How a line is drawn may not change once people have the release**, or their notes change with it, so judge these first.
 - **Whether written sums are read well.** Google's reader is made for words. Tests bring their own reading. Write thirty sums by hand on a real tablet and count: if fewer than nine in ten are right, switch `solvesSums` off by default and ask the owner. The answer comes about three seconds after writing, because the reader waits for the hand to rest.
@@ -54,7 +54,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Two real devices** in sync. Sync against the real server was tried with a throwaway account, and worked.
 - **The tutor from the app** against the live server. The function itself was tried with every action.
 - **NVIDIA with a real key**: whether each of the seven models takes the app's WebP pictures and several of them at once, how fast they are, and how well they read handwriting, in Hungarian too. No signed-in question was asked of the server, and the dialog was not looked at on a device.
-- **The icon on a real launcher**, with its own shape and Android's themed icons.
+- **The icon on a real launcher**, with its own shape, Android's themed icons, and switching between Classic and Forest.
 - **An own Gemini key from the app** against the live server, and one that is really used up or taken back. Google's answers to made-up keys were looked at.
 - **Android's own windows:** file and photo pickers, dragging in from other apps, split screen, videos handed to YouTube or Morphe.
 - **A crash report from a real crash in C++ or from the app not answering.** Those from Kotlin are tested.

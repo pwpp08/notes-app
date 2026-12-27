@@ -8,7 +8,7 @@ This page says what the app does and which part of the code does it. The code is
 
 ## What there is
 
-Steps 1 and 2: Home, spaces with pictures, nested folders with custom colors and icons, pins, starred documents, Quick note and Quick record shortcuts, search, rename, move, trash and restore, light and dark.
+Steps 1 and 2: Home (with New Folder), spaces with pictures, nested folders with custom colors and icons, pins, starred documents, Quick note and Quick record shortcuts, search, rename, move, trash and restore, light and dark.
 
 Step 3: pages with pen, highlighter, eraser, lasso, undo and redo, and three presets each for pen and highlighter.
 
@@ -22,7 +22,7 @@ Several people can write on one canvas or notebook at once: whoever shares it ge
 
 On top of the review lie quizzes: flashcards, multiple choice, true or false, typing, ordering, matching pairs, or a mix, over the cards that are due, all or starred, and a practice test that tells nothing until its end. `Answers.kt` finds what a card asks for and judges what was typed, `Questions.kt` turns cards into questions or leaves them flashcards, `Quiz` is one that is under way, and `StudyScreen.kt` and `QuizPane.kt` show them. All of it works offline.
 
-Settings, in `settings/`: how dark the dark theme is, white paper, gestures, the pen's button (which any document can have its own choice for, in its Paper menu) and pressure, and the app that plays YouTube videos. Notes hands a video to Morphe or YouTube when one is installed; it brings neither along.
+Settings, in `settings/`: how dark the dark theme is, app icon (Classic or Forest), white paper, gestures, the stylus button (working with any Android stylus as well as S Pen, and any document can have its own choice for it in its Paper menu) and pressure, and the app that plays YouTube videos. Notes hands a video to Morphe or YouTube when one is installed; it brings neither along.
 
 The app speaks English, Hungarian, German, Spanish and French: as the device does, or as chosen in Settings. The English stands in the code inside `tr(…)`, the others in `app/src/main/resources/words.tsv`; `words/Words.kt` puts them together.
 
@@ -76,7 +76,7 @@ Crash reports, in `crash/`: `CrashReports` writes down what ended the app and of
 
 A phone is for viewing, organizing and studying; notes are written on a tablet. `Tools.phone` and `Room.viewer` go by the device and leave out the toolbar, new notebooks and canvases, recordings, the tutor and the larger widgets. A document fills the screen and one finger moves it, with the buttons of `PhoneTray` in the corner: widgets, and the side panel (`PhonePanel`), which slides over the page.
 
-`Room.phone` says that the window is small, below 600dp on its short side: the sidebar is a drawer and folders are one column. A narrow window on a tablet gets that layout too, and keeps every tool. `PhoneTest` runs on a virtual phone and is skipped on a tablet.
+`Room.phone` says that the window is small, below 600dp on its short side: the sidebar is a drawer and folders are one column. A narrow window on a tablet gets that layout too, and keeps every tool. `Room.compact` (`< 840dp`) and `Room.wide` (`>= 1100dp`) adapt card grids and `PageView` beside-paper sizing from 8-inch tablets up to large screens. `PhoneTest` runs on a virtual phone and is skipped on a tablet.
 
 ## Build
 
