@@ -120,4 +120,32 @@ class UpgradeTest : TabletTest() {
         assertEquals("a.png" to null, item.image to item.data)
         assertEquals(300f, item.width)
     }
+
+    @Test fun version17RowsKeepDefaultsAndAcceptNewMetadata() = runBlocking<Unit> {
+        made(17) { db ->
+            db.run("INSERT INTO spaces (id, name, createdAt, changedAt) VALUES ('s', 'Egyetem', 1, 1)")
+            db.run("INSERT INTO folders (id, spaceId, parentId, name, color, pinned, createdAt, changedAt) VALUES ('f', 's', NULL, 'Maths', 'Blue', 0, 1, 1)")
+            db.run("INSERT INTO docs (id, spaceId, folderId, name, type, createdAt, editedAt, changedAt) VALUES ('d', 's', 'f', 'Notes', 'Notebook', 1, 1, 1)")
+            db.run("INSERT INTO pages (id, docId, position, createdAt, changedAt) VALUES ('p', 'd', 0, 1, 1)")
+        }
+        val library = store().ready()
+        val folder = library.folder("f")!!
+        assertNull(folder.colorArgb)
+        assertNull(folder.icon)
+        val doc = library.doc("d")!!
+        assertEquals(false, doc.starred)
+        assertNull(doc.cover)
+        val page = database.ink().pages("d").single()
+        assertNull(page.paperTint)
+
+        database.library().putFolders(listOf(folder.copy(colorArgb = -65536, icon = "book", changedAt = 2)))
+        database.library().putDocs(listOf(doc.copy(starred = true, cover = "navy", changedAt = 2)))
+        database.ink().putPages(listOf(page.copy(paperTint = "cream", changedAt = 2)))
+
+        val updatedFolder = database.library().folders().first().single { it.id == "f" }
+        assertEquals(-65536 to "book", updatedFolder.colorArgb to updatedFolder.icon)
+        val updatedDoc = database.library().docs().first().single { it.id == "d" }
+        assertEquals(true to "navy", updatedDoc.starred to updatedDoc.cover)
+        assertEquals("cream", database.ink().pages("d").single().paperTint)
+    }
 }

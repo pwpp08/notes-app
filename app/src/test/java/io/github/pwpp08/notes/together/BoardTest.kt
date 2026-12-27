@@ -200,4 +200,14 @@ class BoardTest {
         withTimeout(5_000) { while ("quick" !in guest.strokes()) kotlinx.coroutines.delay(50) }
         jobs.forEach { it.cancelAndJoin() }
     }
+
+    @Test fun paperTintSyncsOnlyWhenKnown() = together { host, guest ->
+        host.tablet.sql("UPDATE pages SET paperTint = 'cream'")
+        host.look()
+        guest.join(host.code)
+        assertEquals("cream", guest.tablet.one("SELECT paperTint FROM pages"))
+        host.tablet.sql("UPDATE pages SET paperTint = 'purple'")
+        host.look(); guest.look()
+        assertEquals("cream", guest.tablet.one("SELECT paperTint FROM pages"))
+    }
 }

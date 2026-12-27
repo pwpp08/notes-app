@@ -31,6 +31,8 @@ data class Page(
     val bookmark: Int? = null,
     /** What the bookmark is called. Null for the page's number, which changes when pages move. */
     val bookmarkName: String? = null,
+    /** Paper tint key ("white", "cream", "dark"), or null for the theme's default paper. */
+    val paperTint: String? = null,
 )
 
 enum class Paper(private val said: String) { Grid(english("Squared")), Lines(english("Lined")), Dots(english("Dotted")), Blank(english("Blank")); val label get() = tr(said) }

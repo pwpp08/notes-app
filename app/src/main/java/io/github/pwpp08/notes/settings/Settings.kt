@@ -115,9 +115,19 @@ class Settings(private val saved: SharedPreferences) {
     /** Whether the eraser takes only what it touches, instead of whole strokes. */
     var erasesParts by switch("erasesParts", false)
     var onlyHighlighter by switch("onlyHighlighter", false)
+    var eraserPrecision by switch("eraserPrecision", false)
+    var eraserOnlyTape by switch("eraserOnlyTape", false)
+    var eraserAutoDeselect by switch("eraserAutoDeselect", false)
 
     /** How far the eraser reaches around the pen, in dp. */
     var eraserSize by choice("eraserSize", 9f) { it.toFloatOrNull()?.takeIf { size -> size in 2f..60f } }
+
+    /** What the lasso catches, and whether it draws a rectangle instead of a free loop. */
+    var lassoRectangular by switch("lassoRectangular", false)
+    var lassoInk by switch("lassoInk", true)
+    var lassoImages by switch("lassoImages", true)
+    var lassoText by switch("lassoText", true)
+    var lassoExtras by switch("lassoExtras", true)
 
     /** The color of new tape and new sticky notes, and how high a strip of tape is, in page units. */
     var tapeColor by choice("tapeColor", NoteColor.Yellow) { name -> NoteColor.entries.find { it.name == name } }

@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.data
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
@@ -57,6 +58,10 @@ data class Folder(
     val createdAt: Long,
     override val changedAt: Long = createdAt,
     override val trashedAt: Long? = null,
+    /** Custom or palette folder color as ARGB, or null to use [color]. */
+    val colorArgb: Int? = null,
+    /** Icon key for the folder, or null for the default folder icon. */
+    val icon: String? = null,
 ) : Item
 
 @Entity(tableName = "docs")
@@ -79,6 +84,10 @@ data class Doc(
     val language: String? = null,
     /** What the pen's button does here, by the name of a PenButton. Null means as chosen in the settings. */
     val penButton: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val starred: Boolean = false,
+    /** Cover key or color for a notebook, or null for the default look. */
+    val cover: String? = null,
 ) : Item
 
 /**

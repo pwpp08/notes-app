@@ -167,7 +167,8 @@ class SharedRows(private val tables: Tables, private val readable: (ByteArray) -
         return when (table) {
             "pages" -> (data["position"] as? Long)?.let { it in 0L..100_000L } == true && data["createdAt"] is Long && data["changedAt"] is Long &&
                 maybe("width", 50.0..20_000.0) && maybe("height", 50.0..20_000.0) &&
-                maybe("margin", 0.0..5_000.0) && (data["paper"] == null || one("paper", Paper.entries))
+                maybe("margin", 0.0..5_000.0) && (data["paper"] == null || one("paper", Paper.entries)) &&
+                data["paperTint"].let { it == null || it == "white" || it == "cream" || it == "dark" }
             "strokes" -> one("kind", StrokeKind.entries) && number("size", 0.001..2_000.0) && data["color"] is Long && data["z"] is Long &&
                 data["changedAt"] is Long && "abcdef".all { number("place_$it", anywhere) } && (data["inputs"] as? ByteArray)?.let(readable) == true
             "items" -> one("kind", ItemKind.entries) && number("x", anywhere) && number("y", anywhere) && number("width", 0.0..1e6) &&
