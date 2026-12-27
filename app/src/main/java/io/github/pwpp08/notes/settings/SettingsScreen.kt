@@ -1,7 +1,10 @@
 package io.github.pwpp08.notes.settings
 
+import android.os.Build
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -24,7 +29,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -102,6 +110,33 @@ fun SettingsScreen(
             }
             Preview(settings)
             Toggle(tr("White paper in the dark theme"), settings.whitePaper, tr("Pages stay white with dark ink")) { settings.whitePaper = it }
+            Label(tr("App icon"))
+            val context = LocalContext.current
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (icon in AppIcon.entries) {
+                    val chosen = settings.appIcon == icon
+                    Row(
+                        Modifier.weight(1f).heightIn(min = 56.dp).clip(NotesShapes.button)
+                            .background(if (chosen) colors.panel else colors.surface)
+                            .border(if (chosen) 1.5.dp else 1.dp, if (chosen) colors.ink2 else colors.line, NotesShapes.button)
+                            .clickable(role = Role.RadioButton) {
+                                settings.appIcon = icon
+                                applyAppIcon(context, icon)
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Image(
+                            painterResource(if (icon == AppIcon.Default) R.drawable.ic_launcher_art else R.drawable.ic_launcher_alt_preview),
+                            contentDescription = null,
+                            modifier = Modifier.size(36.dp).clip(NotesShapes.button),
+                        )
+                        Gap(width = 10.dp)
+                        Txt(icon.label)
+                    }
+                }
+            }
             Label(tr("Language"))
             for (some in (listOf(null) + Speech.entries).chunked(if (LocalRoom.current.phone) 2 else 3)) {
                 Choices(some, Speech.of(settings.language), { settings.language = it?.tag.orEmpty() }) { Txt(it?.itself ?: tr("Like the device")) }
@@ -122,8 +157,12 @@ fun SettingsScreen(
                 ) { settings.penButton = it }
                 PenButtonList(
                     tr("When the button is pressed twice"), PenButton.entries - PenButton.Move, settings.penButtonTwice, tools,
-                    tr("Hold the pen just above the page and press twice. Do it again to go back to what you had. If Samsung's menu opens instead, " +
-                        "turn this off on the tablet: Settings > Advanced features > S Pen > Air command > Open Air command with Pen button."),
+                    if (Build.MANUFACTURER.equals("samsung", ignoreCase = true)) {
+                        tr("Hold the pen just above the page and press twice. Do it again to go back to what you had. If Samsung's menu opens instead, " +
+                            "turn this off on the tablet: Settings > Advanced features > S Pen > Air command > Open Air command with Pen button.")
+                    } else {
+                        tr("Hold the pen just above the page and press twice. Do it again to go back to what you had.")
+                    },
                 ) { settings.penButtonTwice = it }
                 Pick(tr("Pressing harder makes new lines thicker"), Pressure.entries, settings.pressure, { it.label }) { settings.pressure = it }
             }

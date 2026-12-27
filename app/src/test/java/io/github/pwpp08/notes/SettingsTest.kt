@@ -1,8 +1,11 @@
 package io.github.pwpp08.notes
 
+import android.content.SharedPreferences
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import io.github.pwpp08.notes.settings.AppIcon
 import io.github.pwpp08.notes.settings.PenButton
+import io.github.pwpp08.notes.settings.Settings
 import io.github.pwpp08.notes.settings.VideoApp
 import io.github.pwpp08.notes.settings.Videos
 import io.github.pwpp08.notes.ui.page.ORDINARY
@@ -17,6 +20,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.lang.reflect.Proxy
 
 class SettingsTest {
     private fun contrast(a: Color, b: Color): Float {
@@ -89,5 +93,45 @@ class SettingsTest {
         }
         assertTrue(Videos.isYouTube("https://www.youtube.com/results?search_query=a+b"))
         assertFalse(Videos.isYouTube("https://youtube.com.example.org/watch?v=a"))
+    }
+
+    @Test fun appIconDefaultsToDefaultAndRoundTripsThroughSaveAndRestore() {
+        val settings = Settings(fakePrefs())
+        assertEquals(AppIcon.Default, settings.appIcon)
+
+        settings.appIcon = AppIcon.Forest
+        val saved = settings.save()
+        assertEquals(AppIcon.Forest.name, saved["appIcon"])
+
+        val restored = Settings(fakePrefs())
+        assertEquals(AppIcon.Default, restored.appIcon)
+        restored.restore(saved)
+        assertEquals(AppIcon.Forest, restored.appIcon)
+
+        restored.restore(mapOf("appIcon" to "FromANewerVersion"))
+        assertEquals(AppIcon.Forest, restored.appIcon)
+    }
+
+    private fun fakePrefs(): SharedPreferences {
+        val kept = HashMap<String, Any?>()
+        lateinit var editor: SharedPreferences.Editor
+        editor = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences.Editor::class.java)) { _, method, args ->
+            when {
+                method.name.startsWith("put") -> {
+                    kept[args[0] as String] = args[1]
+                    editor
+                }
+                method.name == "apply" -> null
+                method.name == "commit" -> true
+                else -> editor
+            }
+        } as SharedPreferences.Editor
+        return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences::class.java)) { _, method, args ->
+            when (method.name) {
+                "edit" -> editor
+                "getAll" -> kept
+                else -> kept[args[0] as String] ?: args[1]
+            }
+        } as SharedPreferences
     }
 }

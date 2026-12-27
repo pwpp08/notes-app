@@ -1,6 +1,9 @@
 package io.github.pwpp08.notes.settings
 
+import android.content.ComponentName
+import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -72,6 +75,26 @@ data class Palette(val colors: List<Int> = emptyList()) {
 /** Which app plays a video that is tapped. */
 enum class VideoApp(private val said: String) { Automatic(english("Automatic")), Morphe("Morphe"), YouTube("YouTube"), Notes(english("In Notely")); val label get() = tr(said) }
 
+/** Which app icon appears on the home screen. */
+enum class AppIcon(val alias: String, private val said: String) {
+    Default(".MainActivityDefault", english("Classic")),
+    Forest(".MainActivityForest", english("Forest"));
+    val label get() = tr(said)
+}
+
+/** Switches the launcher alias on the home screen without restarting the app. */
+fun applyAppIcon(context: Context, icon: AppIcon) {
+    val pm = context.packageManager
+    for (entry in AppIcon.entries) {
+        val state = if (entry == icon) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        pm.setComponentEnabledSetting(
+            ComponentName(context, "${context.packageName}${entry.alias}"),
+            state,
+            PackageManager.DONT_KILL_APP,
+        )
+    }
+}
+
 /**
  * What the person has chosen on the Settings screen and in the menus of the pens. Screens that read a choice are drawn again
  * when it changes. A new choice takes one line here and a row in SettingsScreen; it is then
@@ -85,6 +108,9 @@ class Settings(private val saved: SharedPreferences) {
 
     /** Keeps the paper white, with dark ink, while the app around it is dark. */
     var whitePaper by switch("whitePaper", false)
+
+    /** Which home screen icon is active. */
+    var appIcon by choice("appIcon", AppIcon.Default) { name -> AppIcon.entries.find { it.name == name } }
 
     /** The tag of a [Speech], or empty to speak what the device speaks. */
     var language by choice("language", "") { it }
