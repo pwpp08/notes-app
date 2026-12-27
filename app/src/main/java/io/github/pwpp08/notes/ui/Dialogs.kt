@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
@@ -76,6 +77,7 @@ fun CreateDocumentDialog(
     onClose: () -> Unit,
     onCreate: (DocType, Orientation, String, spaceId: String, folderId: String?, paper: Paper?, paperTint: String?, cover: String?) -> Unit,
 ) {
+    val phone = LocalRoom.current.phone
     val defaultPaper = LocalSettings.current.paper
     var type by rememberSaveable { mutableStateOf(ask.type) }
     var way by rememberSaveable { mutableStateOf(Orientation.Portrait) }
@@ -84,7 +86,13 @@ fun CreateDocumentDialog(
     var hasCover by rememberSaveable { mutableStateOf(false) }
     var cover by rememberSaveable { mutableStateOf(coverPresets.first().first) }
     var name by rememberSaveable { mutableStateOf("") }
-    NotesDialog(tr("Create {0}", type.label), onClose) {
+    var spaceId by rememberSaveable { mutableStateOf(ask.spaceId) }
+    var folderId by rememberSaveable { mutableStateOf(ask.folderId) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val suggested = library.untitled(type)
+    val twoColumns = !phone && type.paged
+
+    val options: @Composable () -> Unit = {
         Choices(DocType.entries - DocType.Pdf, type, { type = it }) {
             Icon(it.icon(), tint = it.tint())
             Gap(width = 10.dp)
@@ -125,11 +133,10 @@ fun CreateDocumentDialog(
                 }
             }
         }
-        val suggested = library.untitled(type)
+    }
+
+    val details: @Composable () -> Unit = {
         Field(tr("Name"), name, suggested) { name = it }
-        var spaceId by rememberSaveable { mutableStateOf(ask.spaceId) }
-        var folderId by rememberSaveable { mutableStateOf(ask.folderId) }
-        var choosing by rememberSaveable { mutableStateOf(false) }
         Txt(tr("Save in"), style = NotesType.caption, color = colors.ink3)
         Row(
             Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button)
@@ -141,7 +148,7 @@ fun CreateDocumentDialog(
             Txt(library.where(spaceId, folderId), Modifier.weight(1f))
             Icon(R.drawable.ic_chevron_down, tint = colors.ink3)
         }
-        if (choosing) PlaceList(library, spaceId, folderId) { space, folder ->
+        if (choosing) PlaceList(library, spaceId, folderId, maxHeight = if (twoColumns) 220.dp else 288.dp) { space, folder ->
             spaceId = space
             folderId = folder
             choosing = false
@@ -161,6 +168,18 @@ fun CreateDocumentDialog(
                 )
             },
         )
+    }
+
+    NotesDialog(tr("Create {0}", type.label), onClose, wide = if (twoColumns) 680.dp else 420.dp) {
+        if (twoColumns) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(Modifier.weight(1.1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { options() }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { details() }
+            }
+        } else {
+            options()
+            details()
+        }
     }
 }
 
@@ -189,17 +208,17 @@ private fun PaperTile(paper: Paper, tint: String?, on: Boolean, modifier: Modifi
         else -> colors.dot
     }
     Column(
-        modifier.heightIn(min = 76.dp).clip(NotesShapes.button)
+        modifier.heightIn(min = 64.dp).clip(NotesShapes.button)
             .background(if (on) colors.panel else colors.surface)
             .border(if (on) 1.5.dp else 1.dp, if (on) colors.ink2 else colors.line, NotesShapes.button)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { selected = on }
-            .padding(vertical = 8.dp, horizontal = 4.dp),
+            .padding(vertical = 6.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Canvas(
-            Modifier.size(34.dp, 42.dp).clip(RoundedCornerShape(4.dp))
+            Modifier.size(28.dp, 34.dp).clip(RoundedCornerShape(4.dp))
                 .background(bg)
                 .border(1.dp, colors.line, RoundedCornerShape(4.dp)),
         ) {
@@ -245,7 +264,7 @@ private fun PaperTile(paper: Paper, tint: String?, on: Boolean, modifier: Modifi
 
 @Composable
 private fun TintSwatch(swatch: Color, label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = Column(
-    modifier.heightIn(min = 56.dp).clip(NotesShapes.button)
+    modifier.heightIn(min = 48.dp).clip(NotesShapes.button)
         .clickable(role = Role.RadioButton, onClick = onClick)
         .semantics {
             contentDescription = label
@@ -290,8 +309,9 @@ private fun PlaceList(
     spaceId: String,
     folderId: String?,
     blocked: Set<String> = emptySet(),
+    maxHeight: Dp = 288.dp,
     onChoose: (String, String?) -> Unit,
-) = Column(Modifier.fillMaxWidth().heightIn(max = 288.dp).verticalScroll(rememberScrollState())) {
+) = Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
     @Composable
     fun Line(depth: Int, name: String, on: Boolean, onClick: () -> Unit, picture: @Composable () -> Unit) = Row(
         Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button)
