@@ -71,7 +71,7 @@ gh api -X POST repos/pwpp08/notes-app/actions/workflows/build.yml/dispatches -f 
 | `update.yml` | by hand, or a branch that touches the updater | Lets one build replace itself with the next |
 | `signing-key.yml` | by hand, once, already done | Made the signing key |
 
-A full run shards the tablet tests across 7 parallel virtual tablets plus a parallel phone job (about 10 to 15 minutes end to end), with `PicturesTest` split into two sets of four named tests. **All tests run once, after every part of a request is finished and joined on `next`** (owner, 25 December 2026). On your own branch, start only the classes you touched, with `only`.
+A full run shards the tablet tests across 7 parallel virtual tablets plus a parallel phone job (about 10 to 15 minutes end to end), with `PicturesTest` split into two sets of four named tests. Once `publish` merges the screenshots and publishes the release, it deletes the temporary `shots-*` and `build-outputs` artifacts and leaves only `notely-release-apk`. **All tests run once, after every part of a request is finished and joined on `next`** (owner, 25 December 2026). On your own branch, start only the classes you touched, with `only`.
 
 ## Traps
 

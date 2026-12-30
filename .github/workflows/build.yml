@@ -17,6 +17,7 @@ on:
         default: false
 
 permissions:
+  actions: write
   contents: write
 
 concurrency:
@@ -44,6 +45,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-outputs
+          retention-days: 1
           path: |
             app/build/reports/tests
             app/build/outputs/apk/debug
@@ -120,6 +122,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: shots-tablet-${{ matrix.shard }}
+          retention-days: 1
           path: app/build/screenshots
           if-no-files-found: ignore
 
@@ -161,6 +164,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: shots-phone
+          retention-days: 1
           path: app/build/screenshots
           if-no-files-found: ignore
 
@@ -181,6 +185,7 @@ jobs:
           find downloaded -name '*.png' -exec cp {} app/build/screenshots/ \;
           ls app/build/screenshots || true
       - name: Show the screenshots on their own branch
+        id: push_shots
         continue-on-error: true # GitHub sometimes turns the push down, and that must not hold back a build.
         timeout-minutes: 3
         env:
@@ -195,6 +200,7 @@ jobs:
           git -c user.name=build -c user.email=build@localhost commit -qm "Screenshots of build ${{ github.run_number }}" --allow-empty
           git push -qf "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" "$to"
       - name: Offer the install file as a release
+        id: release
         if: ${{ github.ref == 'refs/heads/main' && needs.build.result == 'success' && (needs.tablet-tests.result == 'success' || needs.tablet-tests.result == 'skipped') && (needs.phone-tests.result == 'success' || needs.phone-tests.result == 'skipped') }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -226,9 +232,37 @@ jobs:
           name=$(.github/version-name.sh ${{ github.run_number }})
           echo "name=$name" >> "$GITHUB_OUTPUT"
           ./gradlew assembleRelease -PbuildNumber=${{ github.run_number }} "-PversionName=$name"
+      - name: Upload release APK
+        if: steps.friends.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: notely-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
       - name: Offer it as an update
         if: steps.friends.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           MIRROR_TOKEN: ${{ secrets.UPDATES_TOKEN }}
         run: .github/publish-update.sh app/build/outputs/apk/release/app-release.apk ${{ github.run_number }} "${{ steps.friends.outputs.name }}"
+      - name: Delete temporary artifacts
+        if: always() && (steps.push_shots.outcome == 'success' || steps.release.outcome == 'success')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DROP_SHOTS: ${{ steps.push_shots.outcome == 'success' || steps.release.outcome == 'success' }}
+          DROP_BUILD: ${{ steps.release.outcome == 'success' }}
+        run: |
+          filter='empty'
+          if [ "$DROP_SHOTS" = true ] && [ "$DROP_BUILD" = true ]; then
+            filter='.name == "build-outputs" or (.name | startswith("shots-"))'
+          elif [ "$DROP_SHOTS" = true ]; then
+            filter='.name | startswith("shots-")'
+          elif [ "$DROP_BUILD" = true ]; then
+            filter='.name == "build-outputs"'
+          fi
+          ids=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100" \
+            --jq ".artifacts[] | select($filter) | .id")
+          for id in $ids; do
+            gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id"
+          done
