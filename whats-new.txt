@@ -1,3 +1,5 @@
+Added Think deeper escalation, daily high-reasoning credit counter (midnight PT), and 2-step NVIDIA fallback for 3D visuals.
+Added Logic Radar contradiction checks, Patch Gap transcript helper, Feynman check, What-if formula sliders, Concept Graph/Exam Synthesizer, PDF anchors, and Memory Heatmap helpers.
 Circle a sketch with the tutor to restyle it as a clean SVG infographic, interactive cutaway diagram, or 3D visual.
 Pick a per-notebook diagram style (Biology, Physics, Chemistry, Technical or Minimal) in the Paper menu.
 Optional on-device Auto-refine handwriting smooths strokes while keeping sharp corners crisp. Turn it on in Settings.

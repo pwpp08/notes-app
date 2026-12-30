@@ -1274,3 +1274,23 @@ Regenerate	Újragenerálás	Neu erstellen	Regenerar	Régénérer
 The diagram came back empty. Try again.	A diagram üresen érkezett. Próbáld újra.	Das Diagramm kam leer zurück. Versuche es erneut.	El diagrama llegó vacío. Inténtalo de nuevo.	Le diagramme est revenu vide. Réessayez.
 Insert {0}	Beszúrás: {0}	{0} einfügen	Insertar {0}	Insérer {0}
 Spelling: {0}	Helyesírás: {0}	Rechtschreibung: {0}	Ortografía: {0}	Orthographe : {0}
+{0} / {1} high-reasoning credits left today (resets midnight PT)	{0} / {1} mély gondolkodás kredit maradt ma (éjfélkor PT nullázódik)	{0} / {1} High-Reasoning-Credits heute übrig (Mitternacht PT)	{0} / {1} créditos de razonamiento hoy (reinicio medianoche PT)	{0} / {1} crédits de raisonnement restants (minuit PT)
+Exam synthesizer	Vizsgafeladat-generátor	Prüfungs-Synthesizer	Sintetizador de exámenes	Synthétiseur d’examens
+Generating exam problems…	Vizsgafeladatok készítése…	Prüfungsaufgaben werden erstellt…	Generando problemas de examen…	Génération des exercices…
+Select at least one note first.	Válassz legalább egy jegyzetet.	Wähle zuerst mindestens eine Notiz.	Selecciona al menos una nota primero.	Sélectionnez d’abord au moins une note.
+Checking…	Ellenőrzés…	Wird geprüft…	Comprobando…	Vérification…
+Explain this note from memory in your own words.	Magyarázd el ezt a jegyzetet fejből, saját szavaiddal.	Erkläre diese Notiz aus dem Gedächtnis in eigenen Worten.	Explica esta nota de memoria con tus palabras.	Expliquez cette note de mémoire avec vos mots.
+Feedback	Visszajelzés	Feedback	Comentarios	Retour
+Feynman check	Feynman-teszt	Feynman-Check	Prueba Feynman	Test Feynman
+Grade explanation	Magyarázat értékelése	Erklärung bewerten	Evaluar explicación	Évaluer l’explication
+Make flashcards for weak spots	Kártyák a gyenge pontokból	Karten für Schwachstellen erstellen	Crear tarjetas de puntos débiles	Créer des cartes sur les points faibles
+Speak or type your explanation here…	Mondd el vagy írd le a magyarázatodat…	Erklärung hier sprechen oder tippen…	Habla o escribe tu explicación aquí…	Parlez ou tapez votre explication ici…
+{0} check	{0} ellenőrzés	{0} Prüfung	{0} revisión	{0} vérification
+Possible contradictions	Lehetséges ellentmondások	Mögliche Widersprüche	Posibles contradicciones	Contradictions possibles
+Filling in from recording…	Kiegészítés a felvételből…	Aus Aufnahme ergänzen…	Rellenando desde la grabación…	Complément depuis l’enregistrement…
+No transcript lines found around this timestamp.	Nem található átirat ennél az időpontnál.	Kein Transkript um diesen Zeitstempel gefunden.	No hay transcripción cerca de este momento.	Aucune transcription trouvée à ce moment.
+Patch gap	Hiány pótlása	Lücke füllen	Rellenar hueco	Combler le manque
+Think deeper	Mélyebb elemzés	Tiefer denken	Pensar más fondo	Approfondir
+Thinking deeper…	Mélyebb elemzés…	Denkt tiefer nach…	Pensando más a fondo…	Réflexion approfondie…
+Building interactive graph…	Interaktív grafikon készítése…	Interaktiver Graph wird erstellt…	Creando gráfico interactivo…	Création du graphique interactif…
+What-if sliders	Mi lenne, ha csúszkák	Was-wäre-wenn-Regler	Deslizadores hipotéticos	Curseurs d’exploration

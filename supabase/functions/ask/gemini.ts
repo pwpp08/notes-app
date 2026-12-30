@@ -1,10 +1,12 @@
 // Turns one "circle to ask" request into a Gemini call. No network and no key in here,
 // so it can be tested on its own.
 
+export const HYDROGEN = "gemini-4-hydrogen";
 export const FLASH = "gemini-3.8-flash";
+export const FLASH_FALLBACK = "gemini-3.6-flash";
 export const LITE = "gemini-3.5-flash-lite";
 
-export const ACTIONS = ["next", "find", "explain", "check", "cards", "chat", "scan", "figure", "transcript"] as const;
+export const ACTIONS = ["next", "find", "explain", "check", "cards", "chat", "scan", "figure", "transcript", "visual3d"] as const;
 export type Action = (typeof ACTIONS)[number];
 
 interface Picture {
@@ -37,6 +39,8 @@ export interface Ask {
   /** What was said just before those lines. */
   before?: string;
   history?: { role: "user" | "model"; text: string; image?: Picture }[];
+  /** When true, escalates to the high-reasoning Gemini model (Think Deeper). */
+  escalate?: boolean;
 }
 
 type Thinking = "minimal" | "low" | "medium" | "high";
@@ -138,6 +142,13 @@ For each mistake give line, the number of the line it begins in, heard, the mish
     prompt:
       "Answer the student's question. The image shows the page they have open; use it when the question is about it, and otherwise leave it out.",
   },
+  visual3d: {
+    model: HYDROGEN,
+    thinking: "high",
+    maxOutputTokens: 16384,
+    prompt:
+      "Generate a single self-contained HTML document showing an interactive diagram or 3D Three.js visual of the sketched subject. Return only the code.",
+  },
 };
 
 /** Goes in place of the house style, which asks for short answers and no tables. */
@@ -233,8 +244,9 @@ const isText = (v: unknown, max: number): v is string => typeof v === "string" &
 /** Returns the request if it is well formed, or a sentence saying what is wrong with it. */
 export function readAsk(body: unknown): Ask | string {
   if (typeof body !== "object" || body === null) return "Send a JSON object.";
-  const { action, image, text, context, files, tutor, history, pages, where, learner, avoid, lines, before } = body as Record<string, unknown>;
+  const { action, image, text, context, files, tutor, history, pages, where, learner, avoid, lines, before, escalate } = body as Record<string, unknown>;
   if (!ACTIONS.includes(action as Action)) return `action must be one of ${ACTIONS.join(", ")}.`;
+  if (escalate !== undefined && typeof escalate !== "boolean") return "escalate must be true or false.";
   if (text !== undefined && !isText(text, MAX_TEXT)) return "The question is too long.";
   if (context !== undefined && !isText(context, MAX_CONTEXT)) return "The context is too long.";
   if (image !== undefined) {
@@ -281,7 +293,7 @@ export function readAsk(body: unknown): Ask | string {
   // The pages around a ring are no question by themselves, but cards can be made from them.
   const material = image || text || context || some(files) || (action === "cards" && some(pages));
   if (action === "chat" ? !text : action === "transcript" ? !some(lines) : action === "figure" || action === "scan" ? !image : !material) return "There is nothing to answer.";
-  return { action, image, text, context, files, tutor, history, pages, where, learner, avoid, lines, before } as Ask;
+  return { action, image, text, context, files, tutor, history, pages, where, learner, avoid, lines, before, escalate } as Ask;
 }
 
 function wrongWith(image: unknown): string | undefined {
@@ -343,9 +355,15 @@ export function buildRequest(ask: Ask, search = ask.action === "find") {
   };
 }
 
-/** What to try, in order. When one model is busy or over its limit, the other one answers. */
-export function attemptsFor(action: Action): { model: string; search: boolean }[] {
-  const models = RECIPES[action].model === FLASH ? [FLASH, LITE] : [LITE, FLASH];
+/** What to try, in order. When one model is busy or over its limit, the next one answers. */
+export function attemptsFor(action: Action, escalate = false): { model: string; search: boolean }[] {
+  const models = action === "visual3d"
+    ? [HYDROGEN, FLASH, FLASH_FALLBACK, LITE]
+    : escalate
+      ? [FLASH, FLASH_FALLBACK, HYDROGEN, LITE]
+      : RECIPES[action].model === FLASH
+        ? [FLASH, FLASH_FALLBACK, LITE]
+        : [LITE, FLASH, FLASH_FALLBACK];
   const plain = models.map((model) => ({ model, search: false }));
-  return action === "find" ? [{ model: FLASH, search: true }, ...plain] : plain;
+  return action === "find" && !escalate ? [{ model: FLASH, search: true }, ...plain] : plain;
 }

@@ -110,7 +110,7 @@ async function answerWithNvidia(request: Request, server: Server, user: string):
   if (!(await server.takeOne(user))) return fail(429, "You have used all your questions for this month.");
 
   const patience = new AbortController();
-  const timer = setTimeout(() => patience.abort(), 90_000);
+  const timer = setTimeout(() => patience.abort(), 60_000);
   let reply: Response;
   try {
     // Never the web search of gemini.ts: find writes search links instead.
@@ -137,7 +137,7 @@ async function answer(request: Request, server: Server, key: Key, user: string):
   if (typeof ask === "string") return fail(400, ask);
   if (!(await server.takeOne(user))) return fail(429, "You have used all your questions for this month.");
 
-  const attempts = attemptsFor(ask.action);
+  const attempts = attemptsFor(ask.action, ask.escalate);
   // Google's busy spells often pass in a second, so the list is gone through once more.
   attempts.push(...attempts.filter((a) => !a.search));
   let limited = 0;

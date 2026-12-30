@@ -1,7 +1,7 @@
 // Run with: node --test supabase/functions/ask/ask.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACTIONS, buildRequest, FILES, FLASH, LITE, readAsk, RECIPES } from "./gemini.ts";
+import { ACTIONS, attemptsFor, buildRequest, FILES, FLASH, FLASH_FALLBACK, HYDROGEN, LITE, readAsk, RECIPES } from "./gemini.ts";
 import { BAD_KEY, NO_KEY } from "../_shared/key.ts";
 import { handle, type Server } from "./handler.ts";
 
@@ -56,13 +56,15 @@ test("answers stream through, and the key goes in a header, not the address", as
   assert.equal(new Headers(calls[0].init.headers).get("x-goog-api-key"), "test-key");
 });
 
-test("Flash-Lite steps in when Flash is over its limit", async () => {
+test("Flash fallback and Flash-Lite step in when Flash is over its limit", async () => {
   const { s } = server([429, 200]);
-  assert.equal((await handle(post({ action: "check", image }), s)).headers.get("x-model"), LITE);
-  assert.equal((await handle(post({ action: "check", image }), server([429, 503, 503, 503]).s)).status, 503);
+  assert.equal((await handle(post({ action: "check", image }), s)).headers.get("x-model"), FLASH_FALLBACK);
+  assert.equal((await handle(post({ action: "check", image }), server([429, 503, 503, 503, 503, 503]).s)).status, 503);
   const refused = server([400, 200]);
   assert.equal((await handle(post({ action: "check", image }), refused.s)).status, 502);
   assert.equal(refused.calls.length, 1);
+  assert.deepEqual(attemptsFor("visual3d").map((a) => a.model), [HYDROGEN, FLASH, FLASH_FALLBACK, LITE]);
+  assert.equal(attemptsFor("next", true)[0].model, FLASH);
 });
 
 test("a model that says nothing is left for the next", async () => {
@@ -76,7 +78,7 @@ test("a model that says nothing is left for the next", async () => {
     }) as typeof fetch,
   });
   const reply = await handle(post({ action: "check", image }), s);
-  assert.equal(reply.headers.get("x-model"), LITE);
+  assert.equal(reply.headers.get("x-model"), FLASH_FALLBACK);
   assert.equal(count.givenBack, 0);
 });
 
@@ -90,7 +92,7 @@ test("no sign-in, no questions left and no key each stop the call", async () => 
 });
 
 test("a question without an answer is given back, an answered one is not", async () => {
-  for (const [statuses, back] of [[[200], 0], [[429, 200], 0], [[429, 503, 503, 503], 1], [[503, 503, 200], 0], [[400], 1]] as const) {
+  for (const [statuses, back] of [[[200], 0], [[429, 200], 0], [[429, 503, 503, 503, 503, 503], 1], [[503, 503, 200], 0], [[400], 1]] as const) {
     const { s, count } = server([...statuses]);
     await handle(post({ action: "next", image }), s);
     assert.equal(count.givenBack, back);
@@ -232,11 +234,11 @@ async function logged(work: () => Promise<void>): Promise<string> {
 test("a person's own key is used alone, and the server's never steps in", async () => {
   const ask = { action: "check", image };
   await logged(async () => {
-    const used = server([429, 429, 429, 429]);
+    const used = server([429, 429, 429, 429, 429, 429]);
     const r = await handle(withKey(OWN, ask), used.s);
     assert.equal(r.status, 503);
     assert.match((await r.json()).message, /Your Gemini key has reached/);
-    assert.equal(used.calls.length, 4);
+    assert.equal(used.calls.length, 6);
     for (const c of used.calls) assert.equal(new Headers(c.init.headers).get("x-goog-api-key"), OWN);
     assert.equal(used.count.givenBack, 1);
   });

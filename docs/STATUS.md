@@ -61,6 +61,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **PDF page/area flashcards** and **Personal Typeface Studio** have unit/compile checks only and have not been tried on a real tablet yet.
 - **Auto-refine handwriting**, **handwriting spellcheck popover**, **Math Assist floating menu**, and **sentence autocomplete** have unit/compile checks only and have not been tried with a real pen yet.
 - **Infographic restyler** (per-notebook style presets in the Paper menu) and **anatomy-style interactive SVG / 3D Three.js diagram studio** have unit/compile checks only and have not been tested against the live tutor server or on a real tablet yet.
+- **Spec model routing** (`gemini-4-hydrogen`, `gemini-3.6-flash` fallback, `nvidia/nemotron-3.5-lightning-30b-a3b`, 60s NVIDIA timeout, `Think deeper` escalation, 2-step 3D fallback, midnight-PT quota counter) and **Phase 2 helpers/dialogs** (Logic Radar, Patch Gap, Feynman check, What-if sliders, Concept Graph & Exam Synthesizer, PDF anchors, Memory Heatmap) have unit/compile checks only and need live server deployment for `ask` and real-device testing.
 - **An own Gemini key from the app** against the live server, and one that is really used up or taken back. Google's answers to made-up keys were looked at.
 - **Android's own windows:** file and photo pickers, dragging in from other apps, split screen, videos handed to YouTube or Morphe.
 - **A crash report from a real crash in C++ or from the app not answering.** Those from Kotlin are tested.

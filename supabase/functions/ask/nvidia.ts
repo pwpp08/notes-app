@@ -18,11 +18,15 @@ export const NVIDIA_MODELS = [
   "nvidia/nemotron-3.5-super-vl-120b-a12b",
   "qwen/qwen4-35b-a3b",
   "thinkingmachines/inkling-2-mini",
-  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+  "nvidia/nemotron-3.5-lightning-30b-a3b",
 ];
 
-/** Only the tutor's own questions. Cards, scans, figures and transcripts stay with Gemini. */
-export const NVIDIA_ACTIONS: Action[] = ["next", "find", "explain", "check", "chat"];
+/** Fast specialized NVIDIA endpoints from the architecture spec. */
+export const NVIDIA_EMBED_MODEL = "nvidia/nemotron-3.5-embed-1b";
+export const NVIDIA_ASR_MODEL = "nvidia/parakeet-tdt-0.6b";
+
+/** Tutor and visual questions allowed on NVIDIA. Cards, scans, figures and transcripts stay with Gemini. */
+export const NVIDIA_ACTIONS: Action[] = ["next", "find", "explain", "check", "chat", "visual3d"];
 
 export function nvidiaRequest(model: string, request: ReturnType<typeof buildRequest>) {
   const messages: { role: string; content: unknown }[] = [{ role: "system", content: request.systemInstruction.parts[0].text }];

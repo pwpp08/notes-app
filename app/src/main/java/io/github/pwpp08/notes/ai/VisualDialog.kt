@@ -69,6 +69,8 @@ fun VisualDialog(
     onClose: () -> Unit,
 ) = NotesDialog(tr("Diagram studio"), onClose) {
     val context = LocalContext.current
+    val quota = remember(context) { DailyQuota(context) }
+    var remaining by remember { mutableIntStateOf(quota.remaining()) }
     var kind by remember { mutableStateOf(VisualKind.Infographic) }
     var style by remember { mutableStateOf(initialStyle) }
     var code by remember { mutableStateOf<String?>(null) }
@@ -96,7 +98,12 @@ fun VisualDialog(
             VisualKind.Visual3D -> anatomyPrompt(style, mode3d = true)
         }
         try {
-            val raw = tutor.generateVisual(picture, prompt, context = doc.name)
+            val raw = if (kind == VisualKind.Visual3D || kind == VisualKind.Diagram2D) {
+                tutor.generateVisualWithFallback(picture, prompt, context = doc.name, quota = quota)
+            } else {
+                tutor.generateVisual(picture, prompt, context = doc.name)
+            }
+            remaining = quota.remaining()
             code = extractCodeBlock(raw, kind)
         } catch (e: TutorProblem) {
             problem = e
@@ -104,6 +111,11 @@ fun VisualDialog(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Txt(
+            tr("{0} / {1} high-reasoning credits left today (resets midnight PT)", remaining, quota.limit),
+            style = NotesType.caption,
+            color = colors.ink3,
+        )
         // Kind selector: Restyle (SVG), Diagram (2D cutaway), 3D (Three.js OrbitControls)
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -219,7 +231,7 @@ private fun StyleChip(label: String, on: Boolean, onClick: () -> Unit) {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun SandboxedVisualWebView(
+internal fun SandboxedVisualWebView(
     html: String,
     allowThreeJsCdn: Boolean,
     modifier: Modifier = Modifier,

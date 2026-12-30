@@ -214,6 +214,75 @@ class Tutor(
     }
 
     /**
+     * Generates a 3D or interactive diagram via the high-reasoning `visual3d` route.
+     * If the primary call hits a quota/rate limit error, falls back to a 2-step pipeline:
+     * 1) extract structured labels/parameters from the image, 2) generate the HTML/Three.js code.
+     */
+    suspend fun generateVisualWithFallback(
+        picture: ByteArray,
+        prompt: String,
+        context: String? = null,
+        quota: DailyQuota? = null,
+    ): String {
+        val primary = JSONObject()
+            .put("action", "visual3d")
+            .put("image", image(picture))
+            .put("question", prompt)
+        context?.takeIf { it.isNotBlank() }?.let { primary.put("context", it.take(12_000)) }
+        try {
+            val answer = StringBuilder()
+            server.ask(primary).collect { if (it is Piece.Words) answer.append(it.text) }
+            quota?.record()
+            val text = answer.toString().trim()
+            if (text.isNotEmpty()) return text
+        } catch (e: TutorProblem) {
+            // Only fall back when the server is busy or quota-limited; propagate sign-in/key errors.
+            if (e.signIn) throw e
+        }
+        // Step 1: Extract exact parts, geometry, and labels from the sketch.
+        val extracted = StringBuilder()
+        val extractPrompt = JSONObject()
+            .put("action", "explain")
+            .put("image", image(picture))
+            .put("question", "List every anatomical or structural part, label, connection, and relative 3D proportion visible in this sketch as concise bullet points.")
+        server.ask(extractPrompt).collect { if (it is Piece.Words) extracted.append(it.text) }
+        // Step 2: Generate code from the structured extraction.
+        val coded = StringBuilder()
+        val codePrompt = JSONObject()
+            .put("action", "explain")
+            .put("context", extracted.toString().take(12_000))
+            .put("question", prompt)
+        server.ask(codePrompt).collect { if (it is Piece.Words) coded.append(it.text) }
+        val result = coded.toString().trim()
+        if (result.isEmpty()) throw TutorProblem(tr("The diagram came back empty. Try again."))
+        return result
+    }
+
+    /** Re-runs a prompt with `escalate = true` so the server routes to the high-reasoning Gemini model. */
+    suspend fun thinkDeeper(text: String, context: String? = null, quota: DailyQuota? = null): String {
+        val question = JSONObject()
+            .put("action", "chat")
+            .put("escalate", true)
+            .put("text", text)
+        context?.takeIf { it.isNotBlank() }?.let { question.put("context", it.take(12_000)) }
+        val answer = StringBuilder()
+        server.ask(question).collect { if (it is Piece.Words) answer.append(it.text) }
+        quota?.record()
+        return answer.toString().trim()
+    }
+
+    /** Sends a single text-only prompt through the tutor server and returns the full response. */
+    internal suspend fun askText(text: String, context: String? = null): String {
+        val question = JSONObject()
+            .put("action", "chat")
+            .put("text", text)
+        context?.takeIf { it.isNotBlank() }?.let { question.put("context", it.take(12_000)) }
+        val answer = StringBuilder()
+        server.ask(question).collect { if (it is Piece.Words) answer.append(it.text) }
+        return answer.toString().trim()
+    }
+
+    /**
      * Reads the table or chart in a picture. [print] is the text a PDF has at that place, which is
      * exact where the picture may be misread. Counts as one question. Null when there is none in it.
      */

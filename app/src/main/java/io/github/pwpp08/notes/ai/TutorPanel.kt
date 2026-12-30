@@ -100,6 +100,42 @@ private fun Chat(doc: Doc, tutor: Tutor, low: Boolean) = Column(Modifier.fillMax
     // Below the page the panel is low, so the warning moves to the end of the conversation.
     val within = LocalRoom.current.panelBelow && count > 0
     LaunchedEffect(count) { if (count > 0) list.animateScrollToItem(maxOf(0, count - 1)) }
+    var deeperFrom by remember { mutableStateOf<ChatMessage?>(null) }
+    deeperFrom?.let { msg ->
+        val ctx = LocalContext.current
+        val quota = remember(ctx) { DailyQuota(ctx) }
+        var deeperText by remember(msg.id) { mutableStateOf<String?>(null) }
+        var deeperError by remember(msg.id) { mutableStateOf<String?>(null) }
+        LaunchedEffect(msg.id) {
+            try {
+                deeperText = tutor.thinkDeeper(
+                    text = "Re-examine and explain more deeply with step-by-step reasoning: ${msg.text.take(4000)}",
+                    context = doc.name,
+                    quota = quota,
+                )
+            } catch (e: TutorProblem) {
+                deeperError = e.message
+            }
+        }
+        NotesDialog(tr("Think deeper"), { deeperFrom = null }) {
+            Txt(
+                tr("{0} / {1} high-reasoning credits left today (resets midnight PT)", quota.remaining(), quota.limit),
+                style = NotesType.caption,
+                color = colors.ink3,
+            )
+            val err = deeperError
+            val ans = deeperText
+            when {
+                err != null -> Txt(err, maxLines = 6)
+                ans == null -> Txt(tr("Thinking deeper\u2026"), color = colors.ink3)
+                else -> SelectionContainer {
+                    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                        RichText(ans)
+                    }
+                }
+            }
+        }
+    }
     Box(Modifier.weight(1f).fillMaxWidth()) {
         when {
             count > 0 -> LazyColumn(
@@ -109,7 +145,13 @@ private fun Chat(doc: Doc, tutor: Tutor, low: Boolean) = Column(Modifier.fillMax
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(messages, key = { it.id }) { message ->
-                    if (message.mine) Mine(message) else Answer(message, last = live == null && message.id == messages.last().id, onCards = { cardsFrom = message }, onRetry = talk::retry)
+                    if (message.mine) Mine(message) else Answer(
+                        message,
+                        last = live == null && message.id == messages.last().id,
+                        onCards = { cardsFrom = message },
+                        onRetry = talk::retry,
+                        onThinkDeeper = { deeperFrom = message },
+                    )
                 }
                 if (live != null) item("live") { Arriving(live) }
                 if (problem != null) item("problem") { Problem(problem, onSignIn = { showing = "account" }, onRetry = talk::retry) }
@@ -245,11 +287,17 @@ private fun Mine(message: ChatMessage) = Box(Modifier.fillMaxWidth(), contentAli
 private fun thought(ms: Long) = tr("Thought for {0}s", "%.1f".format(ms / 1000f))
 
 @Composable
-private fun Answer(message: ChatMessage, last: Boolean, onCards: () -> Unit, onRetry: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Answer(
+    message: ChatMessage,
+    last: Boolean,
+    onCards: () -> Unit,
+    onRetry: () -> Unit,
+    onThinkDeeper: (() -> Unit)? = null,
+) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     message.thoughtMs?.let { Txt(thought(it), style = NotesType.caption, color = colors.ink3) }
     SelectionContainer { RichText(message.text) }
     message.searchHtml?.let { SearchSuggestions(it) }
-    Row {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         val clipboard = LocalClipboard.current
         val scope = rememberCoroutineScope()
         IconButton(R.drawable.ic_copy, tr("Copy"), {
@@ -257,6 +305,17 @@ private fun Answer(message: ChatMessage, last: Boolean, onCards: () -> Unit, onR
         }, tint = colors.ink3, iconSize = 18.dp)
         IconButton(R.drawable.ic_gallery_vertical_end, tr("Make flashcards"), onCards, tint = colors.ink3, iconSize = 18.dp)
         if (last) IconButton(R.drawable.ic_rotate_cw, tr("Try again"), onRetry, tint = colors.ink3, iconSize = 18.dp)
+        if (onThinkDeeper != null) {
+            Box(
+                Modifier.padding(start = 6.dp).clip(NotesShapes.button)
+                    .background(colors.panel)
+                    .border(1.dp, colors.line, NotesShapes.button)
+                    .clickable(role = Role.Button, onClick = onThinkDeeper)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                Txt(tr("Think deeper"), style = NotesType.caption, color = colors.ink2)
+            }
+        }
     }
 }
 

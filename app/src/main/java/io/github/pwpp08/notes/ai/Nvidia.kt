@@ -14,11 +14,15 @@ enum class NvidiaModel(val id: String, val label: String) {
     Nemotron("nvidia/nemotron-3.5-super-vl-120b-a12b", "Nemotron 3.5 Super VL"),
     Qwen("qwen/qwen4-35b-a3b", "Qwen4 35B"),
     InklingMini("thinkingmachines/inkling-2-mini", "Inkling 2 Mini"),
-    NanoOmni("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "Nemotron 3 Nano Omni"),
+    Lightning30B("nvidia/nemotron-3.5-lightning-30b-a3b", "Nemotron 3.5 Lightning"),
 }
 
-/** The tutor's own questions. Everything else stays with Gemini. */
-internal val NVIDIA_ACTIONS = setOf("next", "find", "explain", "check", "chat")
+/** Specialized NVIDIA endpoints from the architecture spec. */
+const val NVIDIA_EMBED_MODEL = "nvidia/nemotron-3.5-embed-1b"
+const val NVIDIA_ASR_MODEL = "nvidia/parakeet-tdt-0.6b"
+
+/** The tutor's own questions and 3D visuals. Everything else stays with Gemini. */
+internal val NVIDIA_ACTIONS = setOf("next", "find", "explain", "check", "chat", "visual3d")
 
 /**
  * A trial of NVIDIA's free models for the tutor. Entering a key switches it on; without one Gemini
