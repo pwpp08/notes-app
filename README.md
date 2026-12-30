@@ -22,7 +22,7 @@ Several people can write on one canvas or notebook at once: whoever shares it ge
 
 On top of the review lie quizzes: flashcards, multiple choice, true or false, typing, ordering, matching pairs, or a mix, over the cards that are due, all or starred, and a practice test that tells nothing until its end. `Answers.kt` finds what a card asks for and judges what was typed, `Questions.kt` turns cards into questions or leaves them flashcards, `Quiz` is one that is under way, and `StudyScreen.kt` and `QuizPane.kt` show them. All of it works offline.
 
-Settings, in `settings/`: how dark the dark theme is, app icon (Classic or Forest), white paper, gestures, the stylus button (working with any Android stylus as well as S Pen, and any document can have its own choice for it in its Paper menu) and pressure, and the app that plays YouTube videos. Notes hands a video to Morphe or YouTube when one is installed; it brings neither along.
+Settings, in `settings/`: how dark the dark theme is, white paper, gestures, customizable default toolbar and flick-up tool wheel (with per-folder and per-document overrides), the stylus button (working with any Android stylus as well as S Pen, and any document can have its own choice for it in its Paper menu) and pressure, and the app that plays YouTube videos. Notes hands a video to Morphe or YouTube when one is installed; it brings neither along.
 
 The app speaks English, Hungarian, German, Spanish and French: as the device does, or as chosen in Settings. The English stands in the code inside `tr(…)`, the others in `app/src/main/resources/words.tsv`; `words/Words.kt` puts them together.
 
@@ -60,7 +60,7 @@ Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language
 - `Scribble.kt` decides whether a stroke crosses out what lies under it. The switch is `Settings.scribbleDeletes`.
 - The recogniser cannot be trained. The handwriting test (`WritingTest.kt`) measures it, and teaches search which letters get mixed up.
 
-Paper notes, in `scan/`: "Scan paper" on Home, in the New menu and on a notebook's toolbar turns photos of sheets into pages of ordinary, editable ink.
+Paper notes, in `scan/`: "Scan paper" on Home, in the New menu and inside More tools of a notebook turns photos of sheets into pages of ordinary, editable ink.
 
 - `Tracer.kt` works offline and without Android: it evens out the light, takes highlighter and printed lines away (they become highlighter strokes and the page's paper), thins what is left to the path of the pen (`Paths.kt`) and finds the colors of the pens. Places, colors and thickness stay; dark ink becomes the color that follows the theme.
 - "My handwriting" writes the words anew the way the person writes in the app. `Letters.kt` cuts their own notes into letters with the help of the text that was read from them, `Hand.kt` keeps the best examples and joins them to new words, `PaperText.kt` puts those where the old words stood. Drawings, formulas and words that cannot be written stay as on paper.

@@ -3,7 +3,6 @@ package io.github.pwpp08.notes
 import android.content.SharedPreferences
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import io.github.pwpp08.notes.settings.AppIcon
 import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.settings.Settings
 import io.github.pwpp08.notes.settings.VideoApp
@@ -95,21 +94,91 @@ class SettingsTest {
         assertFalse(Videos.isYouTube("https://youtube.com.example.org/watch?v=a"))
     }
 
-    @Test fun appIconDefaultsToDefaultAndRoundTripsThroughSaveAndRestore() {
+    @Test fun toolbarSlotsKeepRequiredToolsAndRoundTrip() {
+        val default = io.github.pwpp08.notes.settings.ToolbarSlots.DEFAULT
+        val withoutPaper = default.toggle(io.github.pwpp08.notes.settings.ToolbarTool.Paper)
+        assertTrue(io.github.pwpp08.notes.settings.ToolbarTool.Paper in withoutPaper.slots)
+        val withoutMore = default.toggle(io.github.pwpp08.notes.settings.ToolbarTool.MoreTools)
+        assertTrue(io.github.pwpp08.notes.settings.ToolbarTool.MoreTools in withoutMore.slots)
+
+        val toggled = default.toggle(io.github.pwpp08.notes.settings.ToolbarTool.Search)
+        assertTrue(io.github.pwpp08.notes.settings.ToolbarTool.Search in toggled.slots)
+        val moved = toggled.move(io.github.pwpp08.notes.settings.ToolbarTool.Search, -1)
+        assertEquals(toggled.slots.indexOf(io.github.pwpp08.notes.settings.ToolbarTool.Search) - 1, moved.slots.indexOf(io.github.pwpp08.notes.settings.ToolbarTool.Search))
+
+        val parsed = io.github.pwpp08.notes.settings.ToolbarSlots.of("Pen,Eraser,Undo")
+        assertTrue(parsed != null && io.github.pwpp08.notes.settings.ToolbarTool.Paper in parsed.slots && io.github.pwpp08.notes.settings.ToolbarTool.MoreTools in parsed.slots)
+    }
+
+    @Test fun toolbarAndWheelOverridesInheritAppFolderAndDoc() {
         val settings = Settings(fakePrefs())
-        assertEquals(AppIcon.Default, settings.appIcon)
+        val appDefault = io.github.pwpp08.notes.settings.ToolbarSlots.DEFAULT
+        val folderA = io.github.pwpp08.notes.settings.ToolbarSlots(
+            listOf(
+                io.github.pwpp08.notes.settings.ToolbarTool.Pen,
+                io.github.pwpp08.notes.settings.ToolbarTool.Eraser,
+                io.github.pwpp08.notes.settings.ToolbarTool.Paper,
+                io.github.pwpp08.notes.settings.ToolbarTool.MoreTools,
+            ),
+        )
+        val folderB = folderA.toggle(io.github.pwpp08.notes.settings.ToolbarTool.Search)
+        val docOnly = folderB.toggle(io.github.pwpp08.notes.settings.ToolbarTool.Record)
 
-        settings.appIcon = AppIcon.Forest
-        val saved = settings.save()
-        assertEquals(AppIcon.Forest.name, saved["appIcon"])
+        assertEquals(appDefault to io.github.pwpp08.notes.settings.OverrideSource.App, settings.resolveToolbar("d1", listOf("fChild", "fParent")))
 
-        val restored = Settings(fakePrefs())
-        assertEquals(AppIcon.Default, restored.appIcon)
-        restored.restore(saved)
-        assertEquals(AppIcon.Forest, restored.appIcon)
+        settings.setToolbarForFolder("fParent", folderA)
+        assertEquals(folderA to io.github.pwpp08.notes.settings.OverrideSource.Folder("fParent"), settings.resolveToolbar("d1", listOf("fChild", "fParent")))
 
-        restored.restore(mapOf("appIcon" to "FromANewerVersion"))
-        assertEquals(AppIcon.Forest, restored.appIcon)
+        settings.setToolbarForFolder("fChild", folderB)
+        assertEquals(folderB to io.github.pwpp08.notes.settings.OverrideSource.Folder("fChild"), settings.resolveToolbar("d1", listOf("fChild", "fParent")))
+
+        settings.setToolbarForDoc("d1", docOnly)
+        assertEquals(docOnly to io.github.pwpp08.notes.settings.OverrideSource.Doc, settings.resolveToolbar("d1", listOf("fChild", "fParent")))
+
+        settings.setToolbarForDoc("d1", null)
+        assertEquals(folderB to io.github.pwpp08.notes.settings.OverrideSource.Folder("fChild"), settings.resolveToolbar("d1", listOf("fChild", "fParent")))
+
+        val wheelA = io.github.pwpp08.notes.settings.ToolWheelSlots.DEFAULT.move(io.github.pwpp08.notes.settings.WheelTool.Eraser, -1)
+        settings.setWheelForFolder("fParent", wheelA)
+        assertEquals(wheelA to io.github.pwpp08.notes.settings.OverrideSource.Folder("fParent"), settings.resolveWheel("d1", listOf("fChild", "fParent")))
+        settings.setWheelForFolder("fParent", null)
+        assertEquals(io.github.pwpp08.notes.settings.ToolWheelSlots.DEFAULT to io.github.pwpp08.notes.settings.OverrideSource.App, settings.resolveWheel("d1", listOf("fChild", "fParent")))
+    }
+
+    @Test fun detectBestLanguageFavorsDiacriticsStopwordsAndPreferredOnTie() {
+        val hu = io.github.pwpp08.notes.reading.Language.Hungarian
+        val en = io.github.pwpp08.notes.reading.Language.English
+        assertEquals(
+            hu,
+            io.github.pwpp08.notes.reading.detectBestLanguage(
+                mapOf(en to listOf("hrom alma nem narans"), hu to listOf("három alma nem narancs")),
+                en,
+            ),
+        )
+        assertEquals(
+            en,
+            io.github.pwpp08.notes.reading.detectBestLanguage(
+                mapOf(en to listOf("the student is late"), hu to listOf("tbe student is late")),
+                hu,
+            ),
+        )
+        assertEquals(
+            hu,
+            io.github.pwpp08.notes.reading.detectBestLanguage(
+                mapOf(en to listOf("abc"), hu to listOf("abc")),
+                hu,
+            ),
+        )
+    }
+
+    @Test fun ringClosureOfReturnsFiniteControlsForOpenGapAndNullWhenClosed() {
+        val openArc = listOf(100f, 0f, 70f, 70f, 0f, 100f, -70f, 70f, -100f, 0f)
+        val closure = io.github.pwpp08.notes.ui.page.ringClosureOf(openArc)
+        assertTrue(closure != null)
+        assertTrue(closure!!.c1x.isFinite() && closure.c1y.isFinite() && closure.c2x.isFinite() && closure.c2y.isFinite())
+
+        val closed = listOf(0f, 0f, 10f, 0f, 10f, 10f, 0f, 0f)
+        assertEquals(null, io.github.pwpp08.notes.ui.page.ringClosureOf(closed))
     }
 
     private fun fakePrefs(): SharedPreferences {
@@ -119,6 +188,10 @@ class SettingsTest {
             when {
                 method.name.startsWith("put") -> {
                     kept[args[0] as String] = args[1]
+                    editor
+                }
+                method.name == "remove" -> {
+                    kept.remove(args[0] as String)
                     editor
                 }
                 method.name == "apply" -> null

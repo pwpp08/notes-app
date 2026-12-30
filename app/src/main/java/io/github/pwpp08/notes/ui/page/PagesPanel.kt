@@ -80,6 +80,7 @@ import io.github.pwpp08.notes.ai.AutoCardsLine
 import io.github.pwpp08.notes.data.Desk
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
+import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.data.Orientation
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.pdf.Margin
@@ -365,21 +366,26 @@ private class PageMove(private val editor: PageEditor, private val list: LazyLis
     }
 }
 
-/** Chooses the paper, the desk around it, what language the handwriting is in, whether flashcards are made from it, and for a PDF the margins. */
+/** Chooses the paper, the desk around it, whether flashcards are made from it, toolbar/wheel overrides, and for a PDF the margins. */
 @Composable
 fun PaperTool(
-    editor: PageEditor, type: DocType, desk: Desk, onDesk: (Desk) -> Unit, language: Language, onLanguage: (Language) -> Unit,
+    editor: PageEditor, type: DocType, desk: Desk, onDesk: (Desk) -> Unit,
     penButton: PenButton?, onPenButton: (PenButton?) -> Unit, tools: Tools, doc: Doc,
+    library: Library? = null,
+    folderChain: List<String> = emptyList(),
+    showDocHeader: Boolean = false,
+    onToggleDocHeader: (() -> Unit)? = null,
     onPdfCards: (() -> Unit)? = null,
     visualStyle: io.github.pwpp08.notes.ai.VisualStyle = io.github.pwpp08.notes.ai.VisualStyle.Minimal,
     onVisualStyle: ((io.github.pwpp08.notes.ai.VisualStyle) -> Unit)? = null,
+    buttonSize: androidx.compose.ui.unit.Dp = 48.dp,
 ) = Box {
     var open by remember { mutableStateOf(false) }
-    var button by remember { mutableStateOf(false) }
+    var subPage by remember { mutableStateOf<String?>(null) }
     var cards by remember { mutableStateOf(false) }
     if (cards) AutoCardsDialog(doc) { cards = false }
-    ToolButton(tr("Paper"), R.drawable.ic_sliders_horizontal, open) {
-        button = false
+    ToolButton(tr("Paper"), R.drawable.ic_sliders_horizontal, open, size = buttonSize) {
+        subPage = null
         open = true
     }
     if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
@@ -388,9 +394,19 @@ fun PaperTool(
                 .verticalScroll(rememberScrollState()).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (button) {
-                PenButtonPage(penButton, tools, onPenButton) { button = false }
-                return@Column
+            when (subPage) {
+                "button" -> {
+                    PenButtonPage(penButton, tools, onPenButton) { subPage = null }
+                    return@Column
+                }
+                "toolbar" -> if (library != null) {
+                    ToolbarOverridePage(doc.id, folderChain, library, tools.choices) { subPage = null }
+                    return@Column
+                }
+                "wheel" -> if (library != null) {
+                    WheelOverridePage(doc.id, folderChain, library, tools.choices) { subPage = null }
+                    return@Column
+                }
             }
             if (type == DocType.Pdf) {
                 val margin = editor.leaves[0].page.margin ?: 0f
@@ -450,9 +466,8 @@ fun PaperTool(
                     }
                 }
             }
-            if (LocalReadings.current != null) {
-                Txt(tr("Handwriting is in"), style = NotesType.caption, color = colors.ink3)
-                Choices(Language.entries, language, onLanguage) { Txt(it.label) }
+            if (onToggleDocHeader != null) {
+                io.github.pwpp08.notes.ui.Toggle(tr("Show header"), showDocHeader) { onToggleDocHeader() }
             }
             if (onVisualStyle != null) {
                 Txt(tr("Diagram style"), style = NotesType.caption, color = colors.ink3)
@@ -492,7 +507,15 @@ fun PaperTool(
                 Icon(R.drawable.ic_gallery_vertical_end, tint = colors.ink2)
                 Txt(tr("Make flashcards from pages"), Modifier.weight(1f))
             }
-            if (!LocalRoom.current.viewer) PenButtonRow(penButton, tools) { button = true }
+            if (!LocalRoom.current.viewer) {
+                PenButtonRow(penButton, tools) { subPage = "button" }
+                if (library != null) {
+                    val (_, toolbarSource) = tools.choices.resolveToolbar(doc.id, folderChain)
+                    OverrideRow(tr("Toolbar"), toolbarSource.describe(library), R.drawable.ic_sliders_horizontal) { subPage = "toolbar" }
+                    val (_, wheelSource) = tools.choices.resolveWheel(doc.id, folderChain)
+                    OverrideRow(tr("Tool wheel"), wheelSource.describe(library), R.drawable.ic_lasso) { subPage = "wheel" }
+                }
+            }
         }
     }
 }

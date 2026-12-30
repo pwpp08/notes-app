@@ -47,8 +47,14 @@ fun menuFor(item: Item, library: Library, actions: Actions): List<MenuItem> = bu
     if (item is Folder) {
         if (item.pinned) add(MenuItem(tr("Unpin"), R.drawable.ic_pin_off, ink) { actions.togglePin(item) })
         else add(MenuItem(tr("Pin"), R.drawable.ic_pin, ink) { actions.togglePin(item) })
+        if (!LocalRoom.current.viewer) {
+            add(MenuItem(tr("Toolbar & wheel"), R.drawable.ic_sliders_horizontal, ink) { actions.ask(Ask.FolderTools(item)) })
+        }
     }
     if (item is Doc) {
+        if (!LocalRoom.current.phone && TabList.isTabDoc(item)) {
+            add(MenuItem(tr("Open in tabs"), R.drawable.ic_square_stack, ink) { actions.openInTabs(item) })
+        }
         if (item.starred) add(MenuItem(tr("Unstar"), R.drawable.ic_star_filled, colors.yellow) { actions.toggleStar(item) })
         else add(MenuItem(tr("Star"), R.drawable.ic_star, ink) { actions.toggleStar(item) })
     }

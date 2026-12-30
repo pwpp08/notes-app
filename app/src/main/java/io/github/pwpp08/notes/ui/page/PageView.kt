@@ -57,6 +57,101 @@ import kotlin.math.hypot
 import kotlin.math.round
 import kotlin.math.sin
 
+/** Control points for smoothly closing the gap of a hand-drawn ring without altering its points. */
+data class RingClosure(val c1x: Float, val c1y: Float, val c2x: Float, val c2y: Float)
+
+/**
+ * Computes cubic Bézier control points bridging the last point of [points] back to the first
+ * along smoothed outgoing and incoming tangents. Returns null if already closed or too short.
+ */
+fun ringClosureOf(points: List<Float>): RingClosure? {
+    if (points.size < 4) return null
+    val sx = points[0]
+    val sy = points[1]
+    val last = points.size - 2
+    val ex = points[last]
+    val ey = points[last + 1]
+    val dx = sx - ex
+    val dy = sy - ey
+    val gap = hypot(dx, dy)
+    if (!gap.isFinite() || gap < 0.5f) return null
+    val ux = dx / gap
+    val uy = dy / gap
+
+    var total = 0f
+    for (i in 2 until points.size step 2) {
+        total += hypot(points[i] - points[i - 2], points[i + 1] - points[i - 1])
+    }
+    if (total < 0.5f) return null
+    val window = (total * 0.08f).coerceAtLeast(8f)
+
+    // Weighted tangent along the stroke start (traveling forward from points[0]).
+    var tsx = 0f
+    var tsy = 0f
+    var walked = 0f
+    for (i in 2 until points.size step 2) {
+        val segX = points[i] - points[i - 2]
+        val segY = points[i + 1] - points[i - 1]
+        val len = hypot(segX, segY)
+        if (len < 1e-3f) continue
+        val w = (1f - walked / window).coerceAtLeast(0.15f)
+        tsx += (segX / len) * w * len
+        tsy += (segY / len) * w * len
+        walked += len
+        if (walked >= window) break
+    }
+    val tsLen = hypot(tsx, tsy)
+    val rawStartX = if (tsLen > 1e-3f) tsx / tsLen else ux
+    val rawStartY = if (tsLen > 1e-3f) tsy / tsLen else uy
+
+    // Weighted tangent arriving at the stroke end (traveling forward into points[last]).
+    var tex = 0f
+    var tey = 0f
+    walked = 0f
+    var i = last
+    while (i >= 2) {
+        val segX = points[i] - points[i - 2]
+        val segY = points[i + 1] - points[i - 1]
+        val len = hypot(segX, segY)
+        if (len >= 1e-3f) {
+            val w = (1f - walked / window).coerceAtLeast(0.15f)
+            tex += (segX / len) * w * len
+            tey += (segY / len) * w * len
+            walked += len
+            if (walked >= window) break
+        }
+        i -= 2
+    }
+    val teLen = hypot(tex, tey)
+    val rawEndX = if (teLen > 1e-3f) tex / teLen else ux
+    val rawEndY = if (teLen > 1e-3f) tey / teLen else uy
+
+    // Guard against tiny lift hooks bending sharply backwards and causing a self-loop.
+    fun safeDir(tx: Float, ty: Float): Pair<Float, Float> {
+        val dot = tx * ux + ty * uy
+        if (dot >= -0.25f) return tx to ty
+        val blend = ((dot + 1f) / 0.75f).coerceIn(0f, 1f)
+        val bx = tx * blend + ux * (1f - blend)
+        val by = ty * blend + uy * (1f - blend)
+        val len = hypot(bx, by)
+        return if (len > 1e-3f) (bx / len) to (by / len) else ux to uy
+    }
+
+    val (endX, endY) = safeDir(rawEndX, rawEndY)
+    val (startX, startY) = safeDir(rawStartX, rawStartY)
+    val dotEnd = (endX * ux + endY * uy).coerceIn(-0.5f, 1f)
+    val dotStart = (startX * ux + startY * uy).coerceIn(-0.5f, 1f)
+    val hEnd = (gap * (0.33f + (1f - dotEnd) * 0.22f)).coerceAtMost(gap * 0.58f)
+    val hStart = (gap * (0.33f + (1f - dotStart) * 0.22f)).coerceAtMost(gap * 0.58f)
+
+    return RingClosure(
+        c1x = ex + endX * hEnd,
+        c1y = ey + endY * hEnd,
+        c2x = sx - startX * hStart,
+        c2y = sy - startY * hStart,
+    )
+}
+
 /**
  * How a document looks when it opens: as it was [left], or else with the whole width of the sheet
  * but no larger than life, at [leaf]. [top] is what a toolbar covers there, and [paper] how wide the widest sheet is.
@@ -1554,11 +1649,20 @@ class PageView(
             line.strokeWidth = width
             line.strokeCap = Paint.Cap.ROUND
             line.strokeJoin = Paint.Join.ROUND
+            val closure = if (closed) ringClosureOf(points) else null
             canvas.drawPath(
                 Path().apply {
                     moveTo(points[0] * v.scale + v.x, points[1] * v.scale + v.y)
                     for (i in 2 until points.size step 2) lineTo(points[i] * v.scale + v.x, points[i + 1] * v.scale + v.y)
-                    if (closed) close()
+                    if (closure != null) {
+                        cubicTo(
+                            closure.c1x * v.scale + v.x, closure.c1y * v.scale + v.y,
+                            closure.c2x * v.scale + v.x, closure.c2y * v.scale + v.y,
+                            points[0] * v.scale + v.x, points[1] * v.scale + v.y,
+                        )
+                    } else if (closed) {
+                        close()
+                    }
                 },
                 line,
             )

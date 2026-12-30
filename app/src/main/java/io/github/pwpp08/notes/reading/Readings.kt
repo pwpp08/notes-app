@@ -118,39 +118,56 @@ class Readings(
 
     private suspend fun readDoc(docId: String) {
         ink.finishWriting()
-        val language = languageOf(docId)
+        val preferred = Language.preferred
+        val readyLangs = Language.entries.filter { recogniser.ready(it) }
+        for (lang in readyLangs) _languages.update { it + (lang to Getting.Ready) }
+        if (preferred !in readyLangs) fetch(preferred)
         val before = dao.pages(docId).associateBy { it.pageId }
         val stamps = source.stamps(docId)
         for (gone in before.keys - stamps.map { it.pageId }.toSet()) dao.drop(gone)
-        val stale = stamps.filter { s -> before[s.pageId].let { if (it == null) s.strokes > 0 else it.stamp != s.stamp || it.language != language.tag } }
+        val readyTags = readyLangs.map { it.tag }.toSet()
+        val stale = stamps.filter { s -> before[s.pageId].let { if (it == null) s.strokes > 0 else it.stamp != s.stamp || it.language !in readyTags } }
         var changed = before.size > stamps.size
-        if (stale.isNotEmpty() && ready(language)) for (stamp in stale) {
+        if (stale.isNotEmpty() && readyLangs.isNotEmpty()) for (stamp in stale) {
             val old = before[stamp.pageId]
-            val lines = readPage(stamp.pageId, language)
+            val (detected, lines) = readPageAuto(stamp.pageId, readyLangs, preferred)
             val same = old != null && readLines(old.lines).map { it.text } == lines.map { it.text }
-            dao.put(PageRow(stamp.pageId, docId, stamp.stamp, language.tag, if (same) old.revision else now(), haystack(lines), lines.toJson()))
+            dao.put(PageRow(stamp.pageId, docId, stamp.stamp, detected.tag, if (same) old.revision else now(), haystack(lines), lines.toJson()))
             if (!same) changed = true
         }
         if (changed) _settled.tryEmit(docId)
     }
 
-    private suspend fun readPage(pageId: String, language: Language): List<ReadLine> {
+    private suspend fun readPageAuto(pageId: String, readyLangs: List<Language>, preferred: Language): Pair<Language, List<ReadLine>> {
         val rows = source.pen(pageId, StrokeKind.Pen)
         val placeOf = rows.associate { it.id to it.place }
-        var before = ""
         // What is on a sticky note is no part of the lines on the page under it.
-        val lines = rows.groupBy { it.onItem }.values.flatMap { on -> linesOf(on.mapNotNull(::scrap)) }
-        return lines.mapNotNull { line ->
-            val key = language.tag + line.scraps.joinToString("") { it.id + placeOf.getValue(it.id).hashCode() }
+        val inkLines = rows.groupBy { it.onItem }.values.flatMap { on -> linesOf(on.mapNotNull(::scrap)) }
+        if (inkLines.isEmpty()) return (if (preferred in readyLangs) preferred else readyLangs.first()) to emptyList()
+        val chosen = if (readyLangs.size == 1) {
+            readyLangs.first()
+        } else {
+            val sample = inkLines.take(4)
+            val candidates = readyLangs.associateWith { lang ->
+                sample.mapNotNull { line ->
+                    val key = lang.tag + line.scraps.joinToString("") { it.id + placeOf.getValue(it.id).hashCode() }
+                    (synchronized(known) { known[key] }
+                        ?: recogniser.read(line, lang, "").also { synchronized(known) { known[key] = it } }).firstOrNull()
+                }
+            }
+            detectBestLanguage(candidates, if (preferred in readyLangs) preferred else readyLangs.first())
+        }
+        var before = ""
+        val lines = inkLines.mapNotNull { line ->
+            val key = chosen.tag + line.scraps.joinToString("") { it.id + placeOf.getValue(it.id).hashCode() }
             val guesses = synchronized(known) { known[key] }
-                ?: recogniser.read(line, language, before).also { synchronized(known) { known[key] = it } }
+                ?: recogniser.read(line, chosen, before).also { synchronized(known) { known[key] = it } }
             if (guesses.isEmpty()) return@mapNotNull null
             before = guesses[0]
             ReadLine(guesses, line.clumps)
         }
+        return chosen to lines
     }
-
-    private suspend fun languageOf(docId: String) = Language.of(source.language(docId)) ?: Language.default
 
     /** Whether [language] can be read. If not, it is fetched, and everything waiting for it is read then. */
     private suspend fun ready(language: Language): Boolean {

@@ -113,33 +113,6 @@ fun SettingsScreen(
             }
             Preview(settings)
             Toggle(tr("White paper in the dark theme"), settings.whitePaper, tr("Pages stay white with dark ink")) { settings.whitePaper = it }
-            Label(tr("App icon"))
-            val context = LocalContext.current
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (icon in AppIcon.entries) {
-                    val chosen = settings.appIcon == icon
-                    Row(
-                        Modifier.weight(1f).heightIn(min = 56.dp).clip(NotesShapes.button)
-                            .background(if (chosen) colors.panel else colors.surface)
-                            .border(if (chosen) 1.5.dp else 1.dp, if (chosen) colors.ink2 else colors.line, NotesShapes.button)
-                            .clickable(role = Role.RadioButton) {
-                                settings.appIcon = icon
-                                applyAppIcon(context, icon)
-                            }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Image(
-                            painterResource(if (icon == AppIcon.Default) R.drawable.ic_launcher_art else R.drawable.ic_launcher_alt_preview),
-                            contentDescription = null,
-                            modifier = Modifier.size(36.dp).clip(NotesShapes.button),
-                        )
-                        Gap(width = 10.dp)
-                        Txt(icon.label)
-                    }
-                }
-            }
             Label(tr("Language"))
             for (some in (listOf(null) + Speech.entries).chunked(if (LocalRoom.current.phone) 2 else 3)) {
                 Choices(some, Speech.of(settings.language), { settings.language = it?.tag.orEmpty() }) { Txt(it?.itself ?: tr("Like the device")) }
@@ -180,32 +153,11 @@ fun SettingsScreen(
                     tr("Hold the pen button and flick up on the page to open a quick tool wheel"),
                 ) { settings.penFlickWheel = it }
                 if (settings.penFlickWheel) {
-                    val chosen = settings.wheelTools
-                    Txt(
-                        tr("Wheel tools ({0}–{1})", ToolWheelSlots.MIN, ToolWheelSlots.MAX),
-                        style = NotesType.caption,
-                        color = colors.ink3,
+                    io.github.pwpp08.notes.ui.page.WheelSlotsEditor(
+                        slots = settings.wheelTools,
+                        onChange = { settings.wheelTools = it },
+                        onReset = if (settings.wheelTools != ToolWheelSlots.DEFAULT) ({ settings.wheelTools = ToolWheelSlots.DEFAULT }) else null,
                     )
-                    @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        for (tool in WheelTool.entries) {
-                            val on = tool in chosen.slots
-                            Box(
-                                Modifier.heightIn(min = 44.dp)
-                                    .clip(NotesShapes.chip)
-                                    .background(if (on) colors.panel else colors.surface)
-                                    .border(if (on) 1.5.dp else 1.dp, if (on) colors.ink2 else colors.line, NotesShapes.chip)
-                                    .clickable(role = Role.Checkbox) { settings.wheelTools = chosen.toggle(tool) }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Txt(tool.label, style = NotesType.caption, color = if (on) colors.ink else colors.ink2)
-                            }
-                        }
-                    }
                 }
                 Pick(tr("Pressing harder makes new lines thicker"), Pressure.entries, settings.pressure, { it.label }) { settings.pressure = it }
             }
@@ -222,6 +174,11 @@ fun SettingsScreen(
             Group(tr("Pages")) {
                 Pick(tr("Paper of new notebooks"), Paper.entries, settings.paper, { it.label }) { settings.paper = it }
                 Pick(tr("Toolbar"), Edge.entries, tools.edge, { it.side }, tools::dock)
+                io.github.pwpp08.notes.ui.page.ToolbarSlotsEditor(
+                    slots = settings.toolbarTools,
+                    onChange = { settings.toolbarTools = it },
+                    onReset = if (settings.toolbarTools != ToolbarSlots.DEFAULT) ({ settings.toolbarTools = ToolbarSlots.DEFAULT }) else null,
+                )
             }
             Group(tr("Videos")) {
                 Pick(tr("Open YouTube videos in"), VideoApp.entries, settings.videoApp, { it.label }) { settings.videoApp = it }

@@ -134,7 +134,7 @@ fun ScanDialog(photos: List<Uri>, language: String?, onClose: () -> Unit, onSave
         try {
             val own = hand ?: withContext(Dispatchers.Default) { Hand.learn(readings?.written().orEmpty()) }.also { hand = it }
             if (own.isEmpty) return@LaunchedEffect
-            val read = all.map { it.read(tutor, readings, Language.of(language) ?: Language.default, online) }
+            val read = all.map { it.read(tutor, readings, Language.of(language) ?: Language.preferred, online) }
             mine = withContext(Dispatchers.Default) { all.zip(read).map { (sheet, texts) -> sheet.traced.rewritten(texts, own) } }
         } catch (e: TutorProblem) {
             problem = e.message

@@ -3,7 +3,9 @@ package io.github.pwpp08.notes.ui.page
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -108,6 +110,7 @@ import io.github.pwpp08.notes.reading.PageSearchBar
 import io.github.pwpp08.notes.reading.SumLayer
 import io.github.pwpp08.notes.reading.ToTextDialog
 import io.github.pwpp08.notes.settings.PenButton
+import io.github.pwpp08.notes.settings.ToolbarTool
 import io.github.pwpp08.notes.ui.Actions
 import io.github.pwpp08.notes.ui.AddToCanvasDialog
 import io.github.pwpp08.notes.together.LocalBoards
@@ -116,6 +119,7 @@ import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.LocalGoToSource
 import io.github.pwpp08.notes.ui.LocalRoom
+import io.github.pwpp08.notes.ui.MenuButton
 import io.github.pwpp08.notes.ui.MenuItem
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
@@ -160,7 +164,6 @@ fun PageScreen(
     actions: Actions,
     onNotice: (String) -> Unit,
     onDesk: (Desk) -> Unit,
-    onLanguage: (Language) -> Unit,
     onPenButton: (PenButton?) -> Unit,
     onOpen: (Doc) -> Unit,
     onNew: suspend (DocType) -> Doc,
@@ -172,7 +175,7 @@ fun PageScreen(
     // One document can lead straight to another, and nothing of the first may stay.
     key(doc.id) {
         OpenDoc(
-            doc, home, kept.takeIf { attached.isNotEmpty() }, library, store, widgets, tools, actions, onNotice, onDesk, onLanguage,
+            doc, home, kept.takeIf { attached.isNotEmpty() }, library, store, widgets, tools, actions, onNotice, onDesk,
             // A notebook and its PDFs are used as one, so the way back is under the same button.
             PenButton.of((home ?: doc).penButton), onPenButton, onOpen, onNew,
             tabs = attached.isNotEmpty(),
@@ -196,7 +199,6 @@ private fun OpenDoc(
     actions: Actions,
     onNotice: (String) -> Unit,
     onDesk: (Desk) -> Unit,
-    onLanguage: (Language) -> Unit,
     penButton: PenButton?,
     onPenButton: (PenButton?) -> Unit,
     onOpen: (Doc) -> Unit,
@@ -261,7 +263,7 @@ private fun OpenDoc(
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk).let { if (phone && desk == Desk.Plain) it.copy(desk = it.thumb) else it }) {
         Box(Modifier.fillMaxSize().padding(top = if (phone) 0.dp else 12.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.desk)) {
             val open = editor
-            if (open != null) Page(doc, home, open, library, store, widgets, tools, ink, desk, actions, onNotice, onDesk, onLanguage, penButton, onPenButton, onOpen, onNew, tabs, onAttach)
+            if (open != null) Page(doc, home, open, library, store, widgets, tools, ink, desk, actions, onNotice, onDesk, penButton, onPenButton, onOpen, onNew, tabs, onAttach)
             else tools.arriving?.takeIf { it.doc.id == doc.id }?.let { Box(if (phone) Modifier.safeDrawingPadding() else Modifier) { Grown(it, tools) } }
         }
     }
@@ -294,7 +296,6 @@ private fun Page(
     actions: Actions,
     onNotice: (String) -> Unit,
     onDesk: (Desk) -> Unit,
-    onLanguage: (Language) -> Unit,
     penButton: PenButton?,
     onPenButton: (PenButton?) -> Unit,
     onOpen: (Doc) -> Unit,
@@ -586,8 +587,39 @@ private fun Page(
                 val corner = if (tools.edge == Edge.Left) Alignment.BottomEnd else Alignment.BottomStart
                 MiniMap(editor, it, Modifier.align(corner).padding(16.dp).padding(bottom = tools.clearBottom.dp))
             }
+            // The dialogs of what the toolbar opens stay when its button is not on it.
+            var showLayers by remember { mutableStateOf(false) }
+            var showReference by remember { mutableStateOf(false) }
+            if (showLayers) LayersDialog(editor) { showLayers = false }
+            if (showReference && widgets != null) {
+                io.github.pwpp08.notes.ui.widgets.ReferenceLookupDialog(
+                    onOpenUrl = { url -> widgets.openUrl(url) },
+                    onClose = { showReference = false },
+                )
+            }
+            var cardArea by remember { mutableStateOf<Pair<String?, ByteArray>?>(null) }
+            var pickingPdfCards by remember { mutableStateOf(false) }
+            val cardTutor = LocalTutor.current
+            if (cardArea != null) {
+                io.github.pwpp08.notes.ai.MakeCardsDialog(cardTutor, doc, text = cardArea!!.first, picture = cardArea!!.second) { cardArea = null }
+            }
+            if (pickingPdfCards) {
+                io.github.pwpp08.notes.ai.PdfCardsDialog(cardTutor, doc, editor.leaves, LocalPdfs.current) { pickingPdfCards = false }
+            }
+            val visualContext = LocalContext.current
+            val visualStore = remember(visualContext) { io.github.pwpp08.notes.ai.VisualStyleStore(visualContext) }
+            var visualStyle by remember(doc.id) { mutableStateOf(visualStore.get(doc.id)) }
+            val chrome = LocalDocChrome.current
+            // The folders above this document, the nearest first, whose own choices come before the app's.
+            val folderChain = remember(doc.folderId, library) { library.path(doc.folderId).asReversed().map { it.id } }
+            val toolbarSlots = tools.choices.resolveToolbar(doc.id, folderChain).first
+            val placed = toolbarSlots.slots.toSet()
+            fun askTutor() {
+                editor.deselect()
+                tools.tool = Tool.Ask
+            }
             if (!reading) Toolbar(
-                editor, tools,
+                editor, tools, toolbarSlots,
                 canPaste = pictures.copied || (tools.tool == Tool.Lasso || tools.snapped) && !tools.clipboard.isEmpty,
                 onPaste = { if (pictures.copied) pictures.paste() else view?.paste() },
                 onClearPage = {
@@ -595,66 +627,65 @@ private fun Page(
                     val pageId = view?.let { editor.leaves.getOrNull(it.current)?.page?.id } ?: editor.leaves.firstOrNull()?.page?.id
                     if (pageId != null) editor.clearPage(pageId)
                 },
-                first = { widgets?.let { WidgetTools(it) } },
-            ) {
-                var showLayers by remember { mutableStateOf(false) }
-                var showReference by remember { mutableStateOf(false) }
-                if (showLayers) LayersDialog(editor) { showLayers = false }
-                if (showReference && widgets != null) {
-                    io.github.pwpp08.notes.ui.widgets.ReferenceLookupDialog(
-                        onOpenUrl = { url -> widgets.openUrl(url) },
-                        onClose = { showReference = false },
+            ) { tool ->
+                when (tool) {
+                    ToolbarTool.Widgets -> widgets?.let { WidgetTools(it) }
+                    ToolbarTool.Paper -> PaperTool(
+                        editor, doc.type, desk, onDesk, penButton, onPenButton, tools, doc,
+                        library = library,
+                        folderChain = folderChain,
+                        showDocHeader = chrome?.showHeader == true,
+                        onToggleDocHeader = chrome?.onToggleHeader,
+                        onPdfCards = if (doc.type == DocType.Pdf) { { pickingPdfCards = true } } else null,
+                        visualStyle = visualStyle,
+                        onVisualStyle = {
+                            visualStyle = it
+                            visualStore.set(doc.id, it)
+                        },
                     )
+                    ToolbarTool.Image -> ToolButton(tr("Image"), R.drawable.ic_image, false) { pictures.choose() }
+                    ToolbarTool.Ask -> ToolButton(tr("Ask the tutor"), R.drawable.ic_sparkles, tools.tool == Tool.Ask) { askTutor() }
+                    ToolbarTool.Record -> ToolButton(tr("Record"), R.drawable.ic_mic, live != null, tint = if (live != null) colors.red else colors.ink) {
+                        if (live == null) record() else side.show("recordings")
+                    }
+                    ToolbarTool.Search -> if (searches) ToolButton(searchName, R.drawable.ic_text_search, searching) { searching = !searching }
+                    ToolbarTool.ScanPaper -> if (doc.type == DocType.Notebook) ToolButton(tr("Scan paper"), R.drawable.ic_scan, false) { actions.scanPaper(doc) }
+                    ToolbarTool.AttachPdf -> if (onAttach != null) ToolButton(tr("Attach a PDF"), R.drawable.ic_paperclip, false, onClick = onAttach)
+                    ToolbarTool.AddNotebook -> if (doc.type == DocType.Canvas) ToolButton(tr("Add notebook"), R.drawable.ic_book_plus, choosing) { choosing = true }
+                    ToolbarTool.WriteTogether -> if (boards != null && doc.type != DocType.Pdf) {
+                        ToolButton(tr("Write together"), R.drawable.ic_users, sharing != null, tint = if (sharing?.people?.isNotEmpty() == true) colors.blue else colors.ink) {
+                            actions.ask(Ask.Share(doc))
+                        }
+                    }
+                    ToolbarTool.SidePanel -> if (tabs.isNotEmpty()) ToolButton(tr("Side panel"), R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
+                    ToolbarTool.DocMore -> MenuButton({ open -> ToolButton(tr("More"), R.drawable.ic_ellipsis, false, onClick = open) }, menuFor(doc, library, actions), towardsPage())
+                    ToolbarTool.Home -> chrome?.let { ToolButton(tr("Home"), R.drawable.ic_house, false, onClick = it.onHome) }
+                    ToolbarTool.Back -> chrome?.let { c -> c.onBack?.let { back -> ToolButton(c.backLabel ?: tr("Back"), R.drawable.ic_arrow_left, false, onClick = back) } }
+                    ToolbarTool.MoreTools -> view?.let {
+                        MoreTools(
+                            tools, it, pictures.choose,
+                            onLayers = { showLayers = true },
+                            onReference = if (widgets != null) { { showReference = true } } else null,
+                            onScanPaper = { actions.scanPaper(doc) }.takeIf { doc.type == DocType.Notebook && ToolbarTool.ScanPaper !in placed },
+                            onAsk = { askTutor() }.takeIf { ToolbarTool.Ask !in placed },
+                            onRecord = { if (live == null) record() else side.show("recordings") }.takeIf { ToolbarTool.Record !in placed },
+                            liveRecording = live != null,
+                            onSearch = { searching = !searching }.takeIf { searches },
+                            onAttach = onAttach.takeIf { ToolbarTool.AttachPdf !in placed },
+                            onAddNotebook = { choosing = true }.takeIf { doc.type == DocType.Canvas && ToolbarTool.AddNotebook !in placed },
+                            onShare = { actions.ask(Ask.Share(doc)) }.takeIf { boards != null && doc.type != DocType.Pdf && ToolbarTool.WriteTogether !in placed },
+                            sharingActive = sharing != null,
+                            onBack = chrome?.onBack,
+                            backLabel = chrome?.backLabel,
+                            onHome = chrome?.onHome,
+                            docMenuItems = menuFor(doc, library, actions),
+                            showDocHeader = chrome?.showHeader == true,
+                            onToggleDocHeader = chrome?.onToggleHeader,
+                        )
+                    }
+                    // Drawn by the toolbar itself.
+                    else -> Unit
                 }
-                view?.let {
-                    MoreTools(
-                        tools, it, pictures.choose,
-                        onLayers = { showLayers = true },
-                        onReference = if (widgets != null) { { showReference = true } } else null,
-                    )
-                }
-                ToolButton(tr("Ask the tutor"), R.drawable.ic_sparkles, tools.tool == Tool.Ask) {
-                    editor.deselect()
-                    tools.tool = Tool.Ask
-                }
-                ToolButton(tr("Record"), R.drawable.ic_mic, live != null, tint = if (live != null) colors.red else colors.ink) {
-                    if (live == null) record() else side.show("recordings")
-                }
-                if (tabs.isNotEmpty()) {
-                    ToolButton(tr("Side panel"), R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
-                }
-                if (searches) {
-                    ToolButton(searchName, R.drawable.ic_text_search, searching) { searching = !searching }
-                }
-                // Behind the panel, since the end is out of sight on a tablet that lies, and the side panel is needed more often.
-                if (doc.type == DocType.Notebook) ToolButton(tr("Scan paper"), R.drawable.ic_scan, false) { actions.scanPaper(doc) }
-                if (onAttach != null) ToolButton(tr("Attach a PDF"), R.drawable.ic_paperclip, false, onClick = onAttach)
-                if (doc.type == DocType.Canvas) ToolButton(tr("Add notebook"), R.drawable.ic_book_plus, choosing) { choosing = true }
-                if (boards != null && doc.type != DocType.Pdf) ToolButton(tr("Write together"), R.drawable.ic_users, sharing != null, tint = if (sharing?.people?.isNotEmpty() == true) colors.blue else colors.ink) {
-                    actions.ask(Ask.Share(doc))
-                }
-                var cardArea by remember { mutableStateOf<Pair<String?, ByteArray>?>(null) }
-                var pickingPdfCards by remember { mutableStateOf(false) }
-                val cardTutor = LocalTutor.current
-                val cardScope = rememberCoroutineScope()
-                if (cardArea != null) {
-                    io.github.pwpp08.notes.ai.MakeCardsDialog(cardTutor, doc, text = cardArea!!.first, picture = cardArea!!.second) { cardArea = null }
-                }
-                if (pickingPdfCards) {
-                    io.github.pwpp08.notes.ai.PdfCardsDialog(cardTutor, doc, editor.leaves, LocalPdfs.current) { pickingPdfCards = false }
-                }
-                val visualContext = LocalContext.current
-                val visualStore = remember(visualContext) { io.github.pwpp08.notes.ai.VisualStyleStore(visualContext) }
-                var visualStyle by remember(doc.id) { mutableStateOf(visualStore.get(doc.id)) }
-                PaperTool(
-                    editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage, penButton, onPenButton, tools, doc,
-                    onPdfCards = if (doc.type == DocType.Pdf) { { pickingPdfCards = true } } else null,
-                    visualStyle = visualStyle,
-                    onVisualStyle = {
-                        visualStyle = it
-                        visualStore.set(doc.id, it)
-                    },
-                )
             }
             var ringedCardsArea by remember { mutableStateOf<Pair<String?, ByteArray>?>(null) }
             var restylePicture by remember { mutableStateOf<ByteArray?>(null) }
@@ -759,18 +790,19 @@ private fun Page(
                     WheelTool.Undo -> tools.undo(editor)
                 }
             }
+            val wheelSlots = tools.choices.resolveWheel(doc.id, folderChain).first
             view?.let { page ->
-                DisposableEffect(page, tools.choices.wheelTools) {
+                DisposableEffect(page, wheelSlots) {
                     page.onWheelStart = { x, y ->
                         wheelCenter = Offset(x, y)
                         wheelHighlight = null
                     }
                     page.onWheelMove = move@{ x, y ->
                         val c = wheelCenter ?: return@move
-                        wheelHighlight = wheelSliceAt(c.x, c.y, x, y, tools.choices.wheelTools.slots.size, 32f * densityPx)
+                        wheelHighlight = wheelSliceAt(c.x, c.y, x, y, wheelSlots.slots.size, 32f * densityPx)
                     }
                     page.onWheelEnd = { keep ->
-                        val slots = tools.choices.wheelTools.slots
+                        val slots = wheelSlots.slots
                         val idx = wheelHighlight
                         if (keep && idx != null && idx in slots.indices) pickWheelTool(slots[idx], page)
                         wheelCenter = null
@@ -785,7 +817,7 @@ private fun Page(
                 wheelCenter?.let { center ->
                     ToolWheelOverlay(
                         center = center,
-                        slots = tools.choices.wheelTools.slots,
+                        slots = wheelSlots.slots,
                         highlighted = wheelHighlight,
                         tools = tools,
                         onPick = { chosen ->
@@ -870,18 +902,21 @@ private fun Hint(text: String, modifier: Modifier) = Box(
 internal fun Modifier.tray() = shadow(8.dp, NotesShapes.toolbar).background(colors.glass).padding(5.dp)
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 internal fun ToolButton(
     label: String,
     icon: Int,
     on: Boolean,
     enabled: Boolean = true,
     tint: Color = colors.ink,
+    size: Dp = 48.dp,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) = Box(
-    Modifier.size(48.dp).padding(2.dp)
+    Modifier.size(size).padding(2.dp)
         .border(1.5.dp, if (on) colors.ink2 else Color.Transparent, NotesShapes.control)
         .clip(NotesShapes.control)
-        .clickable(enabled, role = Role.Button, onClick = onClick)
+        .combinedClickable(enabled, role = Role.Button, onLongClick = onLongClick, onClick = onClick)
         .semantics {
             contentDescription = label
             selected = on
@@ -896,7 +931,15 @@ internal fun PenTool(label: String, icon: Int, tool: Tool, kind: StrokeKind, too
     var open by remember { mutableStateOf(false) }
     LaunchedEffect(tools.dropped) { if (tools.dropped?.first == kind) open = true }
     val on = tools.tool == tool
-    ToolButton(label, icon, on, tint = if (kind == StrokeKind.Pen) tools.current(kind).color.shown() else colors.ink) { if (on) open = true else onPick(tool) }
+    var quick by remember { mutableStateOf(false) }
+    ToolButton(label, icon, on, tint = if (kind == StrokeKind.Pen) tools.current(kind).color.shown() else colors.ink, onLongClick = {
+        if (!on) onPick(tool)
+        quick = true
+    }) { if (on) open = true else onPick(tool) }
+    if (quick) PenFlyout(kind, tools, onMore = {
+        quick = false
+        open = true
+    }) { quick = false }
     if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
         PenMenu(label, kind, tools) {
             open = false

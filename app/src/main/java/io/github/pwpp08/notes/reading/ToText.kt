@@ -97,7 +97,7 @@ fun ToTextDialog(ids: Set<String>, doc: Doc, editor: PageEditor, onClose: () -> 
     NotesDialog(tr("To text"), onClose) {
         val now = found
         if (now == null) {
-            val hurdle = readings.hurdle(Language.of(doc.language) ?: Language.default)
+            val hurdle = readings.hurdle(Language.preferred)
             Txt(
                 hurdle ?: if (late) tr("No writing could be read here.") else tr("Reading the writing\u2026"),
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink3, maxLines = 3,

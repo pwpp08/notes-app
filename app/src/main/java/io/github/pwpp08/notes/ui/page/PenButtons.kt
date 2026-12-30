@@ -39,7 +39,7 @@ private val PenButton.icon
         PenButton.Select -> R.drawable.ic_lasso
         PenButton.Highlight -> R.drawable.ic_highlighter
         PenButton.Pen1, PenButton.Pen2, PenButton.Pen3 -> R.drawable.ic_pen_tool
-        PenButton.Snapshot -> R.drawable.ic_scan
+        PenButton.Snapshot -> R.drawable.ic_snapshot
         PenButton.Ask -> R.drawable.ic_sparkles
         PenButton.Move -> R.drawable.ic_move
         PenButton.Undo -> R.drawable.ic_undo_2

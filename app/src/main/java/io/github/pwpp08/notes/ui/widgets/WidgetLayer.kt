@@ -93,29 +93,15 @@ import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.launch
 
-/** For the toolbar: a button for every widget to show or put it away, and one to add another. */
+/** For the toolbar: one compact button that toggles active widgets and adds new ones. */
 @Composable
-fun WidgetTools(host: WidgetHost) = Along {
-    val rows = host.rows
-    val scroll = rememberScrollState()
-    val few = if (LocalEdge.current.upright) Modifier.heightIn(max = 192.dp).verticalScroll(scroll) else Modifier.widthIn(max = 192.dp).horizontalScroll(scroll)
-    if (rows.isNotEmpty()) Along(few) {
-        for (row in rows) key(row.id) {
-            val on = host.visible(row)
-            ToolButton(
-                if (on) tr("Hide {0}", row.name) else tr("Show {0}", row.name), row.kind.look.icon, on,
-                tint = row.color.color().let { if (on) it else it.copy(alpha = .5f) },
-            ) { host.toggle(row) }
-        }
-    }
-    AddWidget(host)
-}
+fun WidgetTools(host: WidgetHost) = AddWidget(host)
 
 @Composable
 private fun AddWidget(host: WidgetHost) = Box {
     var open by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
-    ToolButton(tr("Add widget"), R.drawable.ic_grid_2x2_plus, open) {
+    ToolButton(tr("Add widget"), R.drawable.ic_grid_2x2_plus, open || host.rows.any { host.visible(it) }) {
         // Or the keyboard would come back over the new widget once the menu closes.
         focus.clearFocus()
         open = true
@@ -125,6 +111,27 @@ private fun AddWidget(host: WidgetHost) = Box {
             Modifier.padding(8.dp).tray().width(292.dp).clip(NotesShapes.control).background(colors.surface)
                 .verticalScroll(rememberScrollState()).padding(6.dp),
         ) {
+            if (host.rows.isNotEmpty()) {
+                for (row in host.rows) key(row.id) {
+                    val on = host.visible(row)
+                    Row(
+                        Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button)
+                            .clickable(role = Role.Button) {
+                                host.toggle(row)
+                                open = false
+                            }.padding(horizontal = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        io.github.pwpp08.notes.ui.Icon(
+                            row.kind.look.icon,
+                            tint = row.color.color().let { if (on) it else it.copy(alpha = .5f) },
+                        )
+                        Txt(if (on) tr("Hide {0}", row.name) else tr("Show {0}", row.name), Modifier.weight(1f))
+                    }
+                }
+                Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 1.dp).background(colors.line))
+            }
             for (kind in host.kinds) Row(
                 Modifier.fillMaxWidth().height(56.dp).clip(NotesShapes.button)
                     .clickable(role = Role.Button) {

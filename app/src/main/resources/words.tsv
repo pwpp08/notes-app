@@ -437,7 +437,6 @@ Remove bookmark	Könyvjelző eltávolítása	Lesezeichen entfernen	Quitar marcad
 Paper	Papír	Papier	Papel	Papier
 Margins	Margók	Ränder	Márgenes	Marges
 Desk	Asztal	Tisch	Mesa	Bureau
-Handwriting is in	A kézírás nyelve	Handschrift ist auf	Idioma de la escritura	Langue de l'écriture
 Close the list	Lista bezárása	Liste schließen	Cerrar la lista	Fermer la liste
 Open the list	Lista megnyitása	Liste öffnen	Abrir la lista	Ouvrir la liste
 Open#state	Nyitva	Offen	Abierto	Ouvert
@@ -1204,9 +1203,6 @@ Rose	Rózsa	Rosa	Rosa	Rose
 Slate	Palaszürke	Schiefer	Pizarra	Ardoise
 Icon	Ikon	Symbol	Icono	Icône
 New Folder	Új mappa	Neuer Ordner	Carpeta nueva	Nouveau dossier
-App icon	Alkalmazás ikonja	App-Symbol	Icono de la app	Icône de l'app
-Classic	Klasszikus	Klassisch	Clásico	Classique
-Forest	Erdő	Wald	Bosque	Forêt
 Hold the pen just above the page and press twice. Do it again to go back to what you had.	Tartsd a tollat kicsivel az oldal fölé, és nyomd meg kétszer. Ismételd meg, ha visszatérnél az előzőhöz.	Halte den Stift knapp über die Seite und drücke zweimal. Mach es noch einmal, um zum Vorigen zurückzukehren.	Mantén el lápiz justo encima de la página y pulsa dos veces. Hazlo otra vez para volver a lo que tenías.	Tiens le stylet juste au-dessus de la page et appuie deux fois. Recommence pour revenir à ce que tu avais.
 Selected pages	Kijelölt oldalak	Ausgewählte Seiten	Páginas seleccionadas	Pages sélectionnées
 {0} of {1} pages selected	{0} / {1} oldal kijelölve	{0} von {1} Seiten ausgewählt	{0} de {1} páginas seleccionadas	{0} sur {1} pages sélectionnées
@@ -1349,3 +1345,21 @@ Save as	Mentés másként	Speichern als	Guardar como	Enregistrer en tant que
 Save link	Hivatkozás mentése	Link speichern	Guardar enlace	Enregistrer le lien
 Save web link	Webhivatkozás mentése	Weblink speichern	Guardar enlace web	Enregistrer le lien web
 Top level	Felső szint	Oberste Ebene	Nivel superior	Niveau supérieur
+From folder {0}	Mappa: {0}	Aus Ordner {0}	De la carpeta {0}	Du dossier {0}
+From folder	Mappából	Aus einem Ordner	De una carpeta	D'un dossier
+Order	Sorrend	Reihenfolge	Orden	Ordre
+Reset	Visszaállítás	Zurücksetzen	Restablecer	Réinitialiser
+Reset to default	Alapértelmezés visszaállítása	Auf Standard zurücksetzen	Restablecer valores predeterminados	Rétablir les valeurs par défaut
+Use inherited	Örökölt használata	Geerbtes verwenden	Usar lo heredado	Utiliser l'héritage
+Toolbar & wheel	Eszköztár és kerék	Werkzeugleiste und Rad	Barra y rueda	Barre et roue
+Custom toolbar for this folder	Saját eszköztár ehhez a mappához	Eigene Werkzeugleiste für diesen Ordner	Barra propia para esta carpeta	Barre propre à ce dossier
+Custom wheel for this folder	Saját kerék ehhez a mappához	Eigenes Rad für diesen Ordner	Rueda propia para esta carpeta	Roue propre à ce dossier
+Toolbar tools ({0}–{1})	Eszköztár eszközei ({0}–{1})	Werkzeuge der Leiste ({0}–{1})	Herramientas de la barra ({0}–{1})	Outils de la barre ({0}–{1})
+Tool wheel	Eszközkerék	Werkzeugrad	Rueda de herramientas	Roue d'outils
+Move {0} earlier	{0} előrébb	{0} nach vorn	Mover {0} antes	Avancer {0}
+Move {0} later	{0} hátrébb	{0} nach hinten	Mover {0} después	Reculer {0}
+Show header	Fejléc megjelenítése	Kopfzeile zeigen	Mostrar encabezado	Afficher l'en-tête
+Hide header	Fejléc elrejtése	Kopfzeile ausblenden	Ocultar encabezado	Masquer l'en-tête
+Thinner	Vékonyabb	Dünner	Más fino	Plus fin
+Thicker	Vastagabb	Dicker	Más grueso	Plus épais
+Open in tabs	Megnyitás lapokon	In Tabs öffnen	Abrir en pestañas	Ouvrir en onglets

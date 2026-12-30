@@ -27,14 +27,18 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.data.Doc
+import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.words.tr
 
-/** Pure helpers for managing open notebook, PDF, canvas, folder and space tabs. */
+/** Pure helpers for managing multi-notebook browser tabs (notebooks and canvases only). */
 object TabList {
-    fun isTabPlace(place: String): Boolean =
-        place.startsWith("doc:") || place.startsWith("space:") || place.startsWith("folder:")
+    fun isTabDoc(doc: Doc): Boolean =
+        doc.type == DocType.Notebook || doc.type == DocType.Canvas
+
+    fun isTabPlace(place: String): Boolean = place.startsWith("doc:")
 
     fun open(tabs: List<String>, place: String): List<String> =
         if (!isTabPlace(place) || place in tabs) tabs else tabs + place
@@ -53,7 +57,7 @@ object TabList {
     }
 
     fun prune(tabs: List<String>, exists: (String) -> Boolean): List<String> =
-        tabs.filter(exists)
+        tabs.filter { isTabPlace(it) && exists(it) }
 }
 
 private val tabShape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)
@@ -78,10 +82,8 @@ fun OpenTabBar(
     ) {
         for (place in tabs) {
             val active = place == current
-            val doc = place.takeIf { it.startsWith("doc:") }?.removePrefix("doc:")?.let(library::doc)
-            val folder = place.takeIf { it.startsWith("folder:") }?.removePrefix("folder:")?.let(library::folder)
-            val space = place.takeIf { it.startsWith("space:") }?.removePrefix("space:")?.let(library::space)
-            val title = doc?.name ?: folder?.name ?: space?.name ?: continue
+            val doc = place.takeIf { it.startsWith("doc:") }?.removePrefix("doc:")?.let(library::doc)?.takeIf(TabList::isTabDoc) ?: continue
+            val title = doc.name
             Row(
                 Modifier
                     .fillMaxHeight()
@@ -95,11 +97,7 @@ fun OpenTabBar(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                when {
-                    doc != null -> Icon(doc.type.icon(), tint = doc.type.tint(), size = 14.dp)
-                    folder != null -> FolderBadge(folder)
-                    space != null -> SpacePicture(space)
-                }
+                Icon(doc.type.icon(), tint = doc.type.tint(), size = 14.dp)
                 Txt(
                     title,
                     Modifier.weight(1f, fill = false),

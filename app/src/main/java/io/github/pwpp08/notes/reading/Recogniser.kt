@@ -11,6 +11,7 @@ import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOption
 import com.google.mlkit.vision.digitalink.recognition.Ink
 import com.google.mlkit.vision.digitalink.recognition.RecognitionContext
 import com.google.mlkit.vision.digitalink.recognition.WritingArea
+import io.github.pwpp08.notes.words.Words
 import io.github.pwpp08.notes.words.english
 import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -18,7 +19,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** The languages handwriting can be read in. The recogniser knows one at a time and cannot tell which it is looking at. */
+/** The languages handwriting can be read in. When multiple models are present, [detectBestLanguage] picks between them automatically. */
 enum class Language(val tag: String, private val said: String) {
     English("en", english("English")), Hungarian("hu", english("Hungarian"));
     val label get() = tr(said)
@@ -26,8 +27,49 @@ enum class Language(val tag: String, private val said: String) {
     companion object {
         /** The tablet's own language when it is one of these, for documents where none was chosen. */
         val default get() = of(Locale.getDefault().language) ?: English
+        /** Prefers the app language when supported, falling back to the device locale. */
+        val preferred get() = of(Words.speech.tag) ?: default
         fun of(tag: String?) = entries.find { it.tag == tag }
     }
+}
+
+private val HUNGARIAN_WORDS = setOf(
+    "az", "egy", "hogy", "nem", "van", "vagy", "mert", "meg", "csak", "ezt", "azt", "volt", "lesz",
+    "és", "de", "ha", "aki", "ami", "mint", "már", "még", "nagy", "jó", "kell", "lehet", "itt", "ott",
+)
+
+private val ENGLISH_WORDS = setOf(
+    "the", "and", "for", "that", "with", "this", "from", "have", "not", "are", "was", "were", "you",
+    "can", "will", "about", "what", "when", "where", "into", "your", "they", "been", "would", "there", "which",
+    "is", "of", "to", "it", "an", "but", "our",
+)
+
+/**
+ * Picks the likeliest handwriting language among candidate readings.
+ * Hungarian diacritics and common stopwords outweigh ambiguous ASCII guesses; ties favor [preferred].
+ */
+fun detectBestLanguage(linesByLanguage: Map<Language, List<String>>, preferred: Language): Language {
+    if (linesByLanguage.size <= 1) return linesByLanguage.keys.firstOrNull() ?: preferred
+    fun score(language: Language, lines: List<String>): Int {
+        val text = lines.joinToString(" ")
+        if (text.isBlank()) return -1
+        val lower = text.lowercase(Locale.ROOT)
+        val tokens = lower.split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }
+        var total = 0
+        when (language) {
+            Language.Hungarian -> {
+                total += lower.count { it in "áéíóöőúüű" } * 4
+                total += lower.count { it in "őű" } * 4
+                total += tokens.count { it in HUNGARIAN_WORDS } * 3
+            }
+            Language.English -> {
+                total += tokens.count { it in ENGLISH_WORDS } * 3
+            }
+        }
+        if (language == preferred) total += 1
+        return total
+    }
+    return linesByLanguage.maxByOrNull { (lang, lines) -> score(lang, lines) }?.key ?: preferred
 }
 
 /** Turns a line of ink into text. */

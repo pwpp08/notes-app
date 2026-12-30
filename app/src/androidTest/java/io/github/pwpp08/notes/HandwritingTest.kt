@@ -180,17 +180,23 @@ class HandwritingTest : PenTest() {
         awaitPage()
     }
 
-    @Test fun aNotebookIsReadInItsOwnLanguage() {
+    @Test fun aNotebookIsReadInTheLanguageItIsWrittenIn() {
         openDoc("Power series")
-        recogniser.says = mapOf(count("note") to listOf("note"))
-        write("note", 100f, 200f)
-        compose.waitUntil("English to be read", 30_000) { Language.default in recogniser.languages }
+        runBlocking {
+            recogniser.prepare(Language.English)
+            recogniser.prepare(Language.Hungarian)
+        }
+        val strokes = count("három alma")
+        recogniser.saysIn = mapOf(
+            Language.English to mapOf(strokes to listOf("hrom alma nem narans")),
+            Language.Hungarian to mapOf(strokes to listOf("három alma nem narancs")),
+        )
+        write("három alma", 100f, 200f)
+        compose.waitUntil("the text", 30_000) { runBlocking { readings.textOf("a") }.sumOf { it.lines.size } > 0 }
+        assertEquals("három alma nem narancs", runBlocking { readings.textOf("a") }.single().lines.single().text)
+        // Nothing asks for a language: not in the paper menu, not anywhere else.
         press("Paper")
-        val other = Language.entries.first { it != Language.default }
-        await(other.label)
-        shot("handwriting-language")
-        tap(other.label)
-        compose.waitUntil("the other language", 30_000) { other in recogniser.languages }
+        awaitGone("Hungarian")
     }
 
     @Test fun withoutInternetItSaysWhatIsMissing() {
@@ -250,10 +256,6 @@ class RealReadingTest : PenTest() {
 
     @Test fun googleReadsHungarian() {
         openDoc("Power series")
-        press("Paper")
-        tap("Hungarian")
-        device.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-        awaitGone("Hungarian")
         write("három alma nem narancs", 80f, 200f)
         check(listOf("három alma nem narancs"))
         shot("handwriting-real-hungarian")

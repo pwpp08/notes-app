@@ -1,9 +1,6 @@
 package io.github.pwpp08.notes.settings
 
-import android.content.ComponentName
-import android.content.Context
 import android.content.SharedPreferences
-import android.content.pm.PackageManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -45,6 +42,92 @@ enum class PenButton(private val said: String) {
     }
 }
 
+/** Where an effective toolbar or toolwheel configuration comes from. */
+sealed interface OverrideSource {
+    data object App : OverrideSource
+    data class Folder(val folderId: String) : OverrideSource
+    data object Doc : OverrideSource
+}
+
+/** Tools that can be placed on the floating page toolbar. */
+enum class ToolbarTool(private val said: String) {
+    Widgets(english("Add widget")),
+    Paper(english("Paper")),
+    Pen(english("Pen")),
+    Highlighter(english("Highlighter")),
+    Eraser(english("Eraser")),
+    Lasso(english("Lasso")),
+    Snapshot(english("Snapshot")),
+    Image(english("Image")),
+    Undo(english("Undo")),
+    Redo(english("Redo")),
+    Ask(english("Ask tutor")),
+    Record(english("Record")),
+    Search(english("Search")),
+    ScanPaper(english("Scan paper")),
+    AttachPdf(english("Attach a PDF")),
+    AddNotebook(english("Add notebook")),
+    WriteTogether(english("Write together")),
+    MoreTools(english("More tools")),
+    SidePanel(english("Side panel")),
+    DocMore(english("More")),
+    Home(english("Home")),
+    Back(english("Back"));
+    val label get() = tr(said)
+}
+
+/** Ordered customizable items shown on the floating page toolbar. */
+data class ToolbarSlots(val slots: List<ToolbarTool>) {
+    override fun toString() = slots.joinToString(",") { it.name }
+
+    fun toggle(tool: ToolbarTool): ToolbarSlots = when {
+        // Without these two the paper menu and the way out of the document could not be reached.
+        tool in REQUIRED -> this
+        tool in slots && slots.size > MIN -> ToolbarSlots(slots - tool)
+        tool !in slots && slots.size < MAX -> ToolbarSlots(slots + tool)
+        else -> this
+    }
+
+    fun move(tool: ToolbarTool, by: Int): ToolbarSlots {
+        val index = slots.indexOf(tool)
+        val target = index + by
+        if (index < 0 || target !in slots.indices) return this
+        val copy = slots.toMutableList()
+        copy[index] = copy[target]
+        copy[target] = tool
+        return ToolbarSlots(copy)
+    }
+
+    companion object {
+        const val MIN = 3
+        val MAX = ToolbarTool.entries.size
+        val REQUIRED = setOf(ToolbarTool.Paper, ToolbarTool.MoreTools)
+        val DEFAULT = ToolbarSlots(
+            listOf(
+                ToolbarTool.Widgets,
+                ToolbarTool.Paper,
+                ToolbarTool.Pen,
+                ToolbarTool.Highlighter,
+                ToolbarTool.Eraser,
+                ToolbarTool.Lasso,
+                ToolbarTool.Snapshot,
+                ToolbarTool.Undo,
+                ToolbarTool.Redo,
+                ToolbarTool.MoreTools,
+                ToolbarTool.SidePanel,
+            ),
+        )
+
+        fun of(text: String): ToolbarSlots? = text.split(',')
+            .mapNotNull { name -> ToolbarTool.entries.find { it.name == name.trim() } }
+            .distinct()
+            .let { chosen -> chosen + REQUIRED.filter { it !in chosen } }
+            .take(MAX)
+            .takeIf { it.size >= MIN }
+            ?.let(::ToolbarSlots)
+    }
+}
+
 /** Tools available in the pen-button flick-up radial toolwheel. */
 enum class WheelTool(private val said: String) {
     Pen1(english("Pen 1")),
@@ -70,6 +153,16 @@ data class ToolWheelSlots(val slots: List<WheelTool>) {
         tool in slots && slots.size > MIN -> ToolWheelSlots(slots - tool)
         tool !in slots && slots.size < MAX -> ToolWheelSlots(slots + tool)
         else -> this
+    }
+
+    fun move(tool: WheelTool, by: Int): ToolWheelSlots {
+        val index = slots.indexOf(tool)
+        val target = index + by
+        if (index < 0 || target !in slots.indices) return this
+        val copy = slots.toMutableList()
+        copy[index] = copy[target]
+        copy[target] = tool
+        return ToolWheelSlots(copy)
     }
 
     companion object {
@@ -179,26 +272,6 @@ data class SavedPenPreset(
     }
 }
 
-/** Which app icon appears on the home screen. */
-enum class AppIcon(val alias: String, private val said: String) {
-    Default(".MainActivityDefault", english("Classic")),
-    Forest(".MainActivityForest", english("Forest"));
-    val label get() = tr(said)
-}
-
-/** Switches the launcher alias on the home screen without restarting the app. */
-fun applyAppIcon(context: Context, icon: AppIcon) {
-    val pm = context.packageManager
-    for (entry in AppIcon.entries) {
-        val state = if (entry == icon) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        pm.setComponentEnabledSetting(
-            ComponentName(context, "${context.packageName}${entry.alias}"),
-            state,
-            PackageManager.DONT_KILL_APP,
-        )
-    }
-}
-
 /**
  * What the person has chosen on the Settings screen and in the menus of the pens. Screens that read a choice are drawn again
  * when it changes. A new choice takes one line here and a row in SettingsScreen; it is then
@@ -212,9 +285,6 @@ class Settings(private val saved: SharedPreferences) {
 
     /** Keeps the paper white, with dark ink, while the app around it is dark. */
     var whitePaper by switch("whitePaper", false)
-
-    /** Which home screen icon is active. */
-    var appIcon by choice("appIcon", AppIcon.Default) { name -> AppIcon.entries.find { it.name == name } }
 
     /** The tag of a [Speech], or empty to speak what the device speaks. */
     var language by choice("language", "") { it }
@@ -268,7 +338,80 @@ class Settings(private val saved: SharedPreferences) {
     /** Nothing until someone asks for it, since the button is easily pressed by accident. */
     var penButtonTwice by choice("penButtonTwice", PenButton.Write, PenButton::of)
     var penFlickWheel by switch("penFlickWheel", true)
+    var toolbarTools by choice("toolbarTools", ToolbarSlots.DEFAULT, ToolbarSlots::of)
     var wheelTools by choice("wheelTools", ToolWheelSlots.DEFAULT, ToolWheelSlots::of)
+
+    /** Local per-folder and per-document overrides for toolbar and flick-up toolwheel slots. */
+    private var toolOverrideTick by mutableStateOf(0)
+
+    fun toolbarForFolder(folderId: String): ToolbarSlots? {
+        toolOverrideTick
+        return saved.getString("toolbarFolder:$folderId", null)?.let(ToolbarSlots::of)
+    }
+
+    fun setToolbarForFolder(folderId: String, slots: ToolbarSlots?) {
+        saved.edit { if (slots == null) remove("toolbarFolder:$folderId") else putString("toolbarFolder:$folderId", slots.toString()) }
+        toolOverrideTick++
+    }
+
+    fun toolbarForDoc(docId: String): ToolbarSlots? {
+        toolOverrideTick
+        return saved.getString("toolbarDoc:$docId", null)?.let(ToolbarSlots::of)
+    }
+
+    fun setToolbarForDoc(docId: String, slots: ToolbarSlots?) {
+        saved.edit { if (slots == null) remove("toolbarDoc:$docId") else putString("toolbarDoc:$docId", slots.toString()) }
+        toolOverrideTick++
+    }
+
+    fun wheelForFolder(folderId: String): ToolWheelSlots? {
+        toolOverrideTick
+        return saved.getString("wheelFolder:$folderId", null)?.let(ToolWheelSlots::of)
+    }
+
+    fun setWheelForFolder(folderId: String, slots: ToolWheelSlots?) {
+        saved.edit { if (slots == null) remove("wheelFolder:$folderId") else putString("wheelFolder:$folderId", slots.toString()) }
+        toolOverrideTick++
+    }
+
+    fun wheelForDoc(docId: String): ToolWheelSlots? {
+        toolOverrideTick
+        return saved.getString("wheelDoc:$docId", null)?.let(ToolWheelSlots::of)
+    }
+
+    fun setWheelForDoc(docId: String, slots: ToolWheelSlots?) {
+        saved.edit { if (slots == null) remove("wheelDoc:$docId") else putString("wheelDoc:$docId", slots.toString()) }
+        toolOverrideTick++
+    }
+
+    /** Resolves effective toolbar slots walking [docId] → nearest folder in [folderChain] → App default. */
+    fun resolveToolbar(docId: String, folderChain: List<String>): Pair<ToolbarSlots, OverrideSource> {
+        toolbarForDoc(docId)?.let { return it to OverrideSource.Doc }
+        return resolveFolderToolbar(folderChain)
+    }
+
+    /** Resolves effective toolbar slots across [folderChain] (nearest first) → App default. */
+    fun resolveFolderToolbar(folderChain: List<String>): Pair<ToolbarSlots, OverrideSource> {
+        for (folderId in folderChain) {
+            toolbarForFolder(folderId)?.let { return it to OverrideSource.Folder(folderId) }
+        }
+        return toolbarTools to OverrideSource.App
+    }
+
+    /** Resolves effective flick-up wheel slots walking [docId] → nearest folder in [folderChain] → App default. */
+    fun resolveWheel(docId: String, folderChain: List<String>): Pair<ToolWheelSlots, OverrideSource> {
+        wheelForDoc(docId)?.let { return it to OverrideSource.Doc }
+        return resolveFolderWheel(folderChain)
+    }
+
+    /** Resolves effective flick-up wheel slots across [folderChain] (nearest first) → App default. */
+    fun resolveFolderWheel(folderChain: List<String>): Pair<ToolWheelSlots, OverrideSource> {
+        for (folderId in folderChain) {
+            wheelForFolder(folderId)?.let { return it to OverrideSource.Folder(folderId) }
+        }
+        return wheelTools to OverrideSource.App
+    }
+
     var pressure by choice("pressure", Pressure.Normal) { name -> Pressure.entries.find { it.name == name } }
 
     /** Their own colors, beside those that every pen and highlighter offers. */

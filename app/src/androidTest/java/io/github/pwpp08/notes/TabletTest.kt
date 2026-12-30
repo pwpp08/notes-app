@@ -57,6 +57,8 @@ import io.github.pwpp08.notes.data.Rows
 import io.github.pwpp08.notes.data.Space
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.data.WidgetStore
+import io.github.pwpp08.notes.settings.ToolbarSlots
+import io.github.pwpp08.notes.settings.ToolbarTool
 import io.github.pwpp08.notes.reading.ReadingDatabase
 import io.github.pwpp08.notes.reading.Readings
 import io.github.pwpp08.notes.reading.Recogniser
@@ -141,7 +143,10 @@ abstract class TabletTest {
     protected val device: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
     protected val oldFile by lazy { File(files.root, "library.json") }
     protected val databaseFile by lazy { File(files.root, "notes.db") }
-    protected val tools = Tools(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE).apply { edit().clear().commit() }, phone = context.resources.configuration.smallestScreenWidthDp < 600)
+    protected val tools = Tools(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE).apply { edit().clear().commit() }, phone = context.resources.configuration.smallestScreenWidthDp < 600).also {
+        // Most tests reach for tools that the compact default keeps under More tools. Those that are about the default say so.
+        it.choices.toolbarTools = ToolbarSlots(ToolbarTool.entries)
+    }
     protected lateinit var ink: InkStore
     protected lateinit var tutor: Tutor
     protected lateinit var autoCards: AutoCards

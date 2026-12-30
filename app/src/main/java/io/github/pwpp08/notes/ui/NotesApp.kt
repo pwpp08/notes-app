@@ -116,6 +116,9 @@ import io.github.pwpp08.notes.together.JoinBoardDialog
 import io.github.pwpp08.notes.together.LocalBoards
 import io.github.pwpp08.notes.together.ShareBoardDialog
 import io.github.pwpp08.notes.ui.page.AttachDialog
+import io.github.pwpp08.notes.ui.page.DocChrome
+import io.github.pwpp08.notes.ui.page.FolderToolsDialog
+import io.github.pwpp08.notes.ui.page.LocalDocChrome
 import io.github.pwpp08.notes.ui.page.Goal
 import io.github.pwpp08.notes.ui.page.LocalPreviews
 import io.github.pwpp08.notes.ui.page.PageScreen
@@ -159,6 +162,7 @@ fun Item.place() = when (this) {
 /** The dialog on screen, if any. */
 sealed interface Ask {
     data class NewDocument(val type: DocType, val spaceId: String, val folderId: String?) : Ask
+    data class FolderTools(val folder: Folder) : Ask
     data class NewFolder(val spaceId: String, val folderId: String?) : Ask
     data object NewSpace : Ask
     data class Rename(val item: Item) : Ask
@@ -188,6 +192,10 @@ val LocalGoTo = staticCompositionLocalOf<(String) -> Unit> { {} }
 /** What the screens can set in motion. */
 interface Actions {
     fun open(place: String)
+    /** Jumps straight to a breadcrumb ancestor with a clean back trail. */
+    fun openCrumb(place: String) = open(place)
+    /** Opens a notebook or canvas in the browser-style multi-notebook tab bar. */
+    fun openInTabs(doc: Doc)
     fun show(goal: Goal)
     fun newDocument(type: DocType)
     /** 1-tap notebook in the current space or folder, opened right away. */
@@ -278,12 +286,6 @@ fun NotesApp(
                     PageScreen(
                         doc, home, library, ink, widgets, tools, actions, onNotice,
                         onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
-                        onLanguage = { language ->
-                            scope.launch {
-                                store.setLanguage(doc, language.tag)
-                                readings?.look(doc.id)
-                            }
-                        },
                         onPenButton = { button -> scope.launch { store.setPenButton(home ?: doc, button?.name) } },
                         onOpen = { actions.open(Place.doc(it.id)) },
                         onNew = { type -> store.addDoc(library.untitled(type), type, doc.spaceId, doc.folderId, paper = choices.paperFor(type)) },
@@ -316,6 +318,8 @@ private fun LoadedApp(
     var openTabs by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val dragState = remember { LibraryDragState() }
     var ask by remember { mutableStateOf<Ask?>(null) }
+    // A notebook or canvas shows only its toolbar, until this is asked for from its More tools.
+    var showDocHeader by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf<Notice?>(null) }
     val place = trail.last()
 
@@ -334,12 +338,7 @@ private fun LoadedApp(
 
     LaunchedEffect(library) {
         val pruned = TabList.prune(openTabs) { tab ->
-            when {
-                tab.startsWith("doc:") -> library.doc(tab.removePrefix("doc:")) != null
-                tab.startsWith("folder:") -> library.folder(tab.removePrefix("folder:")) != null
-                tab.startsWith("space:") -> library.space(tab.removePrefix("space:")) != null
-                else -> false
-            }
+            library.doc(tab.removePrefix("doc:"))?.let(TabList::isTabDoc) == true
         }
         if (pruned.size != openTabs.size) openTabs = ArrayList(pruned)
     }
@@ -348,7 +347,6 @@ private fun LoadedApp(
     fun go(to: List<String>) {
         tools.finishWriting()
         trail = ArrayList(to)
-        to.lastOrNull()?.let { openTabs = ArrayList(TabList.open(openTabs, it)) }
     }
 
     /** Sidebar destinations start a fresh trail, so Back always leads Home and then out. */
@@ -488,6 +486,29 @@ private fun LoadedApp(
         override fun open(place: String) {
             val seen = trail.indexOf(place)
             go(if (seen >= 0) trail.take(seen + 1) else trail + place)
+        }
+
+        override fun openCrumb(place: String) {
+            val target = when {
+                place.startsWith("folder:") -> {
+                    val folder = library.folder(place.removePrefix("folder:"))
+                    if (folder == null) listOf(Place.HOME, place)
+                    else listOf(Place.HOME, Place.space(folder.spaceId)) + library.path(folder.id).map { Place.folder(it.id) }
+                }
+                place.startsWith("space:") -> listOf(Place.HOME, place)
+                else -> {
+                    val seen = trail.indexOf(place)
+                    if (seen >= 0) trail.take(seen + 1) else trail + place
+                }
+            }
+            go(target)
+        }
+
+        override fun openInTabs(doc: Doc) {
+            if (!TabList.isTabDoc(doc)) return
+            val target = doc.place()
+            openTabs = ArrayList(TabList.open(openTabs, target))
+            go(listOf(Place.HOME, target))
         }
 
         override fun show(goal: Goal) {
@@ -633,10 +654,11 @@ private fun LoadedApp(
             onNewSpace = { leave(); ask = Ask.NewSpace },
             onYou = { leave(); actions.open(Place.SETTINGS) },
         )
+        val bare = !phone && hereDoc != null && !showDocHeader
         // The sidebar's color runs under the status bar; its content does not.
         CompositionLocalProvider(LocalLibraryDrag provides dragState) {
             Row(Modifier.fillMaxSize()) {
-                if (!phone) {
+                if (!phone && !bare) {
                     Side(expanded, { expanded = !expanded }) {}
                     Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
                 }
@@ -645,7 +667,7 @@ private fun LoadedApp(
                 val back = if (phone && CardPlace.whole(place)) colors.app else Color.Transparent
                 Box(Modifier.weight(1f).fillMaxHeight().background(back).then(if (whole) Modifier else Modifier.safeDrawingPadding())) {
                     val from = trail.dropLast(1).lastOrNull()?.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }
-                    val showTabs = openTabs.size >= 2 && !(phone && whole)
+                    val showTabs = !phone && openTabs.isNotEmpty() && (hereDoc == null || place in openTabs)
                     Column(Modifier.fillMaxSize()) {
                         if (showTabs) {
                             OpenTabBar(
@@ -667,7 +689,17 @@ private fun LoadedApp(
                                     library, place, from, actions, { drawer = true }.takeIf { phone }, settings,
                                     { readings?.let { WritingTest(it, tools.fingerWrites) { go(trail.dropLast(1)) } } },
                                     typefaceStudio = { io.github.pwpp08.notes.reading.TypefaceStudioScreen { go(trail.dropLast(1)) } },
-                                ) { doc, home -> page(doc, home, actions) { notice = Notice(it) } }
+                                    showDocHeader = showDocHeader,
+                                ) { doc, home ->
+                                    val chrome = DocChrome(
+                                        showHeader = showDocHeader,
+                                        onToggleHeader = { showDocHeader = !showDocHeader }.takeIf { !phone },
+                                        onBack = { go(trail.dropLast(1)) }.takeIf { trail.size > 1 },
+                                        backLabel = from?.takeIf { home == null || home == doc }?.let { tr("Back to {0}", it.name) },
+                                        onHome = { jump(Place.HOME) },
+                                    )
+                                    CompositionLocalProvider(LocalDocChrome provides chrome) { page(doc, home, actions) { notice = Notice(it) } }
+                                }
                             }
                         }
                     }
@@ -705,6 +737,7 @@ private fun LoadedApp(
                 actions.open(Place.doc(store.addDoc(name, type, spaceId, folderId, way, chosenPaper, paperTint, cover).id))
             }
         }
+        is Ask.FolderTools -> FolderToolsDialog(a.folder, library, tools.choices, close)
         is Ask.NewFolder -> CreateFolderDialog(library, a.spaceId, a.folderId, close) { name, color, spaceId, folderId, colorArgb, icon ->
             close()
             scope.launch { store.addFolder(name, color, spaceId, folderId, colorArgb, icon) }

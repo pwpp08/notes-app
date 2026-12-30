@@ -98,6 +98,7 @@ fun Screen(
     library: Library, place: String, from: Doc?, actions: Actions, onMenu: (() -> Unit)?,
     settings: @Composable () -> Unit, writingTest: @Composable () -> Unit,
     typefaceStudio: @Composable () -> Unit = {},
+    showDocHeader: Boolean = false,
     page: @Composable (Doc, home: Doc?) -> Unit,
 ) {
     val folder = library.folder(place.removePrefix("folder:"))
@@ -106,8 +107,8 @@ fun Screen(
     val phone = LocalRoom.current.phone
     val home = doc?.let { library.homeOf(it, from) }
     Column(Modifier.fillMaxSize()) {
-        // From an attached PDF, the tab of the notebook leads back.
-        if (!phone) TopBar(library, place, space, folder, doc, from.takeIf { home == null || home == doc }, actions)
+        // Notebooks and canvases open distraction-free with only the floating toolbar; TopBar shows when toggled back.
+        if (!phone && (doc == null || showDocHeader)) TopBar(library, place, space, folder, doc, from.takeIf { home == null || home == doc }, actions)
         else if (doc == null && !CardPlace.whole(place)) PhoneBar(place, actions, onMenu ?: {})
         if (phone) when (place) {
             Place.SETTINGS -> tr("Settings")
@@ -182,7 +183,7 @@ private fun TopBar(
     }
     // Deep folders scroll sideways, starting at the end so the current place is always in view.
     val along = rememberScrollState(Int.MAX_VALUE)
-    LaunchedEffect(place, along.maxValue) { along.scrollTo(along.maxValue) }
+    LaunchedEffect(place, along.maxValue) { along.animateScrollTo(along.maxValue) }
     Row(
         Modifier.weight(1f).horizontalScroll(along),
         verticalAlignment = Alignment.CenterVertically,
@@ -192,13 +193,13 @@ private fun TopBar(
             if (i > 0) Txt("/", color = colors.ink3)
             Row(
                 Modifier.heightIn(min = 48.dp).clip(NotesShapes.button)
-                    .clickable(!last, role = Role.Button) { actions.open(crumb.to) }
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .clickable(!last, role = Role.Button) { actions.openCrumb(crumb.to) }
+                    .padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 crumb.picture()
-                Txt(crumb.name, color = if (last) colors.ink else colors.ink3)
+                Txt(crumb.name, color = if (last) colors.ink else colors.ink2)
             }
         }
     }

@@ -17,21 +17,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class Batch2Test {
-    @Test fun tabListOpensUniqueDocumentFolderAndSpaceTabs() {
+    @Test fun tabListAllowsOnlyNotebookAndCanvasDocumentTabs() {
         assertFalse(TabList.isTabPlace(Place.HOME))
         assertFalse(TabList.isTabPlace(Place.SETTINGS))
+        assertFalse(TabList.isTabPlace(Place.folder("f1")))
+        assertFalse(TabList.isTabPlace(Place.space("s1")))
         assertTrue(TabList.isTabPlace(Place.doc("d1")))
-        assertTrue(TabList.isTabPlace(Place.folder("f1")))
-        assertTrue(TabList.isTabPlace(Place.space("s1")))
+
+        assertTrue(TabList.isTabDoc(Doc("n1", "s1", null, "Notes", DocType.Notebook, createdAt = 0)))
+        assertTrue(TabList.isTabDoc(Doc("c1", "s1", null, "Board", DocType.Canvas, createdAt = 0)))
+        assertFalse(TabList.isTabDoc(Doc("p1", "s1", null, "Book", DocType.Pdf, createdAt = 0)))
 
         var tabs = emptyList<String>()
         tabs = TabList.open(tabs, Place.HOME)
+        tabs = TabList.open(tabs, Place.folder("f1"))
+        tabs = TabList.open(tabs, Place.space("s1"))
         assertEquals(emptyList<String>(), tabs)
 
         tabs = TabList.open(tabs, Place.doc("d1"))
-        tabs = TabList.open(tabs, Place.space("s1"))
+        tabs = TabList.open(tabs, Place.doc("d2"))
         tabs = TabList.open(tabs, Place.doc("d1"))
-        assertEquals(listOf("doc:d1", "space:s1"), tabs)
+        assertEquals(listOf("doc:d1", "doc:d2"), tabs)
     }
 
     @Test fun tabListCloseSwitchesToNeighbourOrHome() {
@@ -54,9 +60,9 @@ class Batch2Test {
         assertEquals(Place.HOME, home)
     }
 
-    @Test fun tabListPrunesMissingEntries() {
-        val kept = TabList.prune(listOf("doc:a", "doc:gone", "folder:f1")) { it != "doc:gone" }
-        assertEquals(listOf("doc:a", "folder:f1"), kept)
+    @Test fun tabListPrunesMissingAndNonDocumentEntries() {
+        val kept = TabList.prune(listOf("doc:a", "doc:gone", "folder:f1", "space:s1")) { it != "doc:gone" }
+        assertEquals(listOf("doc:a"), kept)
     }
 
     @Test fun findDropTargetRespectsParentAndBlockedFolders() {

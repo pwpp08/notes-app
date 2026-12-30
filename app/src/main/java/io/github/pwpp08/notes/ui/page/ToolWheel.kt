@@ -69,7 +69,7 @@ fun WheelTool.icon(): Int = when (this) {
     WheelTool.Eraser -> R.drawable.ic_eraser
     WheelTool.Lasso -> R.drawable.ic_lasso
     WheelTool.Ask -> R.drawable.ic_sparkles
-    WheelTool.Snapshot -> R.drawable.ic_scan
+    WheelTool.Snapshot -> R.drawable.ic_snapshot
     WheelTool.Text -> R.drawable.ic_type
     WheelTool.Ruler -> R.drawable.ic_ruler
     WheelTool.Calipers -> R.drawable.ic_calipers

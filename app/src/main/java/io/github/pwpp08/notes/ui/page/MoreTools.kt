@@ -35,6 +35,10 @@ import io.github.pwpp08.notes.digital.Digital
 import io.github.pwpp08.notes.digital.DigitalPainter
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.Txt
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.Dp
+import io.github.pwpp08.notes.ui.MenuItem
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
@@ -49,7 +53,7 @@ private const val MOST_COLUMNS = 6
 
 /**
  * What is used less often than a pen, behind one button. While one of them is in hand the button
- * looks like it, and opens its choices.
+ * looks like it, and opens its choices. Also hosts document navigation when the top bar is hidden.
  */
 @Composable
 internal fun MoreTools(
@@ -58,17 +62,35 @@ internal fun MoreTools(
     onImage: () -> Unit,
     onLayers: (() -> Unit)? = null,
     onReference: (() -> Unit)? = null,
+    onScanPaper: (() -> Unit)? = null,
+    onAsk: (() -> Unit)? = null,
+    onRecord: (() -> Unit)? = null,
+    liveRecording: Boolean = false,
+    onSearch: (() -> Unit)? = null,
+    onAttach: (() -> Unit)? = null,
+    onAddNotebook: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
+    sharingActive: Boolean = false,
+    onBack: (() -> Unit)? = null,
+    backLabel: String? = null,
+    onHome: (() -> Unit)? = null,
+    docMenuItems: List<MenuItem> = emptyList(),
+    showDocHeader: Boolean = false,
+    onToggleDocHeader: (() -> Unit)? = null,
+    buttonSize: Dp = 48.dp,
 ) = Box {
     var open by remember { mutableStateOf(false) }
     var sizing by remember { mutableStateOf(false) }
+    var docMore by remember { mutableStateOf(false) }
     val editor = view.editor
     val icon = when (tools.tool) {
         Tool.Text -> R.drawable.ic_type
         Tool.Tape -> R.drawable.ic_bandage
         else -> R.drawable.ic_circle_plus
     }
-    ToolButton(tr("More tools"), icon, tools.tool == Tool.Text || tools.tool == Tool.Tape) {
+    ToolButton(tr("More tools"), icon, tools.tool == Tool.Text || tools.tool == Tool.Tape, size = buttonSize) {
         sizing = false
+        docMore = false
         open = true
     }
     fun take(tool: Tool) {
@@ -86,54 +108,124 @@ internal fun MoreTools(
                 }
                 return@ToolTray
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Thing(tr("Text"), R.drawable.ic_type, tools.tool == Tool.Text, Modifier.weight(1f)) { take(Tool.Text) }
-                Thing(tr("Sticky note"), R.drawable.ic_sticky_note, false, Modifier.weight(1f)) {
-                    view.placeNote()
-                    open = false
-                }
-                Thing(tr("Tape"), R.drawable.ic_bandage, tools.tool == Tool.Tape, Modifier.weight(1f)) { take(Tool.Tape) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Thing(tr("Table"), R.drawable.ic_table, false, Modifier.weight(1f)) { sizing = true }
-                Thing(tr("Ruler"), R.drawable.ic_ruler, view.ruler != null, Modifier.weight(1f)) {
-                    view.turnRuler()
-                    open = false
-                }
-                Thing(tr("Calipers"), R.drawable.ic_calipers, view.calipers != null, Modifier.weight(1f)) {
-                    view.turnCalipers()
-                    open = false
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Thing(tr("Image"), R.drawable.ic_image, false, Modifier.weight(1f)) {
-                    open = false
-                    onImage()
-                }
-                if (onLayers != null) {
-                    Thing(tr("Layers"), R.drawable.ic_square_stack, editor.layers.hasCustomLayers, Modifier.weight(1f)) {
-                        open = false
-                        onLayers()
-                    }
-                } else Box(Modifier.weight(1f))
-                Thing(
-                    if (tools.choices.zoomLocked) tr("Unlock zoom") else tr("Lock zoom"),
-                    if (tools.choices.zoomLocked) R.drawable.ic_pin else R.drawable.ic_pin_off,
-                    tools.choices.zoomLocked,
-                    Modifier.weight(1f),
+            if (docMore) {
+                Row(
+                    Modifier.fillMaxWidth().height(44.dp).clip(NotesShapes.button)
+                        .clickable(role = Role.Button) { docMore = false }
+                        .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    tools.choices.zoomLocked = !tools.choices.zoomLocked
-                    open = false
+                    Icon(R.drawable.ic_arrow_left, tint = colors.ink2, size = 18.dp)
+                    Txt(tr("Back"), style = NotesType.bodyStrong)
+                }
+                for (item in docMenuItems) Row(
+                    Modifier.fillMaxWidth().height(44.dp).clip(NotesShapes.button)
+                        .clickable(role = Role.Button) {
+                            open = false
+                            docMore = false
+                            item.onClick()
+                        }
+                        .padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(item.icon, tint = item.tint, size = 18.dp)
+                    Txt(item.name)
+                }
+                return@ToolTray
+            }
+            if (onBack != null || onHome != null || onSearch != null || docMenuItems.isNotEmpty() || onToggleDocHeader != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (onBack != null) {
+                        Box(
+                            Modifier.weight(1f).height(44.dp).clip(NotesShapes.button)
+                                .background(colors.panel)
+                                .clickable(role = Role.Button) {
+                                    open = false
+                                    onBack()
+                                }
+                                .semantics { contentDescription = backLabel ?: tr("Back") },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(R.drawable.ic_arrow_left, tint = colors.ink, size = 18.dp) }
+                    }
+                    if (onHome != null) {
+                        Box(
+                            Modifier.weight(1f).height(44.dp).clip(NotesShapes.button)
+                                .background(colors.panel)
+                                .clickable(role = Role.Button) {
+                                    open = false
+                                    onHome()
+                                }
+                                .semantics { contentDescription = tr("Home") },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(R.drawable.ic_house, tint = colors.ink, size = 18.dp) }
+                    }
+                    if (onSearch != null) {
+                        Box(
+                            Modifier.weight(1f).height(44.dp).clip(NotesShapes.button)
+                                .background(colors.panel)
+                                .clickable(role = Role.Button) {
+                                    open = false
+                                    onSearch()
+                                }
+                                .semantics { contentDescription = tr("Search") },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(R.drawable.ic_text_search, tint = colors.ink, size = 18.dp) }
+                    }
+                    if (onToggleDocHeader != null) {
+                        Box(
+                            Modifier.weight(1f).height(44.dp).clip(NotesShapes.button)
+                                .background(if (showDocHeader) colors.selected else colors.panel)
+                                .clickable(role = Role.Button) {
+                                    open = false
+                                    onToggleDocHeader()
+                                }
+                                .semantics { contentDescription = if (showDocHeader) tr("Hide header") else tr("Show header") },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(if (showDocHeader) R.drawable.ic_minimize_2 else R.drawable.ic_maximize_2, tint = colors.ink, size = 18.dp) }
+                    }
+                    if (docMenuItems.isNotEmpty()) {
+                        Box(
+                            Modifier.weight(1f).height(44.dp).clip(NotesShapes.button)
+                                .background(colors.panel)
+                                .clickable(role = Role.Button) { docMore = true }
+                                .semantics { contentDescription = tr("More") },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(R.drawable.ic_ellipsis, tint = colors.ink, size = 18.dp) }
+                    }
                 }
             }
-            if (onReference != null) {
+            val tiles = buildList<Triple<String, Int, Pair<Boolean, () -> Unit>>> {
+                add(Triple(tr("Text"), R.drawable.ic_type, (tools.tool == Tool.Text) to { take(Tool.Text) }))
+                add(Triple(tr("Sticky note"), R.drawable.ic_sticky_note, false to { view.placeNote(); open = false }))
+                add(Triple(tr("Tape"), R.drawable.ic_bandage, (tools.tool == Tool.Tape) to { take(Tool.Tape) }))
+                add(Triple(tr("Table"), R.drawable.ic_table, false to { sizing = true }))
+                add(Triple(tr("Ruler"), R.drawable.ic_ruler, (view.ruler != null) to { view.turnRuler(); open = false }))
+                add(Triple(tr("Calipers"), R.drawable.ic_calipers, (view.calipers != null) to { view.turnCalipers(); open = false }))
+                add(Triple(tr("Image"), R.drawable.ic_image, false to { open = false; onImage() }))
+                if (onScanPaper != null) add(Triple(tr("Scan paper"), R.drawable.ic_scan, false to { open = false; onScanPaper() }))
+                if (onLayers != null) add(Triple(tr("Layers"), R.drawable.ic_square_stack, editor.layers.hasCustomLayers to { open = false; onLayers() }))
+                add(
+                    Triple(
+                        if (tools.choices.zoomLocked) tr("Unlock zoom") else tr("Lock zoom"),
+                        if (tools.choices.zoomLocked) R.drawable.ic_pin else R.drawable.ic_pin_off,
+                        tools.choices.zoomLocked to { tools.choices.zoomLocked = !tools.choices.zoomLocked; open = false },
+                    ),
+                )
+                if (onReference != null) add(Triple(tr("References"), R.drawable.ic_book_open, false to { open = false; onReference() }))
+                if (onAsk != null) add(Triple(tr("Ask tutor"), R.drawable.ic_sparkles, (tools.tool == Tool.Ask) to { open = false; onAsk() }))
+                if (onRecord != null) add(Triple(tr("Record"), R.drawable.ic_mic, liveRecording to { open = false; onRecord() }))
+                if (onAttach != null) add(Triple(tr("Attach a PDF"), R.drawable.ic_paperclip, false to { open = false; onAttach() }))
+                if (onAddNotebook != null) add(Triple(tr("Add notebook"), R.drawable.ic_book_plus, false to { open = false; onAddNotebook() }))
+                if (onShare != null) add(Triple(tr("Write together"), R.drawable.ic_users, sharingActive to { open = false; onShare() }))
+            }
+            for (row in tiles.chunked(3)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Thing(tr("References"), R.drawable.ic_book_open, false, Modifier.weight(1f)) {
-                        open = false
-                        onReference()
+                    for ((name, res, state) in row) {
+                        Thing(name, res, state.first, Modifier.weight(1f), state.second)
                     }
-                    Box(Modifier.weight(1f))
-                    Box(Modifier.weight(1f))
+                    repeat(3 - row.size) { Box(Modifier.weight(1f)) }
                 }
             }
             if (tools.tool == Tool.Tape) {

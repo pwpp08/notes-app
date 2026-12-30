@@ -129,7 +129,7 @@ fun PageSearchBar(doc: Doc, print: PdfText?, editor: PageEditor, view: PageView,
     fun step(by: Int) {
         if (finds.isNotEmpty()) at = (at + by).mod(finds.size)
     }
-    val hurdle = readings.hurdle(Language.of(doc.language) ?: Language.default)
+    val hurdle = readings.hurdle(Language.preferred)
     val hint = if (doc.type == DocType.Pdf) tr("Search in this PDF") else tr("Search in this {0}", doc.type.label.inSentence())
     Row(
         modifier.padding(horizontal = if (LocalRoom.current.phone) 8.dp else 0.dp).tray().width(480.dp).height(48.dp).clip(NotesShapes.control).background(colors.surface)

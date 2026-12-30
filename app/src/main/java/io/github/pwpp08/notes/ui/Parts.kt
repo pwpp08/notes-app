@@ -337,7 +337,7 @@ fun Field(
     placeholder: String,
     modifier: Modifier = Modifier,
     onChange: (String) -> Unit,
-) {
+) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Txt(label, style = NotesType.caption, color = colors.ink3)
     BasicTextField(
         value = value,

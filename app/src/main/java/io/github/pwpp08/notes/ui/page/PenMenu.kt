@@ -426,10 +426,51 @@ internal fun ColorDot(color: Int, on: Boolean, modifier: Modifier = Modifier, on
 /** What the eraser can be told to leave, and how far it reaches in dp. */
 val eraserSizes = listOf(5f, 9f, 16f)
 
+@Composable
+internal fun EraserMenu(tools: Tools, onClearPage: () -> Unit, onClose: () -> Unit) {
+    val choices = tools.choices
+    ToolTray {
+        Caption(tr("Erases"))
+        Choices(listOf(false, true), choices.erasesParts, { choices.erasesParts = it }) { Txt(if (it) tr("What it touches") else tr("Whole strokes"), style = NotesType.caption) }
+        if (choices.erasesParts) Toggle(tr("Precision"), choices.eraserPrecision) { choices.eraserPrecision = it }
+        Caption(tr("Size"))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((size, name) in eraserSizes zip listOf(tr("Small"), tr("Medium"), tr("Large"))) {
+                Pick(tr("{0} eraser", name), choices.eraserSize == size, Modifier.weight(1f), { choices.eraserSize = size }) {
+                    Box(Modifier.size((2 * size).dp).border(1.5.dp, colors.ink2, CircleShape))
+                }
+            }
+        }
+        Toggle(tr("Only highlighter"), choices.onlyHighlighter) {
+            choices.onlyHighlighter = it
+            if (it) choices.eraserOnlyTape = false
+        }
+        Toggle(tr("Only tape"), choices.eraserOnlyTape) {
+            choices.eraserOnlyTape = it
+            if (it) choices.onlyHighlighter = false
+        }
+        Toggle(tr("Auto-deselect"), choices.eraserAutoDeselect) { choices.eraserAutoDeselect = it }
+        Row(
+            Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button).background(colors.surface)
+                .border(1.dp, colors.red, NotesShapes.button)
+                .clickable(role = Role.Button) {
+                    onClearPage()
+                    onClose()
+                },
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(R.drawable.ic_trash_2, tint = colors.red, size = 16.dp)
+            Txt(tr("Clear page"), color = colors.red)
+        }
+    }
+}
+
 /** The eraser on the toolbar. A second tap opens its menu. A small badge says when only highlighter or tape is erased. */
 @Composable
 internal fun EraserTool(tools: Tools, onPick: (Tool) -> Unit, onClearPage: () -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
+    var quick by remember { mutableStateOf(false) }
     val on = tools.tool == Tool.Eraser
     val choices = tools.choices
     val badge = when {
@@ -438,45 +479,31 @@ internal fun EraserTool(tools: Tools, onPick: (Tool) -> Unit, onClearPage: () ->
         else -> null
     }
     Box(if (badge != null) Modifier.semantics { stateDescription = badge.second } else Modifier) {
-        ToolButton(tr("Eraser"), R.drawable.ic_eraser, on) { if (on) open = true else onPick(Tool.Eraser) }
+        ToolButton(tr("Eraser"), R.drawable.ic_eraser, on, onLongClick = {
+            if (!on) onPick(Tool.Eraser)
+            quick = true
+        }) { if (on) open = true else onPick(Tool.Eraser) }
         if (badge != null) Icon(badge.first, size = 12.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(12.dp))
     }
+    if (quick) EraserFlyout(tools) { quick = false }
     if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
-        ToolTray {
-            Caption(tr("Erases"))
-            Choices(listOf(false, true), choices.erasesParts, { choices.erasesParts = it }) { Txt(if (it) tr("What it touches") else tr("Whole strokes"), style = NotesType.caption) }
-            if (choices.erasesParts) Toggle(tr("Precision"), choices.eraserPrecision) { choices.eraserPrecision = it }
-            Caption(tr("Size"))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((size, name) in eraserSizes zip listOf(tr("Small"), tr("Medium"), tr("Large"))) {
-                    Pick(tr("{0} eraser", name), choices.eraserSize == size, Modifier.weight(1f), { choices.eraserSize = size }) {
-                        Box(Modifier.size((2 * size).dp).border(1.5.dp, colors.ink2, CircleShape))
-                    }
-                }
-            }
-            Toggle(tr("Only highlighter"), choices.onlyHighlighter) {
-                choices.onlyHighlighter = it
-                if (it) choices.eraserOnlyTape = false
-            }
-            Toggle(tr("Only tape"), choices.eraserOnlyTape) {
-                choices.eraserOnlyTape = it
-                if (it) choices.onlyHighlighter = false
-            }
-            Toggle(tr("Auto-deselect"), choices.eraserAutoDeselect) { choices.eraserAutoDeselect = it }
-            Row(
-                Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button).background(colors.surface)
-                    .border(1.dp, colors.red, NotesShapes.button)
-                    .clickable(role = Role.Button) {
-                        onClearPage()
-                        open = false
-                    },
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(R.drawable.ic_trash_2, tint = colors.red, size = 16.dp)
-                Txt(tr("Clear page"), color = colors.red)
-            }
+        EraserMenu(tools, onClearPage) { open = false }
+    }
+}
+
+@Composable
+internal fun LassoMenu(tools: Tools) {
+    val choices = tools.choices
+    ToolTray {
+        Caption(tr("Selection"))
+        Choices(listOf(false, true), choices.lassoRectangular, { choices.lassoRectangular = it }) {
+            Txt(if (it) tr("Rectangle") else tr("Freehand"), style = NotesType.caption)
         }
+        Caption(tr("Include"))
+        Toggle(tr("Handwriting"), choices.lassoInk) { choices.lassoInk = it }
+        Toggle(tr("Images"), choices.lassoImages) { choices.lassoImages = it }
+        Toggle(tr("Text boxes"), choices.lassoText) { choices.lassoText = it }
+        Toggle(tr("Notes & tape"), choices.lassoExtras) { choices.lassoExtras = it }
     }
 }
 
@@ -485,19 +512,82 @@ internal fun EraserTool(tools: Tools, onPick: (Tool) -> Unit, onClearPage: () ->
 internal fun LassoTool(tools: Tools, onPick: (Tool) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
     val on = tools.tool == Tool.Lasso
-    val choices = tools.choices
-    ToolButton(tr("Lasso"), R.drawable.ic_lasso, on) { if (on) open = true else onPick(Tool.Lasso) }
+    var quick by remember { mutableStateOf(false) }
+    ToolButton(tr("Lasso"), R.drawable.ic_lasso, on, onLongClick = {
+        if (!on) onPick(Tool.Lasso)
+        quick = true
+    }) { if (on) open = true else onPick(Tool.Lasso) }
+    if (quick) LassoFlyout(tools) { quick = false }
     if (open) Popup(towardsPage(), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
-        ToolTray {
-            Caption(tr("Selection"))
-            Choices(listOf(false, true), choices.lassoRectangular, { choices.lassoRectangular = it }) {
-                Txt(if (it) tr("Rectangle") else tr("Freehand"), style = NotesType.caption)
-            }
-            Caption(tr("Include"))
-            Toggle(tr("Handwriting"), choices.lassoInk) { choices.lassoInk = it }
-            Toggle(tr("Images"), choices.lassoImages) { choices.lassoImages = it }
-            Toggle(tr("Text boxes"), choices.lassoText) { choices.lassoText = it }
-            Toggle(tr("Notes & tape"), choices.lassoExtras) { choices.lassoExtras = it }
+        LassoMenu(tools)
+    }
+}
+
+/** The few things that are changed most, in a strip beside the button that was held. The rest is a second tap away. */
+@Composable
+internal fun Flyout(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    Popup(towardsPage(), onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
+        Column(
+            Modifier.padding(8.dp).tray().width(276.dp).clip(NotesShapes.control).background(colors.surface).padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            content = content,
+        )
+    }
+
+/** Pen kinds, four colors, and the thickness in millimeters, for a pen or the highlighter. */
+@Composable
+internal fun PenFlyout(kind: StrokeKind, tools: Tools, onMore: () -> Unit, onClose: () -> Unit) = Flyout(onClose) {
+    val pen = kind == StrokeKind.Pen
+    val current = tools.current(kind)
+    fun change(to: Preset) = tools.change(kind, to)
+    if (pen) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        val line = current.look?.broken == true
+        for (look in listOf(null, Look.Fountain, Look.Brush, Look.Pencil)) {
+            val on = if (look == null) current.look == null || line else current.look == look
+            val name = look?.label ?: tr("Pen")
+            Pick(name, on, Modifier.width(64.dp), { if (!on) change(current.copy(look = look)) }) { Txt(name, style = NotesType.caption) }
         }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val shown = (listOf(current.color) + tools.palette(kind).colors + if (pen) penColors else highlighterColors).distinct().take(4)
+        for (color in shown) ColorDot(color, color == current.color, Modifier.width(44.dp)) { change(current.copy(color = color)) }
+        IconButton(R.drawable.ic_plus, tr("More"), onMore)
+    }
+    if (pen) Row(verticalAlignment = Alignment.CenterVertically) {
+        val tenths = Math.round(current.size / MILLIMETER * 10)
+        fun step(by: Int) = change(current.copy(size = ((tenths + by).coerceIn(1, 75)) / 10f * MILLIMETER))
+        IconButton(R.drawable.ic_minus, tr("Thinner"), { step(-1) })
+        Box(Modifier.width(72.dp), contentAlignment = Alignment.Center) { Txt("%.1f mm".format(Locale.ROOT, tenths / 10f), style = NotesType.caption) }
+        IconButton(R.drawable.ic_plus, tr("Thicker"), { step(1) })
+    } else Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (size in highlighterSizes) {
+            val on = size == current.size
+            Pick(tr("Thickness {0}", size), on, Modifier.width(64.dp), { change(current.copy(size = size)) }) {
+                Box(Modifier.size(width = 32.dp, height = (size / 2).dp).background(colors.ink, NotesShapes.chip))
+            }
+        }
+    }
+}
+
+/** How far the eraser reaches, and whether it takes whole strokes. */
+@Composable
+internal fun EraserFlyout(tools: Tools, onClose: () -> Unit) = Flyout(onClose) {
+    val choices = tools.choices
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        for ((size, name) in eraserSizes zip listOf(tr("Small"), tr("Medium"), tr("Large"))) {
+            Pick(tr("{0} eraser", name), choices.eraserSize == size, Modifier.width(56.dp), { choices.eraserSize = size }) {
+                Box(Modifier.size((2 * size).dp).border(1.5.dp, colors.ink2, CircleShape))
+            }
+        }
+    }
+    Choices(listOf(false, true), choices.erasesParts, { choices.erasesParts = it }) { Txt(if (it) tr("What it touches") else tr("Whole strokes"), style = NotesType.caption) }
+}
+
+/** Freehand or rectangle. */
+@Composable
+internal fun LassoFlyout(tools: Tools, onClose: () -> Unit) = Flyout(onClose) {
+    val choices = tools.choices
+    Choices(listOf(false, true), choices.lassoRectangular, { choices.lassoRectangular = it }) {
+        Txt(if (it) tr("Rectangle") else tr("Freehand"), style = NotesType.caption)
     }
 }

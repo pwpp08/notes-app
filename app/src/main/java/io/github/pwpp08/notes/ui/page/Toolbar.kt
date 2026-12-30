@@ -21,6 +21,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,6 +51,8 @@ import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.window.PopupPositionProvider
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.StrokeKind
+import io.github.pwpp08.notes.settings.ToolbarSlots
+import io.github.pwpp08.notes.settings.ToolbarTool
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.LocalRoom
 import io.github.pwpp08.notes.ui.MenuButton
@@ -93,7 +96,7 @@ private val Edge.icon
  * Where it lies is in [Tools.toolbarAt], for whatever else floats over the page.
  */
 @Composable
-internal fun Toolbar(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste: () -> Unit, onClearPage: () -> Unit, first: @Composable () -> Unit, more: @Composable () -> Unit) {
+internal fun Toolbar(editor: PageEditor, tools: Tools, slots: ToolbarSlots, canPaste: Boolean, onPaste: () -> Unit, onClearPage: () -> Unit, extra: @Composable (ToolbarTool) -> Unit) {
     val edge = tools.edge
     val spots = remember { Spots() }
     // The finger that drags the toolbar: where it began and where it is on the page.
@@ -150,13 +153,13 @@ internal fun Toolbar(editor: PageEditor, tools: Tools, canPaste: Boolean, onPast
                 Column(
                     Modifier.weight(1f, fill = false).clip(NotesShapes.control).hint(scroll, colors.glass).verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) { Groups(editor, tools, canPaste, onPaste, onClearPage, first, more) }
+                ) { Groups(editor, tools, slots, canPaste, onPaste, onClearPage, extra) }
             } else Row(bar) {
                 if (handle) Handle()
                 Row(
                     Modifier.weight(1f, fill = false).clip(NotesShapes.control).hint(scroll, colors.glass).horizontalScroll(scroll),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) { Groups(editor, tools, canPaste, onPaste, onClearPage, first, more) }
+                ) { Groups(editor, tools, slots, canPaste, onPaste, onClearPage, extra) }
             }
         }
     }
@@ -197,38 +200,47 @@ private class Spots {
     }
 }
 
+/** What a button is of, so that buttons of a kind sit together in one frame. Null for the ones that stand alone. */
+private val ToolbarTool.kind
+    get() = when (this) {
+        ToolbarTool.Widgets -> null
+        ToolbarTool.Pen, ToolbarTool.Highlighter, ToolbarTool.Eraser, ToolbarTool.Lasso, ToolbarTool.Snapshot -> 1
+        ToolbarTool.Undo, ToolbarTool.Redo -> 2
+        else -> 3
+    }
+
 @Composable
-private fun Groups(editor: PageEditor, tools: Tools, canPaste: Boolean, onPaste: () -> Unit, onClearPage: () -> Unit, first: @Composable () -> Unit, more: @Composable () -> Unit) {
+private fun Groups(editor: PageEditor, tools: Tools, slots: ToolbarSlots, canPaste: Boolean, onPaste: () -> Unit, onClearPage: () -> Unit, extra: @Composable (ToolbarTool) -> Unit) {
     fun pick(tool: Tool) {
         if (tool != Tool.Lasso) editor.deselect()
         tools.tool = tool
     }
-    // In a small window only the start of the toolbar is in view, so what writing needs comes first.
-    val phone = LocalRoom.current.phone
 
     @Composable
-    fun Snapshot() = ToolButton(tr("Snapshot"), R.drawable.ic_scan, tools.tool == Tool.Snapshot) { pick(Tool.Snapshot) }
+    fun Own(tool: ToolbarTool) = when (tool) {
+        ToolbarTool.Pen -> PenTool(tr("Pen"), R.drawable.ic_pen_tool, Tool.Pen, StrokeKind.Pen, tools, ::pick)
+        ToolbarTool.Highlighter -> PenTool(tr("Highlighter"), R.drawable.ic_highlighter, Tool.Highlighter, StrokeKind.Highlighter, tools, ::pick)
+        ToolbarTool.Eraser -> EraserTool(tools, ::pick, onClearPage)
+        ToolbarTool.Lasso -> LassoTool(tools, ::pick)
+        ToolbarTool.Snapshot -> ToolButton(tr("Snapshot"), R.drawable.ic_snapshot, tools.tool == Tool.Snapshot) { pick(Tool.Snapshot) }
+        ToolbarTool.Undo -> ToolButton(tr("Undo"), R.drawable.ic_undo_2, false, enabled = tools.typing?.canUndo ?: editor.history.canUndo) { tools.undo(editor) }
+        ToolbarTool.Redo -> ToolButton(tr("Redo"), R.drawable.ic_redo_2, false, enabled = tools.typing?.canRedo ?: editor.history.canRedo) { tools.redo(editor) }
+        else -> extra(tool)
+    }
 
-    if (!phone) Group(first)
-    Group {
-        PenTool(tr("Pen"), R.drawable.ic_pen_tool, Tool.Pen, StrokeKind.Pen, tools, ::pick)
-        PenTool(tr("Highlighter"), R.drawable.ic_highlighter, Tool.Highlighter, StrokeKind.Highlighter, tools, ::pick)
-        EraserTool(tools, ::pick, onClearPage)
-        LassoTool(tools, ::pick)
-        if (!phone) Snapshot()
+    // Runs of the same kind, in the order that was chosen.
+    val runs = buildList<List<ToolbarTool>> {
+        for (tool in slots.slots) {
+            val last = lastOrNull()
+            if (last != null && tool.kind != null && last.first().kind == tool.kind) set(lastIndex, last + tool) else add(listOf(tool))
+        }
     }
-    if (canPaste) Group {
-        ToolButton(tr("Paste"), R.drawable.ic_clipboard_paste, false, onClick = onPaste)
+    val pasteBefore = runs.indexOfFirst { it.first().kind == 2 }.let { if (it < 0) runs.size else it }
+    runs.forEachIndexed { i, run ->
+        if (i == pasteBefore && canPaste) Group { ToolButton(tr("Paste"), R.drawable.ic_clipboard_paste, false, onClick = onPaste) }
+        Group { for (tool in run) key(tool) { Own(tool) } }
     }
-    Group {
-        ToolButton(tr("Undo"), R.drawable.ic_undo_2, false, enabled = tools.typing?.canUndo ?: editor.history.canUndo) { tools.undo(editor) }
-        ToolButton(tr("Redo"), R.drawable.ic_redo_2, false, enabled = tools.typing?.canRedo ?: editor.history.canRedo) { tools.redo(editor) }
-    }
-    if (phone) Group {
-        Snapshot()
-        first()
-    }
-    Group(more)
+    if (pasteBefore == runs.size && canPaste) Group { ToolButton(tr("Paste"), R.drawable.ic_clipboard_paste, false, onClick = onPaste) }
 }
 
 @Composable

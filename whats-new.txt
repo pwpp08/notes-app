@@ -1,3 +1,9 @@
+Compact customizable toolbar (with long-press quick flyout strips for pen, highlighter, eraser and lasso) and distraction-free notebook/canvas view that hides the sidebar and header until toggled back.
+Customize both the toolbar and the pen-button flick-up tool wheel at three levels: App default (Settings), Folder override, and Notebook/Canvas override.
+Browser-style tabs now open only for notebooks and canvases via the three-dots menu (Open in tabs), instead of opening automatically for spaces or folders.
+Breadcrumb navigation now jumps straight to the chosen folder or space with smooth scrolling and a clean back trail.
+Handwriting language is now detected automatically (no per-notebook setting), and only the classic black-and-white app icon remains.
+Snapshot now has its own icon and Scan paper moved into More tools; fixed overlapping textbox labels (layers, pen thickness) and closed AI circling rings smoothly without changing drawn parts.
 Hardened canvas/selection/stylus reliability (small selections stay draggable, NaN pressure guard, atomic layer saves, multi-pointer palm rejection, non-stuck stylus buttons, readable zoomed-out page numbers, and broad tablet/foldable/USI 2.0/S Pen/Xiaomi/Lenovo/OnePlus/Huawei/Boox support).
 Added share-menu web clipper: share a browser link to Notely to open it as a live web widget or save it into a space or folder.
 Added per-folder sort order, zoom lock, two-finger-only pan, and configurable two-finger tap action (Undo, Redo, Last tool, Lasso, Nothing).
@@ -21,12 +27,9 @@ Hold the pen button and flick up on the page to open a customizable quick tool w
 Selected handwriting now has a Layout button for Left, Center or Right alignment and Tight, Normal or Wide spacing.
 Long-press a document or folder on Home or in a space and drag it onto a folder or sidebar space to move it.
 Open or share PDFs directly into Notely, pick the project and folder, and optionally pair them with a notebook or canvas.
-Keep multiple notebooks, PDFs, folders and spaces open side by side in the new tab bar.
-The Forest app icon now uses the new green sparkle logo. Choose between Classic and Forest in Settings under Look.
 Export only the PDF pages you need, even out of order, with the page picker in Export as PDF.
 Paper color now carries over to every new page and can be changed for the whole notebook from the Paper menu.
 Removed the empty Add page rectangle below the last page; pull past the bottom to add a new page automatically.
-Choose between the Classic and Forest app icons in Settings under Look.
 Create folders right from Home with New Folder and pick which space or folder to save them in.
 Stylus buttons work with any Android pen as well as S Pen, and layouts adapt cleanly from compact tablets to large screens.
 Lasso now selects by rectangle as well as freehand, lets you choose which kinds of items to include, and has side handles to reflow handwriting into a narrower or wider column. Tap the lasso twice.

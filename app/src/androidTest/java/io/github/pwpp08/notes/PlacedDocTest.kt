@@ -136,7 +136,7 @@ class PlacedDocTest : TabletTest() {
         val left = page().viewport
 
         finger(listOf(card.x + card.width / 2 to card.y + card.height / 2).let { it + it })
-        await("Back to Mind map")
+        awaitButton("Back to Mind map")
         awaitPage()
         assertTrue("the notebook is open", page().viewport != left)
         pen(List(30) { 120f + it * 6 to 160f })
@@ -145,7 +145,7 @@ class PlacedDocTest : TabletTest() {
         shot("focus-mode")
         pen(List(30) { 120f + it * 6 to 380f })
         back() // At once, with the last line still on its way.
-        awaitGone("Back to Mind map")
+        compose.waitUntil("Back to Mind map to go", 30_000) { count(hasContentDescription("Back to Mind map")) == 0 }
         awaitPage()
         assertEquals("every line is kept", 9, strokes("a"))
         assertEquals("the canvas is where it was", left, page().viewport)
@@ -158,12 +158,12 @@ class PlacedDocTest : TabletTest() {
         press("Redo")
         compose.waitUntil("the card to be back", 30_000) { items("b").size == 1 }
 
-        // The button does the same as a tap, and so does the way back at the top.
+        // The button does the same as a tap, and so does the way back on the toolbar.
         press("Open Power series")
-        await("Back to Mind map")
+        awaitButton("Back to Mind map")
         awaitPage()
-        tap("Back to Mind map")
-        awaitGone("Back to Mind map")
+        press("Back to Mind map")
+        compose.waitUntil("Back to Mind map to go", 30_000) { count(hasContentDescription("Back to Mind map")) == 0 }
         awaitPage()
         assertEquals(left, page().viewport)
 
@@ -179,25 +179,25 @@ class PlacedDocTest : TabletTest() {
         add("Untitled Canvas", "b", 1)
         awaitButton("Open Untitled Canvas")
         press("Open Untitled Canvas")
-        await("Back to Mind map")
+        awaitButton("Back to Mind map")
         awaitPage()
         add("Mind map", "c", 1)
         awaitButton("Open Mind map")
         shot("canvas-on-canvas")
         // Opening the first from the second leads back to it, not ever deeper.
         press("Open Mind map")
-        awaitGone("Back to Mind map")
+        compose.waitUntil("Back to Mind map to go", 30_000) { count(hasContentDescription("Back to Mind map")) == 0 }
         awaitPage()
         awaitButton("Open Untitled Canvas")
         shot("canvas-nested")
 
         press("Open Untitled Canvas")
-        await("Back to Mind map")
+        awaitButton("Back to Mind map")
         awaitPage()
         press("More")
         tap("Move to trash")
         await("Undo")
-        awaitGone("Back to Mind map")
+        compose.waitUntil("Back to Mind map to go", 30_000) { count(hasContentDescription("Back to Mind map")) == 0 }
         awaitPage()
         SystemClock.sleep(500)
         assertEquals("nothing to open", 0, count(hasContentDescription("Open Untitled Canvas")))
