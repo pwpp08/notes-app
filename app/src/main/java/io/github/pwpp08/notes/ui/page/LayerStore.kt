@@ -185,7 +185,12 @@ class LayerStore(private val file: File?) {
                 if (target.exists()) target.delete()
             } else {
                 target.parentFile?.mkdirs()
-                target.writeText(data.encode(), Charsets.UTF_8)
+                val tmp = File(target.parentFile, "${target.name}.tmp")
+                tmp.writeText(data.encode(), Charsets.UTF_8)
+                if (!tmp.renameTo(target)) {
+                    target.writeText(data.encode(), Charsets.UTF_8)
+                    tmp.delete()
+                }
             }
         }
     }

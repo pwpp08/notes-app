@@ -134,7 +134,8 @@ fun MiniMap(editor: PageEditor, view: PageView, modifier: Modifier) {
 
 private fun pictureOf(marks: List<Mark>, items: List<Bounds>, itemColor: Int): Picture? {
     val all = (marks.mapNotNull { it.reach } + items).reduceOrNull(Bounds::plus) ?: return null
-    val scale = 640 / maxOf(all.right - all.left, all.bottom - all.top)
+    val span = maxOf(all.right - all.left, all.bottom - all.top).coerceAtLeast(1f)
+    val scale = 640f / span
     fun pixels(length: Float) = (length * scale).roundToInt().coerceAtLeast(1)
     val bitmap = Bitmap.createBitmap(pixels(all.right - all.left), pixels(all.bottom - all.top), Bitmap.Config.ARGB_8888)
     val canvas = BitmapCanvas(bitmap)

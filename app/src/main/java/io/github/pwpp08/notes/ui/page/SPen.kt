@@ -31,7 +31,7 @@ object SPen {
      * They are turned back into Android's, which is all the rest of the app understands.
      */
     fun read(event: MotionEvent): MotionEvent {
-        if (event.getToolType(event.actionIndex).isPen()) lastSeen = SystemClock.uptimeMillis()
+        if (hasPen(event)) lastSeen = SystemClock.uptimeMillis()
         watchButton(event)
         val usual = when (event.actionMasked) {
             211 -> MotionEvent.ACTION_DOWN
@@ -43,12 +43,19 @@ object SPen {
                 return event
             }
         }
-        heldInSamsungsWay = true
+        heldInSamsungsWay = usual != MotionEvent.ACTION_CANCEL && usual != MotionEvent.ACTION_UP
         return MotionEvent.obtain(event).apply { action = usual }
     }
 
+    private fun hasPen(event: MotionEvent): Boolean {
+        for (i in 0 until event.pointerCount) {
+            if (event.getToolType(i).isPen()) return true
+        }
+        return false
+    }
+
     /**
-     * Modern Android styluses (USI 2.0, Xiaomi, OnePlus, Lenovo, Wacom) often report barrel
+     * Modern Android styluses (USI 2.0, Xiaomi, OnePlus, Lenovo, Huawei, Wacom, Boox) often report barrel
      * and tail buttons as KeyEvents rather than MotionEvent.buttonState.
      */
     fun readKey(event: KeyEvent): Boolean = readKey(event.action, event.keyCode, event.repeatCount, event.eventTime)
@@ -74,7 +81,7 @@ object SPen {
     }
 
     private fun watchButton(event: MotionEvent) {
-        if (!event.getToolType(event.actionIndex).isPen()) return
+        if (!hasPen(event)) return
         val above = when (event.actionMasked) {
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> true
             // It comes before a touch too, and does not say reliably whether the button is held.
@@ -82,6 +89,8 @@ object SPen {
             else -> false
         }
         val held = event.buttonState and STYLUS_BUTTONS != 0
+        // Prevent Samsung's vendor action flag from sticking after hover resumes without the button pressed.
+        if (above && !held) heldInSamsungsWay = false
         if (button.sees(held, above, event.eventTime)) onPressTwice?.invoke()
     }
 

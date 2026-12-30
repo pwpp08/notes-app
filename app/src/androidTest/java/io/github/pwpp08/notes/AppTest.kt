@@ -91,7 +91,7 @@ class AppTest : TabletTest() {
         await("Nothing here yet. Tap New to add a folder or a document.")
         newFolder("Maths")
         tap("Maths")
-        compose.waitUntil { compose.onAllNodesWithText("Year 1").fetchSemanticsNodes().size == 1 }
+        compose.waitUntil { compose.onAllNodesWithText("Year 1").fetchSemanticsNodes().isNotEmpty() && count(hasText("Nothing here yet. Tap New to add a folder or a document.")) > 0 }
         compose.onNodeWithContentDescription("More").performClick()
         shot("folder-menu")
         tap("Pin")

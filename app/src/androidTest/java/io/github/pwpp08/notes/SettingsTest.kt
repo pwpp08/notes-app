@@ -86,15 +86,16 @@ class SettingsTest : TabletTest() {
         shot("settings-soft")
         choose("White paper in the dark theme")
 
-        choose("Tap with two fingers to undo")
+        compose.onNodeWithText("Tap with two fingers").performScrollTo()
+        choose("Nothing")
         choose("While the button on the pen is held")
         compose.onNodeWithText("Any document can have its own: open it and tap Paper on the toolbar.").performScrollTo()
         shot("settings-pen-button")
         choose("Highlight")
-        compose.waitUntil("the list to close", 30_000) { count(hasText("Snapshot")) == 0 }
+        compose.waitUntil("the list to close", 30_000) { count(hasText("Switch PDF")) == 0 }
         choose("When the button is pressed twice")
         choose("Erase")
-        compose.waitUntil("the list to close", 30_000) { count(hasText("Snapshot")) == 0 }
+        compose.waitUntil("the list to close", 30_000) { count(hasText("Switch PDF")) == 0 }
         compose.onNodeWithText("Pressing harder makes new lines thicker").performScrollTo()
         shot("settings-pen-button-closed")
         choose("Lined")

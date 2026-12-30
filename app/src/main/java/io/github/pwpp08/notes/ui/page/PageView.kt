@@ -587,6 +587,7 @@ class PageView(
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        finishWriting()
         if (SPen.onPressTwice === pressedTwice) SPen.onPressTwice = null
     }
 
@@ -1391,7 +1392,8 @@ class PageView(
                 over.invalidate()
                 return
             }
-            val zoom = if (count > 1 && spread0 > 1 && !tools.choices.zoomLocked) spread / spread0 else 1f
+            val rawZoom = if (count > 1 && spread0 > 1f && !tools.choices.zoomLocked) spread / spread0 else 1f
+            val zoom = if (rawZoom.isFinite() && rawZoom > 0f) rawZoom else 1f
             zoomed *= zoom
             if (count == 1 && tools.choices.twoFingerPanOnly) return
             val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)

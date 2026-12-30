@@ -5,7 +5,10 @@ import android.view.MotionEvent
 /** The pressure at which a line is as thick as chosen. Follows from the range of our pen, 0.5 to 1.6 times. */
 internal const val ORDINARY = 0.5f / 1.1f
 
-internal fun pressedBy(share: Float, pressure: Float) = (ORDINARY + (pressure - ORDINARY) * share).coerceIn(0f, 1f)
+internal fun pressedBy(share: Float, pressure: Float): Float {
+    val safe = if (pressure.isFinite()) pressure else ORDINARY
+    return (ORDINARY + (safe - ORDINARY) * share).coerceIn(0f, 1f)
+}
 
 /**
  * The same movement, pressed more or less hard, and with [guide] also moved. Changing what the pen

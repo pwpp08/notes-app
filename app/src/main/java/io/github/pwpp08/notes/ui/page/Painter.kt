@@ -438,8 +438,8 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
         val x = v.x + leaf.bounds.centerX * v.scale
         val y = v.y + (leaf.bounds.bottom + SHEET_GAP / 2) * v.scale
         val gap = SHEET_GAP * v.scale
-        // Still readable where pages are as small as on a phone.
-        val high = maxOf(0.3f * gap, minOf(0.42f * gap, 9 * dp)).coerceAtMost(11 * dp)
+        // Still readable where pages are zoomed far out or shown on a small screen.
+        val high = maxOf(0.3f * gap, minOf(0.42f * gap, 9 * dp)).coerceIn(6.5f * dp, 11 * dp)
         paint.color = colors.label
         canvas.drawRoundRect(x - 1.8f * high, y - high, x + 1.8f * high, y + high, high, high, paint)
         text.color = colors.onLabel

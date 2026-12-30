@@ -1,3 +1,4 @@
+Hardened canvas/selection/stylus reliability (small selections stay draggable, NaN pressure guard, atomic layer saves, multi-pointer palm rejection, non-stuck stylus buttons, readable zoomed-out page numbers, and broad tablet/foldable/USI 2.0/S Pen/Xiaomi/Lenovo/OnePlus/Huawei/Boox support).
 Added share-menu web clipper: share a browser link to Notely to open it as a live web widget or save it into a space or folder.
 Added per-folder sort order, zoom lock, two-finger-only pan, and configurable two-finger tap action (Undo, Redo, Last tool, Lasso, Nothing).
 Added thinner pens (down to 0.15 mm), exact mm thickness input, and saved named pen presets in the pen menu.

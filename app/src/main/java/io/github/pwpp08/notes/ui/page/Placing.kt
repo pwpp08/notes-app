@@ -117,16 +117,24 @@ class SelectionBox(private val selection: Selection, v: Viewport, private val dp
         val py = back.y(x, y)
         if (hypot(px - box.centerX, py - knobY) < 24 * dp) return Hold.Knob
         val inside = box.contains(px, py)
-        // Something small is still mostly there to be moved.
-        val reach = if (inside) minOf(24 * dp, (box.right - box.left) / 3, (box.bottom - box.top) / 3) else 24 * dp
-        val corner = corners.indexOfFirst { (cx, cy) -> hypot(px - cx, py - cy) < reach }
-        if (corner >= 0) return selection.frame.run {
-            val ax = if (corner == 0 || corner == 3) right else left
-            val ay = if (corner < 2) bottom else top
-            turning(this, selection.turn).let { Hold.Corner(it.x(ax, ay), it.y(ax, ay)) }
+        // Small selections (e.g. a dot on an 'i' or an arrowhead) must stay easy to drag from inside;
+        // their corners remain grabbable from just outside the box.
+        val wide = box.right - box.left
+        val high = box.bottom - box.top
+        val reach = if (inside) {
+            if (minOf(wide, high) < 48 * dp) 0f
+            else minOf(24 * dp, (wide - 28 * dp) / 2, (high - 28 * dp) / 2).coerceAtLeast(0f)
+        } else 24 * dp
+        if (reach > 0f) {
+            val corner = corners.indexOfFirst { (cx, cy) -> hypot(px - cx, py - cy) < reach }
+            if (corner >= 0) return selection.frame.run {
+                val ax = if (corner == 0 || corner == 3) right else left
+                val ay = if (corner < 2) bottom else top
+                turning(this, selection.turn).let { Hold.Corner(it.x(ax, ay), it.y(ax, ay)) }
+            }
+            val side = sides.indexOfFirst { (sx, sy) -> hypot(px - sx, py - sy) < reach }
+            if (side >= 0) return Hold.Side(left = side == 0)
         }
-        val side = sides.indexOfFirst { (sx, sy) -> hypot(px - sx, py - sy) < reach }
-        if (side >= 0) return Hold.Side(left = side == 0)
         return if (inside) Hold.Middle else null
     }
 }
