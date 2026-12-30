@@ -1,9 +1,11 @@
 package io.github.pwpp08.notes.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -44,6 +48,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -82,7 +92,12 @@ import java.time.LocalTime
 
 /** [from] is the document this one was opened from, if it was. [onMenu] opens the sidebar where there is no room to show it. */
 @Composable
-fun Screen(library: Library, place: String, from: Doc?, actions: Actions, onMenu: (() -> Unit)?, settings: @Composable () -> Unit, writingTest: @Composable () -> Unit, page: @Composable (Doc, home: Doc?) -> Unit) {
+fun Screen(
+    library: Library, place: String, from: Doc?, actions: Actions, onMenu: (() -> Unit)?,
+    settings: @Composable () -> Unit, writingTest: @Composable () -> Unit,
+    typefaceStudio: @Composable () -> Unit = {},
+    page: @Composable (Doc, home: Doc?) -> Unit,
+) {
     val folder = library.folder(place.removePrefix("folder:"))
     val space = library.space(folder?.spaceId ?: place.removePrefix("space:"))
     val doc = library.doc(place.removePrefix("doc:"))
@@ -96,6 +111,7 @@ fun Screen(library: Library, place: String, from: Doc?, actions: Actions, onMenu
             Place.SETTINGS -> tr("Settings")
             Place.SEARCH -> tr("Search")
             Place.WRITING_TEST -> tr("Handwriting test")
+            Place.TYPEFACE_STUDIO -> tr("Personal typeface")
             else -> null
         }?.let { Box(Modifier.padding(horizontal = gutter)) { PageTitle(it) } }
         when {
@@ -104,6 +120,7 @@ fun Screen(library: Library, place: String, from: Doc?, actions: Actions, onMenu
             place == Place.SEARCH -> Search(library, actions)
             place == Place.TRASH -> Trash(library, actions)
             place == Place.WRITING_TEST -> writingTest()
+            place == Place.TYPEFACE_STUDIO -> typefaceStudio()
             place == Place.SETTINGS -> settings()
             place == Place.TUTORS ->
                 TutorsScreen(LocalTutor.current)
@@ -136,6 +153,7 @@ private fun TopBar(
             Place.RECENTS -> add(Crumb(tr("Recents"), place) { Icon(R.drawable.ic_clock) })
             Place.SEARCH -> add(Crumb(tr("Search"), place) { Icon(R.drawable.ic_search) })
             Place.WRITING_TEST -> add(Crumb(tr("Handwriting test"), place) { Icon(R.drawable.ic_pencil) })
+            Place.TYPEFACE_STUDIO -> add(Crumb(tr("Personal typeface"), place) { Icon(R.drawable.ic_type) })
             Place.TRASH -> add(Crumb(tr("Trash"), place) { Icon(R.drawable.ic_trash_2) })
             Place.SETTINGS -> add(Crumb(tr("Settings"), place) { Icon(R.drawable.ic_sliders_horizontal) })
             Place.TUTORS -> add(Crumb(tr("AI Tutors"), place) { Icon(R.drawable.ic_git_branch) })
@@ -278,6 +296,27 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
             for (doc in shown.take(12)) DocCard(doc, library, actions, 280.dp)
         }
     }
+    val topFolders = library.folders.filter { it.parentId == null }.sortedBy { it.name.lowercase() }
+    if (topFolders.isNotEmpty()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = if (phone) 24.dp else 36.dp).heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(R.drawable.ic_folder, tint = colors.ink2)
+            Txt(tr("Folders"), Modifier.weight(1f).semantics { heading() }, color = colors.ink2)
+        }
+        Box(Modifier.padding(horizontal = gutter).fillMaxWidth().height(1.dp).background(colors.line))
+        if (phone) FlowRow(
+            Modifier.padding(horizontal = gutter, vertical = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) { for (f in topFolders) FolderTile(f, library, actions) }
+        else Row(
+            Modifier.padding(top = 20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = gutter),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+        ) { for (f in topFolders) FolderTile(f, library, actions) }
+    }
 }
 
 @Composable
@@ -330,39 +369,67 @@ private fun NewCard(name: String, icon: Int, tint: Color, modifier: Modifier, ta
 }
 
 @Composable
-private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = cardWidth()) = MenuButton(
-    { openMenu ->
-        Column(
-            Modifier.width(width).clip(NotesShapes.doc).background(colors.card)
-                .border(1.dp, colors.line, NotesShapes.doc)
-                .combinedClickable(
-                    role = Role.Button,
-                    onLongClickLabel = tr("More"),
-                    onLongClick = openMenu,
-                    onClick = { actions.open(Place.doc(doc.id)) },
-                ),
-        ) {
-            Thumbnail(doc, library)
-            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
-            Row(
-                Modifier.padding(start = if (LocalRoom.current.phone) 20.dp else 14.dp, top = 8.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = cardWidth()) {
+    val drag = LocalLibraryDrag.current
+    val haptic = LocalHapticFeedback.current
+    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val lifted = drag?.dragging?.id == doc.id
+    MenuButton(
+        { openMenu ->
+            Column(
+                Modifier.width(width)
+                    .alpha(if (lifted) 0.45f else 1f)
+                    .clip(NotesShapes.doc)
+                    .background(colors.card)
+                    .border(1.dp, colors.line, NotesShapes.doc)
+                    .onGloballyPositioned { coords = it }
+                    .clickable(role = Role.Button) { actions.open(Place.doc(doc.id)) }
+                    .pointerInput(doc.id, library, drag) {
+                        if (drag == null) return@pointerInput
+                        var moved = Offset.Zero
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { start ->
+                                val root = coords?.localToRoot(start) ?: start
+                                moved = Offset.Zero
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                drag.start(doc, root)
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                moved += amount
+                                drag.move(amount, library.blockedFor(doc))
+                            },
+                            onDragEnd = {
+                                val target = drag.finish(library.blockedFor(doc))
+                                if (target != null) actions.move(doc, target.spaceId, target.folderId)
+                                else if (moved.getDistance() < 12f) openMenu()
+                            },
+                            onDragCancel = { drag.cancel() },
+                        )
+                    },
             ) {
-                Icon(doc.type.icon(), tint = doc.type.tint())
-                Column(Modifier.weight(1f)) {
-                    Txt(doc.name)
-                    Txt(
-                        tr("Edited {0}", ago(System.currentTimeMillis() - doc.editedAt)),
-                        style = NotesType.caption, color = colors.ink3,
-                    )
+                Thumbnail(doc, library)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+                Row(
+                    Modifier.padding(start = if (LocalRoom.current.phone) 20.dp else 14.dp, top = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(doc.type.icon(), tint = doc.type.tint())
+                    Column(Modifier.weight(1f)) {
+                        Txt(doc.name)
+                        Txt(
+                            tr("Edited {0}", ago(System.currentTimeMillis() - doc.editedAt)),
+                            style = NotesType.caption, color = colors.ink3,
+                        )
+                    }
+                    IconButton(R.drawable.ic_ellipsis, tr("More about {0}", doc.name), openMenu, tint = colors.ink3, iconSize = 16.dp)
                 }
-                IconButton(R.drawable.ic_ellipsis, tr("More about {0}", doc.name), openMenu, tint = colors.ink3, iconSize = 16.dp)
             }
-        }
-    },
-    menuFor(doc, library, actions),
-)
+        },
+        menuFor(doc, library, actions),
+    )
+}
 
 @Composable
 private fun Thumbnail(doc: Doc, library: Library) {
@@ -691,27 +758,64 @@ private fun Contents(
 }
 
 @Composable
-private fun FolderTile(folder: Folder, library: Library, actions: Actions) = MenuButton(
-    { openMenu ->
-        Column(
-            Modifier.width(cardWidth(200.dp)).clip(NotesShapes.card)
-                .combinedClickable(
-                    role = Role.Button,
-                    onLongClickLabel = tr("More"),
-                    onLongClick = openMenu,
-                    onClick = { actions.open(Place.folder(folder.id)) },
-                )
-                .padding(vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val count = library.itemCount(folder)
-            FolderPicture(folder.tint(), icon = folder.icon)
-            Txt(folder.name, Modifier.padding(top = 14.dp))
-            Txt(if (count == 1) tr("1 item") else tr("{0} items", count), style = NotesType.caption, color = colors.ink3)
-        }
-    },
-    menuFor(folder, library, actions),
-)
+private fun FolderTile(folder: Folder, library: Library, actions: Actions) {
+    val drag = LocalLibraryDrag.current
+    val haptic = LocalHapticFeedback.current
+    val dropKey = "folder:${folder.id}"
+    val hovered = drag?.hoveredKey == dropKey
+    val lifted = drag?.dragging?.id == folder.id
+    val dropBg by animateColorAsState(if (hovered) colors.panel else Color.Transparent, label = "folderDropBg")
+    val dropBorder by animateColorAsState(if (hovered) colors.ink2 else Color.Transparent, label = "folderDropBorder")
+    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    DisposableEffect(drag, dropKey) { onDispose { drag?.unregister(dropKey) } }
+    MenuButton(
+        { openMenu ->
+            Column(
+                Modifier.width(cardWidth(200.dp))
+                    .alpha(if (lifted) 0.45f else 1f)
+                    .clip(NotesShapes.card)
+                    .background(dropBg)
+                    .border(if (hovered) 1.5.dp else 0.dp, dropBorder, NotesShapes.card)
+                    .onGloballyPositioned {
+                        coords = it
+                        drag?.register(DropTarget(dropKey, it.boundsInRoot(), folder.spaceId, folder.id, folder.name))
+                    }
+                    .clickable(role = Role.Button) { actions.open(Place.folder(folder.id)) }
+                    .pointerInput(folder.id, library, drag) {
+                        if (drag == null) return@pointerInput
+                        var moved = Offset.Zero
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { start ->
+                                val root = coords?.localToRoot(start) ?: start
+                                moved = Offset.Zero
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                drag.start(folder, root)
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                moved += amount
+                                drag.move(amount, library.blockedFor(folder))
+                            },
+                            onDragEnd = {
+                                val target = drag.finish(library.blockedFor(folder))
+                                if (target != null) actions.move(folder, target.spaceId, target.folderId)
+                                else if (moved.getDistance() < 12f) openMenu()
+                            },
+                            onDragCancel = { drag.cancel() },
+                        )
+                    }
+                    .padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val count = library.itemCount(folder)
+                FolderPicture(folder.tint(), icon = folder.icon)
+                Txt(folder.name, Modifier.padding(top = 14.dp))
+                Txt(if (count == 1) tr("1 item") else tr("{0} items", count), style = NotesType.caption, color = colors.ink3)
+            }
+        },
+        menuFor(folder, library, actions),
+    )
+}
 
 @Composable
 private fun TabLabel(tab: Tab, on: Boolean, slim: Boolean, onClick: () -> Unit) {

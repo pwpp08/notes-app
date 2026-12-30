@@ -1,3 +1,22 @@
+Circle a sketch with the tutor to restyle it as a clean SVG infographic, interactive cutaway diagram, or 3D visual.
+Pick a per-notebook diagram style (Biology, Physics, Chemistry, Technical or Minimal) in the Paper menu.
+Optional on-device Auto-refine handwriting smooths strokes while keeping sharp corners crisp. Turn it on in Settings.
+Optional handwriting spellcheck underlines misspelled words and replaces them in your own handwriting (or typed text).
+Math Assist now pops up over sums and functions with Solve, Insert graph, Ask AI, Copy LaTeX and Convert.
+Optional sentence autocomplete suggests continuations from your notes and writes them in your handwriting.
+Make flashcards directly from selected PDF pages (via the Paper menu) or from a circled/lassoed area.
+Draw letters, digits, accents and syllables in Settings under Handwriting > Personal typeface to build your own handwriting font.
+Measure distances and angles with the new Calipers tool in More tools.
+Tap a handwritten word or line of text with the highlighter to snap a clean highlight across it.
+Hold the pen button and flick up on the page to open a customizable quick tool wheel. Configure its tools in Settings.
+Selected handwriting now has a Layout button for Left, Center or Right alignment and Tight, Normal or Wide spacing.
+Long-press a document or folder on Home or in a space and drag it onto a folder or sidebar space to move it.
+Open or share PDFs directly into Notely, pick the project and folder, and optionally pair them with a notebook or canvas.
+Keep multiple notebooks, PDFs, folders and spaces open side by side in the new tab bar.
+The Forest app icon now uses the new green sparkle logo. Choose between Classic and Forest in Settings under Look.
+Export only the PDF pages you need, even out of order, with the page picker in Export as PDF.
+Paper color now carries over to every new page and can be changed for the whole notebook from the Paper menu.
+Removed the empty Add page rectangle below the last page; pull past the bottom to add a new page automatically.
 Choose between the Classic and Forest app icons in Settings under Look.
 Create folders right from Home with New Folder and pick which space or folder to save them in.
 Stylus buttons work with any Android pen as well as S Pen, and layouts adapt cleanly from compact tablets to large screens.
@@ -44,7 +63,6 @@ Attach PDFs to a notebook and switch between your notes and the book with one ta
 Every notebook can have its own choice for the button on the pen: tap Paper on the toolbar. New ones are your three pens, Snapshot, Ask tutor, Move page and Undo.
 Press the button on the pen twice above the page to change tools: choose what for in Settings.
 Keep the pen still after drawing a circle, line, rectangle, triangle, star or arrow, and it becomes a clean shape.
-Tap the empty page with the plus under your last page to add one.
 Crop a picture right after adding it, or later with Crop.
 On a phone: read your notes full screen, study your flashcards, and export a note as PDF, PNG or JPEG. Writing stays on the tablet.
 Widgets move and shrink like floating windows on the tablet.

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -25,12 +26,14 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -138,6 +141,7 @@ object Place {
     const val SEARCH = "search"
     const val TRASH = "trash"
     const val WRITING_TEST = "writing-test"
+    const val TYPEFACE_STUDIO = "typeface-studio"
     const val SETTINGS = "settings"
     fun space(id: String) = "space:$id"
     fun folder(id: String) = "folder:$id"
@@ -157,6 +161,7 @@ sealed interface Ask {
     data object NewSpace : Ask
     data class Rename(val item: Item) : Ask
     data class Move(val item: Item) : Ask
+    data class OpenPdf(val uri: Uri) : Ask
     /** [page] is the one on the screen, when there are others too. */
     data class Export(val doc: Doc, val page: String? = null) : Ask
     data class Attach(val home: Doc) : Ask
@@ -196,6 +201,7 @@ interface Actions {
     fun attachFiles(home: Doc)
     fun attach(home: Doc, pdf: Doc)
     fun detach(home: Doc, pdf: Doc)
+    fun move(item: Item, spaceId: String, folderId: String?)
     fun ask(ask: Ask)
     fun togglePin(folder: Folder)
     fun toggleStar(doc: Doc)
@@ -222,7 +228,11 @@ private object CreateFile : ActivityResultContract<Pair<String, String>, Uri?>()
 private class Notice(val text: String, val stays: Boolean = false, val full: Boolean = false, val undo: (() -> Unit)? = null)
 
 @Composable
-fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice, backups: Backups? = null, readings: Readings? = null, updates: Updates? = null, crashes: CrashReports? = null, boards: Boards? = null) {
+fun NotesApp(
+    store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice,
+    backups: Backups? = null, readings: Readings? = null, updates: Updates? = null, crashes: CrashReports? = null, boards: Boards? = null,
+    incomingPdf: Uri? = null, onConsumeIncomingPdf: () -> Unit = {},
+) {
     val loaded by store.library.collectAsState()
     val library = loaded
     val dark = when (library?.theme) {
@@ -260,7 +270,7 @@ fun NotesApp(store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: Ca
                 if (welcome) Welcome { name ->
                     store.setYou(name, library.theme)
                     welcome = false
-                } else LoadedApp(store, library, ink, backups, updates, crashes, tools) { doc, home, actions, onNotice ->
+                } else LoadedApp(store, library, ink, backups, updates, crashes, tools, incomingPdf, onConsumeIncomingPdf) { doc, home, actions, onNotice ->
                     PageScreen(
                         doc, home, library, ink, widgets, tools, actions, onNotice,
                         onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
@@ -289,19 +299,43 @@ private fun LoadedApp(
     updates: Updates?,
     crashes: CrashReports?,
     tools: Tools,
+    incomingPdf: Uri?,
+    onConsumeIncomingPdf: () -> Unit,
     page: @Composable (Doc, home: Doc?, Actions, onNotice: (String) -> Unit) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val readings = LocalReadings.current
     var trail by rememberSaveable { mutableStateOf(arrayListOf(Place.HOME)) }
+    var openTabs by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val dragState = remember { LibraryDragState() }
     var ask by remember { mutableStateOf<Ask?>(null) }
     var notice by remember { mutableStateOf<Notice?>(null) }
     val place = trail.last()
+
+    LaunchedEffect(incomingPdf) {
+        if (incomingPdf != null) {
+            ask = Ask.OpenPdf(incomingPdf)
+            onConsumeIncomingPdf()
+        }
+    }
+
+    LaunchedEffect(library) {
+        val pruned = TabList.prune(openTabs) { tab ->
+            when {
+                tab.startsWith("doc:") -> library.doc(tab.removePrefix("doc:")) != null
+                tab.startsWith("folder:") -> library.folder(tab.removePrefix("folder:")) != null
+                tab.startsWith("space:") -> library.space(tab.removePrefix("space:")) != null
+                else -> false
+            }
+        }
+        if (pruned.size != openTabs.size) openTabs = ArrayList(pruned)
+    }
 
     /** Every way of moving through the app comes past here, so fresh ink is safe before its page goes. */
     fun go(to: List<String>) {
         tools.finishWriting()
         trail = ArrayList(to)
+        to.lastOrNull()?.let { openTabs = ArrayList(TabList.open(openTabs, it)) }
     }
 
     /** Sidebar destinations start a fresh trail, so Back always leads Home and then out. */
@@ -495,6 +529,14 @@ private fun LoadedApp(
             scope.launch { store.detach(home, pdf) }
         }
 
+        override fun move(item: Item, spaceId: String, folderId: String?) {
+            val targetName = folderId?.let(library::folder)?.name ?: library.space(spaceId)?.name ?: return
+            scope.launch {
+                store.move(item, spaceId, folderId)
+                notice = Notice(tr("Moved \u201C{0}\u201D to \u201C{1}\u201D.", item.name, targetName))
+            }
+        }
+
         override fun ask(ask: Ask) = show(ask)
 
         override fun togglePin(folder: Folder) {
@@ -535,6 +577,7 @@ private fun LoadedApp(
             onAccount = { ask = Ask.Account },
             onBackup = backups?.let { { ask = Ask.Backup } },
             onWritingTest = readings?.let { { actions.open(Place.WRITING_TEST) } },
+            onTypefaceStudio = { actions.open(Place.TYPEFACE_STUDIO) },
             onPrivacy = { ask = Ask.Privacy },
             ownKey = ownKey == true,
             onOwnKey = { ask = Ask.OwnKey },
@@ -572,23 +615,49 @@ private fun LoadedApp(
             onYou = { leave(); actions.open(Place.SETTINGS) },
         )
         // The sidebar's color runs under the status bar; its content does not.
-        Row(Modifier.fillMaxSize()) {
-            if (!phone) {
-                Side(expanded, { expanded = !expanded }) {}
-                Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
-            }
-            // An open document and a review have a phone's whole screen to themselves, and see to its edges on their own.
-            val whole = phone && hereDoc != null
-            val back = if (phone && CardPlace.whole(place)) colors.app else Color.Transparent
-            Box(Modifier.weight(1f).fillMaxHeight().background(back).then(if (whole) Modifier else Modifier.safeDrawingPadding())) {
-                val from = trail.dropLast(1).lastOrNull()?.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }
-                CompositionLocalProvider(LocalGoTo provides actions::open, LocalGoToSource provides goToSource) {
-                    Screen(library, place, from, actions, { drawer = true }.takeIf { phone }, settings, { readings?.let { WritingTest(it, tools.fingerWrites) { go(trail.dropLast(1)) } } }) { doc, home -> page(doc, home, actions) { notice = Notice(it) } }
+        CompositionLocalProvider(LocalLibraryDrag provides dragState) {
+            Row(Modifier.fillMaxSize()) {
+                if (!phone) {
+                    Side(expanded, { expanded = !expanded }) {}
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(colors.line))
                 }
-                notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter).then(if (whole) Modifier.safeDrawingPadding() else Modifier)) { notice = null } }
+                // An open document and a review have a phone's whole screen to themselves, and see to its edges on their own.
+                val whole = phone && hereDoc != null
+                val back = if (phone && CardPlace.whole(place)) colors.app else Color.Transparent
+                Box(Modifier.weight(1f).fillMaxHeight().background(back).then(if (whole) Modifier else Modifier.safeDrawingPadding())) {
+                    val from = trail.dropLast(1).lastOrNull()?.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }
+                    val showTabs = (!phone && openTabs.isNotEmpty()) || (phone && !whole && openTabs.size >= 2)
+                    Column(Modifier.fillMaxSize()) {
+                        if (showTabs) {
+                            OpenTabBar(
+                                library = library,
+                                tabs = openTabs,
+                                current = place,
+                                onSelect = { tab -> go(if (tab == Place.HOME) listOf(Place.HOME) else listOf(Place.HOME, tab)) },
+                                onClose = { tab ->
+                                    val (remaining, next) = TabList.close(openTabs, tab, place)
+                                    openTabs = ArrayList(remaining)
+                                    if (next != null) go(if (next == Place.HOME) listOf(Place.HOME) else listOf(Place.HOME, next))
+                                },
+                                onNewTab = { jump(Place.HOME) },
+                            )
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            CompositionLocalProvider(LocalGoTo provides actions::open, LocalGoToSource provides goToSource) {
+                                Screen(
+                                    library, place, from, actions, { drawer = true }.takeIf { phone }, settings,
+                                    { readings?.let { WritingTest(it, tools.fingerWrites) { go(trail.dropLast(1)) } } },
+                                    typefaceStudio = { io.github.pwpp08.notes.reading.TypefaceStudioScreen { go(trail.dropLast(1)) } },
+                                ) { doc, home -> page(doc, home, actions) { notice = Notice(it) } }
+                            }
+                        }
+                    }
+                    notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter).then(if (whole) Modifier.safeDrawingPadding() else Modifier)) { notice = null } }
+                }
             }
+            if (phone) Drawer(drawer, { drawer = false }) { Side(true, { drawer = false }) { drawer = false } }
         }
-        if (phone) Drawer(drawer, { drawer = false }) { Side(true, { drawer = false }) { drawer = false } }
+        DragGhostOverlay(dragState)
     }
 
     if (scanned.isNotEmpty()) {
@@ -641,7 +710,31 @@ private fun LoadedApp(
             close()
             scope.launch { store.move(a.item, spaceId, folderId) }
         }
-        is Ask.Export -> ExportDialog(a.doc, a.page, close) { wish ->
+        is Ask.OpenPdf -> {
+            val fileName = remember(a.uri) {
+                runCatching {
+                    context.contentResolver.query(a.uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) c.getString(0) else null
+                    }
+                }.getOrNull() ?: a.uri.lastPathSegment ?: "PDF"
+            }
+            OpenPdfDialog(library, fileName, hereSpace, hereFolder?.id, close) { spaceId, folderId, pairWith ->
+                close()
+                scope.launch {
+                    notice = Notice(tr("Opening the file\u2026"), stays = true)
+                    val done = store.importFiles(context, listOf(a.uri), spaceId, folderId)
+                    val imported = done.docs.firstOrNull()
+                    if (imported != null && pairWith != null && imported.type == DocType.Pdf) {
+                        store.attach(pairWith, listOf(imported))
+                        actions.flip(pairWith, imported)
+                    } else if (imported != null) {
+                        actions.open(Place.doc(imported.id))
+                    }
+                    notice = done.summary()?.let { Notice(it) }
+                }
+            }
+        }
+        is Ask.Export -> ExportDialog(a.doc, a.page, ink, close) { wish ->
             close()
             tools.finishWriting()
             exporting = wish

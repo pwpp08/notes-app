@@ -94,10 +94,18 @@ internal fun MoreTools(tools: Tools, view: PageView, onImage: () -> Unit) = Box 
                     view.turnRuler()
                     open = false
                 }
+                Thing(tr("Calipers"), R.drawable.ic_calipers, view.calipers != null, Modifier.weight(1f)) {
+                    view.turnCalipers()
+                    open = false
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Thing(tr("Image"), R.drawable.ic_image, false, Modifier.weight(1f)) {
                     open = false
                     onImage()
                 }
+                Box(Modifier.weight(1f))
+                Box(Modifier.weight(1f))
             }
             if (tools.tool == Tool.Tape) {
                 val choices = tools.choices

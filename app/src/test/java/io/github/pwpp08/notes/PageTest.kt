@@ -198,5 +198,24 @@ class PageTest {
         editor.reflow(mapOf("img" to Affine.move(10f, 10f)))
         assertEquals(0, saved.size)
     }
-}
 
+    @Test fun addPageKeepsPaperTintAndSetPaperTintUpdatesNonPdfPages() {
+        val first = Page("p1", "doc", 0, 0, paperTint = "cream")
+        val pdfPage = Page("p2", "doc", 1, 0, pdfPage = 0, paperTint = null)
+        val editor = PageEditor(listOf(first, pdfPage), emptyList(), emptyList(), 0) {}
+
+        editor.addPage(after = 0)
+        assertEquals("cream", editor.leaves[1].page.paperTint)
+        assertEquals(null, editor.leaves[2].page.paperTint)
+
+        editor.setPaperTint("dark")
+        assertEquals("dark", editor.leaves[0].page.paperTint)
+        assertEquals("dark", editor.leaves[1].page.paperTint)
+        assertNull("PDF pages keep their own background", editor.leaves[2].page.paperTint)
+
+        editor.undo()
+        assertEquals("cream", editor.leaves[0].page.paperTint)
+        assertEquals("cream", editor.leaves[1].page.paperTint)
+        assertNull(editor.leaves[2].page.paperTint)
+    }
+}

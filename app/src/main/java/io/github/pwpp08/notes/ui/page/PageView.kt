@@ -236,14 +236,8 @@ class PageView(
     /** Whether a page can be added at the end, by a tap on the empty one there or by pulling past it. */
     var grows = true
 
-    /** The place of the next page, shown with a plus in it. In the measure of the document. */
-    val nextPage: Bounds?
-        get() = if (!type.paged || !grows || !writes) null else editor.leaves.last().bounds.run {
-            val by = bottom - top + SHEET_GAP
-            copy(top = top + by, bottom = bottom + by)
-        }
-
-    private fun onNextPage(x: Float, y: Float) = nextPage?.contains(viewport.toPageX(x), viewport.toPageY(y)) == true
+    /** Whether pulling past the end of the last page adds a new one. */
+    private val canGrow get() = type.paged && grows && writes
 
     private fun growPage() {
         editor.addPage()
@@ -254,8 +248,8 @@ class PageView(
     var pull by mutableFloatStateOf(0f)
         private set
 
-    /** All pages together with the place of the next one, or null for a canvas, which has no edges. */
-    private val stack get() = if (type.paged) (editor.leaves.map { it.bounds } + listOfNotNull(nextPage)).reduce(Bounds::plus)
+    /** All pages together, or null for a canvas, which has no edges. */
+    private val stack get() = if (type.paged) editor.leaves.map { it.bounds }.reduce(Bounds::plus)
         .let { it.copy(top = it.top - clearTop / viewport.scale, bottom = it.bottom + clearBottom / viewport.scale) } else null
 
     /** The page in the middle of the screen. */
@@ -287,6 +281,23 @@ class PageView(
         ruler = if (out) middle.let { (x, y) -> Ruler(x, y) } else null
         over.invalidate()
     }
+
+    /** Two draggable measuring jaws lying on the page. Not part of the document. */
+    var calipers by mutableStateOf<Calipers?>(null)
+        private set
+
+    fun turnCalipers(out: Boolean = calipers == null) {
+        calipers = if (out) middle.let { (x, y) ->
+            val half = (80f / viewport.scale).coerceAtLeast(16f)
+            Calipers(x - half, y, x + half, y)
+        } else null
+        over.invalidate()
+    }
+
+    /** Callbacks driven when the pen button is held and flicked upward. */
+    var onWheelStart: ((Float, Float) -> Unit)? = null
+    var onWheelMove: ((Float, Float) -> Unit)? = null
+    var onWheelEnd: ((Boolean) -> Unit)? = null
 
     /** Called where the text tool touched the page, and with a text box that is tapped again while it is selected. */
     var onText: (x: Float, y: Float, again: PlacedItem?) -> Unit = { _, _, _ -> }
@@ -578,7 +589,7 @@ class PageView(
         if (SPen.onPressTwice === pressedTwice) SPen.onPressTwice = null
     }
 
-    private enum class Job { Ink, Shape, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Reflow, Crop, Grow, Pan, Press, Trim, Carry, Drop, Type, Tape }
+    private enum class Job { Ink, Shape, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Reflow, Crop, Pan, Press, Trim, Carry, Drop, Type, Tape, Wheel }
 
     /** What the pen's button makes of the touch under way. Null while it is not held. */
     private var button: PenButton? = null
@@ -611,9 +622,6 @@ class PageView(
 
     /** The touch began by letting go of a selection, so a mere tap leaves no dot of ink. */
     private var letGo = false
-
-    /** The pen came down on the next page's place, where a tap adds it. */
-    private var onNext = false
     private val loop = ArrayList<Float>()
 
     /** The piece is on its way, and no longer only touched. */
@@ -702,8 +710,8 @@ class PageView(
         val y = event.getY(index)
         if (grab != null) return pieceHeldAt(x, y) != null
         if (tools.dropper != null) return true
-        // A finger moves the ruler, and one tap ends typing while two fingers still move the page.
-        if (ruler?.holds(x, y, viewport, dp) == true || typing != null || tools.tool == Tool.Text) return false
+        // A finger moves the ruler or calipers, and one tap ends typing while two fingers still move the page.
+        if (ruler?.holds(x, y, viewport, dp) == true || calipers?.hit(x, y, viewport, dp) != null || typing != null || tools.tool == Tool.Text) return false
         if (holdAt(x, y) != null) return true
         if (!tools.out || !tools.fingerWrites && tools.tool != Tool.Snapshot) return false
         // Beside the paper there is nothing to write on, so a finger moves the page there.
@@ -727,7 +735,6 @@ class PageView(
         if (grab != null) return startOnPiece(x, y)
         if (tools.dropper != null) {
             letGo = false
-            onNext = false
             button = null
             job = Job.Drop
             over.invalidate()
@@ -740,7 +747,6 @@ class PageView(
         // These leave the page and what is selected as they are.
         if (button == PenButton.Move || button == PenButton.Undo || button == PenButton.Flip) {
             letGo = false
-            onNext = false
             job = if (button == PenButton.Move) Job.Pan else Job.Press
             return
         }
@@ -759,13 +765,12 @@ class PageView(
         val held = if (!cropping && (tool == Tool.Eraser || tool == Tool.Snapshot || tool == Tool.Tape)) null else holdAt(x, y)
         letGo = held == null && (editor.selection != null || typed)
         if (held == null) editor.deselect()
-        onNext = held == null && !letGo && onNextPage(x, y)
         if (held is Hold.Corner) anchor = held
         if (held is Hold.Edge) edge = held
         if (held is Hold.Side) reflowLeft = held.left
         job = if (held != null) held.job() else when (tool) {
             Tool.Pen, Tool.Highlighter -> {
-                if (!type.paged || leaf.bounds.contains(px, py)) Job.Ink else if (onNext) Job.Grow else return
+                if (!type.paged || leaf.bounds.contains(px, py)) Job.Ink else return
             }
             Tool.Eraser -> Job.Erase
             Tool.Lasso -> Job.Lasso
@@ -808,7 +813,7 @@ class PageView(
                     loop += py
                 }
             }
-            Job.Snap, Job.Grow, Job.Pan, Job.Press, Job.Type, Job.Tape -> Unit
+            Job.Snap, Job.Pan, Job.Press, Job.Type, Job.Tape -> Unit
             // The picture itself stays as it is until the end. What changes is drawn over it.
             Job.Crop -> {
                 busy = true
@@ -879,7 +884,31 @@ class PageView(
     private fun moveJob(event: MotionEvent) {
         val index = event.findPointerIndex(pointer)
         if (index < 0) return
-        travelled = maxOf(travelled, hypot(event.getX(index) - startX, event.getY(index) - startY))
+        val mx = event.getX(index)
+        val my = event.getY(index)
+        if (job == Job.Wheel) {
+            onWheelMove?.invoke(mx, my)
+            return
+        }
+        if (button != null && tools.choices.penFlickWheel && onWheelStart != null &&
+            event.eventTime - since <= 260L && isFlickUp(mx - startX, my - startY, dp)
+        ) {
+            rest.stop()
+            strokeId?.let {
+                wet?.cancelStroke(it, event)
+                pending.remove(it)
+                strokeId = null
+            }
+            if (job == Job.Erase) editor.finishRubbing(false)
+            loop.clear()
+            guide = null
+            job = Job.Wheel
+            onWheelStart?.invoke(startX, startY)
+            onWheelMove?.invoke(mx, my)
+            over.invalidate()
+            return
+        }
+        travelled = maxOf(travelled, hypot(mx - startX, my - startY))
         if (job == Job.Ink) {
             predictor.record(event)
             val guess = predictor.predict()
@@ -988,13 +1017,29 @@ class PageView(
         when (job) {
             Job.Shape -> if (keep) saveShape() else formed = null
             Job.Ink -> strokeId?.let {
-                if (keep && !(still && letGo)) wet?.finishStroke(event.pressed(tools.choices.pressure.share, guide, pointer, last = true), pointer, it) else {
+                val p = pending[it]
+                val snapped = if (keep && still && !letGo && p != null && p.kind == StrokeKind.Highlighter) {
+                    wordBoxAt(p.pageId, viewport.toPageX(startX), viewport.toPageY(startY), editor.marks, editor.items, editor::boundsOf)
+                } else null
+                val leaf = if (snapped != null && p != null) editor.leaf(p.pageId) else null
+                if (snapped != null && leaf != null && p != null) {
+                    wet?.cancelStroke(it, event)
+                    pending.remove(it)
+                    val thick = (snapped.bottom - snapped.top).coerceIn(14f, 42f)
+                    val inputs = wordHighlightInputs(leaf, snapped)
+                    val stroke = androidx.ink.strokes.Stroke(
+                        brush(StrokeKind.Highlighter, p.preset.color, thick, inkColor, look = p.preset.look),
+                        inputs,
+                    )
+                    editor.add(stroke, StrokeKind.Highlighter, p.preset.copy(size = thick), p.pageId, 0f, 0f, p.moment, p.note)
+                } else if (keep && !(still && letGo)) wet?.finishStroke(event.pressed(tools.choices.pressure.share, guide, pointer, last = true), pointer, it) else {
                     wet?.cancelStroke(it, event)
                     pending.remove(it)
                 }
                 strokeId = null
                 guide = null
             }
+            Job.Wheel -> onWheelEnd?.invoke(keep)
             Job.Erase -> {
                 editor.finishRubbing(keep)
                 if (keep && button == null && tools.tool == Tool.Eraser && tools.choices.eraserAutoDeselect) {
@@ -1052,14 +1097,13 @@ class PageView(
             Job.Reflow -> if (keep && !tapped && reflowed != null) editor.reflow(reflowed.moves)
             Job.Crop -> if (keep && !tapped && part != null) editor.crop(part)
             Job.Drop -> if (keep) onDrop(viewport.toPageX(lastX), viewport.toPageY(lastY)) else tools.dropper = null
-            Job.Grow, Job.Pan, Job.Press, null -> Unit
+            Job.Pan, Job.Press, null -> Unit
         }
         if (job == Job.Press && still) when (button) {
             PenButton.Undo -> tools.undo(editor)
             PenButton.Flip -> tools.flip?.let { flip -> post { flip() } }
             else -> Unit
         }
-        if (tapped && onNext) growPage()
         job = null
         pointer = -1
         redraw()
@@ -1158,7 +1202,10 @@ class PageView(
                 if (it === formed) it.form()
                 continue
             }
-            editor.add(stroke, from.kind, from.preset, from.pageId, from.x, from.y, from.moment, from.note)
+            val finished = if (tools.choices.autoRefineInk && from.kind == StrokeKind.Pen && !from.ruled) {
+                Stroke(stroke.brush, refineStrokeInputs(stroke.inputs))
+            } else stroke
+            editor.add(finished, from.kind, from.preset, from.pageId, from.x, from.y, from.moment, from.note)
             if (from.kind == StrokeKind.Pen && !from.ruled && tools.choices.scribbleDeletes) editor.deleteScribbled()
         }
         wet?.removeFinishedStrokes(strokes.keys)
@@ -1232,6 +1279,7 @@ class PageView(
 
         /** They came down on the ruler, and move that instead of the page. */
         private var onRuler = false
+        private var calipersHandle: Calipers.Handle? = null
         private var angle = 0f
 
         /** Counts the touches, so that what is found late is not given to the next one. */
@@ -1299,8 +1347,9 @@ class PageView(
                 speed = VelocityTracker.obtain()
                 finger = event.getPointerId(0)
                 onRuler = ruler?.holds(event.getX(0), event.getY(0), viewport, dp) == true
+                calipersHandle = if (!onRuler) calipers?.hit(event.getX(0), event.getY(0), viewport, dp) else null
                 removeCallbacks(rest)
-                if (event.pointerCount == 1 && !onRuler && typing == null) postDelayed(rest, ViewConfiguration.getLongPressTimeout().toLong())
+                if (event.pointerCount == 1 && !onRuler && calipersHandle == null && typing == null) postDelayed(rest, ViewConfiguration.getLongPressTimeout().toLong())
             }
             most = maxOf(most, event.pointerCount)
             measure(event, except = -1)
@@ -1336,12 +1385,17 @@ class PageView(
                 over.invalidate()
                 return
             }
+            calipersHandle?.let { h ->
+                calipers = calipers?.drag(h, (x - x0) / viewport.scale, (y - y0) / viewport.scale)
+                over.invalidate()
+                return
+            }
             val zoom = if (count > 1 && spread0 > 1) spread / spread0 else 1f
             zoomed *= zoom
             val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)
             look(asked)
             // What the page would not follow counts as pulling.
-            if (nextPage != null) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
+            if (canGrow) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
         }
 
         fun up(event: MotionEvent, canceled: Boolean) {
@@ -1353,7 +1407,10 @@ class PageView(
             val (vx, vy) = (speed?.xVelocity ?: 0f) to (speed?.yVelocity ?: 0f)
             val pulled = pull == 1f
             drop()
-            if (onRuler) return
+            if (onRuler || calipersHandle != null) {
+                calipersHandle = null
+                return
+            }
             if (pulled) {
                 growPage()
                 return
@@ -1364,7 +1421,7 @@ class PageView(
             if (moved && slides && hypot(vx, vy) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) fling(vx, vy)
             if (moved || event.eventTime - since > 350) return
             when (most) {
-                1 -> if (grab != null) mark(x, y) else if (typing != null) onLeaveText() else if (writes && tools.tool == Tool.Text) onText(viewport.toPageX(x), viewport.toPageY(y), null) else if (editor.selection == null && onNextPage(x, y)) growPage() else if (tools.out && tools.tool == Tool.Lasso) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
+                1 -> if (grab != null) mark(x, y) else if (typing != null) onLeaveText() else if (writes && tools.tool == Tool.Text) onText(viewport.toPageX(x), viewport.toPageY(y), null) else if (tools.out && tools.tool == Tool.Lasso) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
                 2 -> if (writes && tools.choices.twoFingersUndo) tools.undo(editor)
                 3 -> if (writes && tools.choices.threeFingersRedo) tools.redo(editor)
             }
@@ -1441,7 +1498,6 @@ class PageView(
                     painter.sheet(canvas, leaf, v, colors)
                     painter.number(canvas, leaf, v, colors)
                 }
-                nextPage?.takeIf { it.touches(seen) }?.let { painter.next(canvas, v.toScreen(it), clearTop, height - clearBottom, colors) }
             }
             under?.draw(canvas, v)
             cache.draw(canvas, v)
@@ -1631,6 +1687,7 @@ class PageView(
                 it.draw(canvas, viewport, dp, colors, font)
                 (guide as? OnEdge)?.let { edge -> drawLength(canvas, edge.move(startX, startY), edge.move(lastX, lastY)) }
             }
+            calipers?.draw(canvas, viewport, dp, colors, font)
             if (job == Job.Tape && hypot(lastX - startX, lastY - startY) > slop) strip()?.let {
                 painter.over(canvas, tapeShown.copy(data = Tape(tools.choices.tapeColor).json()), it, emptyList(), viewport, colors)
             }

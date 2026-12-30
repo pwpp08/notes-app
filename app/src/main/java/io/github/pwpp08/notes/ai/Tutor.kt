@@ -197,6 +197,23 @@ class Tutor(
     }
 
     /**
+     * Asks the tutor to redraw a sketched [picture] as SVG or self-contained interactive HTML.
+     * Uses the standard "explain" action so it works with both Gemini and NVIDIA without server changes.
+     */
+    suspend fun generateVisual(picture: ByteArray, prompt: String, context: String? = null): String {
+        val question = JSONObject()
+            .put("action", "explain")
+            .put("image", image(picture))
+            .put("question", prompt)
+        context?.takeIf { it.isNotBlank() }?.let { question.put("context", it.take(12_000)) }
+        val answer = StringBuilder()
+        server.ask(question).collect { if (it is Piece.Words) answer.append(it.text) }
+        val text = answer.toString().trim()
+        if (text.isEmpty()) throw TutorProblem(tr("The diagram came back empty. Try again."))
+        return text
+    }
+
+    /**
      * Reads the table or chart in a picture. [print] is the text a PDF has at that place, which is
      * exact where the picture may be misread. Counts as one question. Null when there is none in it.
      */

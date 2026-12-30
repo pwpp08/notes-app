@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,6 +74,7 @@ fun SettingsScreen(
     onAccount: () -> Unit,
     onBackup: (() -> Unit)?,
     onWritingTest: (() -> Unit)? = null,
+    onTypefaceStudio: (() -> Unit)? = null,
     onPrivacy: () -> Unit = {},
     onCrash: (() -> Unit)? = null,
     version: String? = null,
@@ -147,6 +150,9 @@ fun SettingsScreen(
             Group(tr("Pen and gestures")) {
                 Toggle(tr("Scribble to delete"), settings.scribbleDeletes, tr("Scribble over a word, line or shape with the pen to remove it")) { settings.scribbleDeletes = it }
                 Toggle(tr("Solve written sums"), settings.solvesSums, tr("Write a sum that ends in = to see the answer behind it. Tap the answer to keep it")) { settings.solvesSums = it }
+                Toggle(tr("Auto-refine handwriting"), settings.autoRefineInk, tr("Gently smooths handwritten strokes on device as you write")) { settings.autoRefineInk = it }
+                Toggle(tr("Check handwriting spelling"), settings.spellcheckInk, tr("Underlines misspelled handwritten words and rewrites fixes in your handwriting")) { settings.spellcheckInk = it }
+                Toggle(tr("Autocomplete sentences"), settings.autocompleteInk, tr("Suggests word completions from your notes and writes them in your handwriting")) { settings.autocompleteInk = it }
                 Toggle(tr("Hold for a clean shape"), settings.holdShapes, tr("Keep the pen still after drawing a circle, a line or a rectangle")) { settings.holdShapes = it }
                 Toggle(tr("Write with a finger"), tools.fingerWrites, tr("Off, a finger moves the page"), tools::letFingerWrite)
                 Toggle(tr("Tap with two fingers to undo"), settings.twoFingersUndo) { settings.twoFingersUndo = it }
@@ -164,11 +170,50 @@ fun SettingsScreen(
                         tr("Hold the pen just above the page and press twice. Do it again to go back to what you had.")
                     },
                 ) { settings.penButtonTwice = it }
+                Toggle(
+                    tr("Pen button flick-up wheel"),
+                    settings.penFlickWheel,
+                    tr("Hold the pen button and flick up on the page to open a quick tool wheel"),
+                ) { settings.penFlickWheel = it }
+                if (settings.penFlickWheel) {
+                    val chosen = settings.wheelTools
+                    Txt(
+                        tr("Wheel tools ({0}–{1})", ToolWheelSlots.MIN, ToolWheelSlots.MAX),
+                        style = NotesType.caption,
+                        color = colors.ink3,
+                    )
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (tool in WheelTool.entries) {
+                            val on = tool in chosen.slots
+                            Box(
+                                Modifier.heightIn(min = 44.dp)
+                                    .clip(NotesShapes.chip)
+                                    .background(if (on) colors.panel else colors.surface)
+                                    .border(if (on) 1.5.dp else 1.dp, if (on) colors.ink2 else colors.line, NotesShapes.chip)
+                                    .clickable(role = Role.Checkbox) { settings.wheelTools = chosen.toggle(tool) }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Txt(tool.label, style = NotesType.caption, color = if (on) colors.ink else colors.ink2)
+                            }
+                        }
+                    }
+                }
                 Pick(tr("Pressing harder makes new lines thicker"), Pressure.entries, settings.pressure, { it.label }) { settings.pressure = it }
             }
-            if (onWritingTest != null) Group(tr("Handwriting")) {
-                Txt(tr("Copy a few sentences to see how well your handwriting is read. Search learns from it too."), color = colors.ink2, maxLines = 3)
-                Row { Button(tr("Handwriting test"), onWritingTest) }
+            if (onWritingTest != null || onTypefaceStudio != null) Group(tr("Handwriting")) {
+                if (onWritingTest != null) {
+                    Txt(tr("Copy a few sentences to see how well your handwriting is read. Search learns from it too."), color = colors.ink2, maxLines = 3)
+                    Row { Button(tr("Handwriting test"), onWritingTest) }
+                }
+                if (onTypefaceStudio != null) {
+                    Txt(tr("Draw letters and syllables on screen to build your own handwriting font"), color = colors.ink2, maxLines = 3)
+                    Row { Button(tr("Personal typeface"), onTypefaceStudio) }
+                }
             }
             Group(tr("Pages")) {
                 Pick(tr("Paper of new notebooks"), Paper.entries, settings.paper, { it.label }) { settings.paper = it }

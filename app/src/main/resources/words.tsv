@@ -1209,3 +1209,68 @@ App icon	Alkalmazás ikonja	App-Symbol	Icono de la app	Icône de l'app
 Classic	Klasszikus	Klassisch	Clásico	Classique
 Forest	Erdő	Wald	Bosque	Forêt
 Hold the pen just above the page and press twice. Do it again to go back to what you had.	Tartsd a tollat kicsivel az oldal fölé, és nyomd meg kétszer. Ismételd meg, ha visszatérnél az előzőhöz.	Halte den Stift knapp über die Seite und drücke zweimal. Mach es noch einmal, um zum Vorigen zurückzukehren.	Mantén el lápiz justo encima de la página y pulsa dos veces. Hazlo otra vez para volver a lo que tenías.	Tiens le stylet juste au-dessus de la page et appuie deux fois. Recommence pour revenir à ce que tu avais.
+Selected pages	Kijelölt oldalak	Ausgewählte Seiten	Páginas seleccionadas	Pages sélectionnées
+{0} of {1} pages selected	{0} / {1} oldal kijelölve	{0} von {1} Seiten ausgewählt	{0} de {1} páginas seleccionadas	{0} sur {1} pages sélectionnées
+Drop into {0}	Húzd ide: {0}	In {0} ablegen	Soltar en {0}	Déposer dans {0}
+Moved “{0}” to “{1}”.	„{0}” áthelyezve ide: „{1}”.	„{0}“ nach „{1}“ verschoben.	«{0}» se movió a «{1}».	« {0} » déplacé dans « {1} ».
+Open PDF	PDF megnyitása	PDF öffnen	Abrir PDF	Ouvrir le PDF
+Pair with notebook or canvas	Párosítás jegyzetfüzettel vagy vászonnal	Mit Notizbuch oder Leinwand koppeln	Vincular con cuaderno o lienzo	Associer à un cahier ou un canevas
+Import and attach	Importálás és csatolás	Importieren und anhängen	Importar y adjuntar	Importer et joindre
+Close {0}	{0} bezárása	{0} schließen	Cerrar {0}	Fermer {0}
+New tab	Új lap	Neuer Tab	Nueva pestaña	Nouvel onglet
+Calipers	Tolómérő	Messschieber	Calibre	Pied à coulisse
+Pen button flick-up wheel	Tollgomb felfelé húzás menü	Stifttaste Wischrad	Rueda al deslizar con el botón	Roue au glissement du bouton
+Hold the pen button and flick up on the page to open a quick tool wheel	Tartsd lenyomva a toll gombot és húzd felfelé az oldalon a gyors menühöz	Stifttaste halten und nach oben wischen für das Schnellrad	Mantén el botón del lápiz y desliza hacia arriba para abrir la rueda	Maintenez le bouton du stylet et glissez vers le haut pour ouvrir la roue
+Wheel tools ({0}–{1})	Gyors menü eszközei ({0}–{1})	Werkzeuge im Rad ({0}–{1})	Herramientas de la rueda ({0}–{1})	Outils de la roue ({0}–{1})
+Layout	Elrendezés	Layout	Diseño	Mise en page
+Center	Középre	Mitte	Centro	Centre
+Tight	Sűrű	Eng	Compacto	Serré
+Make flashcards from pages	Kártyák készítése oldalakból	Karteikarten aus Seiten erstellen	Crear tarjetas desde páginas	Créer des cartes depuis les pages
+Reading pages…	Oldalak olvasása…	Seiten werden gelesen…	Leyendo páginas…	Lecture des pages…
+Pick up to 10 pages	Válassz legfeljebb 10 oldalt	Bis zu 10 Seiten wählen	Elige hasta 10 páginas	Choisissez jusqu’à 10 pages
+Personal typeface	Saját betűtípus	Eigene Schriftart	Tipografía personal	Police personnelle
+Draw letters and syllables on screen to build your own handwriting font	Rajzolj betűket és szótagokat a képernyőre saját kézírás betűtípushoz	Zeichne Buchstaben und Silben für deine eigene Handschrift	Dibuja letras y sílabas para crear tu propia fuente manuscrita	Dessinez des lettres et syllabes pour créer votre police manuscrite
+{0} glyphs saved	{0} jel mentve	{0} Zeichen gespeichert	{0} glifos guardados	{0} glyphes enregistrés
+Clear all	Összes törlése	Alles löschen	Borrar todo	Tout effacer
+Syllables	Szótagok	Silben	Sílabas	Syllabes
+Add syllable	Szótag hozzáadása	Silbe hinzufügen	Añadir sílaba	Ajouter une syllabe
+Draw “{0}”	Rajzold le: „{0}”	„{0}“ zeichnen	Dibuja «{0}»	Dessinez « {0} »
+Write along the baseline	Írj az alapvonalra	An der Grundlinie schreiben	Escribe sobre la línea base	Écrivez sur la ligne de base
+Save & next	Mentés és következő	Speichern & weiter	Guardar y siguiente	Enregistrer et suivant
+Live preview	Élő előnézet	Live-Vorschau	Vista previa en vivo	Aperçu en direct
+Preview text	Előnézeti szöveg	Vorschautext	Texto de vista previa	Texte d’aperçu
+Auto-refine handwriting	Kézírás automatikus finomítása	Handschrift automatisch glätten	Refinar escritura automáticamente	Affiner l’écriture automatiquement
+Gently smooths handwritten strokes on device as you write	Finoman kisimítja a kézzel írt vonásokat helyben	Glättet handgeschriebene Striche direkt auf dem Gerät	Suaviza suavemente los trazos escritos a mano en el dispositivo	Lisse doucement les traits manuscrits sur l’appareil
+Check handwriting spelling	Kézírás helyesírás-ellenőrzése	Handschrift-Rechtschreibprüfung	Revisar ortografía manuscrita	Vérifier l’orthographe manuscrite
+Underlines misspelled handwritten words and rewrites fixes in your handwriting	Aláhúzza a hibás szavakat és a saját kézírásoddal javítja	Unterstreicht falsch geschriebene Wörter und korrigiert sie in deiner Handschrift	Subraya palabras mal escritas y las reescribe con tu letra	Souligne les mots mal orthographiés et les réécrit avec votre écriture
+Autocomplete sentences	Mondatok automatikus kiegészítése	Sätze automatisch vervollständigen	Autocompletar frases	Compléter les phrases automatiquement
+Suggests word completions from your notes and writes them in your handwriting	Kiegészítéseket javasol a jegyzeteidből és a saját kézírásoddal írja be	Schlägt Ergänzungen aus deinen Notizen vor und schreibt sie in deiner Handschrift	Sugiere palabras de tus notas y las escribe con tu letra	Suggère des complétions depuis vos notes dans votre écriture
+Ignore	Mellőzés	Ignorieren	Ignorar	Ignorer
+More…	Továbbiak…	Mehr…	Más…	Plus…
+Solve	Megoldás	Lösen	Resolver	Résoudre
+Insert graph	Grafikon beszúrása	Graphen einfügen	Insertar gráfico	Insérer un graphique
+Ask AI	AI megkérdezése	KI fragen	Preguntar a la IA	Demander à l’IA
+Copy LaTeX	LaTeX másolása	LaTeX kopieren	Copiar LaTeX	Copier LaTeX
+Copied LaTeX.	LaTeX kimásolva.	LaTeX kopiert.	LaTeX copiado.	LaTeX copié.
+Convert	Átalakítás	Umwandeln	Convertir	Convertir
+Restyle	Újrarajzolás	Neu zeichnen	Rediseñar	Redessiner
+Diagram	Diagram	Diagramm	Diagrama	Diagramme
+3D	3D	3D	3D	3D
+Biology	Biológia	Biologie	Biología	Biologie
+Physics	Fizika	Physik	Física	Physique
+Chemistry	Kémia	Chemie	Química	Chimie
+Technical	Műszaki	Technisch	Técnico	Technique
+Minimal	Minimál	Minimal	Minimalista	Minimal
+Diagram style	Diagramstílus	Diagrammstil	Estilo de diagrama	Style de diagramme
+Restyle diagram	Diagram újrarajzolása	Diagramm neu zeichnen	Rediseñar diagramas	Redessiner le diagramme
+Diagram studio	Diagramstúdió	Diagramm-Studio	Estudio de diagramas	Studio de diagrammes
+Restyling diagram…	Diagram újrarajzolása…	Diagramm wird neu gezeichnet…	Rediseñando diagrama…	Redessin du diagramme…
+Building interactive diagram…	Interaktív diagram készítése…	Interaktives Diagramm wird erstellt…	Creando diagrama interactivo…	Création du diagramme interactif…
+Building 3D visual…	3D modell készítése…	3D-Ansicht wird erstellt…	Creando visual 3D…	Création du visuel 3D…
+Code copied to clipboard.	Kód vágólapra másolva.	Code in die Zwischenablage kopiert.	Código copiado al portapapeles.	Code copié dans le presse-papiers.
+Copy code	Kód másolása	Code kopieren	Copiar código	Copier le code
+Copied	Másolva	Kopiert	Copiado	Copié
+Regenerate	Újragenerálás	Neu erstellen	Regenerar	Régénérer
+The diagram came back empty. Try again.	A diagram üresen érkezett. Próbáld újra.	Das Diagramm kam leer zurück. Versuche es erneut.	El diagrama llegó vacío. Inténtalo de nuevo.	Le diagramme est revenu vide. Réessayez.
+Insert {0}	Beszúrás: {0}	{0} einfügen	Insertar {0}	Insérer {0}
+Spelling: {0}	Helyesírás: {0}	Rechtschreibung: {0}	Ortografía: {0}	Orthographe : {0}

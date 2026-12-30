@@ -608,3 +608,67 @@ fun NotYetDialog(ask: Ask.NotYet, onClose: () -> Unit) = NotesDialog(ask.title, 
     Txt(ask.text, Modifier.padding(bottom = 6.dp), color = colors.ink2, maxLines = 4)
     WideButton(tr("OK"), onClose)
 }
+
+@Composable
+fun OpenPdfDialog(
+    library: Library,
+    fileName: String,
+    initialSpaceId: String,
+    initialFolderId: String?,
+    onClose: () -> Unit,
+    onImport: (spaceId: String, folderId: String?, pairWith: Doc?) -> Unit,
+) {
+    var spaceId by rememberSaveable { mutableStateOf(initialSpaceId) }
+    var folderId by rememberSaveable { mutableStateOf(initialFolderId) }
+    var pairWithId by rememberSaveable { mutableStateOf<String?>(null) }
+    val candidates = remember(library, spaceId) {
+        library.docs.filter { it.spaceId == spaceId && it.type != DocType.Pdf }.sortedByDescending { it.editedAt }
+    }
+    val pairWith = pairWithId?.let { id -> candidates.find { it.id == id } }
+    NotesDialog(tr("Open PDF"), onClose) {
+        Txt(fileName, style = NotesType.bodyStrong, color = colors.ink, maxLines = 2)
+        Txt(tr("Save in"), style = NotesType.caption, color = colors.ink3)
+        PlaceList(library, spaceId, folderId, emptySet()) { space, folder ->
+            if (space != spaceId) pairWithId = null
+            spaceId = space
+            folderId = folder
+        }
+        if (candidates.isNotEmpty()) {
+            Txt(tr("Pair with notebook or canvas"), style = NotesType.caption, color = colors.ink3)
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 160.dp)
+                    .border(1.dp, colors.line, NotesShapes.control)
+                    .verticalScroll(rememberScrollState())
+                    .padding(4.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 42.dp).clip(NotesShapes.button)
+                        .background(if (pairWith == null) colors.selected else Color.Transparent)
+                        .clickable(role = Role.RadioButton) { pairWithId = null }
+                        .padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(R.drawable.ic_x, tint = colors.ink3, size = 16.dp)
+                    Txt(tr("None"), color = if (pairWith == null) colors.ink else colors.ink2)
+                }
+                for (doc in candidates) {
+                    val on = doc.id == pairWith?.id
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 42.dp).clip(NotesShapes.button)
+                            .background(if (on) colors.selected else Color.Transparent)
+                            .clickable(role = Role.RadioButton) { pairWithId = doc.id }
+                            .padding(horizontal = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(doc.type.icon(), tint = doc.type.tint(), size = 16.dp)
+                        Txt(doc.name, Modifier.weight(1f), color = if (on) colors.ink else colors.ink2)
+                    }
+                }
+            }
+        }
+        WideButton(if (pairWith != null) tr("Import and attach") else tr("Open PDF"), { onImport(spaceId, folderId, pairWith) })
+    }
+}
+

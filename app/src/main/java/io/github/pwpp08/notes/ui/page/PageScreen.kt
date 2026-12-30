@@ -4,11 +4,14 @@ import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -39,14 +42,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
+import io.github.pwpp08.notes.settings.WheelTool
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -526,7 +532,27 @@ private fun Page(
             // Beside the toolbar, which stays in reach whatever is open.
             // Or beside the tray, which would cover the corner that changes a widget's size.
             widgets?.let { WidgetLayer(it, if (reading) PaddingValues(end = TRAY - 12.dp) else tools.edge.clear, windows = !viewer) }
-            view?.let { if (!viewer && tools.choices.solvesSums && typing == null) SumLayer(doc, editor, it) }
+            view?.let { page ->
+                if (!viewer && typing == null) {
+                    if (tools.choices.solvesSums) {
+                        SumLayer(
+                            doc, editor, page,
+                            onGraph = widgets?.let { host -> { _ -> host.open(WidgetKind.Graph) } },
+                            onAskAi = { eq ->
+                                talk.ask("Explain and solve: $eq")
+                                side.show("tutor")
+                            },
+                            onNotice = onNotice,
+                        )
+                    }
+                    if (tools.choices.spellcheckInk) {
+                        io.github.pwpp08.notes.reading.SpellcheckLayer(doc, editor, page)
+                    }
+                    if (tools.choices.autocompleteInk) {
+                        io.github.pwpp08.notes.reading.AutocompleteLayer(doc, editor, page)
+                    }
+                }
+            }
             view?.let {
                 CardButtons(editor, it, ::openCard)
                 PagePlayers(editor, it, listening)
@@ -568,18 +594,70 @@ private fun Page(
                 if (boards != null && doc.type != DocType.Pdf) ToolButton(tr("Write together"), R.drawable.ic_users, sharing != null, tint = if (sharing?.people?.isNotEmpty() == true) colors.blue else colors.ink) {
                     actions.ask(Ask.Share(doc))
                 }
-                PaperTool(editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage, penButton, onPenButton, tools, doc)
+                var cardArea by remember { mutableStateOf<Pair<String?, ByteArray>?>(null) }
+                var pickingPdfCards by remember { mutableStateOf(false) }
+                val cardTutor = LocalTutor.current
+                val cardScope = rememberCoroutineScope()
+                if (cardArea != null) {
+                    io.github.pwpp08.notes.ai.MakeCardsDialog(cardTutor, doc, text = cardArea!!.first, picture = cardArea!!.second) { cardArea = null }
+                }
+                if (pickingPdfCards) {
+                    io.github.pwpp08.notes.ai.PdfCardsDialog(cardTutor, doc, editor.leaves, LocalPdfs.current) { pickingPdfCards = false }
+                }
+                val visualContext = LocalContext.current
+                val visualStore = remember(visualContext) { io.github.pwpp08.notes.ai.VisualStyleStore(visualContext) }
+                var visualStyle by remember(doc.id) { mutableStateOf(visualStore.get(doc.id)) }
+                PaperTool(
+                    editor, doc.type, desk, onDesk, Language.of(doc.language) ?: Language.default, onLanguage, penButton, onPenButton, tools, doc,
+                    onPdfCards = if (doc.type == DocType.Pdf) { { pickingPdfCards = true } } else null,
+                    visualStyle = visualStyle,
+                    onVisualStyle = {
+                        visualStyle = it
+                        visualStore.set(doc.id, it)
+                    },
+                )
+            }
+            var ringedCardsArea by remember { mutableStateOf<Pair<String?, ByteArray>?>(null) }
+            var restylePicture by remember { mutableStateOf<ByteArray?>(null) }
+            val ringedTutor = LocalTutor.current
+            val ringedScope = rememberCoroutineScope()
+            val pageContext = LocalContext.current
+            val pageVisualStore = remember(pageContext) { io.github.pwpp08.notes.ai.VisualStyleStore(pageContext) }
+            if (ringedCardsArea != null) {
+                io.github.pwpp08.notes.ai.MakeCardsDialog(ringedTutor, doc, text = ringedCardsArea!!.first, picture = ringedCardsArea!!.second) { ringedCardsArea = null }
+            }
+            restylePicture?.let { pic ->
+                io.github.pwpp08.notes.ai.VisualDialog(
+                    tutor = ringedTutor,
+                    doc = doc,
+                    picture = pic,
+                    initialStyle = pageVisualStore.get(doc.id),
+                    onStyleChange = { pageVisualStore.set(doc.id, it) },
+                    onClose = { restylePicture = null },
+                )
             }
             if (tools.dropper != null) Hint(tr("Tap a color on the page."), Modifier.align(Alignment.BottomCenter).padding(bottom = tools.clearBottom.dp))
             if (tools.tool == Tool.Ask && !reading) view?.let {
                 val pdfs = LocalPdfs.current
-                AskTray(it, tools, onSend = { action, picture, ring ->
-                    val whole = tools.tellAround
-                    talk.ask(action, picture) { if (whole) aroundOf(ring, it, doc, library, pdfs) else null }
-                    side.show("tutor")
-                    // Back to writing, and the page is free of the menu while the answer comes.
-                    tools.tool = Tool.Pen
-                }, Modifier.align(tools.edge.place).padding(tools.edge.clear).padding(16.dp))
+                AskTray(
+                    it, tools,
+                    onSend = { action, picture, ring ->
+                        val whole = tools.tellAround
+                        talk.ask(action, picture) { if (whole) aroundOf(ring, it, doc, library, pdfs) else null }
+                        side.show("tutor")
+                        // Back to writing, and the page is free of the menu while the answer comes.
+                        tools.tool = Tool.Pen
+                    },
+                    modifier = Modifier.align(tools.edge.place).padding(tools.edge.clear).padding(16.dp),
+                    onMakeCards = { bytes ->
+                        ringedCardsArea = null to bytes
+                        tools.tool = Tool.Pen
+                    },
+                    onRestyle = { bytes ->
+                        restylePicture = bytes
+                        tools.tool = Tool.Pen
+                    },
+                )
             }
             view?.let { page ->
                 SelectionMenu(
@@ -587,10 +665,17 @@ private fun Page(
                     { over, old -> linking = Linking(over, old) }, follow, if (LocalReadings.current == null) null else { ink -> converting = ink },
                 )
                 page.ringed?.let { ring ->
-                    Box(Modifier.align(Alignment.TopStart).nextTo(page.viewport.toScreen(ring), 16.dp, page.clearTop).tray().clip(NotesShapes.control).background(colors.surface)) {
+                    Row(Modifier.align(Alignment.TopStart).nextTo(page.viewport.toScreen(ring), 16.dp, page.clearTop).tray().clip(NotesShapes.control).background(colors.surface)) {
                         ToolButton(tr("Link"), R.drawable.ic_link, false) {
                             linking = Linking(ring, null)
                             page.ringed = null
+                        }
+                        ToolButton(tr("Make flashcards"), R.drawable.ic_gallery_vertical_end, false) {
+                            ringedScope.launch {
+                                val bmp = pictureOf(page, ring.grown(12f), most = PAGE_MOST)
+                                page.ringed = null
+                                ringedCardsArea = null to bmp.webp()
+                            }
                         }
                     }
                 }
@@ -614,6 +699,66 @@ private fun Page(
                 onPanel = { side.toggle(tabs) },
                 Modifier.align(Alignment.BottomEnd),
             )
+            var wheelCenter by remember { mutableStateOf<Offset?>(null) }
+            var wheelHighlight by remember { mutableStateOf<Int?>(null) }
+            val densityPx = LocalDensity.current.density
+            fun pickWheelTool(tool: WheelTool, page: PageView) {
+                when (tool) {
+                    WheelTool.Pen1 -> { tools.choose(StrokeKind.Pen, 0); tools.tool = Tool.Pen }
+                    WheelTool.Pen2 -> { tools.choose(StrokeKind.Pen, 1); tools.tool = Tool.Pen }
+                    WheelTool.Pen3 -> { tools.choose(StrokeKind.Pen, 2); tools.tool = Tool.Pen }
+                    WheelTool.Highlighter -> tools.tool = Tool.Highlighter
+                    WheelTool.Eraser -> tools.tool = Tool.Eraser
+                    WheelTool.Lasso -> tools.tool = Tool.Lasso
+                    WheelTool.Ask -> tools.tool = Tool.Ask
+                    WheelTool.Snapshot -> tools.tool = Tool.Snapshot
+                    WheelTool.Text -> tools.tool = Tool.Text
+                    WheelTool.Ruler -> page.turnRuler()
+                    WheelTool.Calipers -> page.turnCalipers()
+                    WheelTool.Undo -> tools.undo(editor)
+                }
+            }
+            view?.let { page ->
+                DisposableEffect(page, tools.choices.wheelTools) {
+                    page.onWheelStart = { x, y ->
+                        wheelCenter = Offset(x, y)
+                        wheelHighlight = null
+                    }
+                    page.onWheelMove = move@{ x, y ->
+                        val c = wheelCenter ?: return@move
+                        wheelHighlight = wheelSliceAt(c.x, c.y, x, y, tools.choices.wheelTools.slots.size, 32f * densityPx)
+                    }
+                    page.onWheelEnd = { keep ->
+                        val slots = tools.choices.wheelTools.slots
+                        val idx = wheelHighlight
+                        if (keep && idx != null && idx in slots.indices) pickWheelTool(slots[idx], page)
+                        wheelCenter = null
+                        wheelHighlight = null
+                    }
+                    onDispose {
+                        page.onWheelStart = null
+                        page.onWheelMove = null
+                        page.onWheelEnd = null
+                    }
+                }
+                wheelCenter?.let { center ->
+                    ToolWheelOverlay(
+                        center = center,
+                        slots = tools.choices.wheelTools.slots,
+                        highlighted = wheelHighlight,
+                        tools = tools,
+                        onPick = { chosen ->
+                            pickWheelTool(chosen, page)
+                            wheelCenter = null
+                            wheelHighlight = null
+                        },
+                        onDismiss = {
+                            wheelCenter = null
+                            wheelHighlight = null
+                        },
+                    )
+                }
+            }
             growing?.let { card ->
                 Grow(card, tools) {
                     tools.arriving = card
@@ -745,47 +890,94 @@ private fun BoxScope.SelectionMenu(
     val selection = editor.selection ?: return
     if (view.busy) return
     val box = view.viewport.toScreen(selection.bounds)
+    var showLayout by remember(selection.ids) { mutableStateOf(false) }
+    var inkAlign by remember(selection.ids) { mutableStateOf(InkAlign.Left) }
+    var inkSpacing by remember(selection.ids) { mutableStateOf(InkSpacing.Normal) }
+    fun applyLayout(align: InkAlign, spacing: InkSpacing) {
+        inkAlign = align
+        inkSpacing = spacing
+        val strokes = editor.marks.mapNotNull { m ->
+            val b = m.bounds ?: return@mapNotNull null
+            if (m.row.id in selection.ids) ReflowStroke(m.row.id, b) else null
+        }
+        if (strokes.isEmpty()) return
+        val plan = ReflowPlan.of(strokes)
+        val result = plan.layout(selection.bounds.right - selection.bounds.left, align = align, spacing = spacing)
+        if (result.moves.isNotEmpty()) editor.reflow(result.moves)
+    }
     // In two lines where one is too wide for the screen.
-    FlowRow(
+    Column(
         Modifier.align(Alignment.TopStart).nextTo(box, 56.dp, view.clearTop).tray().clip(NotesShapes.control).background(colors.surface),
     ) {
-        if (selection.hasInk) for (color in penColors + tools.choices.penColors.colors) ColorDot(color, false, Modifier.width(40.dp)) { editor.recolor(color) }
-        val goToSource = LocalGoToSource.current
-        val viewer = LocalRoom.current.viewer
-        val one = editor.items.find { it.id == selection.ids.singleOrNull() }
-        val papers = editor.items.filter { it.id in selection.ids && (it.extra is Sticky || it.extra is Tape) }
-        if (papers.isNotEmpty() && !viewer) NoteColors(papers.map { it.extra.let { e -> if (e is Sticky) e.color else (e as Tape).color } }.distinct().singleOrNull()) { editor.recolor(it) }
-        if (one != null) when (val extra = one.extra) {
-            is Sticky -> ToolButton(if (extra.folded) tr("Open note") else tr("Fold away"), if (extra.folded) R.drawable.ic_maximize_2 else R.drawable.ic_minimize_2, false) { editor.fold(one.id, !extra.folded, kept = !viewer) }
-            is Tape -> (one.id in editor.open).let { open -> ToolButton(if (open) tr("Cover") else tr("Look under it"), if (open) R.drawable.ic_eye_off else R.drawable.ic_eye, false) { editor.peek(one.id) } }
-            is Words -> if (!viewer) ToolButton(tr("Edit text"), R.drawable.ic_pencil, false) {
-                editor.deselect()
-                onType(one)
+        FlowRow {
+            if (selection.hasInk) for (color in penColors + tools.choices.penColors.colors) ColorDot(color, false, Modifier.width(40.dp)) { editor.recolor(color) }
+            val goToSource = LocalGoToSource.current
+            val viewer = LocalRoom.current.viewer
+            val one = editor.items.find { it.id == selection.ids.singleOrNull() }
+            val papers = editor.items.filter { it.id in selection.ids && (it.extra is Sticky || it.extra is Tape) }
+            if (papers.isNotEmpty() && !viewer) NoteColors(papers.map { it.extra.let { e -> if (e is Sticky) e.color else (e as Tape).color } }.distinct().singleOrNull()) { editor.recolor(it) }
+            if (one != null) when (val extra = one.extra) {
+                is Sticky -> ToolButton(if (extra.folded) tr("Open note") else tr("Fold away"), if (extra.folded) R.drawable.ic_maximize_2 else R.drawable.ic_minimize_2, false) { editor.fold(one.id, !extra.folded, kept = !viewer) }
+                is Tape -> (one.id in editor.open).let { open -> ToolButton(if (open) tr("Cover") else tr("Look under it"), if (open) R.drawable.ic_eye_off else R.drawable.ic_eye, false) { editor.peek(one.id) } }
+                is Words -> if (!viewer) ToolButton(tr("Edit text"), R.drawable.ic_pencil, false) {
+                    editor.deselect()
+                    onType(one)
+                }
+                is Link -> {
+                    ToolButton(tr("Open link"), R.drawable.ic_square_arrow_out_up_right, false) { onFollow(one) }
+                    if (!viewer) ToolButton(tr("Change link"), R.drawable.ic_pencil, false) { onLink(editor.boundsOf(one), one) }
+                }
+                null -> Unit
             }
-            is Link -> {
-                ToolButton(tr("Open link"), R.drawable.ic_square_arrow_out_up_right, false) { onFollow(one) }
-                if (!viewer) ToolButton(tr("Change link"), R.drawable.ic_pencil, false) { onLink(editor.boundsOf(one), one) }
+            one?.takeIf { it.extra == null && (Goal.of(it) != null || it.sourceUrl != null) }?.let { item ->
+                ToolButton(tr("Go to source"), R.drawable.ic_square_arrow_out_up_right, false) { goToSource(item) }
             }
-            null -> Unit
+            editor.items.find { it.id == selection.ids.singleOrNull() }?.takeIf { it.kind == ItemKind.Image && it.extra == null }?.let { item ->
+                if (viewer) Unit
+                else if (item.data != null) ToolButton(tr("Edit values"), R.drawable.ic_pencil, false) { onValues(item.id) }
+                // A piece of a book may well be a chart, so there the offer is in words. It is never done unasked: each reading counts as a question.
+                else if (item.sourceDoc != null) Button(tr("Make digital"), { onValues(item.id) }, Modifier.padding(horizontal = 8.dp), R.drawable.ic_chart_column, primary = true)
+                else ToolButton(tr("Make digital"), R.drawable.ic_chart_column, false) { onValues(item.id) }
+                if (item.data == null) ToolButton(tr("Crop"), R.drawable.ic_crop, editor.cropping) { if (editor.cropping) editor.stopCropping() else editor.startCropping(item.id) }
+            }
+            ToolButton(tr("Copy"), R.drawable.ic_copy, false) { tools.copy(editor.copied()) }
+            ToolButton(tr("Duplicate"), R.drawable.ic_copy_plus, false) { editor.duplicate() }
+            // The word with its link in one is a link already.
+            val linked = editor.items.any { it.id in selection.ids && it.extra is Link }
+            if (!viewer && !linked && (selection.hasInk || one?.extra is Words)) ToolButton(tr("Link"), R.drawable.ic_link, false) { onLink(selection.bounds, null) }
+            if (!viewer && selection.onlyInk) ToolButton(tr("Layout"), R.drawable.ic_layout_grid, showLayout) { showLayout = !showLayout }
+            if (onText != null && !viewer && selection.hasInk) ToolButton(tr("To text"), R.drawable.ic_text_cursor_input, false) { onText(selection.ids) }
+            if (selection.hasInk) FlashcardTool(editor)
+            ToolButton(tr("Delete"), R.drawable.ic_trash_2, false, tint = colors.red) { editor.delete() }
         }
-        one?.takeIf { it.extra == null && (Goal.of(it) != null || it.sourceUrl != null) }?.let { item ->
-            ToolButton(tr("Go to source"), R.drawable.ic_square_arrow_out_up_right, false) { goToSource(item) }
+        androidx.compose.animation.AnimatedVisibility(showLayout && selection.onlyInk) {
+            Row(
+                Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for ((a, label) in listOf(InkAlign.Left to tr("Left"), InkAlign.Center to tr("Center"), InkAlign.Right to tr("Right"))) {
+                    val on = inkAlign == a
+                    Box(
+                        Modifier.clip(NotesShapes.chip)
+                            .background(if (on) colors.panel else colors.surface)
+                            .border(if (on) 1.5.dp else 1.dp, if (on) colors.ink2 else colors.line, NotesShapes.chip)
+                            .clickable(role = Role.RadioButton) { applyLayout(a, inkSpacing) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) { Txt(label, style = io.github.pwpp08.notes.ui.theme.NotesType.caption, color = if (on) colors.ink else colors.ink2) }
+                }
+                Box(Modifier.width(1.dp).height(20.dp).background(colors.line))
+                for ((sp, label) in listOf(InkSpacing.Compact to tr("Tight"), InkSpacing.Normal to tr("Normal"), InkSpacing.Wide to tr("Wide"))) {
+                    val on = inkSpacing == sp
+                    Box(
+                        Modifier.clip(NotesShapes.chip)
+                            .background(if (on) colors.panel else colors.surface)
+                            .border(if (on) 1.5.dp else 1.dp, if (on) colors.ink2 else colors.line, NotesShapes.chip)
+                            .clickable(role = Role.RadioButton) { applyLayout(inkAlign, sp) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) { Txt(label, style = io.github.pwpp08.notes.ui.theme.NotesType.caption, color = if (on) colors.ink else colors.ink2) }
+                }
+            }
         }
-        editor.items.find { it.id == selection.ids.singleOrNull() }?.takeIf { it.kind == ItemKind.Image && it.extra == null }?.let { item ->
-            if (viewer) Unit
-            else if (item.data != null) ToolButton(tr("Edit values"), R.drawable.ic_pencil, false) { onValues(item.id) }
-            // A piece of a book may well be a chart, so there the offer is in words. It is never done unasked: each reading counts as a question.
-            else if (item.sourceDoc != null) Button(tr("Make digital"), { onValues(item.id) }, Modifier.padding(horizontal = 8.dp), R.drawable.ic_chart_column, primary = true)
-            else ToolButton(tr("Make digital"), R.drawable.ic_chart_column, false) { onValues(item.id) }
-            if (item.data == null) ToolButton(tr("Crop"), R.drawable.ic_crop, editor.cropping) { if (editor.cropping) editor.stopCropping() else editor.startCropping(item.id) }
-        }
-        ToolButton(tr("Copy"), R.drawable.ic_copy, false) { tools.copy(editor.copied()) }
-        ToolButton(tr("Duplicate"), R.drawable.ic_copy_plus, false) { editor.duplicate() }
-        // The word with its link in one is a link already.
-        val linked = editor.items.any { it.id in selection.ids && it.extra is Link }
-        if (!viewer && !linked && (selection.hasInk || one?.extra is Words)) ToolButton(tr("Link"), R.drawable.ic_link, false) { onLink(selection.bounds, null) }
-        if (onText != null && !viewer && selection.hasInk) ToolButton(tr("To text"), R.drawable.ic_text_cursor_input, false) { onText(selection.ids) }
-        if (selection.hasInk) FlashcardTool(editor)
-        ToolButton(tr("Delete"), R.drawable.ic_trash_2, false, tint = colors.red) { editor.delete() }
     }
 }

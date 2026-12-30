@@ -45,6 +45,49 @@ enum class PenButton(private val said: String) {
     }
 }
 
+/** Tools available in the pen-button flick-up radial toolwheel. */
+enum class WheelTool(private val said: String) {
+    Pen1(english("Pen 1")),
+    Pen2(english("Pen 2")),
+    Pen3(english("Pen 3")),
+    Highlighter(english("Highlighter")),
+    Eraser(english("Eraser")),
+    Lasso(english("Lasso")),
+    Ask(english("Ask tutor")),
+    Snapshot(english("Snapshot")),
+    Text(english("Text")),
+    Ruler(english("Ruler")),
+    Calipers(english("Calipers")),
+    Undo(english("Undo"));
+    val label get() = tr(said)
+}
+
+/** Ordered customizable slots shown on the flick-up toolwheel. */
+data class ToolWheelSlots(val slots: List<WheelTool>) {
+    override fun toString() = slots.joinToString(",") { it.name }
+
+    fun toggle(tool: WheelTool): ToolWheelSlots = when {
+        tool in slots && slots.size > MIN -> ToolWheelSlots(slots - tool)
+        tool !in slots && slots.size < MAX -> ToolWheelSlots(slots + tool)
+        else -> this
+    }
+
+    companion object {
+        const val MIN = 3
+        const val MAX = 8
+        val DEFAULT = ToolWheelSlots(
+            listOf(WheelTool.Pen1, WheelTool.Highlighter, WheelTool.Eraser, WheelTool.Lasso, WheelTool.Ask, WheelTool.Undo),
+        )
+
+        fun of(text: String): ToolWheelSlots? = text.split(',')
+            .mapNotNull { name -> WheelTool.entries.find { it.name == name.trim() } }
+            .distinct()
+            .take(MAX)
+            .takeIf { it.size >= MIN }
+            ?.let(::ToolWheelSlots)
+    }
+}
+
 /** How much harder pressing thickens a line, as a share of what the pen does by itself. */
 enum class Pressure(private val said: String, val share: Float) { Off(english("Off"), 0f), Light(english("Light#pressure"), 0.5f), Normal(english("Normal"), 1f), Strong(english("Strong"), 1.6f); val label get() = tr(said) }
 
@@ -126,6 +169,8 @@ class Settings(private val saved: SharedPreferences) {
     var penButton by choice("penButton", PenButton.Erase, PenButton::of)
     /** Nothing until someone asks for it, since the button is easily pressed by accident. */
     var penButtonTwice by choice("penButtonTwice", PenButton.Write, PenButton::of)
+    var penFlickWheel by switch("penFlickWheel", true)
+    var wheelTools by choice("wheelTools", ToolWheelSlots.DEFAULT, ToolWheelSlots::of)
     var pressure by choice("pressure", Pressure.Normal) { name -> Pressure.entries.find { it.name == name } }
 
     /** Their own colors, beside those that every pen and highlighter offers. */
@@ -161,6 +206,9 @@ class Settings(private val saved: SharedPreferences) {
 
     /** Whether the answer to a written sum is shown behind it. */
     var solvesSums by switch("solvesSums", true)
+    var autoRefineInk by switch("autoRefineInk", false)
+    var spellcheckInk by switch("spellcheckInk", false)
+    var autocompleteInk by switch("autocompleteInk", false)
 
     /** The paper a new notebook starts with. */
     var paper by choice("newPaper", Paper.Grid) { name -> Paper.entries.find { it.name == name } }

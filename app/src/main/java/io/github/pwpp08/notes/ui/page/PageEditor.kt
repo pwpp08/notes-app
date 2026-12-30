@@ -351,6 +351,13 @@ class PageEditor(
         commit(InkChange(removed = listOf(drawn.row), added = listOf(clean.row)), mapOf(clean.row.id to clean))
     }
 
+    /** Removes [removeIds] and adds [added] in a single undoable step. */
+    fun replaceStrokes(removeIds: Set<String>, added: List<Mark>) {
+        val removed = marks.filter { it.row.id in removeIds }.map { it.row }
+        if (removed.isEmpty() && added.isEmpty()) return
+        commit(InkChange(removed = removed, added = added.map { it.row }), added.associateBy { it.row.id })
+    }
+
     /**
      * Deletes what the newest stroke was scribbled over, and the scribble with it. A step of its own
      * after the stroke, so that undoing it once leaves a drawing that only looked like a scribble.
@@ -370,7 +377,9 @@ class PageEditor(
 
     /** Puts an empty page after the given one, on the same paper. */
     fun addPage(after: Int = leaves.lastIndex) {
-        val new = leaves[after].page.run { Page(newId(), docId, after + 1, now(), paper = paper, width = width, height = height, margin = margin) }
+        val new = leaves[after].page.run {
+            Page(newId(), docId, after + 1, now(), paper = paper, paperTint = paperTint, width = width, height = height, margin = margin)
+        }
         val later = leaves.drop(after + 1).map { it.page }
         commit(InkChange(pagesRemoved = later, pagesAdded = listOf(new) + later.map { it.copy(position = it.position + 1, changedAt = now()) }))
     }
@@ -412,6 +421,13 @@ class PageEditor(
     fun setPaper(paper: Paper) {
         val pages = leaves.map { it.page }.filter { it.pdfPage == null }
         commit(InkChange(pagesRemoved = pages, pagesAdded = pages.map { it.copy(paper = paper, changedAt = now()) }))
+    }
+
+    /** The paper color of every page but the PDF's own. */
+    fun setPaperTint(tint: String?) {
+        val pages = leaves.map { it.page }.filter { it.pdfPage == null && it.paperTint != tint }
+        if (pages.isEmpty()) return
+        commit(InkChange(pagesRemoved = pages, pagesAdded = pages.map { it.copy(paperTint = tint, changedAt = now()) }))
     }
 
     /**

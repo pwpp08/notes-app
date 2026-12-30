@@ -31,6 +31,12 @@ data class ReflowResult(
     val lines: List<List<ReflowWord>>,
 )
 
+/** Horizontal alignment applied when laying out reflowed handwritten lines. */
+enum class InkAlign { Left, Center, Right }
+
+/** Vertical line spacing multiplier for reflowed handwritten lines. */
+enum class InkSpacing(val factor: Float) { Compact(0.82f), Normal(1f), Wide(1.35f) }
+
 /**
  * Clustered words and spacing metrics for a set of handwritten strokes.
  * Build once with [ReflowPlan.of] at the start of a handle drag, then call [layout]
@@ -60,6 +66,8 @@ class ReflowPlan internal constructor(
         targetWidth: Float,
         originLeft: Float = this.originLeft,
         originTop: Float = this.originTop,
+        align: InkAlign = InkAlign.Left,
+        spacing: InkSpacing = InkSpacing.Normal,
     ): ReflowResult {
         if (words.isEmpty()) return ReflowResult(emptyMap(), null, emptyList())
 
@@ -86,7 +94,12 @@ class ReflowPlan internal constructor(
         }
         if (current.isNotEmpty()) wrapped += current
 
-        val minLineGap = max(2f, 0.15f * scale)
+        val lineWidths = wrapped.map { line ->
+            line.sumOf { it.bounds.wide.toDouble() }.toFloat() + wordGap * (line.size - 1).coerceAtLeast(0)
+        }
+        val containerWidth = max(maxWidth, lineWidths.maxOrNull() ?: 0f)
+        val effectiveStep = lineStep * spacing.factor
+        val minLineGap = max(2f, 0.15f * scale * spacing.factor)
         val moves = LinkedHashMap<String, Affine>(strokeCount)
         var overallBounds: Bounds? = null
         var prevBaseline = 0f
@@ -98,10 +111,15 @@ class ReflowPlan internal constructor(
             val baseline = if (lineIdx == 0) {
                 top + maxAscent
             } else {
-                max(prevBaseline + lineStep, prevBottom + minLineGap + maxAscent)
+                max(prevBaseline + effectiveStep, prevBottom + minLineGap + maxAscent)
             }
 
-            var cursorX = left
+            val lineW = lineWidths[lineIdx]
+            var cursorX = when (align) {
+                InkAlign.Left -> left
+                InkAlign.Center -> left + (containerWidth - lineW) / 2f
+                InkAlign.Right -> left + (containerWidth - lineW)
+            }
             var lineBottom = Float.NEGATIVE_INFINITY
             val placedWords = ArrayList<ReflowWord>(line.size)
 

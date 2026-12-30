@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -368,6 +370,9 @@ private class PageMove(private val editor: PageEditor, private val list: LazyLis
 fun PaperTool(
     editor: PageEditor, type: DocType, desk: Desk, onDesk: (Desk) -> Unit, language: Language, onLanguage: (Language) -> Unit,
     penButton: PenButton?, onPenButton: (PenButton?) -> Unit, tools: Tools, doc: Doc,
+    onPdfCards: (() -> Unit)? = null,
+    visualStyle: io.github.pwpp08.notes.ai.VisualStyle = io.github.pwpp08.notes.ai.VisualStyle.Minimal,
+    onVisualStyle: ((io.github.pwpp08.notes.ai.VisualStyle) -> Unit)? = null,
 ) = Box {
     var open by remember { mutableStateOf(false) }
     var button by remember { mutableStateOf(false) }
@@ -410,6 +415,21 @@ fun PaperTool(
                     Print(paper)
                 }
             }
+            if (plain != null && type.paged) {
+                val tint = plain.page.paperTint
+                val tints = listOf(
+                    Triple(null, tr("Auto"), colors.paper),
+                    Triple("white", tr("White"), Color(0xFFFFFFFF)),
+                    Triple("cream", tr("Cream"), Color(0xFFFAF3E0)),
+                    Triple("dark", tr("Dark"), Color(0xFF1E1E22)),
+                )
+                Txt(tr("Paper color"), style = NotesType.caption, color = colors.ink3)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((key, label, swatch) in tints) Choice(label, key == tint, Modifier.weight(1f), { editor.setPaperTint(key) }) {
+                        Box(Modifier.size(28.dp).background(swatch, CircleShape).border(1.dp, colors.line, CircleShape))
+                    }
+                }
+            }
             if (type == DocType.Notebook && plain != null) {
                 val lies = plain.page.orientation
                 Txt(tr("Pages"), style = NotesType.caption, color = colors.ink3)
@@ -434,9 +454,43 @@ fun PaperTool(
                 Txt(tr("Handwriting is in"), style = NotesType.caption, color = colors.ink3)
                 Choices(Language.entries, language, onLanguage) { Txt(it.label) }
             }
+            if (onVisualStyle != null) {
+                Txt(tr("Diagram style"), style = NotesType.caption, color = colors.ink3)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (option in io.github.pwpp08.notes.ai.VisualStyle.entries) {
+                        val on = option == visualStyle
+                        Box(
+                            Modifier.heightIn(min = 36.dp).clip(NotesShapes.button)
+                                .background(if (on) colors.panel else colors.surface)
+                                .border(if (on) 1.5.dp else 1.dp, if (on) colors.ink2 else colors.line, NotesShapes.button)
+                                .clickable(role = Role.RadioButton) { onVisualStyle(option) }
+                                .semantics { selected = on }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Txt(option.label, style = NotesType.caption, color = if (on) colors.ink else colors.ink2)
+                        }
+                    }
+                }
+            }
             AutoCardsLine(doc) {
                 open = false
                 cards = true
+            }
+            if (onPdfCards != null) Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(NotesShapes.button)
+                    .clickable(role = Role.Button) {
+                        open = false
+                        onPdfCards()
+                    }.padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(R.drawable.ic_gallery_vertical_end, tint = colors.ink2)
+                Txt(tr("Make flashcards from pages"), Modifier.weight(1f))
             }
             if (!LocalRoom.current.viewer) PenButtonRow(penButton, tools) { button = true }
         }

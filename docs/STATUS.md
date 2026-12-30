@@ -54,7 +54,13 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Two real devices** in sync. Sync against the real server was tried with a throwaway account, and worked.
 - **The tutor from the app** against the live server. The function itself was tried with every action.
 - **NVIDIA with a real key**: whether each of the four models takes the app's WebP pictures and several of them at once, how fast they are, and how well they read handwriting, in Hungarian too. No signed-in question was asked of the server, and the dialog was not looked at on a device.
-- **The icon on a real launcher**, with its own shape, Android's themed icons, and switching between Classic and Forest.
+- **The icon on a real launcher**, with its own shape, Android's themed icons, and switching between Classic and Forest (now using the green sparkle logo).
+- **Selective PDF export page picker**, **paper color propagation/whole-notebook selector**, and **pull-down auto-add without the empty rectangle** have unit/build checks only and have not been tapped on a real tablet yet.
+- **Home/Library long-press drag-and-drop into folders**, **Android Open-in/Share PDF picker with optional notebook/canvas pairing**, and **the Chrome-like multi-tab bar** have unit/compile checks only and have not been tried on a real tablet yet.
+- **Calipers tool**, **Highlighter word-tap snap**, **pen button flick-up toolwheel**, and **Smart Ink layout alignment/spacing** have unit/compile checks only and have not been tried with a real pen yet.
+- **PDF page/area flashcards** and **Personal Typeface Studio** have unit/compile checks only and have not been tried on a real tablet yet.
+- **Auto-refine handwriting**, **handwriting spellcheck popover**, **Math Assist floating menu**, and **sentence autocomplete** have unit/compile checks only and have not been tried with a real pen yet.
+- **Infographic restyler** (per-notebook style presets in the Paper menu) and **anatomy-style interactive SVG / 3D Three.js diagram studio** have unit/compile checks only and have not been tested against the live tutor server or on a real tablet yet.
 - **An own Gemini key from the app** against the live server, and one that is really used up or taken back. Google's answers to made-up keys were looked at.
 - **Android's own windows:** file and photo pickers, dragging in from other apps, split screen, videos handed to YouTube or Morphe.
 - **A crash report from a real crash in C++ or from the app not answering.** Those from Kotlin are tested.

@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,10 +23,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -86,7 +91,12 @@ fun Sidebar(
                 Section(tr("Pinned"), expanded)
                 for (folder in pinned) {
                     val to = Place.folder(folder.id)
-                    NavRow(folder.name, expanded, place == to, { onJump(to) }, R.drawable.ic_pin) {
+                    NavRow(
+                        folder.name, expanded, place == to, { onJump(to) }, R.drawable.ic_pin,
+                        dropKey = "sidebar-folder:${folder.id}",
+                        dropSpaceId = folder.spaceId,
+                        dropFolderId = folder.id,
+                    ) {
                         FolderBadge(folder)
                     }
                 }
@@ -99,6 +109,9 @@ fun Sidebar(
                 NavRow(
                     space.name, expanded, space.id == currentSpaceId && !onPinned,
                     { onJump(Place.space(space.id)) },
+                    dropKey = "sidebar-space:${space.id}",
+                    dropSpaceId = space.id,
+                    dropFolderId = null,
                 ) { SpacePicture(space) }
             }
         }
@@ -116,29 +129,45 @@ private fun NavRow(
     on: Boolean,
     onClick: () -> Unit,
     end: Int? = null,
+    dropKey: String? = null,
+    dropSpaceId: String? = null,
+    dropFolderId: String? = null,
     picture: @Composable (Color) -> Unit,
-) = Row(
-    // 40dp drawn, as in the design. Rows touch, so there is no gap to miss between them.
-    Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(NotesShapes.control)
-        .background(if (on) colors.selected else Color.Transparent)
-        .border(1.dp, if (on) colors.line else Color.Transparent, NotesShapes.control)
-        .clickable(role = Role.Button, onClick = onClick)
-        .semantics {
-            selected = on
-            if (!expanded) contentDescription = name
-        }
-        .padding(horizontal = 10.dp),
-    horizontalArrangement = if (expanded) Arrangement.spacedBy(10.dp) else Arrangement.Center,
-    verticalAlignment = Alignment.CenterVertically,
 ) {
-    picture(if (on) colors.ink else colors.ink2)
-    if (expanded) {
-        Txt(
-            name, Modifier.weight(1f),
-            if (on) NotesType.bodyStrong else NotesType.body,
-            if (on) colors.ink else colors.ink2,
-        )
-        if (end != null) Icon(end, tint = colors.ink3, size = 14.dp)
+    val drag = LocalLibraryDrag.current
+    val hovered = dropKey != null && drag?.hoveredKey == dropKey
+    val rowBg by animateColorAsState(if (hovered) colors.panel else if (on) colors.selected else Color.Transparent, label = "navDropBg")
+    val rowBorder by animateColorAsState(if (hovered) colors.ink2 else if (on) colors.line else Color.Transparent, label = "navDropBorder")
+    if (dropKey != null) DisposableEffect(drag, dropKey) { onDispose { drag?.unregister(dropKey) } }
+    val dropModifier = if (dropKey != null && dropSpaceId != null) {
+        Modifier.onGloballyPositioned { coords ->
+            drag?.register(DropTarget(dropKey, coords.boundsInRoot(), dropSpaceId, dropFolderId, name))
+        }
+    } else Modifier
+    Row(
+        // 40dp drawn, as in the design. Rows touch, so there is no gap to miss between them.
+        Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(NotesShapes.control)
+            .then(dropModifier)
+            .background(rowBg)
+            .border(if (hovered) 1.5.dp else 1.dp, rowBorder, NotesShapes.control)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                selected = on
+                if (!expanded) contentDescription = name
+            }
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = if (expanded) Arrangement.spacedBy(10.dp) else Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        picture(if (on) colors.ink else colors.ink2)
+        if (expanded) {
+            Txt(
+                name, Modifier.weight(1f),
+                if (on) NotesType.bodyStrong else NotesType.body,
+                if (on) colors.ink else colors.ink2,
+            )
+            if (end != null) Icon(end, tint = colors.ink3, size = 14.dp)
+        }
     }
 }
 

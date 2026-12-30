@@ -592,51 +592,19 @@ class InkTest : TabletTest() {
         }
     }
 
-    @Test fun aTapOnTheEmptyPageAddsIt() {
+    @Test fun addPageFromPanelAndUndo() {
         openDoc("Power series")
         fun pages() = runBlocking { ink.open("a").pages }
-        fun next() = page().run { viewport.toScreen(nextPage!!) }
         pen(List(80) { 120f + it * 7f to 200f + 14 * sin(it * 0.45f) })
         awaitStrokes("a", 1)
-        // Up to where the empty page begins to show.
-        val x = page().width / 2f
-        SystemClock.sleep(700)
-        repeat(6) {
-            if (next().top > page().height * 0.7f) drag(x to page().height * 0.8f, x to page().height * 0.3f)
-        }
-        assertTrue("the empty page is in view", next().top < page().height)
-        shot("notebook-next-page")
-
-        // A drag over it only moves the notebook, and a line drawn there is nothing.
-        val at = x to minOf(next().top + 60, page().height - 20f)
-        touch(List(20) { at.first + it * 8 to at.second })
-        SystemClock.sleep(500)
-        assertEquals(1, pages().size)
-        assertEquals(1, strokes("a").size)
-
-        touch(listOf(at, at))
-        compose.waitUntil("a page by pen", 30_000) { pages().size == 2 }
-        SystemClock.sleep(1500)
-        assertEquals("the new page is in view", 1, page().current)
-        assertEquals("a tap leaves no dot", 1, strokes("a").size)
-        shot("notebook-next-page-added")
-
-        SystemClock.sleep(700)
-        repeat(6) {
-            if (next().top > page().height * 0.7f) drag(x to page().height * 0.8f, x to page().height * 0.3f)
-        }
-        val finger = x to minOf(next().top + 60, page().height - 20f)
-        SystemClock.sleep(700) // The pen has to be away first, or this would be a resting hand.
-        touch(listOf(finger, finger), MotionEvent.TOOL_TYPE_FINGER)
-        compose.waitUntil("a page by finger", 30_000) { pages().size == 3 }
 
         press("Side panel")
-        compose.waitUntil("the panel", 30_000) { count(hasContentDescription("Page 3")) > 0 }
+        compose.waitUntil("the panel", 30_000) { count(hasContentDescription("Page 1")) > 0 }
         shot("notebook-next-page-panel")
         tap("Add page")
-        compose.waitUntil("a page from the panel", 30_000) { pages().size == 4 }
+        compose.waitUntil("a page from the panel", 30_000) { pages().size == 2 }
         press("Undo")
-        compose.waitUntil("one step back", 30_000) { pages().size == 3 }
+        compose.waitUntil("one step back", 30_000) { pages().size == 1 }
     }
 
     /** Along points of the page's view, whatever lies there. */

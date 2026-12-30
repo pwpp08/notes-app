@@ -1,6 +1,7 @@
 package io.github.pwpp08.notes.ai
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,7 +47,14 @@ import kotlinx.coroutines.launch
 
 /** Next, Find, Explain and Check, beside the toolbar while the tutor tool is in hand. [onSend] gets the ring as well, to look around it. */
 @Composable
-fun AskTray(view: PageView, tools: Tools, onSend: (Action, ByteArray, Loop) -> Unit, modifier: Modifier = Modifier) {
+fun AskTray(
+    view: PageView,
+    tools: Tools,
+    onSend: (Action, ByteArray, Loop) -> Unit,
+    modifier: Modifier = Modifier,
+    onMakeCards: ((ByteArray) -> Unit)? = null,
+    onRestyle: ((ByteArray) -> Unit)? = null,
+) {
     var action by rememberSaveable { mutableStateOf(Action.Next) }
     val ring = action.tint.toArgb()
     LaunchedEffect(view, ring) { view.ringColor = ring }
@@ -98,5 +106,41 @@ fun AskTray(view: PageView, tools: Tools, onSend: (Action, ByteArray, Loop) -> U
                 },
             contentAlignment = Alignment.Center,
         ) { Txt(if (ready) tr("Send {0}", action.label) else tr("Circle first"), color = if (ready) colors.onAction else colors.onDisabled) }
+        if (onMakeCards != null && ready) {
+            Box(
+                Modifier.fillMaxWidth().height(44.dp).clip(NotesShapes.control)
+                    .background(colors.surface)
+                    .border(1.dp, colors.line, NotesShapes.control)
+                    .clickable(!sending, role = Role.Button) {
+                        sending = true
+                        scope.launch {
+                            try {
+                                view.circledPicture()?.let { onMakeCards(it.webp()) }
+                            } finally {
+                                sending = false
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) { Txt(tr("Make flashcards"), style = NotesType.caption, color = colors.ink) }
+        }
+        if (onRestyle != null && ready) {
+            Box(
+                Modifier.fillMaxWidth().height(44.dp).clip(NotesShapes.control)
+                    .background(colors.surface)
+                    .border(1.dp, colors.line, NotesShapes.control)
+                    .clickable(!sending, role = Role.Button) {
+                        sending = true
+                        scope.launch {
+                            try {
+                                view.circledPicture()?.let { onRestyle(it.webp()) }
+                            } finally {
+                                sending = false
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) { Txt(tr("Restyle diagram"), style = NotesType.caption, color = colors.ink) }
+        }
     }
 }
