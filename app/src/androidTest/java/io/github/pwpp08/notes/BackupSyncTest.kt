@@ -165,7 +165,7 @@ class BackupSyncTest : TabletTest() {
         press("More tools")
         press("Show header")
         await("Power series, week 2")
-        compose.onNodeWithContentDescription("Side panel").performClick()
+        press("Side panel")
         compose.waitUntil("the page added on the other tablet", 30_000) { count(hasContentDescription("Page 2")) > 0 }
         shot("synced-page")
     }
