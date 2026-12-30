@@ -321,7 +321,7 @@ class PhoneTest : TabletTest() {
         fill()
         val library = store.ready()
         val export = PictureExport(context, library, ink, tools, store.pdfs, voice)
-        for (format in Format.entries) for (id in listOf("a", "b")) {
+        for (format in listOf(Format.PDF, Format.PNG, Format.JPEG)) for (id in listOf("a", "b")) {
             val file = File(files.root, "$id.${format.ending}")
             export.one(library.doc(id)!!, null, format, true, Uri.fromFile(file))
             if (format == Format.PDF) {

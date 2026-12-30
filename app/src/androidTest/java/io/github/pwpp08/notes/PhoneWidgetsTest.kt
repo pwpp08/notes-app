@@ -3,6 +3,8 @@ package io.github.pwpp08.notes
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,6 +28,7 @@ class PhoneWidgetsTest : TabletTest() {
 
     @Test fun widgetsStayPlain() {
         show(sample())
+        compose.onNodeWithText("Mind map").performScrollTo()
         tap("Mind map")
         press("Add widget")
         tap("Calculator")
