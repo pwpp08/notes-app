@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -74,8 +75,8 @@ class AttachedTest : TabletTest() {
         assertEquals(index, compose.runOnUiThread { page()!!.current })
     }
 
-    /** The name of an open PDF stands in the path at the top as well. */
-    private fun tab(name: String) = compose.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+    /** The name of an open PDF stands in the path at the top as well; the attached switcher sits last. */
+    private fun tab(name: String) = compose.onAllNodes(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).onLast()
 
     private fun openWithTwo(theme: ThemeChoice = ThemeChoice.Light): LibraryStore {
         val store = show(sample(), theme)

@@ -52,7 +52,13 @@ private const val MOST_COLUMNS = 6
  * looks like it, and opens its choices.
  */
 @Composable
-internal fun MoreTools(tools: Tools, view: PageView, onImage: () -> Unit) = Box {
+internal fun MoreTools(
+    tools: Tools,
+    view: PageView,
+    onImage: () -> Unit,
+    onLayers: (() -> Unit)? = null,
+    onReference: (() -> Unit)? = null,
+) = Box {
     var open by remember { mutableStateOf(false) }
     var sizing by remember { mutableStateOf(false) }
     val editor = view.editor
@@ -104,8 +110,31 @@ internal fun MoreTools(tools: Tools, view: PageView, onImage: () -> Unit) = Box 
                     open = false
                     onImage()
                 }
-                Box(Modifier.weight(1f))
-                Box(Modifier.weight(1f))
+                if (onLayers != null) {
+                    Thing(tr("Layers"), R.drawable.ic_square_stack, editor.layers.hasCustomLayers, Modifier.weight(1f)) {
+                        open = false
+                        onLayers()
+                    }
+                } else Box(Modifier.weight(1f))
+                Thing(
+                    if (tools.choices.zoomLocked) tr("Unlock zoom") else tr("Lock zoom"),
+                    if (tools.choices.zoomLocked) R.drawable.ic_pin else R.drawable.ic_pin_off,
+                    tools.choices.zoomLocked,
+                    Modifier.weight(1f),
+                ) {
+                    tools.choices.zoomLocked = !tools.choices.zoomLocked
+                    open = false
+                }
+            }
+            if (onReference != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Thing(tr("References"), R.drawable.ic_book_open, false, Modifier.weight(1f)) {
+                        open = false
+                        onReference()
+                    }
+                    Box(Modifier.weight(1f))
+                    Box(Modifier.weight(1f))
+                }
             }
             if (tools.tool == Tool.Tape) {
                 val choices = tools.choices

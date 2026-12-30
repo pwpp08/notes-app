@@ -235,6 +235,10 @@ private fun OpenDoc(
             } while (!open.takeOver(now.pages, now.strokes, now.items, seen))
         }
     }
+    val layerContext = LocalContext.current
+    LaunchedEffect(editor, doc.id) {
+        editor?.layers = LayerStore.forDoc(layerContext, doc.id)
+    }
     LaunchedEffect(editor, kept) { editor?.let { kept?.put(doc.id, it) } }
     DisposableEffect(editor) {
         val open = editor
@@ -393,6 +397,20 @@ private fun Page(
         if (address != null) web.openUri(address) else if (Goal.of(link) != null) goToSource(link) else onNotice(tr("This link leads nowhere."))
     }
 
+    var recallMask by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var connectStickyId by remember { mutableStateOf<String?>(null) }
+    var linkTapeCardId by remember { mutableStateOf<String?>(null) }
+    if (recallMask != null) {
+        val (tapeId, cardId) = recallMask!!
+        RecallMaskDialog(cardId, onReveal = { editor.peek(tapeId, look = true) }) { recallMask = null }
+    }
+    if (connectStickyId != null) {
+        ConnectStickyDialog(editor, connectStickyId!!) { connectStickyId = null }
+    }
+    if (linkTapeCardId != null) {
+        LinkTapeCardDialog(editor, linkTapeCardId!!) { linkTapeCardId = null }
+    }
+
     /** What lies on top of the ink takes a tap first. Says whether something did. */
     fun tapped(x: Float, y: Float, dp: Float): Boolean {
         val top = editor.itemAt(x, y)
@@ -400,7 +418,13 @@ private fun Page(
             ?: editor.itemsIn(Bounds(x, y, x, y).grown(10 * dp)).lastOrNull { it.extra is Link && !editor.isAway(it) }
             ?: return false
         when (val extra = top.extra) {
-            is Tape -> editor.peek(top.id)
+            is Tape -> {
+                if (extra.cardId != null && top.id !in editor.open) {
+                    recallMask = top.id to extra.cardId
+                } else {
+                    editor.peek(top.id)
+                }
+            }
             is Link -> follow(top)
             is Sticky -> {
                 if (extra.folded) editor.fold(top.id, away = false, kept = !viewer)
@@ -573,7 +597,22 @@ private fun Page(
                 },
                 first = { widgets?.let { WidgetTools(it) } },
             ) {
-                view?.let { MoreTools(tools, it, pictures.choose) }
+                var showLayers by remember { mutableStateOf(false) }
+                var showReference by remember { mutableStateOf(false) }
+                if (showLayers) LayersDialog(editor) { showLayers = false }
+                if (showReference && widgets != null) {
+                    io.github.pwpp08.notes.ui.widgets.ReferenceLookupDialog(
+                        onOpenUrl = { url -> widgets.openUrl(url) },
+                        onClose = { showReference = false },
+                    )
+                }
+                view?.let {
+                    MoreTools(
+                        tools, it, pictures.choose,
+                        onLayers = { showLayers = true },
+                        onReference = if (widgets != null) { { showReference = true } } else null,
+                    )
+                }
                 ToolButton(tr("Ask the tutor"), R.drawable.ic_sparkles, tools.tool == Tool.Ask) {
                     editor.deselect()
                     tools.tool = Tool.Ask
@@ -663,6 +702,8 @@ private fun Page(
                 SelectionMenu(
                     editor, tools, page, { id -> making = id }, { again -> typing = page.typeAt(0f, 0f, again) },
                     { over, old -> linking = Linking(over, old) }, follow, if (LocalReadings.current == null) null else { ink -> converting = ink },
+                    onConnectSticky = { connectStickyId = it },
+                    onLinkTapeCard = { linkTapeCardId = it },
                 )
                 page.ringed?.let { ring ->
                     Row(Modifier.align(Alignment.TopStart).nextTo(page.viewport.toScreen(ring), 16.dp, page.clearTop).tray().clip(NotesShapes.control).background(colors.surface)) {
@@ -886,6 +927,8 @@ internal fun Modifier.nextTo(box: Bounds, above: Dp, clear: Float = 0f) = layout
 private fun BoxScope.SelectionMenu(
     editor: PageEditor, tools: Tools, view: PageView, onValues: (item: String) -> Unit, onType: (PlacedItem) -> Unit,
     onLink: (over: Bounds, old: PlacedItem?) -> Unit, onFollow: (PlacedItem) -> Unit, onText: ((ink: Set<String>) -> Unit)?,
+    onConnectSticky: (String) -> Unit,
+    onLinkTapeCard: (String) -> Unit,
 ) {
     val selection = editor.selection ?: return
     if (view.busy) return
@@ -917,8 +960,15 @@ private fun BoxScope.SelectionMenu(
             val papers = editor.items.filter { it.id in selection.ids && (it.extra is Sticky || it.extra is Tape) }
             if (papers.isNotEmpty() && !viewer) NoteColors(papers.map { it.extra.let { e -> if (e is Sticky) e.color else (e as Tape).color } }.distinct().singleOrNull()) { editor.recolor(it) }
             if (one != null) when (val extra = one.extra) {
-                is Sticky -> ToolButton(if (extra.folded) tr("Open note") else tr("Fold away"), if (extra.folded) R.drawable.ic_maximize_2 else R.drawable.ic_minimize_2, false) { editor.fold(one.id, !extra.folded, kept = !viewer) }
-                is Tape -> (one.id in editor.open).let { open -> ToolButton(if (open) tr("Cover") else tr("Look under it"), if (open) R.drawable.ic_eye_off else R.drawable.ic_eye, false) { editor.peek(one.id) } }
+                is Sticky -> {
+                    ToolButton(if (extra.folded) tr("Open note") else tr("Fold away"), if (extra.folded) R.drawable.ic_maximize_2 else R.drawable.ic_minimize_2, false) { editor.fold(one.id, !extra.folded, kept = !viewer) }
+                    if (!viewer) ToolButton(tr("Connect"), R.drawable.ic_git_branch, extra.linksTo.isNotEmpty()) { onConnectSticky(one.id) }
+                }
+                is Tape -> {
+                    val open = one.id in editor.open
+                    ToolButton(if (open) tr("Cover") else tr("Look under it"), if (open) R.drawable.ic_eye_off else R.drawable.ic_eye, false) { editor.peek(one.id) }
+                    if (!viewer) ToolButton(tr("Link card"), R.drawable.ic_graduation_cap, extra.cardId != null) { onLinkTapeCard(one.id) }
+                }
                 is Words -> if (!viewer) ToolButton(tr("Edit text"), R.drawable.ic_pencil, false) {
                     editor.deselect()
                     onType(one)

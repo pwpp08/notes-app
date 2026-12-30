@@ -150,6 +150,23 @@ class WidgetHost(val widgets: DocWidgets, val side: SidePanelState) {
         opened = widgets.add(kind, look.color, at.x, at.y, at.width, at.height).id
     }
 
+    /** Opens a URL directly in a new Browser web widget on the current document. */
+    fun openUrl(url: String) {
+        val kind = WidgetKind.Browser
+        val look = kind.look
+        expanded = null
+        val (areaWidth, areaHeight) = area
+        val at = if (phone) {
+            val width = (areaWidth - 2 * Frame.EDGE).coerceIn(look.minWidth, 360f)
+            val height = minOf(maxOf(look.height, 440f), areaHeight - 2 * Frame.EDGE)
+            val lower = 32f * floating.count { it.id !in minis }
+            Frame(Frame.EDGE, (areaHeight - height) / 2 + lower, width, height).within(areaWidth, areaHeight)
+        } else Frame.free(look.width, look.height, floating.map { minis[it.id] ?: it.frame }, areaWidth, areaHeight)
+        val created = widgets.add(kind, look.color, at.x, at.y, at.width, at.height)
+        widgets.change(created.id) { it.copy(url = url) }
+        opened = created.id
+    }
+
     /** From the strip at the edge: the widget of this kind that is there already, or else a new one. */
     fun open(kind: WidgetKind) {
         val row = widgets.rows.filter { it.kind == kind }.maxWithOrNull(compareBy({ !visible(it) }, { it.z })) ?: return add(kind)

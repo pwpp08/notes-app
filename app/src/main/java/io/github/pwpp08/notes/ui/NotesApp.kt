@@ -98,6 +98,8 @@ import io.github.pwpp08.notes.pdf.Format
 import io.github.pwpp08.notes.pdf.LocalPdfs
 import io.github.pwpp08.notes.pdf.PdfRefused
 import io.github.pwpp08.notes.pdf.PictureExport
+import io.github.pwpp08.notes.pdf.exportNoteText
+import io.github.pwpp08.notes.ui.widgets.look
 import io.github.pwpp08.notes.reading.LocalReadings
 import io.github.pwpp08.notes.reading.Readings
 import io.github.pwpp08.notes.reading.WritingTest
@@ -162,6 +164,7 @@ sealed interface Ask {
     data class Rename(val item: Item) : Ask
     data class Move(val item: Item) : Ask
     data class OpenPdf(val uri: Uri) : Ask
+    data class OpenUrl(val url: String, val title: String?) : Ask
     /** [page] is the one on the screen, when there are others too. */
     data class Export(val doc: Doc, val page: String? = null) : Ask
     data class Attach(val home: Doc) : Ask
@@ -232,6 +235,7 @@ fun NotesApp(
     store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice,
     backups: Backups? = null, readings: Readings? = null, updates: Updates? = null, crashes: CrashReports? = null, boards: Boards? = null,
     incomingPdf: Uri? = null, onConsumeIncomingPdf: () -> Unit = {},
+    incomingUrl: Pair<String, String?>? = null, onConsumeIncomingUrl: () -> Unit = {},
 ) {
     val loaded by store.library.collectAsState()
     val library = loaded
@@ -270,7 +274,7 @@ fun NotesApp(
                 if (welcome) Welcome { name ->
                     store.setYou(name, library.theme)
                     welcome = false
-                } else LoadedApp(store, library, ink, backups, updates, crashes, tools, incomingPdf, onConsumeIncomingPdf) { doc, home, actions, onNotice ->
+                } else LoadedApp(store, library, ink, backups, updates, crashes, tools, incomingPdf, onConsumeIncomingPdf, widgets, incomingUrl, onConsumeIncomingUrl) { doc, home, actions, onNotice ->
                     PageScreen(
                         doc, home, library, ink, widgets, tools, actions, onNotice,
                         onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
@@ -301,6 +305,9 @@ private fun LoadedApp(
     tools: Tools,
     incomingPdf: Uri?,
     onConsumeIncomingPdf: () -> Unit,
+    widgetStore: WidgetStore,
+    incomingUrl: Pair<String, String?>?,
+    onConsumeIncomingUrl: () -> Unit,
     page: @Composable (Doc, home: Doc?, Actions, onNotice: (String) -> Unit) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -316,6 +323,12 @@ private fun LoadedApp(
         if (incomingPdf != null) {
             ask = Ask.OpenPdf(incomingPdf)
             onConsumeIncomingPdf()
+        }
+    }
+    LaunchedEffect(incomingUrl) {
+        if (incomingUrl != null) {
+            ask = Ask.OpenUrl(incomingUrl.first, incomingUrl.second)
+            onConsumeIncomingUrl()
         }
     }
 
@@ -430,8 +443,14 @@ private fun LoadedApp(
     val pictureExport = remember(library, ink, said) { PictureExport(context, library, ink, tools, store.pdfs, said) }
     val exporter = rememberLauncherForActivityResult(CreateFile) { chosen ->
         export(chosen) { doc, wish, to ->
-            if (wish.format == Format.PDF && doc.type.paged) store.pdfs.export(doc, ink.open(doc.id), wish.margins, to)
-            else pictureExport.one(doc, wish.page, wish.format, wish.margins, to)
+            when {
+                wish.format == Format.TXT || wish.format == Format.MD ->
+                    exportNoteText(context, doc, ink, readings, wish.format == Format.MD, to)
+                wish.format == Format.PDF && doc.type.paged ->
+                    store.pdfs.export(doc, ink.open(doc.id), wish.margins, to)
+                else ->
+                    pictureExport.one(doc, wish.page, wish.format, wish.margins, to)
+            }
         }
     }
     val folderExporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { chosen ->
@@ -626,7 +645,7 @@ private fun LoadedApp(
                 val back = if (phone && CardPlace.whole(place)) colors.app else Color.Transparent
                 Box(Modifier.weight(1f).fillMaxHeight().background(back).then(if (whole) Modifier else Modifier.safeDrawingPadding())) {
                     val from = trail.dropLast(1).lastOrNull()?.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }
-                    val showTabs = (!phone && openTabs.isNotEmpty()) || (phone && !whole && openTabs.size >= 2)
+                    val showTabs = openTabs.size >= 2 && !(phone && whole)
                     Column(Modifier.fillMaxSize()) {
                         if (showTabs) {
                             OpenTabBar(
@@ -734,12 +753,44 @@ private fun LoadedApp(
                 }
             }
         }
+        is Ask.OpenUrl -> {
+            val openDoc = place.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }
+            WebClipperDialog(
+                url = a.url,
+                initialTitle = a.title,
+                library = library,
+                openDocName = openDoc?.name,
+                onOpenAsWidget = {
+                    val target = openDoc ?: return@WebClipperDialog
+                    scope.launch {
+                        val docWidgets = widgetStore.open(target.id)
+                        val kind = io.github.pwpp08.notes.data.WidgetKind.Browser
+                        val look = kind.look
+                        val created = docWidgets.add(kind, look.color, 40f, 80f, look.width, look.height)
+                        docWidgets.change(created.id) { it.copy(url = a.url) }
+                        widgetStore.changedElsewhere()
+                    }
+                },
+                onSaveToFolder = { title, spaceId, folderId, type ->
+                    scope.launch {
+                        val doc = store.addDoc(title, type, spaceId, folderId, paper = tools.choices.paperFor(type))
+                        val docWidgets = widgetStore.open(doc.id)
+                        val kind = io.github.pwpp08.notes.data.WidgetKind.Browser
+                        val look = kind.look
+                        val created = docWidgets.add(kind, look.color, 40f, 80f, look.width, look.height)
+                        docWidgets.change(created.id) { it.copy(url = a.url) }
+                        actions.open(Place.doc(doc.id))
+                    }
+                },
+                onClose = close,
+            )
+        }
         is Ask.Export -> ExportDialog(a.doc, a.page, ink, close) { wish ->
             close()
             tools.finishWriting()
             exporting = wish
             scope.launch {
-                val several = wish.format != Format.PDF && wish.page == null && a.doc.type.paged && ink.open(a.doc.id).pages.size > 1
+                val several = (wish.format == Format.PNG || wish.format == Format.JPEG) && wish.page == null && a.doc.type.paged && ink.open(a.doc.id).pages.size > 1
                 if (several) folderExporter.launch(null) else exporter.launch(wish.format.mime to "${a.doc.name}.${wish.format.ending}")
             }
         }

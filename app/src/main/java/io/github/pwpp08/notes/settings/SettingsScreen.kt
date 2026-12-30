@@ -155,7 +155,12 @@ fun SettingsScreen(
                 Toggle(tr("Autocomplete sentences"), settings.autocompleteInk, tr("Suggests word completions from your notes and writes them in your handwriting")) { settings.autocompleteInk = it }
                 Toggle(tr("Hold for a clean shape"), settings.holdShapes, tr("Keep the pen still after drawing a circle, a line or a rectangle")) { settings.holdShapes = it }
                 Toggle(tr("Write with a finger"), tools.fingerWrites, tr("Off, a finger moves the page"), tools::letFingerWrite)
-                Toggle(tr("Tap with two fingers to undo"), settings.twoFingersUndo) { settings.twoFingersUndo = it }
+                Toggle(tr("Lock zoom"), settings.zoomLocked, tr("Prevents pinches from changing the zoom level")) { settings.zoomLocked = it }
+                Toggle(tr("Pan with two fingers only"), settings.twoFingerPanOnly, tr("One finger will not scroll the page")) { settings.twoFingerPanOnly = it }
+                Pick(tr("Tap with two fingers"), TwoFingerTap.entries, settings.twoFingerTap, { it.label }) {
+                    settings.twoFingerTap = it
+                    settings.twoFingersUndo = it == TwoFingerTap.Undo
+                }
                 Toggle(tr("Tap with three fingers to redo"), settings.threeFingersRedo) { settings.threeFingersRedo = it }
                 PenButtonList(
                     tr("While the button on the pen is held"), PenButton.entries, settings.penButton, tools,

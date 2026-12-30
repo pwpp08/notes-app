@@ -1,3 +1,9 @@
+Added share-menu web clipper: share a browser link to Notely to open it as a live web widget or save it into a space or folder.
+Added per-folder sort order, zoom lock, two-finger-only pan, and configurable two-finger tap action (Undo, Redo, Last tool, Lasso, Nothing).
+Added thinner pens (down to 0.15 mm), exact mm thickness input, and saved named pen presets in the pen menu.
+Added local export as .txt and .md (recognized handwriting plus typed text and tables) and enabled .png/.jpg export on tablets.
+Added connected sticky notes (arrow links between sticky notes) and active-recall masks (link tape to a flashcard to quiz before revealing).
+Added per-document layers (show/hide, lock, select active layer) and open medical/textbook Reference lookup (PubMed, WHO, MedlinePlus, Wikipedia) inside More tools.
 Added Think deeper escalation, daily high-reasoning credit counter (midnight PT), and 2-step NVIDIA fallback for 3D visuals.
 Added Logic Radar contradiction checks, Patch Gap transcript helper, Feynman check, What-if formula sliders, Concept Graph/Exam Synthesizer, PDF anchors, and Memory Heatmap helpers.
 Circle a sketch with the tutor to restyle it as a clean SVG infographic, interactive cutaway diagram, or 3D visual.

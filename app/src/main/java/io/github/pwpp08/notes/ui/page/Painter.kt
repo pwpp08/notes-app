@@ -146,7 +146,57 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
     }
 
     private fun over(canvas: Canvas, leaf: Leaf, ink: Layers, v: Viewport, colors: PaperColors, covers: Boolean) {
+        stickyConnections(canvas, leaf, ink.over, v, colors)
         for (i in ink.over) if (covers || i.extra !is Tape) over(canvas, i, leaf.boundsOf(i), ink.on(i.id), v, colors)
+    }
+
+    /** Draws crisp directional arrows between sticky notes linked via [Sticky.linksTo]. */
+    fun stickyConnections(canvas: Canvas, leaf: Leaf, items: List<PlacedItem>, v: Viewport, colors: PaperColors) {
+        val byId = items.filter { it.extra is Sticky && it.pageId == leaf.page.id }.associateBy { it.id }
+        if (byId.size < 2) return
+        val strokeWidth = (2.2f * v.scale).coerceAtLeast(1.5f)
+        val headLen = (12f * v.scale).coerceAtLeast(6f)
+        val lineColor = if (colors.night) Color.argb(210, 220, 220, 230) else Color.argb(190, 45, 50, 60)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = strokeWidth
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.color = lineColor
+        paint.pathEffect = null
+        for (fromItem in byId.values) {
+            val sticky = fromItem.extra as? Sticky ?: continue
+            if (sticky.linksTo.isEmpty()) continue
+            val a = v.toScreen(leaf.boundsOf(fromItem))
+            val ax = a.centerX
+            val ay = a.centerY
+            for (toId in sticky.linksTo) {
+                val toItem = byId[toId] ?: continue
+                val b = v.toScreen(leaf.boundsOf(toItem))
+                val bx = b.centerX
+                val by = b.centerY
+                val dx = bx - ax
+                val dy = by - ay
+                val dist = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                if (dist < 1f) continue
+                val ux = dx / dist
+                val uy = dy / dist
+                val halfA = minOf(a.right - a.left, a.bottom - a.top) * 0.45f
+                val halfB = minOf(b.right - b.left, b.bottom - b.top) * 0.48f
+                val sx = ax + ux * halfA
+                val sy = ay + uy * halfA
+                val ex = bx - ux * halfB
+                val ey = by - uy * halfB
+                canvas.drawLine(sx, sy, ex, ey, paint)
+                val angle = kotlin.math.atan2(uy.toDouble(), ux.toDouble()).toFloat()
+                val spread = 0.48f
+                val lx = ex - headLen * kotlin.math.cos((angle - spread).toDouble()).toFloat()
+                val ly = ey - headLen * kotlin.math.sin((angle - spread).toDouble()).toFloat()
+                val rx = ex - headLen * kotlin.math.cos((angle + spread).toDouble()).toFloat()
+                val ry = ey - headLen * kotlin.math.sin((angle + spread).toDouble()).toFloat()
+                canvas.drawLine(ex, ey, lx, ly, paint)
+                canvas.drawLine(ex, ey, rx, ry, paint)
+            }
+        }
+        paint.style = Paint.Style.FILL
     }
 
     private val lifted = Path()
@@ -192,6 +242,19 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
                     val edge = minOf(5 * v.scale, (s.right - s.left) / 4)
                     drawRect(s.left, s.top, s.left + edge, s.bottom, paint)
                     drawRect(s.right - edge, s.top, s.right, s.bottom, paint)
+                    if (extra.cardId != null) {
+                        val h = (s.bottom - s.top)
+                        paint.style = Paint.Style.STROKE
+                        paint.strokeWidth = (1.5f * v.scale).coerceAtLeast(1f)
+                        paint.color = colors.accent
+                        drawRect(s.left, s.top, s.right, s.bottom, paint)
+                        paint.style = Paint.Style.FILL
+                        paint.textAlign = Paint.Align.CENTER
+                        paint.textSize = (h * 0.62f).coerceIn(10f, 24f * v.scale)
+                        val ty = s.centerY - (paint.descent() + paint.ascent()) / 2f
+                        drawText("?", s.centerX, ty, paint)
+                        paint.textAlign = Paint.Align.LEFT
+                    }
                 }
                 is Link -> {
                     paint.color = colors.accent

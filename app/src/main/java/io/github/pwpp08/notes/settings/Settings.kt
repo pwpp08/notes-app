@@ -118,6 +118,67 @@ data class Palette(val colors: List<Int> = emptyList()) {
 /** Which app plays a video that is tapped. */
 enum class VideoApp(private val said: String) { Automatic(english("Automatic")), Morphe("Morphe"), YouTube("YouTube"), Notes(english("In Notely")); val label get() = tr(said) }
 
+/** Sort order remembered per folder or space. */
+enum class FolderSort(private val said: String) {
+    EditedDesc(english("Newest first")),
+    EditedAsc(english("Oldest first")),
+    NameAsc(english("Name A–Z")),
+    NameDesc(english("Name Z–A")),
+    CreatedDesc(english("Created newest"));
+    val label get() = tr(said)
+
+    companion object {
+        fun of(name: String?) = entries.find { it.name == name } ?: EditedDesc
+    }
+}
+
+/** What a quick two-finger tap on the page does. */
+enum class TwoFingerTap(private val said: String) {
+    Undo(english("Undo")),
+    Redo(english("Redo")),
+    LastTool(english("Last tool")),
+    Lasso(english("Lasso")),
+    None(english("Nothing"));
+    val label get() = tr(said)
+
+    companion object {
+        fun of(name: String?) = entries.find { it.name == name }
+    }
+}
+
+/** A user-saved named pen preset (e.g. "Red 0.5mm dashed"). */
+data class SavedPenPreset(
+    val name: String,
+    val color: Int,
+    val size: Float,
+    val look: String? = null,
+) {
+    fun encode(): String = listOf(
+        name.replace("|", " ").replace(";", " ").trim(),
+        color.toString(),
+        size.toString(),
+        look.orEmpty(),
+    ).joinToString("|")
+
+    companion object {
+        fun decode(raw: String): SavedPenPreset? {
+            val parts = raw.split('|')
+            if (parts.size < 3) return null
+            val name = parts[0].trim().ifEmpty { return null }
+            val color = parts[1].toIntOrNull() ?: return null
+            val size = parts[2].toFloatOrNull()?.takeIf { it.isFinite() && it in 0.2f..30f } ?: return null
+            val look = parts.getOrNull(3)?.ifBlank { null }
+            return SavedPenPreset(name, color, size, look)
+        }
+
+        fun decodeList(raw: String): List<SavedPenPreset> =
+            raw.split(';').mapNotNull(::decode).take(12)
+
+        fun encodeList(list: List<SavedPenPreset>): String =
+            list.take(12).joinToString(";") { it.encode() }
+    }
+}
+
 /** Which app icon appears on the home screen. */
 enum class AppIcon(val alias: String, private val said: String) {
     Default(".MainActivityDefault", english("Classic")),
@@ -165,6 +226,37 @@ class Settings(private val saved: SharedPreferences) {
     var holdShapes by switch("holdShapes", true)
     var twoFingersUndo by switch("twoFingersUndo", true)
     var threeFingersRedo by switch("threeFingersRedo", true)
+    /** Locks the current zoom level so pinches do not accidentally zoom in or out. */
+    var zoomLocked by switch("zoomLocked", false)
+    /** When on, one finger does not pan the canvas; only two fingers pan/zoom. */
+    var twoFingerPanOnly by switch("twoFingerPanOnly", false)
+    /** What a quick two-finger tap does. Defaults to Undo (or Nothing if the legacy switch was turned off). */
+    var twoFingerTap by choice(
+        "twoFingerTap",
+        if (saved.all["twoFingersUndo"]?.toString()?.toBooleanStrictOrNull() == false) TwoFingerTap.None else TwoFingerTap.Undo,
+        TwoFingerTap::of,
+    )
+    /** Named pen presets saved from the pen menu, encoded as semicolon-separated entries. */
+    var savedPenPresetsRaw by choice("savedPenPresets", "") { it }
+    val savedPenPresets: List<SavedPenPreset> get() = SavedPenPreset.decodeList(savedPenPresetsRaw)
+    fun savePenPreset(preset: SavedPenPreset) {
+        val next = (savedPenPresets.filterNot { it.name.equals(preset.name, ignoreCase = true) } + preset).takeLast(12)
+        savedPenPresetsRaw = SavedPenPreset.encodeList(next)
+    }
+    fun removePenPreset(name: String) {
+        savedPenPresetsRaw = SavedPenPreset.encodeList(savedPenPresets.filterNot { it.name == name })
+    }
+
+    /** Per-folder or per-space sort order stored under `sort:<key>`. */
+    private var sortTick by mutableStateOf(0)
+    fun sortFor(key: String): FolderSort {
+        sortTick // subscribe callers in Compose
+        return FolderSort.of(saved.getString("sort:$key", null))
+    }
+    fun setSort(key: String, sort: FolderSort) {
+        saved.edit { putString("sort:$key", sort.name) }
+        sortTick++
+    }
     /** For every document that has no choice of its own, which is `Doc.penButton`. */
     var penButton by choice("penButton", PenButton.Erase, PenButton::of)
     /** Nothing until someone asks for it, since the button is easily pressed by accident. */

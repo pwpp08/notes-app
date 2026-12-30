@@ -923,7 +923,6 @@ Write a sum that ends in = to see the answer behind it. Tap the answer to keep i
 Hold for a clean shape	Tartsd a szép alakzathoz	Halten für eine saubere Form	Mantener para una forma limpia	Maintenir pour une forme nette
 Keep the pen still after drawing a circle, a line or a rectangle	Ne mozdítsd a tollat, miután kört, vonalat vagy téglalapot rajzoltál	Halte den Stift still, nachdem du einen Kreis, eine Linie oder ein Rechteck gezeichnet hast	Deja quieto el lápiz después de dibujar un círculo, una línea o un rectángulo	Garde le stylet immobile après avoir tracé un cercle, un trait ou un rectangle
 Off, a finger moves the page	Ki, az ujjad az oldalt mozgatja	Aus, ein Finger bewegt die Seite	No, un dedo mueve la página	Désactivé, un doigt déplace la page
-Tap with two fingers to undo	Két ujjas koppintás: visszavonás	Mit zwei Fingern tippen: rückgängig	Tocar con dos dedos para deshacer	Toucher à deux doigts pour annuler
 Tap with three fingers to redo	Három ujjas koppintás: mégis	Mit drei Fingern tippen: wiederholen	Tocar con tres dedos para rehacer	Toucher à trois doigts pour rétablir
 While the button on the pen is held	Amíg a toll gombját nyomva tartod	Während die Taste am Stift gehalten wird	Mientras mantienes el botón del lápiz	Pendant que le bouton du stylet est tenu
 Any document can have its own: open it and tap Paper on the toolbar.	Minden dokumentumnak lehet sajátja: nyisd meg, és koppints az eszköztáron a Papírra.	Jedes Dokument kann seine eigene haben: öffne es und tippe in der Werkzeugleiste auf Papier.	Cada documento puede tener el suyo: ábrelo y toca Papel en la barra de herramientas.	Chaque document peut avoir le sien : ouvre-le et touche Papier dans la barre d'outils.
@@ -1294,3 +1293,59 @@ Think deeper	Mélyebb elemzés	Tiefer denken	Pensar más fondo	Approfondir
 Thinking deeper…	Mélyebb elemzés…	Denkt tiefer nach…	Pensando más a fondo…	Réflexion approfondie…
 Building interactive graph…	Interaktív grafikon készítése…	Interaktiver Graph wird erstellt…	Creando gráfico interactivo…	Création du graphique interactif…
 What-if sliders	Mi lenne, ha csúszkák	Was-wäre-wenn-Regler	Deslizadores hipotéticos	Curseurs d’exploration
+Add another sticky note on this page to connect them.	Adj hozzá még egy cetlit ezen az oldalon az összekötéshez.	Füge eine weitere Haftnotiz auf dieser Seite hinzu, um sie zu verbinden.	Añade otra nota adhesiva en esta página para conectarlas.	Ajoutez une autre note autocollante sur cette page pour les relier.
+Apply	Alkalmaz	Anwenden	Aplicar	Appliquer
+Connect	Összekötés	Verbinden	Conectar	Relier
+Connect sticky notes	Cetlik összekötése	Haftnotizen verbinden	Conectar notas adhesivas	Relier les notes autocollantes
+Create a flashcard first to link it to this tape.	Előbb hozz létre egy tanulókártyát a ragasztószalaghoz kötéshez.	Erstelle zuerst eine Karteikarte, um sie mit diesem Band zu verknüpfen.	Crea primero una tarjeta para vincularla a esta cinta.	Créez d’abord une carte pour la lier à ce ruban.
+Created newest	Legújabban létrehozott	Zuletzt erstellt	Creados más recientes	Créés récemment
+Last tool	Előző eszköz	Letztes Werkzeug	Última herramienta	Dernier outil
+Layer name	Réteg neve	Ebenenname	Nombre de capa	Nom du calque
+Layers	Rétegek	Ebenen	Capas	Calques
+Link card	Kártya csatolása	Karte verknüpfen	Vincular tarjeta	Lier une carte
+Link flashcard	Tanulókártya csatolása	Karteikarte verknüpfen	Vincular tarjeta	Lier une carte
+Lock {0}	{0} zárolása	{0} sperren	Bloquear {0}	Verrouiller {0}
+Lock zoom	Nagyítás zárolása	Zoom sperren	Bloquear zoom	Verrouiller le zoom
+MedlinePlus	MedlinePlus	MedlinePlus	MedlinePlus	MedlinePlus
+Name A–Z	Név A–Z	Name A–Z	Nombre A–Z	Nom A–Z
+Name Z–A	Név Z–A	Name Z–A	Nombre Z–A	Nom Z–A
+New ink and items go onto the selected layer.	Az új írás és elemek a kiválasztott rétegre kerülnek.	Neue Tinte und Elemente gelangen auf die ausgewählte Ebene.	La nueva tinta y los elementos van a la capa seleccionada.	La nouvelle encre et les éléments vont sur le calque sélectionné.
+New layer	Új réteg	Neue Ebene	Nueva capa	Nouveau calque
+Newest first	Legújabb elöl	Neueste zuerst	Más recientes primero	Plus récents d’abord
+Oldest first	Legrégebbi elöl	Älteste zuerst	Más antiguos primero	Plus anciens d’abord
+One finger will not scroll the page	Egy ujj nem görgeti az oldalt	Ein Finger scrollt die Seite nicht	Un dedo no desplazará la página	Un doigt ne fera pas défiler la page
+Pan with two fingers only	Görgetés csak két ujjal	Nur mit zwei Fingern verschieben	Desplazar solo con dos dedos	Déplacer avec deux doigts uniquement
+Preset name	Beállítás neve	Vorlagenname	Nombre del ajuste	Nom du préréglage
+Prevents pinches from changing the zoom level	Megakadályozza, hogy a csípés megváltoztassa a nagyítást	Verhindert, dass Zoomen mit Fingern die Stufe ändert	Evita que pellizcar cambie el nivel de zoom	Empêche le pincement de modifier le zoom
+PubMed	PubMed	PubMed	PubMed	PubMed
+Recall	Felidézés	Abrufen	Recuerdo	Rappel
+Recall before revealing	Idézd fel felfedés előtt	Vor dem Aufdecken abrufen	Recuerda antes de revelar	Rappelez-vous avant de révéler
+Reference lookup	Szakirodalom-kereső	Nachschlagen	Consulta de referencias	Recherche de références
+References	Hivatkozások	Referenzen	Referencias	Références
+Remove linked card	Csatolt kártya eltávolítása	Verknüpfte Karte entfernen	Quitar tarjeta vinculada	Retirer la carte liée
+Reveal	Felfedés	Aufdecken	Revelar	Révéler
+Save preset	Beállítás mentése	Vorlage speichern	Guardar ajuste	Enregistrer le préréglage
+Saves typed text and recognized handwriting as a plain text file.	A gépelt szöveget és a felismert kézírást egyszerű szövegfájlként menti.	Speichert getippten Text und erkannte Handschrift als Textdatei.	Guarda el texto y la escritura reconocida como archivo de texto.	Enregistre le texte saisi et l’écriture reconnue en fichier texte.
+Saves typed text, tables, and recognized handwriting as Markdown.	A gépelt szöveget, táblázatokat és a felismert kézírást Markdownként menti.	Speichert getippten Text, Tabellen und erkannte Handschrift als Markdown.	Guarda texto, tablas y escritura reconocida como Markdown.	Enregistre texte, tableaux et écriture reconnue en Markdown.
+Search cards	Kártyák keresése	Karten suchen	Buscar tarjetas	Rechercher des cartes
+Search open medical and textbook sources. Opens as a web widget beside your notes.	Keress nyílt orvosi és tankönyvi forrásokban. Webwidgetként nyílik meg a jegyzeteid mellett.	Suche in offenen medizinischen Quellen und Lehrbüchern. Öffnet sich als Web-Widget.	Busca en fuentes médicas y libros abiertos. Se abre como widget web.	Recherchez dans des sources médicales et manuels ouverts. S’ouvre en widget web.
+Search term	Keresési kifejezés	Suchbegriff	Término de búsqueda	Terme de recherche
+Sort	Rendezés	Sortieren	Ordenar	Trier
+Sticky note {0}	{0}. cetli	Haftnotiz {0}	Nota adhesiva {0}	Note autocollante {0}
+Tap a sticky note to toggle an arrow connection.	Koppints egy cetlire a nyílkapcsolat ki- vagy bekapcsolásához.	Tippe auf eine Haftnotiz, um eine Pfeilverbindung umzuschalten.	Toca una nota adhesiva para alternar una conexión con flecha.	Touchez une note autocollante pour basculer une flèche.
+Tap with two fingers	Koppintás két ujjal	Mit zwei Fingern tippen	Tocar con dos dedos	Toucher avec deux doigts
+The linked flashcard is no longer available.	A csatolt tanulókártya már nem érhető el.	Die verknüpfte Karteikarte ist nicht mehr verfügbar.	La tarjeta vinculada ya no está disponible.	La carte liée n’est plus disponible.
+Thickness (mm)	Vastagság (mm)	Dicke (mm)	Grosor (mm)	Épaisseur (mm)
+Type to filter	Gépelj a szűréshez	Zum Filtern tippen	Escribe para filtrar	Tapez pour filtrer
+Unlock {0}	{0} feloldása	{0} entsperren	Desbloquear {0}	Déverrouiller {0}
+Unlock zoom	Nagyítás feloldása	Zoom entsperren	Desbloquear zoom	Déverrouiller le zoom
+WHO	WHO	WHO	OMS	OMS
+Wikipedia	Wikipédia	Wikipedia	Wikipedia	Wikipédia
+e.g. Red 0.5mm dashed	pl. Piros 0,5mm szaggatott	z. B. Rot 0,5 mm gestrichelt	p. ej. Rojo 0,5 mm discontinuo	ex. Rouge 0,5 mm pointillé
+e.g. atrial fibrillation guidelines	pl. pitvarfibrilláció irányelvek	z. B. Vorhofflimmern Leitlinien	p. ej. guías de fibrilación auricular	ex. recommandations fibrillation auriculaire
+Note title	Jegyzet címe	Notiztitel	Título de la nota	Titre de la note
+Open as web widget	Megnyitás webwidgetként	Als Web-Widget öffnen	Abrir como widget web	Ouvrir en widget web
+Save as	Mentés másként	Speichern als	Guardar como	Enregistrer en tant que
+Save link	Hivatkozás mentése	Link speichern	Guardar enlace	Enregistrer le lien
+Save web link	Webhivatkozás mentése	Weblink speichern	Guardar enlace web	Enregistrer le lien web
+Top level	Felső szint	Oberste Ebene	Nivel superior	Niveau supérieur

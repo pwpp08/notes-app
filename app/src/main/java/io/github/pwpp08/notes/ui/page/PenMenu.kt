@@ -52,6 +52,7 @@ import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Look
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.StrokeRow
+import io.github.pwpp08.notes.settings.SavedPenPreset
 import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Choices
 import io.github.pwpp08.notes.ui.Field
@@ -65,6 +66,7 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.words.tr
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -137,7 +139,7 @@ internal fun Pick(label: String, on: Boolean, modifier: Modifier = Modifier, onC
 /** A short line as this pen draws it, roughly. */
 @Composable
 private fun Sample(color: Color, size: Float, look: Look?, modifier: Modifier = Modifier) = Canvas(modifier.fillMaxWidth().height(20.dp).padding(horizontal = 14.dp)) {
-    val thick = size.dp.toPx().coerceIn(2.dp.toPx(), 20.dp.toPx())
+    val thick = size.dp.toPx().coerceIn(0.6.dp.toPx(), 20.dp.toPx())
     val y = this.size.height / 2
     val gaps = when (look) {
         Look.Dashed -> PathEffect.dashPathEffect(floatArrayOf(2.5f * thick, 2.5f * thick))
@@ -163,6 +165,64 @@ internal fun PenMenu(label: String, kind: StrokeKind, tools: Tools, onDropper: (
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         tools.presets(kind).forEachIndexed { i, preset ->
             Pick("$label ${i + 1}", i == tools.chosen(kind), Modifier.weight(1f), { tools.choose(kind, i) }) { Sample(preset.color.shown(), preset.size, preset.look) }
+        }
+    }
+    if (pen) {
+        val savedPresets = tools.choices.savedPenPresets
+        var savingPreset by remember { mutableStateOf(false) }
+        var presetName by remember { mutableStateOf("") }
+        if (savedPresets.isNotEmpty()) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (saved in savedPresets) {
+                    val look = Look.of(saved.look)
+                    val active = current.color == saved.color && current.size == saved.size && current.look == look
+                    Row(
+                        Modifier.clip(NotesShapes.chip)
+                            .background(if (active) colors.panel else colors.surface)
+                            .border(if (active) 1.5.dp else 1.dp, if (active) colors.ink2 else colors.line, NotesShapes.chip)
+                            .clickable(role = Role.Button) {
+                                change(Preset(saved.color, saved.size, look))
+                            }
+                            .padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(Modifier.size(10.dp).background(saved.color.shown(), CircleShape))
+                        Txt(saved.name, style = NotesType.caption, color = if (active) colors.ink else colors.ink2)
+                        Box(
+                            Modifier.size(20.dp).clip(CircleShape).clickable(role = Role.Button) {
+                                tools.choices.removePenPreset(saved.name)
+                            }.semantics { contentDescription = tr("Remove {0}", saved.name) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(R.drawable.ic_x, tint = colors.ink3, size = 12.dp)
+                        }
+                    }
+                }
+            }
+        }
+        if (savingPreset) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                Box(Modifier.weight(1f)) {
+                    Field(tr("Preset name"), presetName, tr("e.g. Red 0.5mm dashed")) { presetName = it }
+                }
+                Button(tr("Save"), {
+                    val name = presetName.trim().ifEmpty {
+                        "%.1f mm".format(Locale.ROOT, current.size / MILLIMETER)
+                    }
+                    tools.choices.savePenPreset(SavedPenPreset(name, current.color, current.size, current.look?.key))
+                    presetName = ""
+                    savingPreset = false
+                })
+            }
+        } else {
+            Row {
+                Button(tr("Save preset"), { savingPreset = true }, icon = R.drawable.ic_plus)
+            }
         }
     }
     if (pen) {
@@ -205,10 +265,23 @@ internal fun PenMenu(label: String, kind: StrokeKind, tools: Tools, onDropper: (
                         selected = on
                     },
                 contentAlignment = Alignment.Center,
-            ) { Box(Modifier.size((size * if (pen) 2 else 1).dp).background(colors.ink, CircleShape)) }
+            ) { Box(Modifier.size((size * if (pen) 2 else 1).dp.coerceAtLeast(3.dp)).background(colors.ink, CircleShape)) }
         }
     }
     if (pen) {
+        var mmInput by remember(current.size) { mutableStateOf("%.2f".format(Locale.ROOT, current.size / MILLIMETER)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+            Box(Modifier.weight(1f)) {
+                Field(tr("Thickness (mm)"), mmInput, "0.50") { mmInput = it }
+            }
+            Button(tr("Apply"), {
+                val mm = mmInput.replace(',', '.').toFloatOrNull()
+                if (mm != null && mm.isFinite()) {
+                    val units = (mm.coerceIn(0.1f, 7.5f) * MILLIMETER)
+                    change(current.copy(size = units))
+                }
+            })
+        }
         Caption(tr("Steadier lines"))
         Slider(tr("Steadier lines"), tools.choices.steadiness) { tools.choices.steadiness = if (it < 0.04f) 0f else it }
     } else Toggle(tr("Keep level"), tools.choices.keepLevel) { tools.choices.keepLevel = it }

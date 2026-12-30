@@ -46,6 +46,7 @@ import io.github.pwpp08.notes.data.extra
 import io.github.pwpp08.notes.data.layer
 import io.github.pwpp08.notes.pdf.PdfPages
 import io.github.pwpp08.notes.settings.PenButton
+import io.github.pwpp08.notes.settings.TwoFingerTap
 import io.github.pwpp08.notes.voice.Moment
 import io.github.pwpp08.notes.words.tr
 import java.util.concurrent.TimeUnit
@@ -1390,8 +1391,9 @@ class PageView(
                 over.invalidate()
                 return
             }
-            val zoom = if (count > 1 && spread0 > 1) spread / spread0 else 1f
+            val zoom = if (count > 1 && spread0 > 1 && !tools.choices.zoomLocked) spread / spread0 else 1f
             zoomed *= zoom
+            if (count == 1 && tools.choices.twoFingerPanOnly) return
             val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)
             look(asked)
             // What the page would not follow counts as pulling.
@@ -1417,12 +1419,18 @@ class PageView(
             }
             // After a pinch the last finger's speed means nothing. Two fingers that only moved the page may let it glide,
             // since they are the way to scroll while one of them writes.
-            val slides = most == 1 || most == 2 && tools.fingerWrites && abs(zoomed - 1) < 0.08f
+            val slides = (most == 1 && !tools.choices.twoFingerPanOnly) || most == 2 && (tools.fingerWrites || tools.choices.twoFingerPanOnly) && abs(zoomed - 1) < 0.08f
             if (moved && slides && hypot(vx, vy) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) fling(vx, vy)
             if (moved || event.eventTime - since > 350) return
             when (most) {
                 1 -> if (grab != null) mark(x, y) else if (typing != null) onLeaveText() else if (writes && tools.tool == Tool.Text) onText(viewport.toPageX(x), viewport.toPageY(y), null) else if (tools.out && tools.tool == Tool.Lasso) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
-                2 -> if (writes && tools.choices.twoFingersUndo) tools.undo(editor)
+                2 -> if (writes) when (tools.choices.twoFingerTap) {
+                    TwoFingerTap.Undo -> tools.undo(editor)
+                    TwoFingerTap.Redo -> tools.redo(editor)
+                    TwoFingerTap.LastTool -> tools.tool = tools.previousTool
+                    TwoFingerTap.Lasso -> tools.tool = Tool.Lasso
+                    TwoFingerTap.None -> Unit
+                }
                 3 -> if (writes && tools.choices.threeFingersRedo) tools.redo(editor)
             }
         }
@@ -1682,7 +1690,10 @@ class PageView(
             if (pull > 0) drawPull(canvas)
             if (job == Job.Circle) drawRing(canvas, loop, viewport, closed = false)
             circled?.let { drawRing(canvas, it.points.asList(), viewport, closed = true) }
-            for (leaf in editor.leaves) leaf.page.bookmark?.let { drawRibbon(canvas, leaf, it) }
+            for (leaf in editor.leaves) {
+                painter.stickyConnections(canvas, leaf, editor.items, viewport, colors)
+                leaf.page.bookmark?.let { drawRibbon(canvas, leaf, it) }
+            }
             ruler?.let {
                 it.draw(canvas, viewport, dp, colors, font)
                 (guide as? OnEdge)?.let { edge -> drawLength(canvas, edge.move(startX, startY), edge.move(lastX, lastY)) }

@@ -79,6 +79,8 @@ import io.github.pwpp08.notes.reading.LocalReadings
 import io.github.pwpp08.notes.reading.NoteFind
 import io.github.pwpp08.notes.reading.changes
 import io.github.pwpp08.notes.reading.hurdle
+import io.github.pwpp08.notes.settings.FolderSort
+import io.github.pwpp08.notes.settings.LocalSettings
 import io.github.pwpp08.notes.together.LocalBoards
 import io.github.pwpp08.notes.ui.page.DocPicture
 import io.github.pwpp08.notes.ui.page.Goal
@@ -679,8 +681,26 @@ private fun Contents(
     folder: Folder?,
     actions: Actions,
 ) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter)) {
-    val folders = library.foldersIn(space.id, folder?.id)
-    val docs = library.docsIn(space.id, folder?.id).sortedByDescending { it.editedAt }
+    val settings = LocalSettings.current
+    val sortKey = folder?.id ?: "space:${space.id}"
+    val sort = settings.sortFor(sortKey)
+    val folders = library.foldersIn(space.id, folder?.id).let { list ->
+        when (sort) {
+            FolderSort.NameAsc -> list.sortedBy { it.name.lowercase() }
+            FolderSort.NameDesc -> list.sortedByDescending { it.name.lowercase() }
+            FolderSort.EditedAsc -> list.sortedBy { it.createdAt }
+            FolderSort.EditedDesc, FolderSort.CreatedDesc -> list.sortedByDescending { it.createdAt }
+        }
+    }
+    val docs = library.docsIn(space.id, folder?.id).let { list ->
+        when (sort) {
+            FolderSort.EditedDesc -> list.sortedByDescending { it.editedAt }
+            FolderSort.EditedAsc -> list.sortedBy { it.editedAt }
+            FolderSort.NameAsc -> list.sortedBy { it.name.lowercase() }
+            FolderSort.NameDesc -> list.sortedByDescending { it.name.lowercase() }
+            FolderSort.CreatedDesc -> list.sortedByDescending { it.createdAt }
+        }
+    }
     // As in the original, the filters appear once there is more than folders to filter.
     val shownTabs = if (docs.isEmpty()) tabs.take(1) else tabs
     var chosen by rememberSaveable(space.id, folder?.id) { mutableIntStateOf(0) }
@@ -700,7 +720,15 @@ private fun Contents(
             }
             if (hasStarred) StarredChip(showStarred) { onlyStarred = !showStarred }
         }
-        if (LocalRoom.current.phone) Gap(width = 8.dp)
+        MenuButton(
+            { open -> Button(if (LocalRoom.current.phone) null else sort.label, open, icon = R.drawable.ic_sliders_horizontal, label = tr("Sort")) },
+            FolderSort.entries.map { option ->
+                MenuItem(option.label, if (option == sort) R.drawable.ic_check else R.drawable.ic_sliders_horizontal, if (option == sort) colors.ink else colors.ink3) {
+                    settings.setSort(sortKey, option)
+                }
+            },
+        )
+        Gap(width = 8.dp)
         MenuButton(
             { open -> Button(tr("New"), open, icon = R.drawable.ic_plus, primary = true) },
             buildList {

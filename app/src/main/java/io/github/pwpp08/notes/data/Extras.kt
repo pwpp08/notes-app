@@ -40,11 +40,17 @@ sealed interface Extra {
                     o.optString("text"), o.optDouble("size", Words.SIZE.toDouble()).toFloat().takeIf { it.isFinite() && it > 0 } ?: Words.SIZE,
                     o.optBoolean("bold"), o.optInt("color", StrokeRow.AUTO), o.optString("on").ifEmpty { null },
                 )
-                "tape" -> Tape(NoteColor.of(o.optString("color")))
+                "tape" -> Tape(
+                    NoteColor.of(o.optString("color")),
+                    o.optString("cardId").ifEmpty { null },
+                )
                 "sticky" -> Sticky(
                     NoteColor.of(o.optString("color")), o.optBoolean("folded"),
                     o.optDouble("width").toFloat().takeIf { it.isFinite() && it > 0 } ?: Sticky.SIDE,
                     o.optDouble("height").toFloat().takeIf { it.isFinite() && it > 0 } ?: Sticky.SIDE,
+                    o.optJSONArray("linksTo")?.let { arr ->
+                        (0 until arr.length()).mapNotNull { arr.optString(it).ifEmpty { null } }.distinct()
+                    }.orEmpty(),
                 )
                 "link" -> Link(o.optString("on").ifEmpty { null })
                 else -> null
@@ -65,21 +71,37 @@ data class Words(val text: String, val size: Float = SIZE, val bold: Boolean = f
     }
 }
 
-/** Hides what is under it until it is tapped. That it is open is not saved, so looking changes nothing. */
-data class Tape(val color: NoteColor) : Extra {
+/**
+ * Hides what is under it until it is tapped. When [cardId] is set, tapping prompts that flashcard
+ * before revealing the hidden area (active-recall mask). That it is open is not saved.
+ */
+data class Tape(val color: NoteColor, val cardId: String? = null) : Extra {
     override val layer get() = 3
-    override fun json(): String = JSONObject().put("kind", "tape").put("color", color.key).toString()
+    override fun json(): String = JSONObject().put("kind", "tape").put("color", color.key).apply {
+        if (cardId != null) put("cardId", cardId)
+    }.toString()
 }
 
 /**
  * Paper to write on, over the page. Its ink names it in [StrokeRow.onItem]. While it is [folded]
  * the item is a square of [FOLDED], perhaps scaled, and [width] and [height] say how large it was
- * for a square of that size.
+ * for a square of that size. [linksTo] holds ids of other sticky notes joined by arrows.
  */
-data class Sticky(val color: NoteColor, val folded: Boolean = false, val width: Float = SIDE, val height: Float = SIDE) : Extra {
+data class Sticky(
+    val color: NoteColor,
+    val folded: Boolean = false,
+    val width: Float = SIDE,
+    val height: Float = SIDE,
+    val linksTo: List<String> = emptyList(),
+) : Extra {
     override val layer get() = 1
     override fun json(): String = JSONObject().put("kind", "sticky").put("color", color.key).put("folded", folded).apply {
         if (folded) put("width", width.toDouble()).put("height", height.toDouble())
+        if (linksTo.isNotEmpty()) {
+            val arr = org.json.JSONArray()
+            for (id in linksTo.distinct()) arr.put(id)
+            put("linksTo", arr)
+        }
     }.toString()
 
     companion object {

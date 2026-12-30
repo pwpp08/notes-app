@@ -114,7 +114,7 @@ data class ExportWish(
 
 /** [page] is the one on the screen, when there are others too. A phone can make pictures as well. */
 @Composable
-fun ExportDialog(doc: Doc, page: String?, ink: InkStore, onClose: () -> Unit, onExport: (ExportWish) -> Unit) = NotesDialog(if (LocalRoom.current.phone) tr("Export") else tr("Export as PDF"), onClose) {
+fun ExportDialog(doc: Doc, page: String?, ink: InkStore, onClose: () -> Unit, onExport: (ExportWish) -> Unit) = NotesDialog(tr("Export"), onClose) {
     var margins by rememberSaveable { mutableStateOf(true) }
     var format by rememberSaveable { mutableStateOf(Format.PDF) }
     var one by rememberSaveable { mutableStateOf(true) }
@@ -131,10 +131,13 @@ fun ExportDialog(doc: Doc, page: String?, ink: InkStore, onClose: () -> Unit, on
             },
         )
     }
-    if (LocalRoom.current.phone) Choices(Format.entries, format, { format = it }) { Txt(it.name) }
-    val picture = format != Format.PDF
+    Choices(Format.entries, format, { format = it }) { Txt(it.name) }
+    val picture = format == Format.PNG || format == Format.JPEG
+    val text = format == Format.TXT || format == Format.MD
     Txt(
         when {
+            format == Format.TXT -> tr("Saves typed text and recognized handwriting as a plain text file.")
+            format == Format.MD -> tr("Saves typed text, tables, and recognized handwriting as Markdown.")
             !doc.type.paged -> tr("Everything on the canvas goes on one page.")
             picture -> tr("Each page becomes a picture with your writing on it.")
             else -> tr("Your writing becomes part of the pages, so every PDF reader shows it.")
@@ -142,7 +145,7 @@ fun ExportDialog(doc: Doc, page: String?, ink: InkStore, onClose: () -> Unit, on
         color = colors.ink2, maxLines = 3,
     )
     if (picture && page != null) Choices(listOf(true, false), one, { one = it }) { Txt(if (it) tr("This page") else tr("All pages")) }
-    val pickPdfPages = !picture && doc.type.paged && pageList.size > 1
+    val pickPdfPages = !picture && !text && doc.type.paged && pageList.size > 1
     if (pickPdfPages) {
         Txt(tr("Pages"), style = NotesType.caption, color = colors.ink3)
         Choices(listOf(false, true), selectedOnly, { selectedOnly = it }) { Txt(if (it) tr("Selected pages") else tr("All pages")) }
@@ -193,7 +196,7 @@ fun ExportDialog(doc: Doc, page: String?, ink: InkStore, onClose: () -> Unit, on
             }
         }
     }
-    if (doc.type == DocType.Pdf) {
+    if (doc.type == DocType.Pdf && !text) {
         Txt(tr("Margins"), style = NotesType.caption, color = colors.ink3)
         Choices(listOf(true, false), margins, { margins = it }) { Txt(if (it) tr("With margins") else tr("Without margins")) }
         if (!margins) Txt(tr("What is written in the margins is left out."), style = NotesType.caption, color = colors.ink3, maxLines = 2)

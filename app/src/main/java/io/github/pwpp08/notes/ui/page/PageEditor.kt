@@ -271,9 +271,22 @@ class PageEditor(
         return now.second[note].orEmpty()
     }
 
-    /** What there may be to see of ink in [area], in drawing order. What is on a folded note is not. */
+    /** Per-document layers (local JSON, zero DB migration). */
+    var layers: LayerStore = LayerStore(null)
+
+    /** Forces the view cache to repaint after layer visibility or lock state changes. */
+    fun redrawLayers() {
+        version++
+        for (leaf in leaves) onTouched(leaf.bounds)
+        onChange()
+    }
+
+    /** What there may be to see of ink in [area], in drawing order. What is on a folded note or hidden layer is not. */
     fun marksIn(area: Bounds): List<Mark> = index.find(area).let { all ->
-        val found = if (foldedAny) all.filter { m -> noteOf(m)?.let(::isFolded) != true } else all
+        val found = all.filter { m ->
+            (!foldedAny || noteOf(m)?.let(::isFolded) != true) &&
+                (!layers.hasCustomLayers || layers.isStrokeVisible(m.row.id))
+        }
         if (rubbed.isEmpty()) return@let found
         val left = found.filter { it.row.id !in rubbed }
         val cut = pieces.values.filter { it.reach?.touches(area) == true }
@@ -284,7 +297,11 @@ class PageEditor(
     fun prepare(area: Bounds) = marksIn(area).parallelStream().forEach { it.shape(fine = false) }
 
     /** The items that may show in [area], lowest first. */
-    fun itemsIn(area: Bounds) = if (items.isEmpty()) items else items.filter { it.id !in rubbedItems && reachOf(it).touches(area) }
+    fun itemsIn(area: Bounds) = if (items.isEmpty()) items else items.filter {
+        it.id !in rubbedItems &&
+            (!layers.hasCustomLayers || layers.isItemVisible(it.id)) &&
+            reachOf(it).touches(area)
+    }
 
     /** The upright box around an item as it lies on the page. */
     fun reachOf(item: PlacedItem) = boundsOf(item).turned(item.turn)
@@ -518,7 +535,7 @@ class PageEditor(
     fun recolor(color: NoteColor) {
         val old = selectedItems().filter { it.extra is Sticky || it.extra is Tape }
         val new = old.map { item ->
-            item.copy(data = item.extra.let { if (it is Sticky) it.copy(color = color) else Tape(color) }.json(), changedAt = now())
+            item.copy(data = item.extra.let { if (it is Sticky) it.copy(color = color) else (it as Tape).copy(color = color) }.json(), changedAt = now())
         }
         if (old.isNotEmpty()) commit(InkChange(itemsRemoved = old, itemsAdded = new))
     }
@@ -585,6 +602,25 @@ class PageEditor(
         onChange()
     }
 
+    /** Toggles an arrow connection from one sticky note to another on the same page. */
+    fun linkSticky(fromId: String, toId: String) {
+        if (fromId == toId) return
+        val old = items.find { it.id == fromId } ?: return
+        val note = old.extra as? Sticky ?: return
+        val next = if (toId in note.linksTo) note.linksTo - toId else note.linksTo + toId
+        val updated = old.copy(data = note.copy(linksTo = next).json(), changedAt = now())
+        commit(InkChange(itemsRemoved = listOf(old), itemsAdded = listOf(updated)))
+    }
+
+    /** Links or unlinks a flashcard id on a Tape item to turn it into an active-recall mask. */
+    fun linkTapeCard(tapeId: String, cardId: String?) {
+        val old = items.find { it.id == tapeId } ?: return
+        val tape = old.extra as? Tape ?: return
+        if (tape.cardId == cardId) return
+        val updated = old.copy(data = tape.copy(cardId = cardId).json(), changedAt = now())
+        commit(InkChange(itemsRemoved = listOf(old), itemsAdded = listOf(updated)))
+    }
+
     fun coverAll() = open.forEach { peek(it, false) }
 
     /** Lets everything in [area] be seen: opens the tape over it, and the note it is on. */
@@ -594,6 +630,13 @@ class PageEditor(
     }
 
     private fun commit(change: InkChange, ready: Map<String, Mark> = emptyMap()) {
+        val active = layers.activeLayerId
+        if (active != DocLayer.BASE_ID) {
+            val removedStrokeIds = change.removed.map { it.id }.toSet()
+            for (s in change.added) if (s.id !in removedStrokeIds) layers.assignStroke(s.id, active)
+            val removedItemIds = change.itemsRemoved.map { it.id }.toSet()
+            for (i in change.itemsAdded) if (i.id !in removedItemIds) layers.assignItem(i.id, active)
+        }
         history.record(change)
         show(change, ready)
     }

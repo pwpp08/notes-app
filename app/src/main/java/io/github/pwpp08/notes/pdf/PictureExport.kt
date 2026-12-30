@@ -29,7 +29,11 @@ import kotlin.math.roundToInt
 
 /** What a document can be exported as. */
 enum class Format(val mime: String, val ending: String) {
-    PDF("application/pdf", "pdf"), PNG("image/png", "png"), JPEG("image/jpeg", "jpg")
+    PDF("application/pdf", "pdf"),
+    PNG("image/png", "png"),
+    JPEG("image/jpeg", "jpg"),
+    TXT("text/plain", "txt"),
+    MD("text/markdown", "md"),
 }
 
 /** Pixels on the long side of an exported picture. */
@@ -101,6 +105,7 @@ class PictureExport(private val context: Context, private val library: Library, 
                     pdf.close()
                 }
             }
+            Format.TXT, Format.MD -> error("Text formats are exported with exportNoteText")
         }
     }
 }
