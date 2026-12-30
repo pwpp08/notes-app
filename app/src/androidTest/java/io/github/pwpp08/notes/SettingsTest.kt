@@ -10,7 +10,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -87,7 +90,8 @@ class SettingsTest : TabletTest() {
         choose("White paper in the dark theme")
 
         compose.onNodeWithText("Tap with two fingers").performScrollTo()
-        choose("Nothing")
+        compose.onNode(hasText("Nothing") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).performScrollTo().performClick()
+        compose.waitForIdle()
         choose("While the button on the pen is held")
         compose.onNodeWithText("Any document can have its own: open it and tap Paper on the toolbar.").performScrollTo()
         shot("settings-pen-button")

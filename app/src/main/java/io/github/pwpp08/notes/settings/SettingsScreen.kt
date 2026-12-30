@@ -159,7 +159,6 @@ fun SettingsScreen(
                 Toggle(tr("Pan with two fingers only"), settings.twoFingerPanOnly, tr("One finger will not scroll the page")) { settings.twoFingerPanOnly = it }
                 Pick(tr("Tap with two fingers"), TwoFingerTap.entries, settings.twoFingerTap, { it.label }) {
                     settings.twoFingerTap = it
-                    settings.twoFingersUndo = it == TwoFingerTap.Undo
                 }
                 Toggle(tr("Tap with three fingers to redo"), settings.threeFingersRedo) { settings.threeFingersRedo = it }
                 PenButtonList(

@@ -224,18 +224,24 @@ class Settings(private val saved: SharedPreferences) {
 
     /** Whether a drawing becomes a clean shape when the pen rests at its end. */
     var holdShapes by switch("holdShapes", true)
-    var twoFingersUndo by switch("twoFingersUndo", true)
-    var threeFingersRedo by switch("threeFingersRedo", true)
-    /** Locks the current zoom level so pinches do not accidentally zoom in or out. */
-    var zoomLocked by switch("zoomLocked", false)
-    /** When on, one finger does not pan the canvas; only two fingers pan/zoom. */
-    var twoFingerPanOnly by switch("twoFingerPanOnly", false)
     /** What a quick two-finger tap does. Defaults to Undo (or Nothing if the legacy switch was turned off). */
     var twoFingerTap by choice(
         "twoFingerTap",
         if (saved.all["twoFingersUndo"]?.toString()?.toBooleanStrictOrNull() == false) TwoFingerTap.None else TwoFingerTap.Undo,
         TwoFingerTap::of,
     )
+    private var legacyTwoFingersUndo by switch("twoFingersUndo", true)
+    var twoFingersUndo: Boolean
+        get() = twoFingerTap == TwoFingerTap.Undo
+        set(on) {
+            legacyTwoFingersUndo = on
+            twoFingerTap = if (on) TwoFingerTap.Undo else TwoFingerTap.None
+        }
+    var threeFingersRedo by switch("threeFingersRedo", true)
+    /** Locks the current zoom level so pinches do not accidentally zoom in or out. */
+    var zoomLocked by switch("zoomLocked", false)
+    /** When on, one finger does not pan the canvas; only two fingers pan/zoom. */
+    var twoFingerPanOnly by switch("twoFingerPanOnly", false)
     /** Named pen presets saved from the pen menu, encoded as semicolon-separated entries. */
     var savedPenPresetsRaw by choice("savedPenPresets", "") { it }
     val savedPenPresets: List<SavedPenPreset> get() = SavedPenPreset.decodeList(savedPenPresetsRaw)
@@ -333,6 +339,9 @@ class Settings(private val saved: SharedPreferences) {
     /** Takes over the choices of a backup. What it does not know stays as it is. */
     fun restore(from: Map<String, String>) {
         for (choice in all) from[choice.key]?.let(choice::take)
+        if ("twoFingerTap" !in from && "twoFingersUndo" in from) {
+            twoFingerTap = if (legacyTwoFingersUndo) TwoFingerTap.Undo else TwoFingerTap.None
+        }
     }
 
     private fun switch(key: String, usual: Boolean) = choice(key, usual) { it.toBooleanStrictOrNull() }
