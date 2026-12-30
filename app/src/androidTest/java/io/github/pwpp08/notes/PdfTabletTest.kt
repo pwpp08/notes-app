@@ -265,6 +265,8 @@ class PdfTabletTest : TabletTest() {
         val goal = Goal.of(item)!!
         assertEquals(560f, goal.area!!.top, 8f)
         press("Go to source")
+        press("More tools")
+        press("Show header")
         await("Linear algebra")
         awaitPage()
         assertNull(tools.goal)

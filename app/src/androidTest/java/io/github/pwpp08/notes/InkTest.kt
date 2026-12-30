@@ -10,6 +10,8 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.Orientation
@@ -325,7 +327,8 @@ class InkTest : TabletTest() {
         fun doc(id: String) = library.ready().docs.single { it.id == id }
         fun choose(label: String, name: String?) {
             press("Paper")
-            tap(if (doc("a").penButton == null) "As in Settings" else "Only here")
+            val labelText = if (doc("a").penButton == null) "As in Settings" else "Only here"
+            compose.onAllNodes(androidx.compose.ui.test.hasText(labelText) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())).onFirst().performClick()
             await("Hold it while the pen touches the page. This is for this document only.")
             tap(label)
             compose.waitUntil("$label to be saved", 30_000) { doc("a").penButton == name }

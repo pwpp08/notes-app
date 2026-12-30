@@ -345,7 +345,8 @@ class PhoneTest : TabletTest() {
         tap("Timer")
         compose.waitUntil("the timer", 30_000) { count(hasContentDescription("Timer widget")) > 0 }
         shot("phone-timer")
-        press("Hide Timer")
+        press("Add widget")
+        tap("Hide Timer")
         assertEquals(0, count(hasContentDescription("Timer widget")))
     }
 

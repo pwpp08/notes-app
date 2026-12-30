@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.cards.NewCard
@@ -38,7 +39,7 @@ class LanguageTest : TabletTest() {
         assertEquals("nothing English left there", 0, count(hasText("Look")))
         assertEquals("hu", Settings(context.getSharedPreferences("test-tools", 0)).language)
         shot("language-settings-hu")
-        tap("Kezdőlap")
+        compose.onAllNodes(hasText("Kezdőlap")).onFirst().performClick()
         await("Legutóbbiak")
         assertEquals("names people gave stay as they are", true, count(hasText("Power series")) > 0)
         shot("language-home-hu")

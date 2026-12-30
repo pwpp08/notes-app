@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -119,7 +120,7 @@ class SettingsTest : TabletTest() {
         assertEquals(PenButton.Erase, later.penButtonTwice)
         assertEquals(VideoApp.Morphe, later.videoApp)
 
-        tap("Home")
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Home")).onFirst().performClick()
         await("Recents")
         shot("home-soft")
         tap("New Notebook")

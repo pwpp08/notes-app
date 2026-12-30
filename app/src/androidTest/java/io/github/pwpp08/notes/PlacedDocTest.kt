@@ -283,12 +283,13 @@ class PlacedDocTest : TabletTest() {
             }
             compose.waitForIdle()
         }
-        compose.onNodeWithContentDescription("Paper").performScrollTo()
-        push("Paper", 800f)
+        compose.onNodeWithContentDescription("Side panel").performScrollTo()
+        inReach("Side panel")
+        push("Side panel", 800f)
         inReach("Add widget")
         shot("toolbar-narrow-start")
         push("Add widget", -800f)
-        inReach("Paper")
+        inReach("Side panel")
         assertEquals(1, count(hasText("Add page")))
     }
 }

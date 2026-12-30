@@ -171,6 +171,7 @@ class HandwritingTest : PenTest() {
         await("1 of 1")
         press("Close search")
 
+        press("Home")
         tap("University")
         press("Search")
         compose.onNodeWithContentDescription("Search for").performTextInput("THIRD n")

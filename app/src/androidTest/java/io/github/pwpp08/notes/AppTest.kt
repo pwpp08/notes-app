@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -130,7 +131,7 @@ class AppTest : TabletTest() {
 
         tap("Revision map")
         compose.waitUntil("the page to open", 30_000) { count(hasContentDescription("Eraser")) > 0 }
-        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithContentDescription("More").performScrollTo().performClick()
         tap("Move to trash")
         // The open document closes, and Undo brings it back.
         await("Undo")

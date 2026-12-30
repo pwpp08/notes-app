@@ -162,6 +162,8 @@ class BackupSyncTest : TabletTest() {
             runBlocking { scope.coroutineContext.job.cancelAndJoin() }
             other.close()
         }
+        press("More tools")
+        press("Show header")
         await("Power series, week 2")
         compose.onNodeWithContentDescription("Side panel").performClick()
         compose.waitUntil("the page added on the other tablet", 30_000) { count(hasContentDescription("Page 2")) > 0 }
