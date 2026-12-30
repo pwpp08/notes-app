@@ -53,6 +53,48 @@ class Batch3Test {
         assertEquals(3, wheelSliceAt(100f, 100f, 40f, 100f, 4, 20f)) // left (9 o'clock)
     }
 
+    @Test fun curvedArcHitTestingFindsMainAndSubOptions() {
+        val cx = 300f
+        val cy = 300f
+        val mainR = 88f
+        val subR = 142f
+        val count = 6
+
+        // Point directly over slot 2 on the main curved arc.
+        val slot2Deg = io.github.pwpp08.notes.ui.page.arcAngleDeg(2, count)
+        val slot2Rad = Math.toRadians(slot2Deg.toDouble())
+        val mainHit = io.github.pwpp08.notes.ui.page.arcHitTest(
+            cx, cy,
+            cx + (kotlin.math.cos(slot2Rad) * mainR).toFloat(),
+            cy + (kotlin.math.sin(slot2Rad) * mainR).toFloat(),
+            mainR, 28f, subR, 28f, count, hoveredMain = null, subCount = 0,
+        )
+        assertEquals(2, mainHit.main)
+        assertNull(mainHit.sub)
+
+        // Point over middle sub-option (index 1 of 3) on the outer concentric arc.
+        val (s0, s1) = io.github.pwpp08.notes.ui.page.subArcRange(slot2Deg, 3, subR, 44f)
+        val sub1Rad = Math.toRadians(io.github.pwpp08.notes.ui.page.arcAngleDeg(1, 3, s0, s1).toDouble())
+        val subHit = io.github.pwpp08.notes.ui.page.arcHitTest(
+            cx, cy,
+            cx + (kotlin.math.cos(sub1Rad) * subR).toFloat(),
+            cy + (kotlin.math.sin(sub1Rad) * subR).toFloat(),
+            mainR, 28f, subR, 28f, count, hoveredMain = 2, subCount = 3,
+            subStartDeg = s0, subEndDeg = s1,
+        )
+        assertEquals(2, subHit.main)
+        assertEquals(1, subHit.sub)
+
+        // Inside dead zone clears selection.
+        val dead = io.github.pwpp08.notes.ui.page.arcHitTest(
+            cx, cy, cx + 5f, cy + 5f,
+            mainR, 28f, subR, 28f, count, hoveredMain = 2, subCount = 3,
+            subStartDeg = s0, subEndDeg = s1,
+        )
+        assertNull(dead.main)
+        assertNull(dead.sub)
+    }
+
     @Test fun toolWheelSlotsRoundTripAndRespectBounds() {
         val raw = ToolWheelSlots.DEFAULT.toString()
         assertEquals(ToolWheelSlots.DEFAULT, ToolWheelSlots.of(raw))

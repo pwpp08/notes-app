@@ -772,8 +772,15 @@ private fun Page(
                 Modifier.align(Alignment.BottomEnd),
             )
             var wheelCenter by remember { mutableStateOf<Offset?>(null) }
+            var wheelPointer by remember { mutableStateOf<Offset?>(null) }
             var wheelHighlight by remember { mutableStateOf<Int?>(null) }
-            val densityPx = LocalDensity.current.density
+            var wheelHighlightSub by remember { mutableStateOf<Int?>(null) }
+            fun closeWheel() {
+                wheelCenter = null
+                wheelPointer = null
+                wheelHighlight = null
+                wheelHighlightSub = null
+            }
             fun pickWheelTool(tool: WheelTool, page: PageView) {
                 when (tool) {
                     WheelTool.Pen1 -> { tools.choose(StrokeKind.Pen, 0); tools.tool = Tool.Pen }
@@ -795,18 +802,32 @@ private fun Page(
                 DisposableEffect(page, wheelSlots) {
                     page.onWheelStart = { x, y ->
                         wheelCenter = Offset(x, y)
+                        wheelPointer = null
                         wheelHighlight = null
+                        wheelHighlightSub = null
                     }
                     page.onWheelMove = move@{ x, y ->
-                        val c = wheelCenter ?: return@move
-                        wheelHighlight = wheelSliceAt(c.x, c.y, x, y, wheelSlots.slots.size, 32f * densityPx)
+                        if (wheelCenter == null) return@move
+                        wheelPointer = Offset(x, y)
                     }
                     page.onWheelEnd = { keep ->
                         val slots = wheelSlots.slots
-                        val idx = wheelHighlight
-                        if (keep && idx != null && idx in slots.indices) pickWheelTool(slots[idx], page)
-                        wheelCenter = null
-                        wheelHighlight = null
+                        val mainIdx = wheelHighlight
+                        val subIdx = wheelHighlightSub
+                        wheelPointer = null
+                        when {
+                            !keep -> closeWheel()
+                            mainIdx != null && subIdx != null && mainIdx in slots.indices -> {
+                                subOptionsFor(slots[mainIdx], tools, editor).getOrNull(subIdx)?.onApply?.invoke()
+                                closeWheel()
+                            }
+                            mainIdx != null && mainIdx in slots.indices -> {
+                                pickWheelTool(slots[mainIdx], page)
+                                closeWheel()
+                            }
+                            // Quick flick-up and lift leaves the curved arc open for stylus hover & tap.
+                            else -> Unit
+                        }
                     }
                     onDispose {
                         page.onWheelStart = null
@@ -817,18 +838,25 @@ private fun Page(
                 wheelCenter?.let { center ->
                     ToolWheelOverlay(
                         center = center,
+                        dragPointer = wheelPointer,
                         slots = wheelSlots.slots,
                         highlighted = wheelHighlight,
+                        highlightedSub = wheelHighlightSub,
                         tools = tools,
+                        editor = editor,
+                        onHover = { main, sub ->
+                            wheelHighlight = main
+                            wheelHighlightSub = sub
+                        },
                         onPick = { chosen ->
                             pickWheelTool(chosen, page)
-                            wheelCenter = null
-                            wheelHighlight = null
+                            closeWheel()
                         },
-                        onDismiss = {
-                            wheelCenter = null
-                            wheelHighlight = null
+                        onPickSub = { sub ->
+                            sub.onApply()
+                            closeWheel()
                         },
+                        onDismiss = ::closeWheel,
                     )
                 }
             }

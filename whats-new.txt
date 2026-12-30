@@ -1,5 +1,5 @@
 Compact customizable toolbar (with long-press quick flyout strips for pen, highlighter, eraser and lasso) and distraction-free notebook/canvas view that hides the sidebar and header until toggled back.
-Customize both the toolbar and the pen-button flick-up tool wheel at three levels: App default (Settings), Folder override, and Notebook/Canvas override.
+Customize both the toolbar and the curved flick-up tool wheel (hover or slide over a tool to fan out its sub-options arc) at three levels: App default (Settings), Folder override, and Notebook/Canvas override.
 Browser-style tabs now open only for notebooks and canvases via the three-dots menu (Open in tabs), instead of opening automatically for spaces or folders.
 Breadcrumb navigation now jumps straight to the chosen folder or space with smooth scrolling and a clean back trail.
 Handwriting language is now detected automatically (no per-notebook setting), and only the classic black-and-white app icon remains.
