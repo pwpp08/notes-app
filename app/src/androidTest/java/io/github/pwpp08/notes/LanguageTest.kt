@@ -60,7 +60,9 @@ class LanguageTest : TabletTest() {
             shot("language-settings-$to")
             compose.onNodeWithText("Français").performScrollTo()
             shot("language-choice-$to")
-            compose.onNodeWithText(tr("Toolbar")).performScrollTo()
+            compose.onNodeWithText(
+                tr("Toolbar tools ({0}–{1})", io.github.pwpp08.notes.settings.ToolbarSlots.MIN, io.github.pwpp08.notes.settings.ToolbarSlots.MAX),
+            ).performScrollTo()
             shot("language-settings-below-$to")
             tap(tr("Flashcards"))
             await(tr("Daily review"))

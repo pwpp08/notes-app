@@ -77,14 +77,21 @@ internal fun WidgetEdges(host: WidgetHost, room: PaddingValues) = BoxWithConstra
     val top = room.calculateTopPadding() + 24.dp
     val bottom = room.calculateBottomPadding() + 24.dp
     val height = maxOf(maxHeight - top - bottom, 120.dp)
-    if (left) Tabs(host, true, top + 80.dp, height - 80.dp)
-    if (right) Tabs(host, false, top + 80.dp, height - 80.dp)
+    val chosenLeft = when (settings.widgetStripSide) {
+        "left" -> left
+        "right" -> !right
+        else -> !right
+    }
+    val fraction = settings.widgetStripTop.coerceIn(0f, 1f)
+    val handleHeight = 72.dp
+    val travelDp = (height - handleHeight).coerceAtLeast(1.dp)
+    val handleTop = top + travelDp * fraction
+    val tabsBaseTop = top + 84.dp
+    val tabsTopLeft = if (chosenLeft && handleTop in (tabsBaseTop - handleHeight)..(tabsBaseTop + 64.dp)) (handleTop + handleHeight + 8.dp).coerceAtMost(top + height - 48.dp) else tabsBaseTop
+    val tabsTopRight = if (!chosenLeft && handleTop in (tabsBaseTop - handleHeight)..(tabsBaseTop + 64.dp)) (handleTop + handleHeight + 8.dp).coerceAtMost(top + height - 48.dp) else tabsBaseTop
+    if (left) Tabs(host, onLeft = true, onlyFreeEdge = !right, top = tabsTopLeft, height = maxOf(top + height - tabsTopLeft, 64.dp))
+    if (right) Tabs(host, onLeft = false, onlyFreeEdge = !left, top = tabsTopRight, height = maxOf(top + height - tabsTopRight, 64.dp))
     if (left || right) {
-        val chosenLeft = when (settings.widgetStripSide) {
-            "left" -> left
-            "right" -> !right
-            else -> !right
-        }
         Strip(
             host = host,
             onLeft = chosenLeft,
@@ -93,7 +100,7 @@ internal fun WidgetEdges(host: WidgetHost, room: PaddingValues) = BoxWithConstra
             minTop = top,
             maxHeight = height,
             screenWidth = maxWidth,
-            fraction = settings.widgetStripTop.coerceIn(0f, 1f),
+            fraction = fraction,
             onMove = { newFraction, newLeft ->
                 settings.widgetStripTop = newFraction.coerceIn(0f, 1f)
                 settings.widgetStripSide = if (newLeft) "left" else "right"
@@ -110,8 +117,9 @@ private fun shapeOf(onLeft: Boolean) =
 
 /** Slides nearly out of sight after a moment. A touch brings it back, and then an icon opens its widget. */
 @Composable
-private fun BoxScope.Tabs(host: WidgetHost, onLeft: Boolean, top: Dp, height: Dp) {
-    val rows = host.away.filter { it.frame.left(host.area.first) == onLeft }.sortedByDescending { it.changedAt }
+private fun BoxScope.Tabs(host: WidgetHost, onLeft: Boolean, onlyFreeEdge: Boolean, top: Dp, height: Dp) {
+    val rows = (if (onlyFreeEdge) host.away else host.away.filter { it.frame.left(host.area.first) == onLeft })
+        .sortedByDescending { it.changedAt }
     if (rows.isEmpty()) return
     var out by remember { mutableStateOf(true) }
     var touched by remember { mutableIntStateOf(0) }

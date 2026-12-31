@@ -366,7 +366,7 @@ class Settings(private val saved: SharedPreferences) {
     var penButtonTwice by choice("penButtonTwice", PenButton.Write, PenButton::of)
     var penFlickWheel by switch("penFlickWheel", true)
     /** Vertical fraction (0..1) and optional side ("left"/"right") for the edge widget flyout bar. */
-    var widgetStripTop by choice("widgetStripTop", 0.06f) { it.toFloatOrNull()?.takeIf { f -> f in 0f..1f } }
+    var widgetStripTop by choice("widgetStripTop", 0f) { it.toFloatOrNull()?.takeIf { f -> f in 0f..1f } }
     var widgetStripSide by choice("widgetStripSide", "") { it }
     var toolbarTools by choice("toolbarTools", ToolbarSlots.DEFAULT, ToolbarSlots::of)
     var wheelTools by choice("wheelTools", ToolWheelSlots.DEFAULT, ToolWheelSlots::of)

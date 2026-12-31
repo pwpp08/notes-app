@@ -104,7 +104,6 @@ class SettingsTest : TabletTest() {
         compose.waitUntil("the list to close", 30_000) { count(hasText("Switch PDF")) == 0 }
         compose.onNodeWithText("Pressing harder makes new lines thicker").performScrollTo()
         shot("settings-pen-button-closed")
-        choose("Bottom")
         compose.onNodeWithText("Videos open in YouTube. Once Morphe is installed, they open there.").performScrollTo()
         shot("settings-videos")
         choose("Morphe")
