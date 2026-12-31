@@ -328,7 +328,9 @@ class InkTest : TabletTest() {
         fun choose(label: String, name: String?) {
             press("Paper")
             val labelText = if (doc("a").penButton == null) "As in Settings" else "Only here"
-            compose.onAllNodes(androidx.compose.ui.test.hasText(labelText) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())).onFirst().performClick()
+            val rowMatcher = androidx.compose.ui.test.hasText(labelText) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())
+            compose.waitUntil("\"$labelText\" in Paper menu", 30_000) { count(rowMatcher) > 0 }
+            compose.onAllNodes(rowMatcher).onFirst().performClick()
             await("Hold it while the pen touches the page. This is for this document only.")
             tap(label)
             compose.waitUntil("$label to be saved", 30_000) { doc("a").penButton == name }
