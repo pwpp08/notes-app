@@ -212,7 +212,7 @@ private fun BoxScope.Strip(
     BackHandler(open) { open = false }
     if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onPress = { open = false }) })
     else Box(
-        Modifier.align(sideOf(effectiveLeft)).offset(y = handleTop).size(22.dp, handleHeight).handles {}.systemGestureExclusion()
+        Modifier.align(sideOf(effectiveLeft)).offset(y = handleTop).size(20.dp, handleHeight).handles {}.systemGestureExclusion()
             .pointerInput(effectiveLeft, canLeft, canRight, travelPx, widthPx, fraction) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { startDrag() },

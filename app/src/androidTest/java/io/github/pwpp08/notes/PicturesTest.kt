@@ -276,7 +276,7 @@ class PicturesTest : TabletTest() {
         awaitItems("b", "the picture to follow the finger") { abs(it.single().x - placed.x - 50) < 2 }
         assertEquals(0f, strokes("b").single().place.c, 0.01f)
         // A pen that taps beside it only lets go.
-        touch(listOf(20f to 40f, 21f to 40f))
+        touch(listOf(80f to 20f, 81f to 20f))
         assertNull(page().editor.selection)
         SystemClock.sleep(500)
         assertEquals(1, strokes("b").size)
