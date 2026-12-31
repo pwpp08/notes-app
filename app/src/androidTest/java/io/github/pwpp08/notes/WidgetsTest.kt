@@ -157,12 +157,11 @@ class WidgetsTest : TabletTest() {
         press("Undock To-do")
         awaitNode("Expand To-do")
 
-        press("All widgets")
-        tap("Hide To-do")
+        press("To-do options")
+        tap("Close")
         compose.waitUntil("it to be away", 30_000) { count(hasContentDescription("To-do widget")) == 0 }
         assertFalse(saved().single().shown)
-        press("All widgets")
-        tap("Show To-do")
+        press("Bring back To-do")
         press("To-do options")
         shot("widget-menu")
         tap("Remove")
@@ -232,8 +231,8 @@ class WidgetsTest : TabletTest() {
         for (x in 0 until picture.width step 3) for (y in 0 until picture.height step 3) colors += picture.getPixel(x, y)
         assertTrue("it shows the graph and not an empty surface", colors.size > 5)
         assertTrue("no shade of the frame", colors.any { Color.red(it) > 240 && Color.green(it) > 240 && Color.blue(it) > 240 })
-        press("All widgets")
-        tap("Hide Graph")
+        press("Graph options")
+        tap("Close")
         shot("widget-snapshot-placed")
     }
 
@@ -244,8 +243,8 @@ class WidgetsTest : TabletTest() {
         shot("widget-strip")
         press("Open Timer")
         awaitNode("Timer widget")
-        press("All widgets")
-        tap("Hide Timer")
+        press("Timer options")
+        tap("Close")
         press("All widgets")
         press("Open Timer")
         awaitNode("Timer widget")
@@ -290,10 +289,9 @@ class WidgetsTest : TabletTest() {
         }
         awaitNode("YouTube widget")
         SystemClock.sleep(15_000)
-        press("All widgets")
-        tap("Hide YouTube")
-        press("All widgets")
-        tap("Show YouTube")
+        press("YouTube options")
+        tap("Close")
+        press("Bring back YouTube")
         awaitNode("YouTube widget")
         val screen = compose.activity.window.decorView
         val free = Offset(screen.width * .3f, screen.height * .85f)

@@ -92,9 +92,23 @@ data class ToolbarSlots(val slots: List<ToolbarTool>) {
         val index = slots.indexOf(tool)
         val target = index + by
         if (index < 0 || target !in slots.indices) return this
+        return moveTo(tool, target)
+    }
+
+    fun moveTo(tool: ToolbarTool, target: Int): ToolbarSlots {
+        val index = slots.indexOf(tool)
+        if (index < 0 || target !in slots.indices || index == target) return this
         val copy = slots.toMutableList()
-        copy[index] = copy[target]
-        copy[target] = tool
+        copy.removeAt(index)
+        copy.add(target, tool)
+        return ToolbarSlots(copy)
+    }
+
+    fun replace(old: ToolbarTool, with: ToolbarTool): ToolbarSlots {
+        val index = slots.indexOf(old)
+        if (index < 0 || old in REQUIRED || with in slots) return this
+        val copy = slots.toMutableList()
+        copy[index] = with
         return ToolbarSlots(copy)
     }
 
@@ -127,7 +141,7 @@ data class ToolbarSlots(val slots: List<ToolbarTool>) {
     }
 }
 
-/** Tools available in the pen-button flick-up radial toolwheel. */
+/** Tools available in the pen-button tool wheel. */
 enum class WheelTool(private val said: String) {
     Pen1(english("Pen 1")),
     Pen2(english("Pen 2")),
@@ -144,7 +158,7 @@ enum class WheelTool(private val said: String) {
     val label get() = tr(said)
 }
 
-/** Ordered customizable slots shown on the flick-up toolwheel. */
+/** Ordered customizable slots shown on the tool wheel. */
 data class ToolWheelSlots(val slots: List<WheelTool>) {
     override fun toString() = slots.joinToString(",") { it.name }
 
@@ -158,15 +172,29 @@ data class ToolWheelSlots(val slots: List<WheelTool>) {
         val index = slots.indexOf(tool)
         val target = index + by
         if (index < 0 || target !in slots.indices) return this
+        return moveTo(tool, target)
+    }
+
+    fun moveTo(tool: WheelTool, target: Int): ToolWheelSlots {
+        val index = slots.indexOf(tool)
+        if (index < 0 || target !in slots.indices || index == target) return this
         val copy = slots.toMutableList()
-        copy[index] = copy[target]
-        copy[target] = tool
+        copy.removeAt(index)
+        copy.add(target, tool)
+        return ToolWheelSlots(copy)
+    }
+
+    fun replace(old: WheelTool, with: WheelTool): ToolWheelSlots {
+        val index = slots.indexOf(old)
+        if (index < 0 || with in slots) return this
+        val copy = slots.toMutableList()
+        copy[index] = with
         return ToolWheelSlots(copy)
     }
 
     companion object {
         const val MIN = 3
-        const val MAX = 8
+        val MAX = WheelTool.entries.size
         val DEFAULT = ToolWheelSlots(
             listOf(WheelTool.Pen1, WheelTool.Highlighter, WheelTool.Eraser, WheelTool.Lasso, WheelTool.Ask, WheelTool.Undo),
         )
@@ -337,6 +365,9 @@ class Settings(private val saved: SharedPreferences) {
     /** Nothing until someone asks for it, since the button is easily pressed by accident. */
     var penButtonTwice by choice("penButtonTwice", PenButton.Write, PenButton::of)
     var penFlickWheel by switch("penFlickWheel", true)
+    /** Vertical fraction (0..1) and optional side ("left"/"right") for the edge widget flyout bar. */
+    var widgetStripTop by choice("widgetStripTop", 0.06f) { it.toFloatOrNull()?.takeIf { f -> f in 0f..1f } }
+    var widgetStripSide by choice("widgetStripSide", "") { it }
     var toolbarTools by choice("toolbarTools", ToolbarSlots.DEFAULT, ToolbarSlots::of)
     var wheelTools by choice("wheelTools", ToolWheelSlots.DEFAULT, ToolWheelSlots::of)
 

@@ -173,13 +173,18 @@ private fun SidePanel(state: SidePanelState, tabs: List<PanelTab>, size: PanelSi
     val tab = state.current(tabs) ?: return
     // Pages are as wide as their pictures.
     val sizable = below || tab.width >= 400.dp
-    Box(if (sizable) Modifier.sized(size, below) else Modifier.atMost(tab.width + 16.dp)) {
+    Box(if (sizable) Modifier.sized(size, below) else Modifier.atMost(tab.width + 8.dp)) {
         Column(
-            Modifier.padding(start = 16.dp, top = 12.dp, end = if (below) 16.dp else if (sizable) 14.dp else 0.dp, bottom = 16.dp).fillMaxSize()
-                .shadow(8.dp, NotesShapes.panel).background(colors.glass)
+            Modifier.padding(
+                start = if (below) 8.dp else 6.dp,
+                top = 8.dp,
+                end = if (below) 8.dp else if (sizable) 10.dp else 0.dp,
+                bottom = 8.dp,
+            ).fillMaxSize()
+                .shadow(6.dp, NotesShapes.panel).background(colors.glass)
                 .stopTaps()
-                .padding(start = 10.dp, top = if (below) 18.dp else 10.dp, end = 10.dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(start = 6.dp, top = if (below) 16.dp else 6.dp, end = 6.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(R.drawable.ic_panel_left_close, tr("Close side panel"), state::close)

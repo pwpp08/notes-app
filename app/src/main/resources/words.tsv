@@ -593,12 +593,11 @@ Fewer keys	Kevesebb gomb	Weniger Tasten	Menos teclas	Moins de touches
 More keys	Több gomb	Mehr Tasten	Más teclas	Plus de touches
 Shrink {0}	{0} kicsinyítése	{0} verkleinern	Reducir {0}	Réduire {0}
 Expand {0}	{0} kibontása	{0} ausklappen	Expandir {0}	Déployer {0}
-To the page	Az oldalra	Auf die Seite	A la página	Sur la page
+Window view	Ablak nézet	Fensteransicht	Vista de ventana	Vue fenêtre
 To the side	Oldalra	An den Rand	Al lado	Sur le côté
 Change color	Szín módosítása	Farbe ändern	Cambiar color	Changer la couleur
-Hide	Elrejtés	Ausblenden	Ocultar	Masquer
 Remove {0}?	Eltávolítod: {0}?	{0} entfernen?	¿Quitar {0}?	Retirer {0} ?
-What is in it will be gone for good. Hide keeps it for later.	Ami benne van, végleg elvész. Az Elrejtés megőrzi későbbre.	Der Inhalt ist dann endgültig weg. Ausblenden hebt ihn für später auf.	Lo que contiene se perderá para siempre. Ocultar lo guarda para después.	Son contenu disparaîtra pour de bon. Masquer le garde pour plus tard.
+What is in it will be gone for good. Close keeps it for later.	Ami benne van, végleg elvész. A Bezárás megőrzi későbbre.	Der Inhalt ist dann endgültig weg. Schließen hebt ihn für später auf.	Lo que contiene se perderá para siempre. Cerrar lo guarda para después.	Son contenu disparaîtra pour de bon. Fermer le garde pour plus tard.
 Keep	Megtartás	Behalten	Conservar	Garder
 Frame for the snapshot	A kivágás kerete	Rahmen für den Ausschnitt	Marco del recorte	Cadre de la capture
 Cancel	Mégse	Abbrechen	Cancelar	Annuler
@@ -1213,9 +1212,10 @@ Import and attach	Importálás és csatolás	Importieren und anhängen	Importar 
 Close {0}	{0} bezárása	{0} schließen	Cerrar {0}	Fermer {0}
 New tab	Új lap	Neuer Tab	Nueva pestaña	Nouvel onglet
 Calipers	Tolómérő	Messschieber	Calibre	Pied à coulisse
-Pen button flick-up wheel	Tollgomb felfelé húzás menü	Stifttaste Wischrad	Rueda al deslizar con el botón	Roue au glissement du bouton
-Hold the pen button and flick up on the page to open a quick tool wheel	Tartsd lenyomva a toll gombot és húzd felfelé az oldalon a gyors menühöz	Stifttaste halten und nach oben wischen für das Schnellrad	Mantén el botón del lápiz y desliza hacia arriba para abrir la rueda	Maintenez le bouton du stylet et glissez vers le haut pour ouvrir la roue
+Pen button tool wheel	Tollgomb gyors menü	Stifttaste Werkzeugrad	Rueda del botón del lápiz	Roue du bouton du stylet
+Hold the pen button and tap the screen once to open a quick tool wheel	Tartsd lenyomva a toll gombot és koppints egyszer a képernyőre a gyors menühöz	Stifttaste halten und einmal auf den Bildschirm tippen für das Werkzeugrad	Mantén el botón del lápiz y toca la pantalla una vez para abrir la rueda	Maintenez le bouton du stylet et touchez l’écran une fois pour ouvrir la roue
 Wheel tools ({0}–{1})	Gyors menü eszközei ({0}–{1})	Werkzeuge im Rad ({0}–{1})	Herramientas de la rueda ({0}–{1})	Outils de la roue ({0}–{1})
+Replace {0}	{0} cseréje	{0} ersetzen	Reemplazar {0}	Remplacer {0}
 Layout	Elrendezés	Layout	Diseño	Mise en page
 Center	Középre	Mitte	Centro	Centre
 Tight	Sűrű	Eng	Compacto	Serré

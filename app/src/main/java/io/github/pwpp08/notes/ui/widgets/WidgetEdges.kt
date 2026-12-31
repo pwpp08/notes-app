@@ -8,6 +8,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -47,8 +50,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.WidgetKind
 import io.github.pwpp08.notes.data.WidgetRow
+import io.github.pwpp08.notes.settings.LocalSettings
+import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
@@ -60,12 +66,12 @@ private const val REST = 2_500L
 
 /**
  * What sits at the sides of the page: tabs with the widgets that were put away, and a thin handle
- * that pulls out a strip with all of them. A side with the toolbar has neither, since the toolbar
- * has a button for every widget.
+ * that pulls out a strip with all widget kinds. Long-pressing the handle or open grip moves it.
  */
 @Composable
 internal fun WidgetEdges(host: WidgetHost, room: PaddingValues) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val way = LocalLayoutDirection.current
+    val settings = LocalSettings.current
     val left = room.calculateStartPadding(way) == 0.dp
     val right = room.calculateEndPadding(way) == 0.dp
     val top = room.calculateTopPadding() + 24.dp
@@ -73,7 +79,27 @@ internal fun WidgetEdges(host: WidgetHost, room: PaddingValues) = BoxWithConstra
     val height = maxOf(maxHeight - top - bottom, 120.dp)
     if (left) Tabs(host, true, top + 80.dp, height - 80.dp)
     if (right) Tabs(host, false, top + 80.dp, height - 80.dp)
-    if (left || right) Strip(host, onLeft = !right, top, height)
+    if (left || right) {
+        val chosenLeft = when (settings.widgetStripSide) {
+            "left" -> left
+            "right" -> !right
+            else -> !right
+        }
+        Strip(
+            host = host,
+            onLeft = chosenLeft,
+            canLeft = left,
+            canRight = right,
+            minTop = top,
+            maxHeight = height,
+            screenWidth = maxWidth,
+            fraction = settings.widgetStripTop.coerceIn(0f, 1f),
+            onMove = { newFraction, newLeft ->
+                settings.widgetStripTop = newFraction.coerceIn(0f, 1f)
+                settings.widgetStripSide = if (newLeft) "left" else "right"
+            },
+        )
+    }
 }
 
 private fun sideOf(onLeft: Boolean) = if (onLeft) Alignment.TopStart else Alignment.TopEnd
@@ -115,48 +141,121 @@ private fun Tab(row: WidgetRow, onClick: () -> Unit) = Box(
 ) { WidgetBadge(row.kind, row.color.color()) }
 
 @Composable
-private fun BoxScope.Strip(host: WidgetHost, onLeft: Boolean, top: Dp, height: Dp) {
+private fun BoxScope.Strip(
+    host: WidgetHost,
+    onLeft: Boolean,
+    canLeft: Boolean,
+    canRight: Boolean,
+    minTop: Dp,
+    maxHeight: Dp,
+    screenWidth: Dp,
+    fraction: Float,
+    onMove: (Float, Boolean) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
+    var dragging by remember { mutableStateOf(false) }
+    var liveFraction by remember { mutableFloatStateOf(fraction) }
+    var liveLeft by remember { mutableStateOf(onLeft) }
+    LaunchedEffect(fraction, onLeft, dragging) {
+        if (!dragging) {
+            liveFraction = fraction
+            liveLeft = onLeft
+        }
+    }
     val focus = LocalFocusManager.current
+    val density = LocalDensity.current
+    val handleHeight = 72.dp
+    val travelDp = (maxHeight - handleHeight).coerceAtLeast(1.dp)
+    val travelPx = with(density) { travelDp.toPx() }.coerceAtLeast(1f)
+    val widthPx = with(density) { screenWidth.toPx() }.coerceAtLeast(1f)
+    val effectiveLeft = if (dragging) liveLeft else onLeft
+    val effectiveFraction = if (dragging) liveFraction else fraction
+    val handleTop = minTop + travelDp * effectiveFraction
+    // Keep the expanded strip comfortably inside the available vertical space.
+    val stripTop = minTop + (travelDp * effectiveFraction).coerceAtMost((maxHeight - 260.dp).coerceAtLeast(0.dp))
+
     fun pull() {
         // Or the keyboard would come back over the widget.
         focus.clearFocus()
         open = true
     }
+
+    var dragX by remember { mutableFloatStateOf(0f) }
+    fun startDrag() {
+        dragging = true
+        liveFraction = fraction
+        liveLeft = onLeft
+        dragX = if (onLeft) 0f else widthPx
+    }
+    fun updateDrag(dx: Float, dy: Float) {
+        liveFraction = (liveFraction + dy / travelPx).coerceIn(0f, 1f)
+        dragX = (dragX + dx).coerceIn(0f, widthPx)
+        liveLeft = when {
+            canLeft && canRight -> dragX < widthPx / 2f
+            canLeft -> true
+            else -> false
+        }
+    }
+    fun endDrag() {
+        dragging = false
+        onMove(liveFraction, liveLeft)
+    }
+
     BackHandler(open) { open = false }
     if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onPress = { open = false }) })
     else Box(
-        Modifier.align(sideOf(onLeft)).offset(y = top).size(20.dp, 72.dp).handles {}.systemGestureExclusion()
-            .pointerInput(onLeft) { detectHorizontalDragGestures { _, by -> if (if (onLeft) by > 0 else by < 0) pull() } }
+        Modifier.align(sideOf(effectiveLeft)).offset(y = handleTop).size(22.dp, handleHeight).handles {}.systemGestureExclusion()
+            .pointerInput(effectiveLeft, canLeft, canRight, travelPx, widthPx, fraction) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { startDrag() },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        updateDrag(amount.x, amount.y)
+                    },
+                    onDragEnd = { endDrag() },
+                    onDragCancel = { dragging = false },
+                )
+            }
+            .pointerInput(effectiveLeft) { detectHorizontalDragGestures { _, by -> if (if (effectiveLeft) by > 0 else by < 0) pull() } }
             .clickable(role = Role.Button) { pull() }
             .semantics { contentDescription = tr("All widgets") },
     ) {
-        Box(Modifier.align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 3.dp).size(4.dp, 56.dp).background(colors.ink3.copy(alpha = .5f), NotesShapes.key))
+        Box(
+            Modifier.align(if (effectiveLeft) Alignment.CenterStart else Alignment.CenterEnd)
+                .padding(horizontal = 3.dp)
+                .size(if (dragging) 6.dp else 4.dp, 56.dp)
+                .background(if (dragging) colors.ink else colors.ink3.copy(alpha = .5f), NotesShapes.key),
+        )
     }
     AnimatedVisibility(
-        open, Modifier.align(sideOf(onLeft)).offset(y = top),
-        enter = slideInHorizontally { if (onLeft) -it else it },
-        exit = slideOutHorizontally { if (onLeft) -it else it },
+        open, Modifier.align(sideOf(effectiveLeft)).offset(y = stripTop),
+        enter = slideInHorizontally { if (effectiveLeft) -it else it },
+        exit = slideOutHorizontally { if (effectiveLeft) -it else it },
     ) {
         Column(
-            Modifier.padding(horizontal = 8.dp).shadow(8.dp, NotesShapes.card).background(colors.glass).border(1.dp, colors.line, NotesShapes.card)
-                .width(92.dp).heightIn(max = height).verticalScroll(rememberScrollState()).padding(6.dp),
+            Modifier.padding(horizontal = 8.dp).shadow(8.dp, NotesShapes.card).background(colors.glass)
+                .border(1.dp, if (dragging) colors.ink2 else colors.line, NotesShapes.card)
+                .width(92.dp).heightIn(max = maxHeight).verticalScroll(rememberScrollState()).padding(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (host.rows.isNotEmpty()) {
-                for (row in host.rows) {
-                    val on = host.visible(row)
-                    Column(
-                        Modifier.fillMaxWidth().clip(NotesShapes.control).clickable(role = Role.Button) {
-                            open = false
-                            host.toggle(row)
-                        }.semantics { contentDescription = if (on) tr("Hide {0}", row.name) else tr("Show {0}", row.name) }.padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        WidgetBadge(row.kind, row.color.color().let { if (on) it else it.copy(alpha = .5f) })
-                        Txt(if (on) tr("Hide {0}", row.name) else tr("Show {0}", row.name), style = NotesType.caption)
+            // Subtle grip bar to drag the flyout bar along the edge or to the opposite side.
+            Box(
+                Modifier.fillMaxWidth().padding(bottom = 4.dp).clip(NotesShapes.control)
+                    .pointerInput(effectiveLeft, canLeft, canRight, travelPx, widthPx, fraction) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { startDrag() },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                updateDrag(amount.x, amount.y)
+                            },
+                            onDragEnd = { endDrag() },
+                            onDragCancel = { dragging = false },
+                        )
                     }
-                }
-                Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 1.dp).background(colors.line))
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(R.drawable.ic_grip_horizontal, tint = if (dragging) colors.ink else colors.ink3, size = 14.dp)
             }
             for (kind in WidgetKind.entries) Column(
                 Modifier.fillMaxWidth().clip(NotesShapes.control).clickable(role = Role.Button) {

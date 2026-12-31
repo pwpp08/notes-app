@@ -105,6 +105,20 @@ class Batch3Test {
         slots = slots.toggle(WheelTool.Ruler)
         assertTrue(WheelTool.Ruler in slots.slots)
         assertEquals(4, slots.slots.size)
+
+        val replaced = slots.replace(WheelTool.Eraser, WheelTool.Calipers)
+        assertEquals(WheelTool.Calipers, replaced.slots[1])
+        assertFalse(WheelTool.Eraser in replaced.slots)
+
+        val moved = replaced.moveTo(WheelTool.Ruler, 0)
+        assertEquals(WheelTool.Ruler, moved.slots.first())
+
+        val r6 = io.github.pwpp08.notes.ui.page.wheelRadiusFor(6, 88f, 50f)
+        val r12 = io.github.pwpp08.notes.ui.page.wheelRadiusFor(12, 88f, 50f)
+        val (s6a, s6b) = io.github.pwpp08.notes.ui.page.wheelArcRange(6, r6, 50f)
+        val (s12a, s12b) = io.github.pwpp08.notes.ui.page.wheelArcRange(12, r12, 50f)
+        assertTrue("12 tools expand the arc span", (s12b - s12a) > (s6b - s6a))
+        assertTrue("12 tools expand the radius instead of cramming", r12 > r6)
     }
 
     @Test fun reflowSupportsCenterRightAlignmentAndSpacing() {

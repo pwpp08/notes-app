@@ -53,7 +53,6 @@ import io.github.pwpp08.notes.ui.Slider
 import io.github.pwpp08.notes.ui.Toggle
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
-import io.github.pwpp08.notes.ui.page.Edge
 import io.github.pwpp08.notes.ui.page.PenButtonList
 import io.github.pwpp08.notes.ui.page.Tools
 import io.github.pwpp08.notes.ui.theme.LocalNotesColors
@@ -149,9 +148,9 @@ fun SettingsScreen(
                     },
                 ) { settings.penButtonTwice = it }
                 Toggle(
-                    tr("Pen button flick-up wheel"),
+                    tr("Pen button tool wheel"),
                     settings.penFlickWheel,
-                    tr("Hold the pen button and flick up on the page to open a quick tool wheel"),
+                    tr("Hold the pen button and tap the screen once to open a quick tool wheel"),
                 ) { settings.penFlickWheel = it }
                 if (settings.penFlickWheel) {
                     io.github.pwpp08.notes.ui.page.WheelSlotsEditor(
@@ -173,7 +172,6 @@ fun SettingsScreen(
                 }
             }
             Group(tr("Pages")) {
-                Pick(tr("Toolbar"), Edge.entries, tools.edge, { it.side }, tools::dock)
                 io.github.pwpp08.notes.ui.page.ToolbarSlotsEditor(
                     slots = settings.toolbarTools,
                     onChange = { settings.toolbarTools = it },

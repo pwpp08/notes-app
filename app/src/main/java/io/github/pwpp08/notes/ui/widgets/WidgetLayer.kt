@@ -366,7 +366,7 @@ private fun WidgetHeader(host: WidgetHost, row: WidgetRow, modifier: Modifier) =
                 host.widgets.change(row.id) { it.copy(scientific = !more) }
             }
         }
-        row.docked -> Box(Modifier.width(44.dp))
+        row.docked -> SmallButton(row, R.drawable.ic_x, tr("Close {0}", row.name)) { if (host.visible(row)) host.toggle(row) }
         host.expanded == row.id -> SmallButton(row, R.drawable.ic_minimize_2, tr("Shrink {0}", row.name)) { host.expanded = null }
         else -> SmallButton(row, R.drawable.ic_maximize_2, tr("Expand {0}", row.name)) { host.expanded = row.id }
     }
@@ -404,19 +404,19 @@ private fun WidgetMenu(host: WidgetHost, row: WidgetRow) {
         }
     }, buildList {
         val ink = colors.ink
-        if (row.docked) add(MenuItem(tr("To the page"), R.drawable.ic_picture_in_picture_2, ink) { host.undock(row.id) })
+        if (row.docked) add(MenuItem(tr("Window view"), R.drawable.ic_picture_in_picture_2, ink) { host.undock(row.id) })
         else add(MenuItem(tr("To the side"), R.drawable.ic_panel_left, ink) { host.dock(row.id) })
         // A phone only shows a page.
         if (!host.phone) add(MenuItem(tr("Snapshot"), R.drawable.ic_crop, ink) { host.frame(row.id) })
         val next = WidgetColor.entries[(row.color.ordinal + 1) % WidgetColor.entries.size]
         add(MenuItem(tr("Change color"), row.kind.look.icon, next.color()) { host.widgets.change(row.id) { it.copy(color = next) } })
-        add(MenuItem(tr("Hide"), R.drawable.ic_eye_off, ink) { if (host.visible(row)) host.toggle(row) })
+        add(MenuItem(tr("Close"), R.drawable.ic_x, ink) { if (host.visible(row)) host.toggle(row) })
         add(MenuItem(tr("Remove"), R.drawable.ic_trash_2, colors.red) {
             if (host.holdsWork(row)) sure = true else host.remove(row.id)
         })
     })
     if (sure) NotesDialog(tr("Remove {0}?", row.name), { sure = false }) {
-        Txt(tr("What is in it will be gone for good. Hide keeps it for later."), maxLines = 4)
+        Txt(tr("What is in it will be gone for good. Close keeps it for later."), maxLines = 4)
         WideButton(tr("Remove"), { host.remove(row.id) })
         Button(tr("Keep"), { sure = false })
     }
@@ -426,7 +426,7 @@ private fun WidgetMenu(host: WidgetHost, row: WidgetRow) {
 @Composable
 fun DockedWidget(host: WidgetHost, row: WidgetRow) = Column(
     Modifier.fillMaxSize().clip(NotesShapes.control).background(colors.surface)
-        .border(1.5.dp, row.color.color(), NotesShapes.control).padding(6.dp),
+        .border(1.5.dp, row.color.color(), NotesShapes.control).padding(4.dp),
 ) {
     WidgetHeader(host, row, Modifier)
     Box(Modifier.weight(1f).fillMaxHeight().clip(NotesShapes.control)) { host.content(row.id)() }

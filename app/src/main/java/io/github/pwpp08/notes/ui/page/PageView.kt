@@ -989,24 +989,6 @@ class PageView(
             onWheelMove?.invoke(mx, my)
             return
         }
-        if (button != null && tools.choices.penFlickWheel && onWheelStart != null &&
-            event.eventTime - since <= 260L && isFlickUp(mx - startX, my - startY, dp)
-        ) {
-            rest.stop()
-            strokeId?.let {
-                wet?.cancelStroke(it, event)
-                pending.remove(it)
-                strokeId = null
-            }
-            if (job == Job.Erase) editor.finishRubbing(false)
-            loop.clear()
-            guide = null
-            job = Job.Wheel
-            onWheelStart?.invoke(startX, startY)
-            onWheelMove?.invoke(mx, my)
-            over.invalidate()
-            return
-        }
         travelled = maxOf(travelled, hypot(mx - startX, my - startY))
         if (job == Job.Ink) {
             predictor.record(event)
@@ -1113,6 +1095,28 @@ class PageView(
         under?.drop()
         above.drop()
         rest.stop()
+        val wheelTap = tapped &&
+            button != null &&
+            button != PenButton.Undo &&
+            button != PenButton.Flip &&
+            tools.choices.penFlickWheel &&
+            onWheelStart != null &&
+            job in setOf(Job.Ink, Job.Erase, Job.Lasso, Job.Circle, Job.Snap, Job.Pan)
+        if (wheelTap) {
+            strokeId?.let {
+                wet?.cancelStroke(it, event)
+                pending.remove(it)
+                strokeId = null
+            }
+            if (job == Job.Erase) editor.finishRubbing(false)
+            loop.clear()
+            guide = null
+            onWheelStart?.invoke(startX, startY)
+            job = null
+            pointer = -1
+            redraw()
+            return
+        }
         when (job) {
             Job.Shape -> if (keep) saveShape() else formed = null
             Job.Ink -> strokeId?.let {

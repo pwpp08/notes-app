@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,20 +14,26 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Look
 import io.github.pwpp08.notes.data.StrokeKind
+import io.github.pwpp08.notes.settings.ToolWheelSlots
 import io.github.pwpp08.notes.settings.WheelTool
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.colors
@@ -52,7 +60,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** True when a fast pen gesture moves decisively upward to open the flick-up toolwheel. */
+/** True when a fast pen gesture moves decisively upward to open the toolwheel. */
 fun isFlickUp(dx: Float, dy: Float, dp: Float): Boolean =
     dy < -32f * dp && abs(dy) > abs(dx) * 1.3f
 
@@ -69,8 +77,105 @@ fun wheelSliceAt(cx: Float, cy: Float, x: Float, y: Float, count: Int, deadZoneP
 }
 
 /** Main curved arc spans the left and upper-left of the pen tip so a right-handed grip stays clear. */
+internal const val WHEEL_ARC_CENTER_DEG = 205f
 internal const val WHEEL_ARC_START_DEG = 128f
 internal const val WHEEL_ARC_END_DEG = 282f
+internal const val WHEEL_ARC_MAX_SPAN_DEG = 290f
+
+/** Rounded-rectangle corner style shared by the tool wheel buttons and preview. */
+internal val WheelButtonShape = RoundedCornerShape(12.dp)
+
+/**
+ * Computes a radius for [count] icons spaced [slotArc] apart so icons never cram together.
+ * Once the arc span reaches [maxSpanDeg], the radius expands smoothly along the circle line.
+ */
+fun wheelRadiusFor(count: Int, baseRadius: Float, slotArc: Float = 48f, maxSpanDeg: Float = WHEEL_ARC_MAX_SPAN_DEG): Float {
+    if (count <= 1) return baseRadius
+    val maxSpanRad = Math.toRadians(maxSpanDeg.toDouble()).toFloat()
+    val needed = ((count - 1) * slotArc) / maxSpanRad
+    return maxOf(baseRadius, needed)
+}
+
+/**
+ * Dynamic angular range (startDeg, endDeg) centered at [centerDeg] that expands with [count]
+ * so adding more tools lengthens the arc instead of crowding existing buttons.
+ */
+fun wheelArcRange(
+    count: Int,
+    radius: Float,
+    slotArc: Float = 48f,
+    centerDeg: Float = WHEEL_ARC_CENTER_DEG,
+    maxSpanDeg: Float = WHEEL_ARC_MAX_SPAN_DEG,
+): Pair<Float, Float> {
+    if (count <= 1 || radius <= 0f) return centerDeg to centerDeg
+    val stepDeg = Math.toDegrees((slotArc / radius).toDouble()).toFloat()
+    val span = (stepDeg * (count - 1)).coerceAtMost(maxSpanDeg)
+    return (centerDeg - span / 2f) to (centerDeg + span / 2f)
+}
+
+/** Draws a curved ribbon with soft rounded-rectangle end caps instead of semicircular pill ends. */
+internal fun DrawScope.drawRoundedArcRibbon(
+    center: Offset,
+    radius: Float,
+    startDeg: Float,
+    endDeg: Float,
+    bandWidth: Float,
+    fillColor: Color,
+    borderColor: Color,
+    cornerRadius: Float,
+    borderWidth: Float = 2f,
+) {
+    val sweep = (endDeg - startDeg).coerceAtLeast(1f)
+    val topLeft = Offset(center.x - radius, center.y - radius)
+    val arcSize = Size(radius * 2f, radius * 2f)
+    val capLen = (bandWidth * 0.44f).coerceAtLeast(cornerRadius)
+
+    fun drawCap(angleDeg: Float, color: Color, extra: Float) {
+        val rad = Math.toRadians(angleDeg.toDouble())
+        val ex = center.x + cos(rad).toFloat() * radius
+        val ey = center.y + sin(rad).toFloat() * radius
+        val w = bandWidth + extra
+        val h = capLen + extra
+        rotate(angleDeg, pivot = Offset(ex, ey)) {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(ex - w / 2f, ey - h / 2f),
+                size = Size(w, h),
+                cornerRadius = CornerRadius(cornerRadius + extra / 2f, cornerRadius + extra / 2f),
+            )
+        }
+    }
+
+    // Outer border first so the fill smoothly covers the inner seam.
+    drawArc(borderColor, startDeg, sweep, false, topLeft, arcSize, style = Stroke(bandWidth + borderWidth, cap = StrokeCap.Butt))
+    drawCap(startDeg, borderColor, borderWidth)
+    drawCap(endDeg, borderColor, borderWidth)
+
+    drawArc(fillColor, startDeg, sweep, false, topLeft, arcSize, style = Stroke(bandWidth, cap = StrokeCap.Butt))
+    drawCap(startDeg, fillColor, 0f)
+    drawCap(endDeg, fillColor, 0f)
+}
+
+/** Maps a pointer around ([cx], [cy]) to the nearest slot index along [[startDeg], [endDeg]] for reordering. */
+internal fun slotIndexAtAngle(
+    cx: Float,
+    cy: Float,
+    x: Float,
+    y: Float,
+    count: Int,
+    startDeg: Float,
+    endDeg: Float,
+): Int {
+    if (count <= 1) return 0
+    val raw = Math.toDegrees(atan2((y - cy).toDouble(), (x - cx).toDouble())).toFloat()
+    val mid = (startDeg + endDeg) / 2f
+    // Unwrap raw into [mid - 180, mid + 180) so arcs crossing 0/360° stay continuous.
+    var angle = raw
+    while (angle - mid > 180f) angle -= 360f
+    while (angle - mid < -180f) angle += 360f
+    val span = (endDeg - startDeg).coerceAtLeast(1f)
+    return (((angle - startDeg) / span) * (count - 1)).roundToInt().coerceIn(0, count - 1)
+}
 
 /** Which slice of the main curved arc (and optional outer sub-arc) sits under a pointer. */
 data class WheelHit(val main: Int?, val sub: Int?)
@@ -89,8 +194,14 @@ fun subArcRange(centerDeg: Float, subCount: Int, subRadius: Float, slotArc: Floa
     return (centerDeg - halfSpan) to (centerDeg + halfSpan)
 }
 
-/** Normalizes any angle in degrees into [0, 360). */
-private fun normDeg(deg: Float): Float = ((deg % 360f) + 360f) % 360f
+/** Computes relative angle delta from [startDeg] in [-180, 180) style so arcs crossing 360° stay smooth. */
+private fun angleFromStart(rawDeg: Float, startDeg: Float, endDeg: Float): Float {
+    val mid = (startDeg + endDeg) / 2f
+    var angle = rawDeg
+    while (angle - mid > 180f) angle -= 360f
+    while (angle - mid < -180f) angle += 360f
+    return angle - startDeg
+}
 
 /**
  * Hit-tests a pointer at ([x], [y]) against the curved main arc centered at ([cx], [cy])
@@ -117,13 +228,13 @@ fun arcHitTest(
     val dx = x - cx
     val dy = y - cy
     val dist = hypot(dx, dy)
-    val angle = normDeg(Math.toDegrees(atan2(dy, dx).toDouble()).toFloat())
+    val angle = Math.toDegrees(atan2(dy, dx).toDouble()).toFloat()
 
     // Check outer sub-arc first when a parent tool's sub-options are currently visible.
     if (hoveredMain != null && subCount > 0 && dist in (subRadius - subHalfBand)..(subRadius + subHalfBand)) {
         val span = (subEndDeg - subStartDeg).coerceAtLeast(1f)
         val pad = if (subCount > 1) span / (subCount - 1) / 2f else 18f
-        val rel = angle - subStartDeg
+        val rel = angleFromStart(angle, subStartDeg, subEndDeg)
         if (rel in -pad..(span + pad)) {
             val idx = if (subCount == 1) 0 else ((rel / span) * (subCount - 1)).roundToInt().coerceIn(0, subCount - 1)
             return WheelHit(hoveredMain, idx)
@@ -136,7 +247,7 @@ fun arcHitTest(
     if (dist in minR..maxR) {
         val span = (endDeg - startDeg).coerceAtLeast(1f)
         val pad = if (mainCount > 1) span / (mainCount - 1) / 2f else 24f
-        val rel = angle - startDeg
+        val rel = angleFromStart(angle, startDeg, endDeg)
         if (rel in -pad..(span + pad)) {
             val idx = if (mainCount == 1) 0 else ((rel / span) * (mainCount - 1)).roundToInt().coerceIn(0, mainCount - 1)
             return WheelHit(idx, null)
@@ -330,16 +441,39 @@ internal fun safeWheelCenter(
     subRadiusPx: Float,
     bandPx: Float,
     marginPx: Float,
+    startDeg: Float = WHEEL_ARC_START_DEG,
+    endDeg: Float = WHEEL_ARC_END_DEG,
 ): Offset {
-    val outer = subRadiusPx + bandPx / 2f + marginPx
-    val cx = raw.x.coerceIn(outer, (widthPx - bandPx).coerceAtLeast(outer))
-    val cy = raw.y.coerceIn(outer, (heightPx - (mainRadiusPx * 0.7f + bandPx)).coerceAtLeast(outer))
-    return Offset(cx, cy)
+    var minX = 0f
+    var maxX = 0f
+    var minY = 0f
+    var maxY = 0f
+    val steps = 16
+    val outerR = subRadiusPx + bandPx / 2f
+    for (s in 0..steps) {
+        val deg = startDeg + (endDeg - startDeg) * s / steps
+        val rad = Math.toRadians(deg.toDouble())
+        val cx = cos(rad).toFloat()
+        val cy = sin(rad).toFloat()
+        minX = minOf(minX, cx * mainRadiusPx - bandPx / 2f)
+        maxX = maxOf(maxX, cx * mainRadiusPx + bandPx / 2f)
+        minY = minOf(minY, cy * mainRadiusPx - bandPx / 2f)
+        maxY = maxOf(maxY, cy * mainRadiusPx + bandPx / 2f)
+        // Reserve modest clearance for outer sub-options when they fan out.
+        minX = minOf(minX, cx * outerR * 0.85f)
+        minY = minOf(minY, cy * outerR * 0.85f)
+    }
+    val loX = (-minX + marginPx).coerceAtLeast(marginPx)
+    val hiX = (widthPx - maxX - marginPx).coerceAtLeast(loX)
+    val loY = (-minY + marginPx).coerceAtLeast(marginPx)
+    val hiY = (heightPx - maxY - marginPx).coerceAtLeast(loY)
+    return Offset(raw.x.coerceIn(loX, hiX), raw.y.coerceIn(loY, hiY))
 }
 
 /**
- * Curved arc toolwheel opened by holding the pen button and flicking up on the page.
- * Hovering (or sliding) over a button fans out a concentric outer arc with that tool's sub-options.
+ * Curved arc tool wheel opened by holding the pen button and tapping the screen once.
+ * Hovering over a button fans out a concentric outer arc with sub-options; long-pressing any
+ * main button drags it around the arc to reorder live.
  */
 @Composable
 fun ToolWheelOverlay(
@@ -354,15 +488,34 @@ fun ToolWheelOverlay(
     onPick: (WheelTool) -> Unit,
     onPickSub: (WheelSubOption) -> Unit,
     onDismiss: () -> Unit,
+    onReorder: ((ToolWheelSlots) -> Unit)? = null,
 ) {
     var shown by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var draggingTool by remember { mutableStateOf<WheelTool?>(null) }
+    var dragPos by remember { mutableStateOf<Offset?>(null) }
     LaunchedEffect(Unit) { shown = true }
     val enter by animateFloatAsState(if (shown) 1f else 0.85f, animationSpec = tween(140), label = "wheelEnter")
 
-    val subOptions = remember(highlighted, slots, tools.tool, tools.pens.toList(), tools.choices.eraserSize, tools.choices.erasesParts, tools.choices.onlyHighlighter, tools.choices.lassoRectangular, tools.choices.keepLevel) {
-        highlighted?.let { slots.getOrNull(it) }?.let { subOptionsFor(it, tools, editor) }.orEmpty()
+    val subOptions = remember(
+        editing,
+        highlighted,
+        slots,
+        tools.tool,
+        tools.pens.toList(),
+        tools.choices.eraserSize,
+        tools.choices.erasesParts,
+        tools.choices.onlyHighlighter,
+        tools.choices.lassoRectangular,
+        tools.choices.keepLevel,
+    ) {
+        if (editing) emptyList()
+        else highlighted?.let { slots.getOrNull(it) }?.let { subOptionsFor(it, tools, editor) }.orEmpty()
     }
     val subEnter by animateFloatAsState(if (subOptions.isNotEmpty()) 1f else 0f, animationSpec = tween(130), label = "subWheelEnter")
+
+    val currentSlots by rememberUpdatedState(slots)
+    val currentReorder by rememberUpdatedState(onReorder)
 
     BoxWithConstraints(
         Modifier
@@ -374,27 +527,37 @@ fun ToolWheelOverlay(
             ),
     ) {
         val density = LocalDensity.current
-        val mainRadiusPx = with(density) { 88.dp.toPx() }
-        val mainBandPx = with(density) { 46.dp.toPx() }
-        val subRadiusPx = with(density) { 142.dp.toPx() }
+        val baseRadiusPx = with(density) { 88.dp.toPx() }
+        val mainBandPx = with(density) { 48.dp.toPx() }
+        val slotArcPx = with(density) { 50.dp.toPx() }
+        val mainRadiusPx = wheelRadiusFor(slots.size, baseRadiusPx, slotArcPx)
+        val (arcStartDeg, arcEndDeg) = wheelArcRange(slots.size, mainRadiusPx, slotArcPx)
+        val subGapPx = with(density) { 54.dp.toPx() }
+        val subRadiusPx = mainRadiusPx + subGapPx
         val subBandPx = with(density) { 42.dp.toPx() }
-        val slotArcPx = with(density) { 46.dp.toPx() }
+        val subSlotArcPx = with(density) { 44.dp.toPx() }
         val marginPx = with(density) { 12.dp.toPx() }
+        val cornerPx = with(density) { 12.dp.toPx() }
         val wPx = with(density) { maxWidth.toPx() }
         val hPx = with(density) { maxHeight.toPx() }
-        val safe = safeWheelCenter(center, wPx, hPx, mainRadiusPx, subRadiusPx, mainBandPx, marginPx)
+        val safe = safeWheelCenter(center, wPx, hPx, mainRadiusPx, subRadiusPx, mainBandPx, marginPx, arcStartDeg, arcEndDeg)
         val cx = safe.x
         val cy = safe.y
+        val currentCx by rememberUpdatedState(cx)
+        val currentCy by rememberUpdatedState(cy)
+        val currentStart by rememberUpdatedState(arcStartDeg)
+        val currentEnd by rememberUpdatedState(arcEndDeg)
 
-        val subRange = remember(highlighted, slots.size, subOptions.size) {
+        val subRange = remember(highlighted, slots.size, subOptions.size, arcStartDeg, arcEndDeg) {
             if (highlighted != null && subOptions.isNotEmpty()) {
-                val parentDeg = arcAngleDeg(highlighted, slots.size)
-                subArcRange(parentDeg, subOptions.size, subRadiusPx, slotArcPx)
+                val parentDeg = arcAngleDeg(highlighted, slots.size, arcStartDeg, arcEndDeg)
+                subArcRange(parentDeg, subOptions.size, subRadiusPx, subSlotArcPx)
             } else null
         }
 
-        // Keep drag-from-flick hit-testing aligned with the clamped arc center.
-        LaunchedEffect(dragPointer, cx, cy, slots.size, subOptions.size, subRange) {
+        // Keep drag hit-testing aligned with the clamped expanding arc center.
+        LaunchedEffect(dragPointer, cx, cy, slots.size, subOptions.size, subRange, editing) {
+            if (editing) return@LaunchedEffect
             val pos = dragPointer ?: return@LaunchedEffect
             val hit = arcHitTest(
                 cx = cx, cy = cy, x = pos.x, y = pos.y,
@@ -402,8 +565,9 @@ fun ToolWheelOverlay(
                 subRadius = subRadiusPx, subHalfBand = subBandPx * 0.72f,
                 mainCount = slots.size, hoveredMain = highlighted,
                 subCount = subOptions.size,
-                subStartDeg = subRange?.first ?: WHEEL_ARC_START_DEG,
-                subEndDeg = subRange?.second ?: WHEEL_ARC_END_DEG,
+                startDeg = arcStartDeg, endDeg = arcEndDeg,
+                subStartDeg = subRange?.first ?: arcStartDeg,
+                subEndDeg = subRange?.second ?: arcEndDeg,
             )
             if (hit.main != highlighted || hit.sub != highlightedSub) {
                 onHover(hit.main, hit.sub)
@@ -411,7 +575,7 @@ fun ToolWheelOverlay(
         }
 
         val bandColor = colors.surface.copy(alpha = 0.96f)
-        val bandBorder = colors.line
+        val bandBorder = if (editing) colors.ink2 else colors.line
         val activeFill = colors.panel
         val activeRing = colors.ink2
         val iconIdle = colors.ink2
@@ -421,7 +585,8 @@ fun ToolWheelOverlay(
         Box(
             Modifier
                 .fillMaxSize()
-                .pointerInput(slots, highlighted, subOptions.size, cx, cy) {
+                .pointerInput(slots, highlighted, subOptions.size, cx, cy, editing, arcStartDeg, arcEndDeg) {
+                    if (editing) return@pointerInput
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
@@ -434,8 +599,9 @@ fun ToolWheelOverlay(
                                         subRadius = subRadiusPx, subHalfBand = subBandPx * 0.72f,
                                         mainCount = slots.size, hoveredMain = highlighted,
                                         subCount = subOptions.size,
-                                        subStartDeg = subRange?.first ?: WHEEL_ARC_START_DEG,
-                                        subEndDeg = subRange?.second ?: WHEEL_ARC_END_DEG,
+                                        startDeg = arcStartDeg, endDeg = arcEndDeg,
+                                        subStartDeg = subRange?.first ?: arcStartDeg,
+                                        subEndDeg = subRange?.second ?: arcEndDeg,
                                     )
                                     if (hit.main != highlighted || hit.sub != highlightedSub) {
                                         onHover(hit.main, hit.sub)
@@ -447,61 +613,75 @@ fun ToolWheelOverlay(
                     }
                 },
         ) {
-            // Draw the smooth curved pill ribbon for the main arc and the secondary outer sub-arc.
+            // Draw rounded-rectangle curved ribbon for the expanding main arc and outer sub-arc.
             Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = enter }) {
-                val mainR = mainRadiusPx * enter
-                val mainTopLeft = Offset(cx - mainR, cy - mainR)
-                val mainSize = androidx.compose.ui.geometry.Size(mainR * 2f, mainR * 2f)
-                val sweep = WHEEL_ARC_END_DEG - WHEEL_ARC_START_DEG
-                // Subtle outer rim + pill curve.
-                drawArc(bandBorder, WHEEL_ARC_START_DEG, sweep, false, mainTopLeft, mainSize, style = Stroke(mainBandPx + 2f, cap = StrokeCap.Round))
-                drawArc(bandColor, WHEEL_ARC_START_DEG, sweep, false, mainTopLeft, mainSize, style = Stroke(mainBandPx, cap = StrokeCap.Round))
+                drawRoundedArcRibbon(
+                    center = Offset(cx, cy),
+                    radius = mainRadiusPx * enter,
+                    startDeg = arcStartDeg,
+                    endDeg = arcEndDeg,
+                    bandWidth = mainBandPx,
+                    fillColor = bandColor,
+                    borderColor = bandBorder,
+                    cornerRadius = cornerPx,
+                )
 
                 if (subRange != null && subEnter > 0.01f) {
-                    val subR = (mainRadiusPx + (subRadiusPx - mainRadiusPx) * subEnter)
-                    val subTopLeft = Offset(cx - subR, cy - subR)
-                    val subSize = androidx.compose.ui.geometry.Size(subR * 2f, subR * 2f)
-                    val subSweep = (subRange.second - subRange.first).coerceAtLeast(1f)
-                    val subAlpha = subEnter
-                    drawArc(
-                        bandBorder.copy(alpha = bandBorder.alpha * subAlpha),
-                        subRange.first, subSweep, false, subTopLeft, subSize,
-                        style = Stroke(subBandPx + 2f, cap = StrokeCap.Round),
-                    )
-                    drawArc(
-                        bandColor.copy(alpha = bandColor.alpha * subAlpha),
-                        subRange.first, subSweep, false, subTopLeft, subSize,
-                        style = Stroke(subBandPx, cap = StrokeCap.Round),
+                    val subR = mainRadiusPx + (subRadiusPx - mainRadiusPx) * subEnter
+                    drawRoundedArcRibbon(
+                        center = Offset(cx, cy),
+                        radius = subR,
+                        startDeg = subRange.first,
+                        endDeg = subRange.second,
+                        bandWidth = subBandPx,
+                        fillColor = bandColor.copy(alpha = bandColor.alpha * subEnter),
+                        borderColor = bandBorder.copy(alpha = bandBorder.alpha * subEnter),
+                        cornerRadius = cornerPx * 0.85f,
                     )
                 }
             }
 
-            // Small close button at the anchor point.
-            val closeSizePx = with(density) { 36.dp.toPx() }
+            // Rounded-rectangle close / done button at the anchor point.
+            val closeSizePx = with(density) { 38.dp.toPx() }
             Box(
                 Modifier
                     .offset { IntOffset((cx - closeSizePx / 2f).roundToInt(), (cy - closeSizePx / 2f).roundToInt()) }
                     .graphicsLayer { scaleX = enter; scaleY = enter; alpha = enter }
-                    .size(36.dp)
-                    .shadow(4.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(colors.surface)
-                    .border(1.dp, colors.line, CircleShape)
-                    .clickable(role = Role.Button, onClick = onDismiss)
-                    .semantics { contentDescription = tr("Cancel") },
+                    .size(38.dp)
+                    .shadow(4.dp, WheelButtonShape)
+                    .clip(WheelButtonShape)
+                    .background(if (editing) activeFill else colors.surface)
+                    .border(if (editing) 1.5.dp else 1.dp, if (editing) activeRing else colors.line, WheelButtonShape)
+                    .clickable(role = Role.Button) {
+                        if (editing) {
+                            editing = false
+                            draggingTool = null
+                            dragPos = null
+                        } else {
+                            onDismiss()
+                        }
+                    }
+                    .semantics { contentDescription = if (editing) tr("Done") else tr("Cancel") },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(R.drawable.ic_x, tint = colors.ink2, size = 16.dp)
+                Icon(if (editing) R.drawable.ic_check else R.drawable.ic_x, tint = if (editing) iconActive else colors.ink2, size = 16.dp)
             }
 
-            // Main arc buttons.
+            // Main arc buttons with rounded-rectangle silhouette and live long-press drag reorder.
             val btnSizePx = with(density) { 40.dp.toPx() }
             slots.forEachIndexed { i, tool ->
-                val rad = Math.toRadians(arcAngleDeg(i, slots.size).toDouble())
-                val ix = cx + cos(rad).toFloat() * mainRadiusPx * enter - btnSizePx / 2f
-                val iy = cy + sin(rad).toFloat() * mainRadiusPx * enter - btnSizePx / 2f
-                val active = highlighted == i
-                val scale by animateFloatAsState(if (active) 1.12f else 1f, animationSpec = tween(90), label = "wheelBtnScale")
+                val rad = Math.toRadians(arcAngleDeg(i, slots.size, arcStartDeg, arcEndDeg).toDouble())
+                val baseIx = cx + cos(rad).toFloat() * mainRadiusPx * enter - btnSizePx / 2f
+                val baseIy = cy + sin(rad).toFloat() * mainRadiusPx * enter - btnSizePx / 2f
+                val isDragged = draggingTool == tool
+                val ix = if (isDragged && dragPos != null) dragPos!!.x - btnSizePx / 2f else baseIx
+                val iy = if (isDragged && dragPos != null) dragPos!!.y - btnSizePx / 2f else baseIy
+                val active = !editing && highlighted == i
+                val scale by animateFloatAsState(
+                    if (isDragged) 1.18f else if (active) 1.12f else 1f,
+                    animationSpec = tween(90),
+                    label = "wheelBtnScale",
+                )
                 val penColor = when (tool) {
                     WheelTool.Pen1 -> tools.pens.getOrNull(0)?.color
                     WheelTool.Pen2 -> tools.pens.getOrNull(1)?.color
@@ -510,7 +690,7 @@ fun ToolWheelOverlay(
                 }
                 val tint = when {
                     penColor != null && penColor != io.github.pwpp08.notes.data.StrokeRow.AUTO -> Color(penColor).copy(alpha = 1f)
-                    active -> iconActive
+                    active || isDragged -> iconActive
                     else -> iconIdle
                 }
                 Box(
@@ -518,13 +698,57 @@ fun ToolWheelOverlay(
                         .offset { IntOffset(ix.roundToInt(), iy.roundToInt()) }
                         .graphicsLayer { scaleX = scale * enter; scaleY = scale * enter; alpha = enter }
                         .size(40.dp)
-                        .clip(CircleShape)
-                        .background(if (active) activeFill else Color.Transparent)
-                        .border(if (active) 1.5.dp else 0.dp, if (active) activeRing else Color.Transparent, CircleShape)
-                        .clickable(role = Role.Button) { onPick(tool) }
+                        .shadow(if (isDragged) 6.dp else 0.dp, WheelButtonShape)
+                        .clip(WheelButtonShape)
+                        .background(if (active || isDragged) activeFill else if (editing) colors.surface else Color.Transparent)
+                        .border(
+                            width = if (active || isDragged) 1.5.dp else if (editing) 1.dp else 0.dp,
+                            color = if (active || isDragged) activeRing else if (editing) colors.line else Color.Transparent,
+                            shape = WheelButtonShape,
+                        )
+                        .then(
+                            if (onReorder != null) Modifier.pointerInput(tool) {
+                                var pointer = Offset.Zero
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { start ->
+                                        editing = true
+                                        draggingTool = tool
+                                        val idx = currentSlots.indexOf(tool).coerceAtLeast(0)
+                                        val startRad = Math.toRadians(arcAngleDeg(idx, currentSlots.size, currentStart, currentEnd).toDouble())
+                                        val bx = currentCx + cos(startRad).toFloat() * mainRadiusPx - btnSizePx / 2f
+                                        val by = currentCy + sin(startRad).toFloat() * mainRadiusPx - btnSizePx / 2f
+                                        pointer = Offset(bx + start.x, by + start.y)
+                                        dragPos = pointer
+                                    },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        pointer += amount
+                                        dragPos = pointer
+                                        val target = slotIndexAtAngle(
+                                            currentCx, currentCy, pointer.x, pointer.y,
+                                            currentSlots.size, currentStart, currentEnd,
+                                        )
+                                        val list = currentSlots
+                                        val from = list.indexOf(tool)
+                                        if (from >= 0 && from != target) {
+                                            currentReorder?.invoke(ToolWheelSlots(list).moveTo(tool, target))
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        draggingTool = null
+                                        dragPos = null
+                                    },
+                                    onDragCancel = {
+                                        draggingTool = null
+                                        dragPos = null
+                                    },
+                                )
+                            } else Modifier,
+                        )
+                        .clickable(enabled = !editing, role = Role.Button) { onPick(tool) }
                         .semantics {
                             contentDescription = tool.label
-                            selected = active
+                            selected = active || isDragged
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -543,14 +767,15 @@ fun ToolWheelOverlay(
                     val sy = cy + sin(rad).toFloat() * r - subBtnPx / 2f
                     val active = highlightedSub == j
                     val scale by animateFloatAsState(if (active) 1.14f else 1f, animationSpec = tween(90), label = "subBtnScale")
+                    val subShape = RoundedCornerShape(10.dp)
                     Box(
                         Modifier
                             .offset { IntOffset(sx.roundToInt(), sy.roundToInt()) }
                             .graphicsLayer { scaleX = scale * subEnter; scaleY = scale * subEnter; alpha = subEnter }
                             .size(36.dp)
-                            .clip(CircleShape)
+                            .clip(subShape)
                             .background(if (active || opt.selected) activeFill else Color.Transparent)
-                            .border(if (active) 1.5.dp else 0.dp, if (active) activeRing else Color.Transparent, CircleShape)
+                            .border(if (active) 1.5.dp else 0.dp, if (active) activeRing else Color.Transparent, subShape)
                             .clickable(role = Role.Button) { onPickSub(opt) }
                             .semantics {
                                 contentDescription = opt.label
@@ -561,11 +786,12 @@ fun ToolWheelOverlay(
                         when {
                             opt.colorSwatch != null -> {
                                 val swatch = if (opt.colorSwatch == io.github.pwpp08.notes.data.StrokeRow.AUTO) colors.ink else Color(opt.colorSwatch).copy(alpha = 1f)
+                                val swatchShape = RoundedCornerShape(6.dp)
                                 Box(
                                     Modifier.size(if (opt.selected) 20.dp else 16.dp)
-                                        .clip(CircleShape)
+                                        .clip(swatchShape)
                                         .background(swatch)
-                                        .border(if (opt.selected) 2.dp else 1.dp, if (opt.selected) activeRing else colors.line, CircleShape),
+                                        .border(if (opt.selected) 2.dp else 1.dp, if (opt.selected) activeRing else colors.line, swatchShape),
                                 )
                             }
                             opt.circleDp != null -> {

@@ -802,7 +802,7 @@ private fun Page(
                     WheelTool.Undo -> tools.undo(editor)
                 }
             }
-            val wheelSlots = tools.choices.resolveWheel(doc.id, folderChain).first
+            val (wheelSlots, wheelSource) = tools.choices.resolveWheel(doc.id, folderChain)
             view?.let { page ->
                 DisposableEffect(page, wheelSlots) {
                     page.onWheelStart = { x, y ->
@@ -830,7 +830,6 @@ private fun Page(
                                 pickWheelTool(slots[mainIdx], page)
                                 closeWheel()
                             }
-                            // Quick flick-up and lift leaves the curved arc open for stylus hover & tap.
                             else -> Unit
                         }
                     }
@@ -862,6 +861,13 @@ private fun Page(
                             closeWheel()
                         },
                         onDismiss = ::closeWheel,
+                        onReorder = { next ->
+                            when (wheelSource) {
+                                io.github.pwpp08.notes.settings.OverrideSource.Doc -> tools.choices.setWheelForDoc(doc.id, next)
+                                is io.github.pwpp08.notes.settings.OverrideSource.Folder -> tools.choices.setWheelForFolder(wheelSource.folderId, next)
+                                io.github.pwpp08.notes.settings.OverrideSource.App -> tools.choices.wheelTools = next
+                            }
+                        },
                     )
                 }
             }
