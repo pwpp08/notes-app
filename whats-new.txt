@@ -1,3 +1,7 @@
+Visual toolbar and curved arc tool-wheel editors: tap any icon on the miniature bar or wheel preview to reorder, remove, or add tools directly.
+Settings cleanup: dark-theme slider and preview now hide in Light theme, removed the duplicate Paper of new notebooks setting, and added a back arrow to Settings, Handwriting test, and Personal typeface.
+Removed the redundant toolbar widget button on tablets where the gesture-activated edge widget bar is present (which now also toggles Show/Hide for active widgets).
+Pulling past the bottom of a notebook to add a new page now requires a longer pull and brief hold so scrolling never adds a page by accident.
 Compact customizable toolbar (with long-press quick flyout strips for pen, highlighter, eraser and lasso) and distraction-free notebook/canvas view that hides the sidebar and header until toggled back.
 Customize both the toolbar and the curved flick-up tool wheel (hover or slide over a tool to fan out its sub-options arc) at three levels: App default (Settings), Folder override, and Notebook/Canvas override.
 Browser-style tabs now open only for notebooks and canvases via the three-dots menu (Open in tabs), instead of opening automatically for spaces or folders.

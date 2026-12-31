@@ -79,12 +79,13 @@ class SettingsTest : TabletTest() {
         val store = show(sample())
         tap("Settings")
         await("Look")
+        assertEquals("dark theme slider hidden in light mode", 0, count(hasContentDescription("How dark the dark theme is")))
         shot("settings-light")
 
+        choose("Dark")
         compose.onNodeWithContentDescription("How dark the dark theme is").performTouchInput { swipe(center, centerRight, 300) }
         compose.waitForIdle()
         assertEquals("dragged to the end", 1f, tools.choices.darkness)
-        choose("Dark")
         shot("settings-black")
         slide(0f)
         shot("settings-soft")
@@ -103,7 +104,6 @@ class SettingsTest : TabletTest() {
         compose.waitUntil("the list to close", 30_000) { count(hasText("Switch PDF")) == 0 }
         compose.onNodeWithText("Pressing harder makes new lines thicker").performScrollTo()
         shot("settings-pen-button-closed")
-        choose("Lined")
         choose("Bottom")
         compose.onNodeWithText("Videos open in YouTube. Once Morphe is installed, they open there.").performScrollTo()
         shot("settings-videos")
@@ -127,7 +127,7 @@ class SettingsTest : TabletTest() {
         tap("Create")
         compose.waitUntil("the page to open", 30_000) { count(hasContentDescription("Eraser")) > 0 }
         val made = store.ready().docs.single { it.name == "Untitled Notebook" }
-        assertEquals(Paper.Lines, runBlocking { ink.open(made.id).pages.single().paper })
+        assertEquals(Paper.Grid, runBlocking { ink.open(made.id).pages.single().paper })
     }
 
     private companion object {
@@ -152,7 +152,7 @@ class SettingsTest : TabletTest() {
         Videos.installed = { _, app -> app == Videos.MORPHE }
         show(sample())
         tap("Mind map")
-        press("Add widget")
+        press("All widgets")
         tap("YouTube")
         compose.waitUntil("the web view", 30_000) { compose.runOnUiThread { web(compose.activity.window.decorView) != null } }
         fun title() = compose.runOnUiThread { web(compose.activity.window.decorView)!!.title }

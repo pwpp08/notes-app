@@ -690,6 +690,7 @@ private fun LoadedApp(
                                     { readings?.let { WritingTest(it, tools.fingerWrites) { go(trail.dropLast(1)) } } },
                                     typefaceStudio = { io.github.pwpp08.notes.reading.TypefaceStudioScreen { go(trail.dropLast(1)) } },
                                     showDocHeader = showDocHeader,
+                                    onBack = { go(trail.dropLast(1)) }.takeIf { trail.size > 1 },
                                 ) { doc, home ->
                                     val chrome = DocChrome(
                                         showHeader = showDocHeader,

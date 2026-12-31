@@ -588,7 +588,10 @@ class InkTest : TabletTest() {
                 SystemClock.sleep(10)
                 send(MotionEvent.ACTION_MOVE, listOf(p), finger, down)
             }
-            if (page().pull == 1f) shot("notebook-pull")
+            if (page().pull == 1f) {
+                shot("notebook-pull")
+                SystemClock.sleep(750)
+            }
             send(MotionEvent.ACTION_UP, path.takeLast(1), finger, down)
             SystemClock.sleep(1500)
             if (runBlocking { ink.open("a").pages.size } > 1) return

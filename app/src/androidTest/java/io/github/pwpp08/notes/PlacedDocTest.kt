@@ -286,9 +286,9 @@ class PlacedDocTest : TabletTest() {
         compose.onNodeWithContentDescription("Side panel").performScrollTo()
         inReach("Side panel")
         push("Side panel", 800f)
-        inReach("Add widget")
+        inReach("Paper")
         shot("toolbar-narrow-start")
-        push("Add widget", -800f)
+        push("Paper", -800f)
         inReach("Side panel")
         assertEquals(1, count(hasText("Add page")))
     }

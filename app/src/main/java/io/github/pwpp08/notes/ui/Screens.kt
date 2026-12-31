@@ -99,6 +99,7 @@ fun Screen(
     settings: @Composable () -> Unit, writingTest: @Composable () -> Unit,
     typefaceStudio: @Composable () -> Unit = {},
     showDocHeader: Boolean = false,
+    onBack: (() -> Unit)? = null,
     page: @Composable (Doc, home: Doc?) -> Unit,
 ) {
     val folder = library.folder(place.removePrefix("folder:"))
@@ -108,8 +109,8 @@ fun Screen(
     val home = doc?.let { library.homeOf(it, from) }
     Column(Modifier.fillMaxSize()) {
         // Notebooks and canvases open distraction-free with only the floating toolbar; TopBar shows when toggled back.
-        if (!phone && (doc == null || showDocHeader)) TopBar(library, place, space, folder, doc, from.takeIf { home == null || home == doc }, actions)
-        else if (doc == null && !CardPlace.whole(place)) PhoneBar(place, actions, onMenu ?: {})
+        if (!phone && (doc == null || showDocHeader)) TopBar(library, place, space, folder, doc, from.takeIf { home == null || home == doc }, actions, onBack)
+        else if (doc == null && !CardPlace.whole(place)) PhoneBar(place, actions, onMenu ?: {}, onBack)
         if (phone) when (place) {
             Place.SETTINGS -> tr("Settings")
             Place.SEARCH -> tr("Search")
@@ -136,6 +137,9 @@ fun Screen(
     }
 }
 
+private fun isSettingsPage(place: String) =
+    place == Place.SETTINGS || place == Place.WRITING_TEST || place == Place.TYPEFACE_STUDIO
+
 @Composable
 private fun TopBar(
     library: Library,
@@ -145,6 +149,7 @@ private fun TopBar(
     doc: Doc?,
     from: Doc?,
     actions: Actions,
+    onBack: (() -> Unit)? = null,
 ) = Row(
     Modifier.fillMaxWidth().padding(start = 32.dp, end = 26.dp, top = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -180,6 +185,9 @@ private fun TopBar(
     if (doc != null && from != null) {
         Button(tr("Back to {0}", from.name), { actions.open(Place.doc(from.id)) }, Modifier.widthIn(max = 280.dp), R.drawable.ic_arrow_left)
         Gap(width = 8.dp)
+    } else if (doc == null && onBack != null && isSettingsPage(place)) {
+        IconButton(R.drawable.ic_arrow_left, tr("Back"), onBack)
+        Gap(width = 4.dp)
     }
     // Deep folders scroll sideways, starting at the end so the current place is always in view.
     val along = rememberScrollState(Int.MAX_VALUE)
@@ -211,8 +219,9 @@ private fun TopBar(
 
 /** The top of a phone's screens. Back leads up one folder. */
 @Composable
-private fun PhoneBar(place: String, actions: Actions, onMenu: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp)) {
-    Tile(R.drawable.ic_panel_left_open, tr("Open sidebar"), onMenu)
+private fun PhoneBar(place: String, actions: Actions, onMenu: () -> Unit, onBack: (() -> Unit)? = null) = Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp)) {
+    if (onBack != null && isSettingsPage(place)) Tile(R.drawable.ic_arrow_left, tr("Back"), onBack)
+    else Tile(R.drawable.ic_panel_left_open, tr("Open sidebar"), onMenu)
     Box(Modifier.weight(1f))
     if (place != Place.HOME) Tile(R.drawable.ic_house, tr("Home"), { actions.open(Place.HOME) })
     if (place != Place.SEARCH) Tile(R.drawable.ic_search, tr("Search"), { actions.open(Place.SEARCH) })

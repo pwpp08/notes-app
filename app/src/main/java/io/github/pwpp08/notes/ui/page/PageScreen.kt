@@ -612,7 +612,12 @@ private fun Page(
             val chrome = LocalDocChrome.current
             // The folders above this document, the nearest first, whose own choices come before the app's.
             val folderChain = remember(doc.folderId, library) { library.path(doc.folderId).asReversed().map { it.id } }
-            val toolbarSlots = tools.choices.resolveToolbar(doc.id, folderChain).first
+            val rawToolbarSlots = tools.choices.resolveToolbar(doc.id, folderChain).first
+            val toolbarSlots = if (!viewer && widgets != null) {
+                rawToolbarSlots.copy(slots = rawToolbarSlots.slots.filterNot { it == ToolbarTool.Widgets })
+            } else {
+                rawToolbarSlots
+            }
             val placed = toolbarSlots.slots.toSet()
             fun askTutor() {
                 editor.deselect()
@@ -629,7 +634,7 @@ private fun Page(
                 },
             ) { tool ->
                 when (tool) {
-                    ToolbarTool.Widgets -> widgets?.let { WidgetTools(it) }
+                    ToolbarTool.Widgets -> if (viewer) widgets?.let { WidgetTools(it) }
                     ToolbarTool.Paper -> PaperTool(
                         editor, doc.type, desk, onDesk, penButton, onPenButton, tools, doc,
                         library = library,

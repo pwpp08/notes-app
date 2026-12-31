@@ -1,26 +1,44 @@
 package io.github.pwpp08.notes.ui.page
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Folder
@@ -41,6 +59,9 @@ import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.words.tr
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 fun ToolbarTool.icon(): Int = when (this) {
     ToolbarTool.Widgets -> R.drawable.ic_grid_2x2_plus
@@ -74,115 +95,293 @@ fun OverrideSource.describe(library: Library): String = when (this) {
     is OverrideSource.Folder -> library.folder(folderId)?.let { tr("From folder {0}", it.name) } ?: tr("From folder")
 }
 
-/** Reusable chip toggle + ordered list editor for either toolbar or toolwheel slots. */
+/** Shared control strip for reordering or removing the currently selected tool on a visual preview. */
+@Composable
+private fun <T> SelectedToolBar(
+    item: T,
+    index: Int,
+    lastIndex: Int,
+    label: String,
+    icon: Int,
+    canRemove: Boolean,
+    onMove: (T, Int) -> Unit,
+    onRemove: (T) -> Unit,
+) = Row(
+    Modifier.fillMaxWidth()
+        .clip(NotesShapes.button)
+        .background(colors.panel)
+        .border(1.dp, colors.line, NotesShapes.button)
+        .padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Icon(icon, tint = colors.ink, size = 16.dp)
+    Txt(label, Modifier.weight(1f), NotesType.caption, colors.ink)
+    Box(
+        Modifier.size(34.dp).clip(CircleShape)
+            .clickable(enabled = index > 0, role = Role.Button) { onMove(item, -1) }
+            .semantics { contentDescription = tr("Move {0} earlier", label) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(R.drawable.ic_chevron_left, tint = if (index > 0) colors.ink else colors.disabled, size = 16.dp)
+    }
+    Box(
+        Modifier.size(34.dp).clip(CircleShape)
+            .clickable(enabled = index < lastIndex, role = Role.Button) { onMove(item, 1) }
+            .semantics { contentDescription = tr("Move {0} later", label) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(R.drawable.ic_chevron_right, tint = if (index < lastIndex) colors.ink else colors.disabled, size = 16.dp)
+    }
+    Box(
+        Modifier.size(34.dp).clip(CircleShape)
+            .clickable(enabled = canRemove, role = Role.Button) { onRemove(item) }
+            .semantics { contentDescription = tr("Remove") },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(R.drawable.ic_x, tint = if (canRemove) colors.red else colors.disabled, size = 15.dp)
+    }
+}
+
+/** Flow of tools not yet placed on the bar or wheel; tapping one appends it right away. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun <T> SlotsEditor(
-    all: List<T>,
-    chosen: List<T>,
+private fun <T> UnplacedTools(
+    available: List<T>,
     label: (T) -> String,
     icon: (T) -> Int,
-    onToggle: (T) -> Unit,
-    onMove: (T, Int) -> Unit,
-    onReset: (() -> Unit)? = null,
-    resetLabel: String = tr("Reset"),
-) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    onAdd: (T) -> Unit,
+) {
+    if (available.isEmpty()) return
+    Txt(tr("Add"), style = NotesType.caption, color = colors.ink3)
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        for (item in all) {
-            val on = item in chosen
+        for (item in available) {
             Row(
                 Modifier.heightIn(min = 38.dp)
                     .clip(NotesShapes.chip)
-                    .background(if (on) colors.panel else colors.surface)
-                    .border(if (on) 1.5.dp else 1.dp, if (on) colors.ink2 else colors.line, NotesShapes.chip)
-                    .clickable(role = Role.Checkbox) { onToggle(item) }
+                    .background(colors.surface)
+                    .border(1.dp, colors.line, NotesShapes.chip)
+                    .clickable(role = Role.Button) { onAdd(item) }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(icon(item), tint = if (on) colors.ink else colors.ink3, size = 14.dp)
-                Txt(label(item), style = NotesType.caption, color = if (on) colors.ink else colors.ink2)
+                Icon(R.drawable.ic_plus, tint = colors.ink3, size = 12.dp)
+                Icon(icon(item), tint = colors.ink2, size = 14.dp)
+                Txt(label(item), style = NotesType.caption, color = colors.ink2)
             }
         }
-    }
-    Txt(tr("Order"), style = NotesType.caption, color = colors.ink3)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        chosen.forEachIndexed { index, item ->
-            Row(
-                Modifier.fillMaxWidth()
-                    .clip(NotesShapes.button)
-                    .background(colors.panel)
-                    .padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(icon(item), tint = colors.ink, size = 16.dp)
-                Txt(label(item), Modifier.weight(1f), NotesType.caption, colors.ink)
-                Box(
-                    Modifier.size(32.dp).clip(CircleShape)
-                        .clickable(enabled = index > 0, role = Role.Button) { onMove(item, -1) }
-                        .semantics { contentDescription = tr("Move {0} earlier", label(item)) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(R.drawable.ic_chevron_left, tint = if (index > 0) colors.ink2 else colors.disabled, size = 16.dp)
-                }
-                Box(
-                    Modifier.size(32.dp).clip(CircleShape)
-                        .clickable(enabled = index < chosen.lastIndex, role = Role.Button) { onMove(item, 1) }
-                        .semantics { contentDescription = tr("Move {0} later", label(item)) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(R.drawable.ic_chevron_right, tint = if (index < chosen.lastIndex) colors.ink2 else colors.disabled, size = 16.dp)
-                }
-            }
-        }
-    }
-    if (onReset != null) Row {
-        Button(resetLabel, onReset)
     }
 }
 
+/**
+ * Visual editor styled like the floating toolbar itself. Tap any button on the miniature bar to
+ * select, reorder, or remove it; tap an unplaced tool below to add it straight onto the bar.
+ */
 @Composable
 fun ToolbarSlotsEditor(
     slots: ToolbarSlots,
     onChange: (ToolbarSlots) -> Unit,
     onReset: (() -> Unit)? = null,
     resetLabel: String = tr("Reset to default"),
-) {
+) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Tablets use the gesture-activated edge widget bar, so the Widgets button is hidden there.
+    val shown = slots.slots.filter { it != ToolbarTool.Widgets }
+    val unplaced = (ToolbarTool.entries - ToolbarTool.Widgets).filter { it !in slots.slots }
+    var picked by remember(slots) { mutableStateOf<ToolbarTool?>(shown.firstOrNull()) }
+    val active = picked?.takeIf { it in shown } ?: shown.firstOrNull()
+
     Txt(tr("Toolbar tools ({0}–{1})", ToolbarSlots.MIN, ToolbarSlots.MAX), style = NotesType.caption, color = colors.ink3)
-    SlotsEditor(
-        all = ToolbarTool.entries,
-        chosen = slots.slots,
+    // Live miniature toolbar preview.
+    Box(
+        Modifier.fillMaxWidth()
+            .clip(NotesShapes.card)
+            .background(colors.desk)
+            .border(1.dp, colors.line, NotesShapes.card)
+            .padding(vertical = 14.dp, horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.shadow(6.dp, NotesShapes.toolbar)
+                .background(colors.glass, NotesShapes.toolbar)
+                .border(1.dp, colors.line, NotesShapes.toolbar)
+                .padding(5.dp)
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(R.drawable.ic_grip_vertical, tint = colors.ink3, size = 16.dp, modifier = Modifier.padding(horizontal = 2.dp))
+            Row(
+                Modifier.clip(NotesShapes.control).background(colors.surface).padding(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                for (tool in shown) {
+                    val on = tool == active
+                    Box(
+                        Modifier.size(40.dp)
+                            .clip(NotesShapes.control)
+                            .background(if (on) colors.panel else colors.surface)
+                            .border(if (on) 1.5.dp else 0.dp, if (on) colors.ink2 else colors.surface, NotesShapes.control)
+                            .clickable(role = Role.RadioButton) { picked = tool }
+                            .semantics {
+                                contentDescription = tool.label
+                                selected = on
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(tool.icon(), tint = if (on) colors.ink else colors.ink2, size = 18.dp)
+                    }
+                }
+            }
+        }
+    }
+    if (active != null) {
+        val idx = shown.indexOf(active)
+        val canRemove = active !in ToolbarSlots.REQUIRED && slots.slots.size > ToolbarSlots.MIN
+        SelectedToolBar(
+            item = active,
+            index = idx,
+            lastIndex = shown.lastIndex,
+            label = active.label,
+            icon = active.icon(),
+            canRemove = canRemove,
+            onMove = { tool, by ->
+                onChange(slots.move(tool, by))
+                picked = tool
+            },
+            onRemove = { tool ->
+                val next = slots.toggle(tool)
+                onChange(next)
+                picked = next.slots.firstOrNull { it != ToolbarTool.Widgets }
+            },
+        )
+    }
+    UnplacedTools(
+        available = unplaced,
         label = { it.label },
         icon = { it.icon() },
-        onToggle = { onChange(slots.toggle(it)) },
-        onMove = { tool, by -> onChange(slots.move(tool, by)) },
-        onReset = onReset,
-        resetLabel = resetLabel,
+        onAdd = { tool ->
+            onChange(slots.toggle(tool))
+            picked = tool
+        },
     )
+    if (onReset != null) Row { Button(resetLabel, onReset) }
 }
 
+/**
+ * Visual editor styled like the curved flick-up tool wheel itself. Tap any icon on the arc to
+ * select, move, or remove it; tap an unplaced tool below to add it onto the wheel.
+ */
 @Composable
 fun WheelSlotsEditor(
     slots: ToolWheelSlots,
     onChange: (ToolWheelSlots) -> Unit,
     onReset: (() -> Unit)? = null,
     resetLabel: String = tr("Reset to default"),
-) {
+) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val shown = slots.slots
+    val unplaced = WheelTool.entries.filter { it !in shown }
+    var picked by remember(slots) { mutableStateOf<WheelTool?>(shown.firstOrNull()) }
+    val active = picked?.takeIf { it in shown } ?: shown.firstOrNull()
+
     Txt(tr("Wheel tools ({0}–{1})", ToolWheelSlots.MIN, ToolWheelSlots.MAX), style = NotesType.caption, color = colors.ink3)
-    SlotsEditor(
-        all = WheelTool.entries,
-        chosen = slots.slots,
+    // Live miniature curved arc preview mirroring ToolWheelOverlay.
+    Box(
+        Modifier.fillMaxWidth()
+            .height(212.dp)
+            .clip(NotesShapes.card)
+            .background(colors.desk)
+            .border(1.dp, colors.line, NotesShapes.card),
+    ) {
+        val density = LocalDensity.current
+        val radiusPx = with(density) { 80.dp.toPx() }
+        val bandPx = with(density) { 44.dp.toPx() }
+        val btnPx = with(density) { 38.dp.toPx() }
+        val surface = colors.surface
+        val line = colors.line
+        val panel = colors.panel
+        val ink2 = colors.ink2
+        val ink = colors.ink
+
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wPx = with(density) { maxWidth.toPx() }
+            val hPx = with(density) { maxHeight.toPx() }
+            val cx = (wPx * 0.56f).coerceIn(radiusPx + bandPx * 0.7f, (wPx - 48f).coerceAtLeast(radiusPx + bandPx * 0.7f))
+            val cy = (hPx * 0.62f).coerceIn(radiusPx + bandPx * 0.7f, (hPx - 44f).coerceAtLeast(radiusPx + bandPx * 0.7f))
+            val sweep = WHEEL_ARC_END_DEG - WHEEL_ARC_START_DEG
+
+            Canvas(Modifier.fillMaxSize()) {
+                val topLeft = Offset(cx - radiusPx, cy - radiusPx)
+                val arcSize = Size(radiusPx * 2f, radiusPx * 2f)
+                drawArc(line, WHEEL_ARC_START_DEG, sweep, false, topLeft, arcSize, style = Stroke(bandPx + 2f, cap = StrokeCap.Round))
+                drawArc(surface, WHEEL_ARC_START_DEG, sweep, false, topLeft, arcSize, style = Stroke(bandPx, cap = StrokeCap.Round))
+            }
+
+            // Center dot representing the pen tip anchor.
+            val dotPx = with(density) { 12.dp.toPx() }
+            Box(
+                Modifier.offset { IntOffset((cx - dotPx / 2f).roundToInt(), (cy - dotPx / 2f).roundToInt()) }
+                    .size(12.dp)
+                    .background(surface, CircleShape)
+                    .border(1.5.dp, ink2, CircleShape),
+            )
+
+            shown.forEachIndexed { i, tool ->
+                val rad = Math.toRadians(arcAngleDeg(i, shown.size).toDouble())
+                val ix = cx + cos(rad).toFloat() * radiusPx - btnPx / 2f
+                val iy = cy + sin(rad).toFloat() * radiusPx - btnPx / 2f
+                val on = tool == active
+                Box(
+                    Modifier.offset { IntOffset(ix.roundToInt(), iy.roundToInt()) }
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(if (on) panel else surface)
+                        .border(if (on) 1.5.dp else 0.dp, if (on) ink2 else surface, CircleShape)
+                        .clickable(role = Role.RadioButton) { picked = tool }
+                        .semantics {
+                            contentDescription = tool.label
+                            selected = on
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(tool.icon(), tint = if (on) ink else ink2, size = 17.dp)
+                }
+            }
+        }
+    }
+    if (active != null) {
+        val idx = shown.indexOf(active)
+        SelectedToolBar(
+            item = active,
+            index = idx,
+            lastIndex = shown.lastIndex,
+            label = active.label,
+            icon = active.icon(),
+            canRemove = shown.size > ToolWheelSlots.MIN,
+            onMove = { tool, by ->
+                onChange(slots.move(tool, by))
+                picked = tool
+            },
+            onRemove = { tool ->
+                val next = slots.toggle(tool)
+                onChange(next)
+                picked = next.slots.firstOrNull()
+            },
+        )
+    }
+    UnplacedTools(
+        available = unplaced,
         label = { it.label },
         icon = { it.icon() },
-        onToggle = { onChange(slots.toggle(it)) },
-        onMove = { tool, by -> onChange(slots.move(tool, by)) },
-        onReset = onReset,
-        resetLabel = resetLabel,
+        onAdd = { tool ->
+            onChange(slots.toggle(tool))
+            picked = tool
+        },
     )
+    if (onReset != null) Row { Button(resetLabel, onReset) }
 }
 
 /** Dialog for overriding default toolbar and flick-up toolwheel settings on a folder. */

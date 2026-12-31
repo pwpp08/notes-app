@@ -142,6 +142,22 @@ private fun BoxScope.Strip(host: WidgetHost, onLeft: Boolean, top: Dp, height: D
             Modifier.padding(horizontal = 8.dp).shadow(8.dp, NotesShapes.card).background(colors.glass).border(1.dp, colors.line, NotesShapes.card)
                 .width(92.dp).heightIn(max = height).verticalScroll(rememberScrollState()).padding(6.dp),
         ) {
+            if (host.rows.isNotEmpty()) {
+                for (row in host.rows) {
+                    val on = host.visible(row)
+                    Column(
+                        Modifier.fillMaxWidth().clip(NotesShapes.control).clickable(role = Role.Button) {
+                            open = false
+                            host.toggle(row)
+                        }.semantics { contentDescription = if (on) tr("Hide {0}", row.name) else tr("Show {0}", row.name) }.padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        WidgetBadge(row.kind, row.color.color().let { if (on) it else it.copy(alpha = .5f) })
+                        Txt(if (on) tr("Hide {0}", row.name) else tr("Show {0}", row.name), style = NotesType.caption)
+                    }
+                }
+                Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 1.dp).background(colors.line))
+            }
             for (kind in WidgetKind.entries) Column(
                 Modifier.fillMaxWidth().clip(NotesShapes.control).clickable(role = Role.Button) {
                     open = false

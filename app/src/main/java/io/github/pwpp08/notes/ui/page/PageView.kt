@@ -340,9 +340,11 @@ class PageView(
         goTo(editor.leaves.lastIndex)
     }
 
-    /** How far a notebook is pulled up past its end, from 0 to 1. Letting go at 1 adds a page. */
+    /** How far a notebook is pulled up past its end, from 0 to 1. Holding at 1 briefly and letting go adds a page. */
     var pull by mutableFloatStateOf(0f)
         private set
+    private var pullFullSince = 0L
+    private val pullReady get() = pull == 1f && pullFullSince > 0L && android.os.SystemClock.uptimeMillis() - pullFullSince >= 700L
 
     /** All pages together, or null for a canvas, which has no edges. */
     private val stack get() = if (type.paged) editor.leaves.map { it.bounds }.reduce(Bounds::plus)
@@ -1426,6 +1428,7 @@ class PageView(
             on = false
             removeCallbacks(rest)
             pull = 0f
+            pullFullSince = 0L
             speed?.recycle()
             speed = null
         }
@@ -1493,8 +1496,19 @@ class PageView(
             if (count == 1 && tools.choices.twoFingerPanOnly) return
             val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)
             look(asked)
-            // What the page would not follow counts as pulling.
-            if (canGrow) pull = (pull + (viewport.y - asked.y) / (180 * dp)).coerceIn(0f, 1f)
+            // What the page would not follow counts as pulling. Require a deliberate pull and brief hold.
+            if (canGrow) {
+                val next = (pull + (viewport.y - asked.y) / (380 * dp)).coerceIn(0f, 1f)
+                pull = next
+                if (next == 1f) {
+                    if (pullFullSince == 0L) {
+                        pullFullSince = android.os.SystemClock.uptimeMillis()
+                        over.postInvalidateDelayed(700L)
+                    }
+                } else {
+                    pullFullSince = 0L
+                }
+            }
         }
 
         fun up(event: MotionEvent, canceled: Boolean) {
@@ -1504,7 +1518,7 @@ class PageView(
             if (count > 0) return
             speed?.computeCurrentVelocity(1000, ViewConfiguration.get(context).scaledMaximumFlingVelocity.toFloat())
             val (vx, vy) = (speed?.xVelocity ?: 0f) to (speed?.yVelocity ?: 0f)
-            val pulled = pull == 1f
+            val pulled = pullReady
             drop()
             if (onRuler || calipersHandle != null) {
                 calipersHandle = null
@@ -1626,16 +1640,18 @@ class PageView(
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         private val painter = Painter(dp)
 
-        /** A ring that closes as the notebook is pulled further, with a plus inside. */
+        /** A ring that closes as the notebook is pulled further, with a plus inside. Thickens once held long enough to add a page. */
         private fun drawPull(canvas: Canvas) {
+            val ready = pullReady
+            if (pull == 1f && !ready) over.postInvalidateDelayed(50L)
             val x = width / 2f
             val y = height - clearBottom - 24 * dp - 40 * dp * pull
             val r = 22 * dp
             fill.color = colors.handle
             canvas.drawCircle(x, y, r + 4 * dp, fill)
-            line.strokeWidth = 3 * dp
+            line.strokeWidth = (if (ready) 4 else 3) * dp
             canvas.drawArc(x - r, y - r, x + r, y + r, -90f, 360 * pull, false, line)
-            line.strokeWidth = (if (pull == 1f) 3 else 2) * dp
+            line.strokeWidth = (if (ready) 3.5f else 2f) * dp
             canvas.drawLine(x - 7 * dp, y, x + 7 * dp, y, line)
             canvas.drawLine(x, y - 7 * dp, x, y + 7 * dp, line)
             line.strokeWidth = 1.5f * dp

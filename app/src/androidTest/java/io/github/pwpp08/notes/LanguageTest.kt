@@ -60,7 +60,7 @@ class LanguageTest : TabletTest() {
             shot("language-settings-$to")
             compose.onNodeWithText("Français").performScrollTo()
             shot("language-choice-$to")
-            compose.onNodeWithText(tr("Paper of new notebooks")).performScrollTo()
+            compose.onNodeWithText(tr("Toolbar")).performScrollTo()
             shot("language-settings-below-$to")
             tap(tr("Flashcards"))
             await(tr("Daily review"))

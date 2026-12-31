@@ -42,7 +42,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.Library
-import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.Choices
@@ -102,17 +101,19 @@ fun SettingsScreen(
         }
         Group(tr("Look#section")) {
             Pick(tr("Theme"), ThemeChoice.entries, library.theme, { it.label }) { onYou(library.userName, it) }
-            Label(tr("How dark the dark theme is"))
-            Slider(tr("How dark the dark theme is"), settings.darkness) {
-                // The design's own dark theme is easy to find again.
-                settings.darkness = if (it in 0.46f..0.54f) 0.5f else it
+            if (library.theme != ThemeChoice.Light) {
+                Label(tr("How dark the dark theme is"))
+                Slider(tr("How dark the dark theme is"), settings.darkness) {
+                    // The design's own dark theme is easy to find again.
+                    settings.darkness = if (it in 0.46f..0.54f) 0.5f else it
+                }
+                Row {
+                    Txt(tr("Soft gray"), Modifier.weight(1f), NotesType.caption, colors.ink3)
+                    Txt(tr("Pure black"), style = NotesType.caption, color = colors.ink3)
+                }
+                Preview(settings)
+                Toggle(tr("White paper in the dark theme"), settings.whitePaper, tr("Pages stay white with dark ink")) { settings.whitePaper = it }
             }
-            Row {
-                Txt(tr("Soft gray"), Modifier.weight(1f), NotesType.caption, colors.ink3)
-                Txt(tr("Pure black"), style = NotesType.caption, color = colors.ink3)
-            }
-            Preview(settings)
-            Toggle(tr("White paper in the dark theme"), settings.whitePaper, tr("Pages stay white with dark ink")) { settings.whitePaper = it }
             Label(tr("Language"))
             for (some in (listOf(null) + Speech.entries).chunked(if (LocalRoom.current.phone) 2 else 3)) {
                 Choices(some, Speech.of(settings.language), { settings.language = it?.tag.orEmpty() }) { Txt(it?.itself ?: tr("Like the device")) }
@@ -172,7 +173,6 @@ fun SettingsScreen(
                 }
             }
             Group(tr("Pages")) {
-                Pick(tr("Paper of new notebooks"), Paper.entries, settings.paper, { it.label }) { settings.paper = it }
                 Pick(tr("Toolbar"), Edge.entries, tools.edge, { it.side }, tools::dock)
                 io.github.pwpp08.notes.ui.page.ToolbarSlotsEditor(
                     slots = settings.toolbarTools,
