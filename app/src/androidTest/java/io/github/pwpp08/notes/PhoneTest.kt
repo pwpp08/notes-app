@@ -257,7 +257,7 @@ class PhoneTest : TabletTest() {
         show(sample())
         press("Open sidebar")
         compose.onNodeWithText("Jo Smith").performClick()
-        await("How dark the dark theme is")
+        await("Theme")
         assertEquals(0, count(hasText("Pen and gestures")))
         shot("phone-settings")
     }
@@ -277,10 +277,9 @@ class PhoneTest : TabletTest() {
             shot("phone-cards-${speech.tag}")
             press(tr("Open sidebar"))
             compose.onNodeWithText("Jo Smith").performClick()
-            await(tr("How dark the dark theme is"))
+            await(tr("Theme"))
             shot("phone-settings-${speech.tag}")
-            press(tr("Open sidebar"))
-            tap(tr("Home"))
+            press(tr("Home"))
             await(tr("Recents"))
         }
         compose.runOnUiThread { Words.speech = Speech.English }
