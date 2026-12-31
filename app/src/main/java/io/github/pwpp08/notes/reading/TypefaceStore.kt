@@ -69,8 +69,24 @@ data class PersonalTypeface(val glyphs: Map<String, HandGlyph> = emptyMap()) {
                 val minX = glyph.strokes.flatMap { it.points }.minOfOrNull { it.first } ?: 0f
                 for (stroke in glyph.strokes) {
                     if (stroke.points.isEmpty()) continue
-                    out += stroke.points.map { (nx, ny) ->
-                        (cursorX + (nx - minX) * size) to (baselineY + (ny - BASELINE_Y) * size)
+                    val xs = stroke.points.map { it.first }
+                    val ys = stroke.points.map { it.second }
+                    val tiny = (xs.max() - xs.min()) <= 0.015f && (ys.max() - ys.min()) <= 0.015f
+                    if (stroke.points.size == 1 || tiny) {
+                        val cx = cursorX + ((xs.min() + xs.max()) / 2f - minX) * size
+                        val cy = baselineY + ((ys.min() + ys.max()) / 2f - BASELINE_Y) * size
+                        val r = (0.018f * size).coerceAtLeast(0.8f)
+                        out += listOf(
+                            cx - r to cy,
+                            cx to cy - r,
+                            cx + r to cy,
+                            cx to cy + r,
+                            cx - r to cy,
+                        )
+                    } else {
+                        out += stroke.points.map { (nx, ny) ->
+                            (cursorX + (nx - minX) * size) to (baselineY + (ny - BASELINE_Y) * size)
+                        }
                     }
                 }
                 cursorX += glyph.advance * size

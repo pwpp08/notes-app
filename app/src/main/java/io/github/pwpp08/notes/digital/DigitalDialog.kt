@@ -144,8 +144,66 @@ fun DigitalDialog(item: PlacedItem, editor: PageEditor, tutor: Tutor, library: L
     }
 }
 
+/** Turns selected hand-drawn ink strokes into a digital table or chart, replacing them in one undoable step. */
 @Composable
-private fun Values(start: Digital, item: PlacedItem, onDraft: (Digital) -> Unit, onDone: (Digital?) -> Unit) {
+fun InkDigitalDialog(
+    strokeIds: Set<String>,
+    bounds: Bounds,
+    picture: Bitmap,
+    editor: PageEditor,
+    tutor: Tutor,
+    onClose: () -> Unit,
+) {
+    val context = LocalContext.current
+    var draft by rememberSaveable { mutableStateOf<String?>(null) }
+    var problem by remember { mutableStateOf<TutorProblem?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(picture, attempt) {
+        if (draft != null) return@LaunchedEffect
+        problem = null
+        try {
+            val sent = withContext(Dispatchers.Default) {
+                val by = SENT.toFloat() / maxOf(picture.width, picture.height)
+                (if (by < 1) picture.scale((picture.width * by).roundToInt().coerceAtLeast(1), (picture.height * by).roundToInt().coerceAtLeast(1)) else picture).webp()
+            }
+            val read = tutor.readFigure(sent, null) ?: throw TutorProblem(tr("There is no table or simple chart in this picture."))
+            draft = read.json()
+        } catch (e: TutorProblem) {
+            problem = e
+        }
+    }
+    NotesDialog(tr("Make digital"), onClose, wide = 640.dp) {
+        Image(
+            picture.asImageBitmap(), tr("The picture"), Modifier.fillMaxWidth().heightIn(max = 200.dp).border(1.dp, colors.line, NotesShapes.button).padding(6.dp),
+            contentScale = ContentScale.Fit,
+        )
+        val failed = problem
+        val now = draft
+        if (failed != null) {
+            Txt(failed.message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, maxLines = 6)
+            WideButton(tr("Try again"), { attempt++ })
+        } else if (now == null) {
+            Txt(tr("Reading the values\u2026"), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink3)
+        } else Values(remember { Digital.of(now) ?: Digital(DigitalKind.Table, "", listOf(""), listOf(listOf(""))) }, null, { draft = it.json() }) { done ->
+            if (done != null) {
+                val (wide, high) = DigitalPainter(context).sizeOf(done)
+                val targetW = maxOf(bounds.right - bounds.left, 1f)
+                val by = maxOf(0.8f, targetW / wide).coerceAtMost(1.5f)
+                val dw = wide * by
+                val dh = high * by
+                val left = bounds.centerX - dw / 2f
+                val top = bounds.centerY - dh / 2f
+                val item = editor.drafted(done.json(), Bounds(left, top, left + dw, top + dh))
+                editor.replace(strokeIds, item)
+                drawForOlder(context, editor, item)
+            }
+            onClose()
+        }
+    }
+}
+
+@Composable
+private fun Values(start: Digital, item: PlacedItem?, onDraft: (Digital) -> Unit, onDone: (Digital?) -> Unit) {
     var now by remember { mutableStateOf(start) }
     fun change(to: Digital) {
         now = to
@@ -153,9 +211,14 @@ private fun Values(start: Digital, item: PlacedItem, onDraft: (Digital) -> Unit,
     }
     val tidy = remember(now) { now.tidy() }
     if (now.rough) Txt(tr("Some values were estimated from the picture. Check them before you rely on them."), color = colors.ink2, maxLines = 3)
-    else if (item.data == null) Txt(tr("Compare the values with the picture before you rely on them."), color = colors.ink2, maxLines = 3)
+    else if (item?.data == null) Txt(tr("Compare the values with the picture before you rely on them."), color = colors.ink2, maxLines = 3)
     val kinds = tidy.kinds
     if (kinds.size > 1) Choices(kinds, tidy.kind, { change(now.copy(kind = it)) }) { Txt(it.label) }
+    if (tidy.kind == DigitalKind.Lines) {
+        Choices(listOf(true, false), now.smooth, { change(now.copy(smooth = it)) }) {
+            Txt(if (it) tr("Smooth") else tr("Straight"), style = NotesType.caption)
+        }
+    }
     if (!tidy.isEmpty) Preview(tidy)
     Field(tr("Title"), now.title, tr("No title")) { change(now.copy(title = it)) }
     if (tidy.kind != DigitalKind.Table) Field(tr("Unit"), now.unit, tr("None")) { change(now.copy(unit = it)) }
@@ -186,8 +249,8 @@ private fun Values(start: Digital, item: PlacedItem, onDraft: (Digital) -> Unit,
         Button(tr("Add column"), { change(now.copy(columns = now.columns + "", widths = if (now.blank) now.widths + Digital.WIDTH else now.widths)) }, icon = R.drawable.ic_plus)
     }
     if (!now.blank) Txt(tr("Empty rows and columns are left out."), style = NotesType.caption, color = colors.ink3)
-    WideButton(if (item.data == null) tr("Replace the picture") else tr("Save"), { onDone(tidy) }, enabled = !tidy.isEmpty)
-    if (item.data != null && !now.blank) Button(tr("Show the picture again"), { onDone(null) }, icon = R.drawable.ic_image)
+    WideButton(if (item == null) tr("Replace") else if (item.data == null) tr("Replace the picture") else tr("Save"), { onDone(tidy) }, enabled = !tidy.isEmpty)
+    if (item?.data != null && !now.blank) Button(tr("Show the picture again"), { onDone(null) }, icon = R.drawable.ic_image)
 }
 
 private val CELL = 148.dp

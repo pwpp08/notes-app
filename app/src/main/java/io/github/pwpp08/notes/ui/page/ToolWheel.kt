@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -113,7 +115,7 @@ fun wheelArcRange(
     return (centerDeg - span / 2f) to (centerDeg + span / 2f)
 }
 
-/** Draws a curved ribbon with soft rounded-rectangle end caps instead of semicircular pill ends. */
+/** Draws a curved ribbon with soft rounded-rectangle end caps extending past the first and last button centers. */
 internal fun DrawScope.drawRoundedArcRibbon(
     center: Offset,
     radius: Float,
@@ -125,10 +127,14 @@ internal fun DrawScope.drawRoundedArcRibbon(
     cornerRadius: Float,
     borderWidth: Float = 2f,
 ) {
-    val sweep = (endDeg - startDeg).coerceAtLeast(1f)
+    // Extend past slot 0 and slot last so end buttons have equal margin on outer sides and ends.
+    val padDeg = if (radius > 1f) Math.toDegrees(((bandWidth * 0.50f) / radius).toDouble()).toFloat() else 0f
+    val sDeg = startDeg - padDeg
+    val eDeg = endDeg + padDeg
+    val sweep = (eDeg - sDeg).coerceAtLeast(1f)
     val topLeft = Offset(center.x - radius, center.y - radius)
     val arcSize = Size(radius * 2f, radius * 2f)
-    val capLen = (bandWidth * 0.44f).coerceAtLeast(cornerRadius)
+    val capLen = (bandWidth * 0.34f).coerceAtLeast(cornerRadius)
 
     fun drawCap(angleDeg: Float, color: Color, extra: Float) {
         val rad = Math.toRadians(angleDeg.toDouble())
@@ -147,13 +153,13 @@ internal fun DrawScope.drawRoundedArcRibbon(
     }
 
     // Outer border first so the fill smoothly covers the inner seam.
-    drawArc(borderColor, startDeg, sweep, false, topLeft, arcSize, style = Stroke(bandWidth + borderWidth, cap = StrokeCap.Butt))
-    drawCap(startDeg, borderColor, borderWidth)
-    drawCap(endDeg, borderColor, borderWidth)
+    drawArc(borderColor, sDeg, sweep, false, topLeft, arcSize, style = Stroke(bandWidth + borderWidth, cap = StrokeCap.Butt))
+    drawCap(sDeg, borderColor, borderWidth)
+    drawCap(eDeg, borderColor, borderWidth)
 
-    drawArc(fillColor, startDeg, sweep, false, topLeft, arcSize, style = Stroke(bandWidth, cap = StrokeCap.Butt))
-    drawCap(startDeg, fillColor, 0f)
-    drawCap(endDeg, fillColor, 0f)
+    drawArc(fillColor, sDeg, sweep, false, topLeft, arcSize, style = Stroke(bandWidth, cap = StrokeCap.Butt))
+    drawCap(sDeg, fillColor, 0f)
+    drawCap(eDeg, fillColor, 0f)
 }
 
 /** Maps a pointer around ([cx], [cy]) to the nearest slot index along [[startDeg], [endDeg]] for reordering. */
@@ -416,6 +422,17 @@ internal fun subOptionsFor(
             ),
         )
     }
+    WheelTool.Ask -> io.github.pwpp08.notes.ai.Action.entries.map { action ->
+        WheelSubOption(
+            label = action.label,
+            selected = false,
+            icon = action.icon,
+            onApply = {
+                tools.pendingAskAction = action.name
+                tools.tool = Tool.Ask
+            },
+        )
+    }
     else -> emptyList()
 }
 
@@ -448,20 +465,22 @@ internal fun safeWheelCenter(
     var maxX = 0f
     var minY = 0f
     var maxY = 0f
-    val steps = 16
-    val outerR = subRadiusPx + bandPx / 2f
+    val steps = 20
+    val padDeg = if (mainRadiusPx > 1f) Math.toDegrees(((bandPx * 0.55f) / mainRadiusPx).toDouble()).toFloat() else 0f
+    val outerR = subRadiusPx + bandPx * 0.65f
     for (s in 0..steps) {
-        val deg = startDeg + (endDeg - startDeg) * s / steps
+        val deg = (startDeg - padDeg) + ((endDeg + padDeg) - (startDeg - padDeg)) * s / steps
         val rad = Math.toRadians(deg.toDouble())
         val cx = cos(rad).toFloat()
         val cy = sin(rad).toFloat()
-        minX = minOf(minX, cx * mainRadiusPx - bandPx / 2f)
-        maxX = maxOf(maxX, cx * mainRadiusPx + bandPx / 2f)
-        minY = minOf(minY, cy * mainRadiusPx - bandPx / 2f)
-        maxY = maxOf(maxY, cy * mainRadiusPx + bandPx / 2f)
-        // Reserve modest clearance for outer sub-options when they fan out.
-        minX = minOf(minX, cx * outerR * 0.85f)
-        minY = minOf(minY, cy * outerR * 0.85f)
+        minX = minOf(minX, cx * mainRadiusPx - bandPx * 0.6f)
+        maxX = maxOf(maxX, cx * mainRadiusPx + bandPx * 0.6f)
+        minY = minOf(minY, cy * mainRadiusPx - bandPx * 0.6f)
+        maxY = maxOf(maxY, cy * mainRadiusPx + bandPx * 0.6f)
+        minX = minOf(minX, cx * outerR * 0.96f)
+        minY = minOf(minY, cy * outerR * 0.96f)
+        maxX = maxOf(maxX, cx * outerR * 0.96f)
+        maxY = maxOf(maxY, cy * outerR * 0.96f)
     }
     val loX = (-minX + marginPx).coerceAtLeast(marginPx)
     val hiX = (widthPx - maxX - marginPx).coerceAtLeast(loX)
@@ -527,17 +546,17 @@ fun ToolWheelOverlay(
             ),
     ) {
         val density = LocalDensity.current
-        val baseRadiusPx = with(density) { 88.dp.toPx() }
-        val mainBandPx = with(density) { 48.dp.toPx() }
-        val slotArcPx = with(density) { 50.dp.toPx() }
+        val baseRadiusPx = with(density) { 94.dp.toPx() }
+        val mainBandPx = with(density) { 58.dp.toPx() }
+        val slotArcPx = with(density) { 54.dp.toPx() }
         val mainRadiusPx = wheelRadiusFor(slots.size, baseRadiusPx, slotArcPx)
         val (arcStartDeg, arcEndDeg) = wheelArcRange(slots.size, mainRadiusPx, slotArcPx)
-        val subGapPx = with(density) { 54.dp.toPx() }
+        val subGapPx = with(density) { 64.dp.toPx() }
         val subRadiusPx = mainRadiusPx + subGapPx
-        val subBandPx = with(density) { 42.dp.toPx() }
-        val subSlotArcPx = with(density) { 44.dp.toPx() }
-        val marginPx = with(density) { 12.dp.toPx() }
-        val cornerPx = with(density) { 12.dp.toPx() }
+        val subBandPx = with(density) { 54.dp.toPx() }
+        val subSlotArcPx = with(density) { 48.dp.toPx() }
+        val marginPx = with(density) { 16.dp.toPx() }
+        val cornerPx = with(density) { 14.dp.toPx() }
         val wPx = with(density) { maxWidth.toPx() }
         val hPx = with(density) { maxHeight.toPx() }
         val safe = safeWheelCenter(center, wPx, hPx, mainRadiusPx, subRadiusPx, mainBandPx, marginPx, arcStartDeg, arcEndDeg)
@@ -636,8 +655,32 @@ fun ToolWheelOverlay(
                         bandWidth = subBandPx,
                         fillColor = bandColor.copy(alpha = bandColor.alpha * subEnter),
                         borderColor = bandBorder.copy(alpha = bandBorder.alpha * subEnter),
-                        cornerRadius = cornerPx * 0.85f,
+                        cornerRadius = cornerPx * 0.9f,
                     )
+                }
+            }
+
+            // Show a concise hover label pill next to the center anchor naming the hovered tool or sub-option.
+            val hoveredLabel = if (!editing) {
+                if (highlightedSub != null) subOptions.getOrNull(highlightedSub)?.label
+                else highlighted?.let { slots.getOrNull(it)?.label }
+            } else null
+            if (!hoveredLabel.isNullOrBlank()) {
+                val pillOffsetY = with(density) { 46.dp.toPx() }
+                Box(
+                    Modifier
+                        .layout { measurable, limits ->
+                            val placeable = measurable.measure(limits.copy(minWidth = 0, minHeight = 0))
+                            layout(0, 0) {
+                                placeable.place((cx - placeable.width / 2f).roundToInt(), (cy + pillOffsetY).roundToInt())
+                            }
+                        }
+                        .shadow(4.dp, io.github.pwpp08.notes.ui.theme.NotesShapes.chip)
+                        .background(colors.surface, io.github.pwpp08.notes.ui.theme.NotesShapes.chip)
+                        .border(1.dp, colors.line, io.github.pwpp08.notes.ui.theme.NotesShapes.chip)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    io.github.pwpp08.notes.ui.Txt(hoveredLabel, style = io.github.pwpp08.notes.ui.theme.NotesType.caption, color = colors.ink)
                 }
             }
 

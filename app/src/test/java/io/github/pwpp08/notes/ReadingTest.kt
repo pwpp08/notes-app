@@ -241,4 +241,39 @@ class ReadingTest {
         assertEquals(1, passes(floatArrayOf(0f, 0f, 5f, 0f, 10f, 0f)))
         assertEquals(7, passes(zigzag(Bounds(0f, 0f, 100f, 20f), 6)))
     }
+
+    @Test fun spacedTwoLineSentenceKeepsReadingOrder() {
+        val line1 = write("a", "Az almafa minden", 40f, 100f)
+        val line2 = write("b", "evben 185 almat termel", 40f, 150f)
+        val rows = io.github.pwpp08.notes.reading.linesOf(line1 + line2)
+        assertEquals(2, rows.size)
+        assertTrue("top line comes first", rows[0].box.top < rows[1].box.top)
+        assertEquals(line1.size, rows[0].scraps.size)
+        assertEquals(line2.size, rows[1].scraps.size)
+    }
+
+    @Test fun spellcheckAcceptsCommonEnglishAndHungarianWords() {
+        for (word in listOf("apple", "recognize", "recognise", "alma", "almafa", "minden", "évben", "almát", "termel")) {
+            assertTrue("should accept $word", io.github.pwpp08.notes.reading.InkSpellcheck.suggest(word).isEmpty())
+        }
+        val typo = io.github.pwpp08.notes.reading.InkSpellcheck.suggest("recobnise")
+        assertTrue("suggests recognise/recognize: $typo", typo.contains("recognise") || typo.contains("recognize"))
+    }
+
+    @Test fun personalTypefaceRendersSinglePointDots() {
+        val face = io.github.pwpp08.notes.reading.PersonalTypeface(
+            mapOf(
+                "i" to io.github.pwpp08.notes.reading.HandGlyph(
+                    "i",
+                    listOf(
+                        io.github.pwpp08.notes.reading.GlyphStroke(listOf(0.5f to 0.45f, 0.5f to 0.75f)),
+                        io.github.pwpp08.notes.reading.GlyphStroke(listOf(0.5f to 0.3f)),
+                    ),
+                ),
+            ),
+        )
+        val strokes = face.render("i", 10f, 100f, 40f)
+        assertEquals(2, strokes.size)
+        assertTrue("dot stroke expanded into visible polygon", strokes[1].size >= 2)
+    }
 }

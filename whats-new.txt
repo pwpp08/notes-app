@@ -1,3 +1,8 @@
+Smarter Make digital: smooth curve rendering, zero-baseline area fills, a Smooth/Straight toggle, and automatic detection of drawn diagrams/charts/tables right on the selection menu (with the old selection color dots removed).
+Pen hover tooltips now appear when hovering a stylus or mouse over toolbar buttons, selection actions, icon buttons, and tool-wheel icons.
+Handwriting fixes: To text reads the selected ink directly with improved line grouping, spellcheck adds everyday English and Hungarian words and checks alternative OCR guesses, and lasso/reflow keep dots and accents attached to their letters.
+Personal typeface fixes: tapping saves dots on letters (i, j, ö, ü), glyphs preserve their true aspect ratio when drawn and previewed, and dot strokes render properly onto pages.
+Tool wheel & eraser fixes: wider arc bands and end caps stop icon clipping, Ask AI shows all four actions (Next, Find, Explain, Check) on hover, and the toolbar eraser flyout now includes All / Only highlighter / Only tape.
 Tool wheel upgrades: hold the pen button and tap the screen once to open a rounded-rectangle arc wheel that expands smoothly for more tools; long-press any icon on the live wheel to drag and reorder it.
 Visual toolbar and wheel editors: drag icons directly into place, toggle Replace/Add to swap tools cleanly, and see the full expanding wheel arc without clipping.
 Widgets cleanup: removed the Show/Hide list from the edge widget bar, made the bar repositionable by long-pressing, tightened docked split-screen margins, and added Close and Window view in the widget's name menu.

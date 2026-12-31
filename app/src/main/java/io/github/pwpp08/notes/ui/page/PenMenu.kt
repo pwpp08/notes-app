@@ -581,6 +581,24 @@ internal fun EraserFlyout(tools: Tools, onClose: () -> Unit) = Flyout(onClose) {
         }
     }
     Choices(listOf(false, true), choices.erasesParts, { choices.erasesParts = it }) { Txt(if (it) tr("What it touches") else tr("Whole strokes"), style = NotesType.caption) }
+    val mode = when {
+        choices.onlyHighlighter -> 1
+        choices.eraserOnlyTape -> 2
+        else -> 0
+    }
+    Choices(listOf(0, 1, 2), mode, { picked ->
+        choices.onlyHighlighter = picked == 1
+        choices.eraserOnlyTape = picked == 2
+    }) { which ->
+        Txt(
+            when (which) {
+                1 -> tr("Only highlighter")
+                2 -> tr("Only tape")
+                else -> tr("All")
+            },
+            style = NotesType.caption,
+        )
+    }
 }
 
 /** Freehand or rectangle. */

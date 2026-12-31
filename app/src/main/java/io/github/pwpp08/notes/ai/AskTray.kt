@@ -56,6 +56,11 @@ fun AskTray(
     onRestyle: ((ByteArray) -> Unit)? = null,
 ) {
     var action by rememberSaveable { mutableStateOf(Action.Next) }
+    LaunchedEffect(tools.pendingAskAction) {
+        val wanted = tools.pendingAskAction ?: return@LaunchedEffect
+        Action.entries.find { it.name == wanted }?.let { action = it }
+        tools.pendingAskAction = null
+    }
     val ring = action.tint.toArgb()
     LaunchedEffect(view, ring) { view.ringColor = ring }
     // The ring goes with the tool.

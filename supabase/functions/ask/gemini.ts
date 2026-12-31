@@ -109,13 +109,14 @@ export const RECIPES: Record<Action, Recipe> = {
     model: FLASH,
     thinking: "low",
     maxOutputTokens: 16384,
-    prompt: `The image shows a table or a chart. Give its contents as data, in the language it is written in.
-kind is "Table" for a table, "Bars" for a bar or column chart, "Lines" for a line chart, "Pie" for a pie or ring chart. For anything else, such as a photo, a diagram or a drawing, answer with kind "none" and empty lists.
-columns holds the headings. The first one names what the rows are; in a chart every other one is a series, named as in the legend.
-rows holds one list for each row, as long as columns: first its name, then its cells. In a chart a row is one place along the axis or one slice, from left to right. Repeat a merged cell in every place it covers. Leave a cell empty when it is empty or cannot be read, and never fill it with a guess.
-Copy printed text and numbers exactly, with their decimal sign. Write formulas in plain characters such as x\u00B2 or \u221A2, not as LaTeX.
-When a chart prints no number for a value, measure it against the axis and set rough to true. Do not give more digits than can be seen. Read a line without markers at the marks of the axis, at no more than 30 places. When all values are printed, rough is false.
-unit is what the values of a chart are measured in, as printed at the axis, or empty. title is the printed title or caption, or empty.
+    prompt: `The image shows a table, chart, or hand-drawn graph/plot. Give its contents as data, in the language it is written in.
+kind is "Table" for a table, "Bars" for a bar or column chart, "Lines" for a line chart or plotted mathematical/physics curve (including hand-drawn sine waves, parabolas, exponentials, and x-y sketches), "Pie" for a pie or ring chart. For anything else that has no data or axes, such as a photo, flowchart, or plain drawing, answer with kind "none" and empty lists.
+columns holds the headings. The first one names what the rows are (or the x-axis label/unit if given); in a chart every other one is a series, named as in the legend.
+rows holds one list for each row, as long as columns: first its name (x value or category), then its cells (y value). In a chart a row is one place along the axis or one slice, from left to right. Repeat a merged cell in every place it covers. Leave a cell empty when it is empty or cannot be read, and never fill it with a guess.
+Copy printed or handwritten text and numbers exactly, with their decimal sign. Write formulas in plain characters such as x\u00B2 or \u221A2, not as LaTeX.
+For smooth curved lines without markers (such as waves, sine curves, or parabolas), set smooth to true and sample 12 to 28 evenly spaced points from left to right so the curve's true shape, peaks, troughs, zero-crossings, and endpoints are faithfully captured (not just 4 or 5 extreme points). For straight piecewise-linear data or tables, set smooth to false.
+When a chart prints no number for a value, measure carefully against the drawn axes and tick labels and set rough to true. When a single tick mark is drawn on an axis (for example "10 cm" on y or "0,5 s" on x), use its exact position along that axis to calibrate every other point proportionally. When all values are printed, rough is false.
+unit is what the values of a chart are measured in, as written at the y-axis, or empty. title is the printed title or caption, or empty.
 When there is context, it is the text of the PDF at this place in reading order. Trust it over the image for letters and digits, and the image for what belongs together.`,
   },
   scan: {
@@ -197,6 +198,7 @@ const FIGURE_SCHEMA = {
     columns: TEXTS,
     rows: { type: "ARRAY", items: TEXTS },
     rough: { type: "BOOLEAN" },
+    smooth: { type: "BOOLEAN" },
   },
   required: ["kind", "title", "unit", "columns", "rows", "rough"],
 };

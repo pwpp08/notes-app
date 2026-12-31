@@ -356,6 +356,8 @@ private fun Page(
     var choosing by remember { mutableStateOf(false) }
     /** The picture whose table or chart is being read or changed, by its id. */
     var making by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Selected ink strokes being turned into a digital table or chart. */
+    var makingInk by remember { mutableStateOf<Triple<Set<String>, Bounds, android.graphics.Bitmap>?>(null) }
     var growing by remember { mutableStateOf<Growing?>(null) }
 
     fun openCard(item: PlacedItem) {
@@ -740,6 +742,7 @@ private fun Page(
                     { over, old -> linking = Linking(over, old) }, follow, if (LocalReadings.current == null) null else { ink -> converting = ink },
                     onConnectSticky = { connectStickyId = it },
                     onLinkTapeCard = { linkTapeCardId = it },
+                    onMakeInkDigital = { ids, bounds -> makingInk = Triple(ids, bounds, page.renderSelectedInk(ids, bounds)) },
                 )
                 page.ringed?.let { ring ->
                     Row(Modifier.align(Alignment.TopStart).nextTo(page.viewport.toScreen(ring), 16.dp, page.clearTop).tray().clip(NotesShapes.control).background(colors.surface)) {
@@ -882,6 +885,9 @@ private fun Page(
     }
     CarryLayer(carry)
     making?.let { id -> editor.items.find { it.id == id } }?.let { item -> DigitalDialog(item, editor, tutor, library, store) { making = null } }
+    makingInk?.let { (ids, bounds, bmp) ->
+        io.github.pwpp08.notes.digital.InkDigitalDialog(ids, bounds, bmp, editor, tutor) { makingInk = null }
+    }
     view?.let { page -> linking?.let { LinkDialog(it.over, it.old, editor, page, doc, library, store) { linking = null } } }
     converting?.let { ink -> ToTextDialog(ink, doc, editor) { converting = null } }
     if (choosing) AddToCanvasDialog(library, doc, { choosing = false }, { place { onNew(DocType.Notebook) } }) { place { it } }
@@ -951,17 +957,19 @@ internal fun ToolButton(
     size: Dp = 48.dp,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
-) = Box(
-    Modifier.size(size).padding(2.dp)
-        .border(1.5.dp, if (on) colors.ink2 else Color.Transparent, NotesShapes.control)
-        .clip(NotesShapes.control)
-        .combinedClickable(enabled, role = Role.Button, onLongClick = onLongClick, onClick = onClick)
-        .semantics {
-            contentDescription = label
-            selected = on
-        },
-    contentAlignment = Alignment.Center,
-) { Icon(icon, tint = if (enabled) tint else colors.disabled) }
+) = io.github.pwpp08.notes.ui.HoverTip(label) {
+    Box(
+        Modifier.size(size).padding(2.dp)
+            .border(1.5.dp, if (on) colors.ink2 else Color.Transparent, NotesShapes.control)
+            .clip(NotesShapes.control)
+            .combinedClickable(enabled, role = Role.Button, onLongClick = onLongClick, onClick = onClick)
+            .semantics {
+                contentDescription = label
+                selected = on
+            },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, tint = if (enabled) tint else colors.disabled) }
+}
 
 /** A pen on the toolbar. A second tap opens its presets. Only pens show their color: the owner wants the highlighter black like the other icons. */
 @Composable
@@ -1011,6 +1019,7 @@ private fun BoxScope.SelectionMenu(
     onLink: (over: Bounds, old: PlacedItem?) -> Unit, onFollow: (PlacedItem) -> Unit, onText: ((ink: Set<String>) -> Unit)?,
     onConnectSticky: (String) -> Unit,
     onLinkTapeCard: (String) -> Unit,
+    onMakeInkDigital: ((Set<String>, Bounds) -> Unit)? = null,
 ) {
     val selection = editor.selection ?: return
     if (view.busy) return
@@ -1030,14 +1039,17 @@ private fun BoxScope.SelectionMenu(
         val result = plan.layout(selection.bounds.right - selection.bounds.left, align = align, spacing = spacing)
         if (result.moves.isNotEmpty()) editor.reflow(result.moves)
     }
+    val selectedMarks = remember(selection.ids, editor.marks) { editor.marks.filter { it.row.id in selection.ids } }
+    val isDiagram = remember(selectedMarks) {
+        selectedMarks.size >= 2 && io.github.pwpp08.notes.digital.looksLikeDiagram(selectedMarks.mapNotNull { it.bounds })
+    }
+    val viewer = LocalRoom.current.viewer
+    val goToSource = LocalGoToSource.current
     // In two lines where one is too wide for the screen.
     Column(
         Modifier.align(Alignment.TopStart).nextTo(box, 56.dp, view.clearTop).tray().clip(NotesShapes.control).background(colors.surface),
     ) {
         FlowRow {
-            if (selection.hasInk) for (color in penColors + tools.choices.penColors.colors) ColorDot(color, false, Modifier.width(40.dp)) { editor.recolor(color) }
-            val goToSource = LocalGoToSource.current
-            val viewer = LocalRoom.current.viewer
             val one = editor.items.find { it.id == selection.ids.singleOrNull() }
             val papers = editor.items.filter { it.id in selection.ids && (it.extra is Sticky || it.extra is Tape) }
             if (papers.isNotEmpty() && !viewer) NoteColors(papers.map { it.extra.let { e -> if (e is Sticky) e.color else (e as Tape).color } }.distinct().singleOrNull()) { editor.recolor(it) }
@@ -1071,6 +1083,9 @@ private fun BoxScope.SelectionMenu(
                 else if (item.sourceDoc != null) Button(tr("Make digital"), { onValues(item.id) }, Modifier.padding(horizontal = 8.dp), R.drawable.ic_chart_column, primary = true)
                 else ToolButton(tr("Make digital"), R.drawable.ic_chart_column, false) { onValues(item.id) }
                 if (item.data == null) ToolButton(tr("Crop"), R.drawable.ic_crop, editor.cropping) { if (editor.cropping) editor.stopCropping() else editor.startCropping(item.id) }
+            }
+            if (!viewer && selection.hasInk && isDiagram && onMakeInkDigital != null) {
+                Button(tr("Make digital"), { onMakeInkDigital(selection.ids, selection.bounds) }, Modifier.padding(horizontal = 6.dp), R.drawable.ic_chart_column, primary = true)
             }
             ToolButton(tr("Copy"), R.drawable.ic_copy, false) { tools.copy(editor.copied()) }
             ToolButton(tr("Duplicate"), R.drawable.ic_copy_plus, false) { editor.duplicate() }

@@ -103,6 +103,9 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
     var previousTool by mutableStateOf(Tool.Pen)
         private set
 
+    /** Pre-selected tutor action name chosen from the tool wheel before circling. */
+    var pendingAskAction by mutableStateOf<String?>(null)
+
     var tool: Tool
         get() = activeTool
         set(value) {

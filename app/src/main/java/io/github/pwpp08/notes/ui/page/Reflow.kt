@@ -169,7 +169,7 @@ class ReflowPlan internal constructor(
             val overall = strokes.map { it.bounds }.reduce(Bounds::plus)
             val scale = estimateScale(strokes)
             val rows = clusterLines(strokes, scale)
-            val clumpsByRow = rows.map { clumpsOf(it.allStrokes) }
+            val clumpsByRow = rows.map { clumpsOf(it.allStrokes, scale) }
             val wordGapThreshold = estimateWordThreshold(clumpsByRow, scale)
 
             val allWords = mutableListOf<ReflowWord>()
@@ -331,16 +331,26 @@ private fun clusterLines(strokes: List<ReflowStroke>, scale: Float): List<LineRo
 
 private class StrokeClump(val box: Bounds, val ids: List<String>)
 
-/** Merges horizontally overlapping strokes on a line into clumps, sorted left to right. */
-private fun clumpsOf(strokes: List<ReflowStroke>): List<StrokeClump> = buildList {
-    for (s in strokes.sortedBy { it.bounds.left }) {
-        val last = lastOrNull()
+/** Merges horizontally overlapping strokes on a line into clumps, keeping dots and accents with their letter. */
+private fun clumpsOf(strokes: List<ReflowStroke>, scale: Float): List<StrokeClump> {
+    val (smallRaw, mainRaw) = strokes.partition { it.isSmall(scale) }
+    val main = if (mainRaw.isEmpty()) strokes else mainRaw
+    val small = if (mainRaw.isEmpty()) emptyList() else smallRaw
+    val clumps = mutableListOf<StrokeClump>()
+    for (s in main.sortedBy { it.bounds.left }) {
+        val last = clumps.lastOrNull()
         if (last != null && s.bounds.left <= last.box.right) {
-            this[lastIndex] = StrokeClump(last.box + s.bounds, last.ids + s.id)
+            clumps[clumps.lastIndex] = StrokeClump(last.box + s.bounds, last.ids + s.id)
         } else {
-            add(StrokeClump(s.bounds, listOf(s.id)))
+            clumps += StrokeClump(s.bounds, listOf(s.id))
         }
     }
+    for (s in small) {
+        val idx = clumps.indices.minByOrNull { i -> clumps[i].box.away(s.bounds) } ?: break
+        val target = clumps[idx]
+        clumps[idx] = StrokeClump(target.box + s.bounds, target.ids + s.id)
+    }
+    return clumps.sortedBy { it.box.left }
 }
 
 /**

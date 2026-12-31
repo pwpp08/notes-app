@@ -77,8 +77,22 @@ fun ToTextDialog(ids: Set<String>, doc: Doc, editor: PageEditor, onClose: () -> 
     var text by remember { mutableStateOf("") }
     var late by remember { mutableStateOf(false) }
     val changes = readings.changes(doc.id)
-    LaunchedEffect(Unit) {
-        // It may just have been written.
+    val scraps = remember(pen) {
+        pen.values.mapNotNull { mark ->
+            val points = mark.path
+            if (points.isEmpty()) null else Scrap(mark.row.id, mark.row.z, points)
+        }
+    }
+    LaunchedEffect(scraps) {
+        if (found != null) return@LaunchedEffect
+        val direct = readings.readSelection(scraps)
+        val now = converted(direct, pen.keys)
+        if (now != null) {
+            found = now
+            text = now.text
+            return@LaunchedEffect
+        }
+        // Fallback while a language model finishes downloading or if cached lines already cover it.
         readings.look(doc.id)
         delay(PATIENCE)
         late = true

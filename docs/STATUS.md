@@ -25,7 +25,7 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Nothing waits. The live server has `ask` version 8 and `transcribe` version 4, both of which `main` matches, and the functions for writing together.
+`supabase/functions/ask/gemini.ts` was updated with a smarter `figure` prompt for hand-drawn curves/waves (`smooth` field + proportional calibration). Redeploy with `supabase functions deploy ask` so the live server uses it. The live server otherwise has `ask` version 8, `transcribe` version 4, and the functions for writing together.
 
 ## Put aside
 

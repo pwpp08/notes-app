@@ -53,4 +53,25 @@ class DigitalTest {
         val tidy = chart.copy(columns = chart.columns + "", rows = chart.rows + listOf(listOf("", " "))).tidy()
         assertEquals(chart, tidy)
     }
+
+    @Test fun smoothWaveDetectedAndRoundTripped() {
+        val waveJson = """{"kind":"Lines","title":"Sine","columns":["t (s)","y (cm)"],"rows":[["0","0"],["0.125","10"],["0.25","0"],["0.375","-10"],["0.5","0"]],"unit":"cm","rough":true}"""
+        val wave = Digital.of(waveJson)!!
+        assertTrue(wave.smooth)
+        assertEquals(true, Digital.of(wave.json())?.smooth)
+        val straight = wave.copy(smooth = false)
+        assertEquals(false, Digital.of(straight.json())?.smooth)
+    }
+
+    @Test fun drawnDiagramsAreDistinguishedFromPlainText() {
+        val xAxis = io.github.pwpp08.notes.ui.page.Bounds(0f, 100f, 300f, 104f)
+        val yAxis = io.github.pwpp08.notes.ui.page.Bounds(20f, 20f, 24f, 180f)
+        val sine = io.github.pwpp08.notes.ui.page.Bounds(20f, 40f, 280f, 160f)
+        assertTrue(io.github.pwpp08.notes.digital.looksLikeDiagram(listOf(xAxis, yAxis, sine)))
+
+        val letters = (0 until 8).map { i ->
+            io.github.pwpp08.notes.ui.page.Bounds(i * 22f, 50f, i * 22f + 16f, 70f)
+        }
+        assertTrue(!io.github.pwpp08.notes.digital.looksLikeDiagram(letters))
+    }
 }

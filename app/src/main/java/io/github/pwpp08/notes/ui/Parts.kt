@@ -54,23 +54,40 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.graphics.toArgb
@@ -95,6 +112,90 @@ val colors @Composable get() = LocalNotesColors.current
  * makes all that is inside one big button to TalkBack, and hides that a list in it can scroll.
  */
 fun Modifier.stopTaps() = pointerInput(Unit) { detectTapGestures {} }
+
+/** Shows a small floating label pill when a stylus or mouse hovers over [content], never stealing clicks. */
+@Composable
+fun HoverTip(
+    label: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    var hovering by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(hovering) {
+        if (hovering) {
+            delay(200)
+            shown = true
+        } else {
+            shown = false
+        }
+    }
+    val gapPx = with(LocalDensity.current) { 8.dp.roundToPx() }
+    val provider = remember(gapPx) {
+        object : PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: IntRect,
+                windowSize: IntSize,
+                layoutDirection: LayoutDirection,
+                popupContentSize: IntSize,
+            ): IntOffset {
+                val centerY = anchorBounds.top + (anchorBounds.height - popupContentSize.height) / 2
+                // Place to the left of right-edge buttons, above top/bottom ones, or to the right of left-edge ones.
+                val x = when {
+                    anchorBounds.right + gapPx + popupContentSize.width <= windowSize.width && anchorBounds.left < windowSize.width / 2 ->
+                        anchorBounds.right + gapPx
+                    anchorBounds.left - gapPx - popupContentSize.width >= 0 && anchorBounds.right > windowSize.width / 2 ->
+                        anchorBounds.left - gapPx - popupContentSize.width
+                    else -> (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2)
+                        .coerceIn(gapPx, (windowSize.width - popupContentSize.width - gapPx).coerceAtLeast(gapPx))
+                }
+                val y = when {
+                    anchorBounds.left - gapPx - popupContentSize.width >= 0 && anchorBounds.right > windowSize.width / 2 ->
+                        centerY.coerceIn(gapPx, (windowSize.height - popupContentSize.height - gapPx).coerceAtLeast(gapPx))
+                    anchorBounds.right + gapPx + popupContentSize.width <= windowSize.width && anchorBounds.left < windowSize.width / 2 ->
+                        centerY.coerceIn(gapPx, (windowSize.height - popupContentSize.height - gapPx).coerceAtLeast(gapPx))
+                    anchorBounds.top - gapPx - popupContentSize.height >= 0 -> anchorBounds.top - gapPx - popupContentSize.height
+                    else -> (anchorBounds.bottom + gapPx).coerceAtMost((windowSize.height - popupContentSize.height - gapPx).coerceAtLeast(gapPx))
+                }
+                return IntOffset(x, y)
+            }
+        }
+    }
+    Box(
+        modifier.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val pointer = event.changes.firstOrNull() ?: continue
+                    val isHoverTool = pointer.type == PointerType.Stylus || pointer.type == PointerType.Eraser || pointer.type == PointerType.Mouse
+                    if (!isHoverTool) continue
+                    when (event.type) {
+                        PointerEventType.Enter, PointerEventType.Move -> hovering = !pointer.pressed
+                        PointerEventType.Exit, PointerEventType.Press -> hovering = false
+                        else -> Unit
+                    }
+                }
+            }
+        },
+    ) {
+        content()
+        if (shown && label.isNotBlank()) {
+            Popup(
+                popupPositionProvider = provider,
+                properties = PopupProperties(focusable = false, clippingEnabled = true),
+            ) {
+                Box(
+                    Modifier.shadow(4.dp, NotesShapes.chip)
+                        .background(colors.surface, NotesShapes.chip)
+                        .border(1.dp, colors.line, NotesShapes.chip)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Txt(label, style = NotesType.caption, color = colors.ink)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun Txt(
@@ -124,10 +225,12 @@ fun IconButton(
     modifier: Modifier = Modifier,
     tint: Color = colors.ink,
     iconSize: Dp = 20.dp,
-) = Box(
-    modifier.size(48.dp).clip(NotesShapes.control).clickable(role = Role.Button, onClick = onClick),
-    contentAlignment = Alignment.Center,
-) { Icon(id, label, tint, iconSize) }
+) = HoverTip(label, modifier) {
+    Box(
+        Modifier.size(48.dp).clip(NotesShapes.control).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(id, label, tint, iconSize) }
+}
 
 /** A button in a frame of its own, for the top of a phone's screens. */
 @Composable

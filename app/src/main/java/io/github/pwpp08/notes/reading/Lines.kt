@@ -34,11 +34,29 @@ class InkLine(scraps: List<Scrap>) {
     val scraps = scraps.sortedBy { it.z }
     val box = scraps.map { it.box }.reduce(Bounds::plus)
     val clumps: List<Clump> = buildList {
-        for (s in scraps.sortedBy { it.box.left }) {
-            val last = lastOrNull()
-            if (last != null && s.box.left <= last.box.right) this[lastIndex] = Clump(last.box + s.box, last.strokes + s.id)
-            else add(Clump(s.box, listOf(s.id)))
+        val heights = scraps.map { it.box.tall }.sorted()
+        val p75 = heights.getOrElse((heights.size * 3) / 4) { 1f }
+        val tallish = heights.filter { it >= 0.3f * p75 && it > 0f }
+        val scale = if (tallish.isEmpty()) max(p75, 1f) else max(tallish[tallish.size / 2], 1f)
+        val (smallRaw, mainRaw) = scraps.partition { s ->
+            max(s.box.wide, s.box.tall) < 0.5f * scale || (s.box.tall < 0.3f * scale && s.box.wide < 1.5f * scale)
         }
+        val base = if (mainRaw.isEmpty()) scraps else mainRaw
+        val floaters = if (mainRaw.isEmpty()) emptyList() else smallRaw
+        val merged = mutableListOf<Clump>()
+        for (s in base.sortedBy { it.box.left }) {
+            val last = merged.lastOrNull()
+            if (last != null && s.box.left <= last.box.right) merged[merged.lastIndex] = Clump(last.box + s.box, last.strokes + s.id)
+            else merged += Clump(s.box, listOf(s.id))
+        }
+        // Attach dots, accents, and short crossbars directly to their nearest main clump so they never split words.
+        for (s in floaters) {
+            val idx = merged.indices.minByOrNull { i -> merged[i].box.away(s.box) } ?: break
+            val target = merged[idx]
+            merged[idx] = Clump(target.box + s.box, target.strokes + s.id)
+        }
+        merged.sortBy { it.box.left }
+        addAll(merged)
     }
 }
 
@@ -63,17 +81,24 @@ private class Row(first: Placed) {
     /** How much of its height [s] shares with the end of this line, from 0 to 1. Null when it cannot go on here. */
     fun fits(s: Placed): Float? {
         val tall = max(scale, s.scale)
-        if (tall > 2.5f * min(scale, s.scale)) return null
-        if (s.box.left - right > 2.5f * tall) return null
+        if (tall > 3.5f * min(scale, s.scale)) return null
+        if (s.box.left - right > 4.5f * tall) return null
+        val rowMid = (top + bottom) / 2f
+        val strokeMid = (s.box.top + s.box.bottom) / 2f
         val shared = min(bottom, s.box.bottom) - max(top, s.box.top)
-        return (shared / max(min(bottom - top, s.box.tall), 0.3f * tall)).takeIf { it >= 0.35f }
+        val overlap = shared / max(min(bottom - top, s.box.tall), 0.3f * tall)
+        if (overlap >= 0.3f) return overlap
+        // Keep short lowercase letters (a, e, m, n) on the same line as tall neighbors (A, l, f, 8).
+        val band = max(bottom - top, s.box.tall).coerceAtLeast(tall)
+        val dist = abs(strokeMid - rowMid)
+        return if (dist <= 0.62f * band) (1f - dist / band).coerceAtLeast(0.15f) else null
     }
 
     fun add(s: Placed) {
         strokes += s
         right = max(right, s.box.right)
         // Follows a line that climbs or falls, without a single tall letter taking it along.
-        val lately = strokes.takeLast(5)
+        val lately = strokes.takeLast(6)
         top = lately.map { it.box.top }.average().toFloat()
         bottom = lately.map { it.box.bottom }.average().toFloat()
         scale = strokes.map { it.scale }.average().toFloat()
@@ -103,7 +128,7 @@ fun linesOf(scraps: List<Scrap>): List<InkLine> {
     // An accent or a comma belongs to the nearest letter.
     for (s in small) {
         val near = whole.minByOrNull { row -> row.minOf { if (it.small) Float.MAX_VALUE else it.box.away(s.box) } } ?: break
-        if (near.minOf { if (it.small) Float.MAX_VALUE else it.box.away(s.box) } < 1.5f * s.scale) near += s
+        if (near.minOf { if (it.small) Float.MAX_VALUE else it.box.away(s.box) } < 2.0f * s.scale) near += s
     }
     return inOrder(whole.map { row -> InkLine(row.map { it.scrap }) })
 }
@@ -111,18 +136,52 @@ fun linesOf(scraps: List<Scrap>): List<InkLine> {
 private fun Bounds.away(from: Bounds) =
     hypot(max(0f, max(left - from.right, from.left - right)), max(0f, max(top - from.bottom, from.top - bottom)))
 
-/** Lines in the order they are read: paragraph by paragraph, so that two columns do not run together. */
+/** Lines in reading order: merge lines that share the same vertical band, and read top-to-bottom. */
 private fun inOrder(lines: List<InkLine>): List<InkLine> {
-    val blocks = mutableListOf<MutableList<InkLine>>()
-    for (line in lines.sortedBy { it.box.top }) {
-        val under = blocks.filter { block ->
-            val above = block.last().box
-            line.box.top - above.bottom < 1.5f * max(above.tall, line.box.tall) &&
-                min(above.right, line.box.right) > max(above.left, line.box.left)
-        }.minByOrNull { abs(it.last().box.left - line.box.left) }
-        if (under != null) under += line else blocks += mutableListOf(line)
+    if (lines.size <= 1) return lines
+    val byTop = lines.sortedBy { it.box.top }
+    val merged = mutableListOf<MutableList<Scrap>>()
+    var bandTop = byTop[0].box.top
+    var bandBottom = byTop[0].box.bottom
+    var bandRight = byTop[0].box.right
+    var bandTall = byTop[0].box.tall.coerceAtLeast(1f)
+    merged += byTop[0].scraps.toMutableList()
+    for (line in byTop.drop(1)) {
+        val h = line.box.tall.coerceAtLeast(1f)
+        val shared = min(bandBottom, line.box.bottom) - max(bandTop, line.box.top)
+        val sameBand = shared / max(min(bandBottom - bandTop, h), 1f) >= 0.45f
+        val gapX = max(line.box.left - bandRight, 0f)
+        // Only keep two lines on the same vertical band separate if they are far apart like distinct columns.
+        if (sameBand && gapX <= 4.5f * max(bandTall, h)) {
+            merged.last() += line.scraps
+            bandTop = min(bandTop, line.box.top)
+            bandBottom = max(bandBottom, line.box.bottom)
+            bandRight = max(bandRight, line.box.right)
+            bandTall = max(bandTall, h)
+        } else {
+            merged += line.scraps.toMutableList()
+            bandTop = line.box.top
+            bandBottom = line.box.bottom
+            bandRight = line.box.right
+            bandTall = h
+        }
     }
-    return blocks.sortedWith(compareBy({ it[0].box.top }, { it[0].box.left })).flatten()
+    return orderWithColumns(merged.map(::InkLine))
+}
+
+private fun orderWithColumns(lines: List<InkLine>): List<InkLine> {
+    if (lines.size <= 1) return lines
+    val ordered = lines.sortedBy { it.box.left }
+    val heights = lines.map { it.box.tall.coerceAtLeast(1f) }.sorted()
+    val minGap = 4.5f * heights[heights.size / 2]
+    var reach = ordered[0].box.right
+    for (i in 1 until ordered.size) {
+        if (ordered[i].box.left - reach > minGap) {
+            return orderWithColumns(ordered.subList(0, i)) + orderWithColumns(ordered.subList(i, ordered.size))
+        }
+        reach = max(reach, ordered[i].box.right)
+    }
+    return lines.sortedWith(compareBy({ it.box.top }, { it.box.left }))
 }
 
 /** A word that was read, where it stands and the strokes it is made of. */

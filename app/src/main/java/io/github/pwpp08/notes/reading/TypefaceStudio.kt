@@ -4,7 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,10 +104,11 @@ fun TypefaceStudioScreen(onBack: () -> Unit) {
     val activeStroke = remember { mutableStateListOf<Pair<Float, Float>>() }
 
     // Load previously saved strokes whenever the user selects a glyph.
-    LaunchedEffect(currentKey, typeface) {
+    val currentSaved = typeface.glyphs[currentKey]
+    LaunchedEffect(currentKey, currentSaved) {
         strokes.clear()
         activeStroke.clear()
-        typeface.glyphs[currentKey]?.strokes?.let { strokes.addAll(it) }
+        currentSaved?.strokes?.let { strokes.addAll(it) }
     }
 
     val inkColor = colors.ink
@@ -200,28 +202,34 @@ fun TypefaceStudioScreen(onBack: () -> Unit) {
                     .border(1.dp, colors.line, NotesShapes.control)
                     .clipToBounds()
                     .pointerInput(currentKey) {
-                        detectDragGestures(
-                            onDragStart = { start ->
-                                val nx = (start.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                val ny = (start.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                activeStroke.clear()
-                                activeStroke.add(nx to ny)
-                            },
-                            onDrag = { change, _ ->
-                                change.consume()
-                                val p = change.position
-                                val nx = (p.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                val ny = (p.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                activeStroke.add(nx to ny)
-                            },
-                            onDragEnd = {
-                                if (activeStroke.isNotEmpty()) {
-                                    strokes.add(GlyphStroke(activeStroke.toList()))
-                                    activeStroke.clear()
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val unit = size.height.coerceAtLeast(1).toFloat()
+                            val cx = size.width / 2f
+                            fun toNorm(p: Offset) =
+                                (((p.x - cx) / unit) + 0.5f).coerceIn(-1.5f, 2.5f) to (p.y / unit).coerceIn(0f, 1f)
+                            activeStroke.clear()
+                            activeStroke.add(toNorm(down.position))
+                            down.consume()
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    change.consume()
+                                    break
                                 }
-                            },
-                            onDragCancel = { activeStroke.clear() },
-                        )
+                                val next = toNorm(change.position)
+                                val prev = activeStroke.lastOrNull()
+                                if (prev == null || (next.first - prev.first) * (next.first - prev.first) + (next.second - prev.second) * (next.second - prev.second) > 0.00001f) {
+                                    activeStroke.add(next)
+                                }
+                                change.consume()
+                            }
+                            if (activeStroke.isNotEmpty()) {
+                                strokes.add(GlyphStroke(activeStroke.toList()))
+                                activeStroke.clear()
+                            }
+                        }
                     },
             ) {
                 // Faint template hint in the background.
@@ -241,12 +249,24 @@ fun TypefaceStudioScreen(onBack: () -> Unit) {
                     drawLine(guideLineColor, Offset(0f, size.height * PersonalTypeface.BASELINE_Y), Offset(size.width, size.height * PersonalTypeface.BASELINE_Y), 2f)
                     drawLine(xHeightColor, Offset(0f, size.height * PersonalTypeface.DESCENDER_Y), Offset(size.width, size.height * PersonalTypeface.DESCENDER_Y), 1.5f, pathEffect = dash)
 
-                    val pen = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    val unit = size.height.coerceAtLeast(1f)
+                    val cx = size.width / 2f
+                    val penWidth = 5.dp.toPx()
+                    val pen = Stroke(width = penWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
                     fun drawPts(pts: List<Pair<Float, Float>>) {
                         if (pts.isEmpty()) return
+                        val xs = pts.map { it.first }
+                        val ys = pts.map { it.second }
+                        val tiny = (xs.max() - xs.min()) <= 0.015f && (ys.max() - ys.min()) <= 0.015f
+                        if (pts.size == 1 || tiny) {
+                            val mx = (xs.min() + xs.max()) / 2f
+                            val my = (ys.min() + ys.max()) / 2f
+                            drawCircle(inkColor, radius = penWidth * 0.65f, center = Offset(cx + (mx - 0.5f) * unit, my * unit))
+                            return
+                        }
                         val path = Path().apply {
-                            moveTo(pts[0].first * size.width, pts[0].second * size.height)
-                            for (i in 1 until pts.size) lineTo(pts[i].first * size.width, pts[i].second * size.height)
+                            moveTo(cx + (pts[0].first - 0.5f) * unit, pts[0].second * unit)
+                            for (i in 1 until pts.size) lineTo(cx + (pts[i].first - 0.5f) * unit, pts[i].second * unit)
                         }
                         drawPath(path, inkColor, style = pen)
                     }
@@ -298,14 +318,38 @@ fun TypefaceStudioScreen(onBack: () -> Unit) {
                 ) {
                     if (saved != null) {
                         Canvas(Modifier.fillMaxSize().padding(6.dp)) {
-                            val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            val allPts = saved.strokes.flatMap { it.points }
+                            if (allPts.isEmpty()) return@Canvas
+                            val minX = allPts.minOf { it.first }
+                            val maxX = allPts.maxOf { it.first }
+                            val minY = allPts.minOf { it.second }
+                            val maxY = allPts.maxOf { it.second }
+                            val spanX = (maxX - minX).coerceAtLeast(0.45f)
+                            val spanY = (maxY - minY).coerceAtLeast(0.45f)
+                            val fit = minOf(size.width / spanX, size.height / spanY)
+                            val midX = (minX + maxX) / 2f
+                            val midY = (minY + maxY) / 2f
+                            val offX = size.width / 2f
+                            val offY = size.height / 2f
+                            val strokeW = 1.8.dp.toPx()
+                            val stroke = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round)
                             for (gs in saved.strokes) {
-                                if (gs.points.isEmpty()) continue
-                                val path = Path().apply {
-                                    moveTo(gs.points[0].first * size.width, gs.points[0].second * size.height)
-                                    for (i in 1 until gs.points.size) lineTo(gs.points[i].first * size.width, gs.points[i].second * size.height)
+                                val pts = gs.points
+                                if (pts.isEmpty()) continue
+                                val xs = pts.map { it.first }
+                                val ys = pts.map { it.second }
+                                val tiny = (xs.max() - xs.min()) <= 0.015f && (ys.max() - ys.min()) <= 0.015f
+                                if (pts.size == 1 || tiny) {
+                                    val mx = (xs.min() + xs.max()) / 2f
+                                    val my = (ys.min() + ys.max()) / 2f
+                                    drawCircle(inkColor, radius = strokeW * 0.7f, center = Offset(offX + (mx - midX) * fit, offY + (my - midY) * fit))
+                                } else {
+                                    val path = Path().apply {
+                                        moveTo(offX + (pts[0].first - midX) * fit, offY + (pts[0].second - midY) * fit)
+                                        for (i in 1 until pts.size) lineTo(offX + (pts[i].first - midX) * fit, offY + (pts[i].second - midY) * fit)
+                                    }
+                                    drawPath(path, inkColor, style = stroke)
                                 }
-                                drawPath(path, inkColor, style = stroke)
                             }
                         }
                         Box(

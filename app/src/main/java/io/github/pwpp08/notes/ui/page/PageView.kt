@@ -41,6 +41,7 @@ import io.github.pwpp08.notes.data.ItemKind
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.StrokeKind
+import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.Tape
 import io.github.pwpp08.notes.data.extra
 import io.github.pwpp08.notes.data.layer
@@ -1596,6 +1597,29 @@ class PageView(
         if (width == 0 || height == 0) return null
         finishWriting()
         return pictureOf(this, viewport.seen(width, height), most = SEEN_MOST)
+    }
+
+    /** Draws only [strokeIds] inside [area] onto crisp white so Gemini reads diagrams cleanly without dots or shadows. */
+    fun renderSelectedInk(strokeIds: Set<String>, area: Bounds): Bitmap {
+        val pad = 16f
+        val box = area.grown(pad)
+        val bw = (box.right - box.left).coerceAtLeast(1f)
+        val bh = (box.bottom - box.top).coerceAtLeast(1f)
+        val scale = (1400f / maxOf(bw, bh)).coerceIn(0.5f, 3f)
+        val bmp = Bitmap.createBitmap((bw * scale).toInt().coerceAtLeast(1), (bh * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(android.graphics.Color.WHITE)
+        val v = Viewport(scale, -box.left * scale, -box.top * scale)
+        val painter = Painter(dp, font = font)
+        for (mark in editor.marks) {
+            if (mark.row.id in strokeIds) {
+                val drawn = if (mark.row.color == StrokeRow.AUTO && colors.night) {
+                    mark.with(mark.row, android.graphics.Color.BLACK, mark.left, mark.top)
+                } else mark
+                painter.stroke(canvas, drawn, drawn.at, v)
+            }
+        }
+        return bmp
     }
 
     // Drawing

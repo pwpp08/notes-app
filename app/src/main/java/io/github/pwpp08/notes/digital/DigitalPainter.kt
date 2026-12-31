@@ -329,22 +329,69 @@ class DigitalPainter(font: Typeface?) {
             value.textAlign = Paint.Align.LEFT
         }
 
+        private fun traceCurve(path: Path, pts: List<Pair<Float, Float>>, moveFirst: Boolean, smooth: Boolean) {
+            if (pts.isEmpty()) return
+            if (moveFirst) path.moveTo(pts[0].first, pts[0].second) else path.lineTo(pts[0].first, pts[0].second)
+            if (!smooth || pts.size < 3) {
+                for (i in 1 until pts.size) path.lineTo(pts[i].first, pts[i].second)
+                return
+            }
+            // Monotone cubic Hermite (Fritsch–Carlson) interpolation keeps peaks/troughs smooth without overshooting.
+            val n = pts.size
+            val dx = FloatArray(n - 1) { pts[it + 1].first - pts[it].first }
+            val m = FloatArray(n - 1) { if (abs(dx[it]) < 1e-5f) 0f else (pts[it + 1].second - pts[it].second) / dx[it] }
+            val tangents = FloatArray(n)
+            tangents[0] = m[0]
+            tangents[n - 1] = m[n - 2]
+            for (i in 1 until n - 1) {
+                tangents[i] = if (m[i - 1] * m[i] <= 0f) 0f else (m[i - 1] + m[i]) / 2f
+            }
+            for (i in 0 until n - 1) {
+                if (abs(m[i]) < 1e-6f) {
+                    tangents[i] = 0f
+                    tangents[i + 1] = 0f
+                } else {
+                    val a = tangents[i] / m[i]
+                    val b = tangents[i + 1] / m[i]
+                    val s = a * a + b * b
+                    if (s > 9f) {
+                        val t = 3f / kotlin.math.sqrt(s)
+                        tangents[i] = t * a * m[i]
+                        tangents[i + 1] = t * b * m[i]
+                    }
+                }
+            }
+            for (i in 0 until n - 1) {
+                val h = dx[i]
+                val p0 = pts[i]
+                val p1 = pts[i + 1]
+                path.cubicTo(
+                    p0.first + h / 3f, p0.second + tangents[i] * h / 3f,
+                    p1.first - h / 3f, p1.second - tangents[i + 1] * h / 3f,
+                    p1.first, p1.second,
+                )
+            }
+        }
+
         private fun lines(canvas: Canvas, look: DigitalLook, series: List<List<Double?>>, bottom: Float, x: (Int) -> Float, y: (Double) -> Float) {
+            val useSmooth = of.smooth
             // The dots of several lines would hide each other.
             val few = of.rows.size <= if (series.size == 1) 20 else 8
+            val zeroY = y(0.0).coerceIn(top, bottom)
             if (series.size == 1) {
-                // One line alone stands on a soft ground that fades out.
+                // One line alone stands on a soft ground that fades out toward the zero baseline.
                 val values = series[0]
-                fill.shader = LinearGradient(0f, top, 0f, bottom, ColorUtils.setAlphaComponent(look.series[0], 70), ColorUtils.setAlphaComponent(look.series[0], 0), Shader.TileMode.CLAMP)
+                fill.shader = LinearGradient(0f, top, 0f, bottom, ColorUtils.setAlphaComponent(look.series[0], 64), ColorUtils.setAlphaComponent(look.series[0], 6), Shader.TileMode.CLAMP)
                 var i = 0
                 while (i < values.size) {
                     val from = i
                     while (i < values.size && values[i] != null) i++
                     if (i - from > 1) {
+                        val pts = (from until i).map { k -> x(k) to y(values[k]!!) }
                         shape.rewind()
-                        shape.moveTo(x(from), bottom)
-                        for (k in from until i) shape.lineTo(x(k), y(values[k]!!))
-                        shape.lineTo(x(i - 1), bottom)
+                        shape.moveTo(pts.first().first, zeroY)
+                        traceCurve(shape, pts, moveFirst = false, smooth = useSmooth)
+                        shape.lineTo(pts.last().first, zeroY)
                         shape.close()
                         fill.color = look.ink
                         canvas.drawPath(shape, fill)
@@ -355,23 +402,29 @@ class DigitalPainter(font: Typeface?) {
             }
             for ((s, values) in series.withIndex()) {
                 shape.rewind()
-                var going = false
-                for ((i, number) in values.withIndex()) {
-                    if (number != null) if (going) shape.lineTo(x(i), y(number)) else shape.moveTo(x(i), y(number))
-                    going = number != null
+                var i = 0
+                while (i < values.size) {
+                    val from = i
+                    while (i < values.size && values[i] != null) i++
+                    if (i > from) {
+                        val pts = (from until i).map { k -> x(k) to y(values[k]!!) }
+                        traceCurve(shape, pts, moveFirst = true, smooth = useSmooth)
+                    }
+                    i++
                 }
                 line.color = look.series[s]
                 line.strokeWidth = 3f
                 canvas.drawPath(shape, line)
-                for ((i, number) in values.withIndex()) {
-                    // A point without neighbours would not show in the line.
-                    if (number == null || !few && (values.getOrNull(i - 1) != null || values.getOrNull(i + 1) != null)) continue
+                for ((idx, number) in values.withIndex()) {
+                    // On smooth curves with many samples, keep only endpoints/isolated points dotted so the wave reads cleanly.
+                    val isolated = values.getOrNull(idx - 1) == null && values.getOrNull(idx + 1) == null
+                    if (number == null || (!isolated && (!few || (useSmooth && values.size > 10)))) continue
                     fill.color = look.paper
-                    canvas.drawCircle(x(i), y(number), 8f, fill)
+                    canvas.drawCircle(x(idx), y(number), 8f, fill)
                     fill.color = look.fills[s]
-                    canvas.drawCircle(x(i), y(number), 5f, fill)
+                    canvas.drawCircle(x(idx), y(number), 5f, fill)
                     line.strokeWidth = 2.5f
-                    canvas.drawCircle(x(i), y(number), 5f, line)
+                    canvas.drawCircle(x(idx), y(number), 5f, line)
                 }
             }
         }

@@ -413,20 +413,23 @@ fun WheelSlotsEditor(
     val currentOnChange by rememberUpdatedState(onChange)
 
     val density = LocalDensity.current
-    val baseRadiusDp = 74f
-    val slotArcDp = 46f
-    val bandDp = 44f
-    val padDp = 20f
+    val baseRadiusDp = 78f
+    val slotArcDp = 50f
+    val bandDp = 56f
+    val padDp = 24f
     val rawRadiusDp = wheelRadiusFor(shown.size, baseRadiusDp, slotArcDp)
     val (arcStartDeg, arcEndDeg) = wheelArcRange(shown.size, rawRadiusDp, slotArcDp)
+    val capPadDeg = if (rawRadiusDp > 1f) Math.toDegrees(((bandDp * 0.56f) / rawRadiusDp).toDouble()).toFloat() else 0f
 
-    // Measure the exact arc bounding box so no icon or ribbon end is ever clipped.
+    // Measure the exact padded arc bounding box so no icon or ribbon end is ever clipped.
     var minX = 0f
     var maxX = 0f
     var minY = 0f
     var maxY = 0f
-    for (s in 0..32) {
-        val deg = arcStartDeg + (arcEndDeg - arcStartDeg) * s / 32f
+    val sweepStart = arcStartDeg - capPadDeg
+    val sweepEnd = arcEndDeg + capPadDeg
+    for (s in 0..40) {
+        val deg = sweepStart + (sweepEnd - sweepStart) * s / 40f
         val rad = Math.toRadians(deg.toDouble())
         val x = cos(rad).toFloat() * rawRadiusDp
         val y = sin(rad).toFloat() * rawRadiusDp
@@ -441,7 +444,7 @@ fun WheelSlotsEditor(
     Txt(tr("Wheel tools ({0}–{1})", ToolWheelSlots.MIN, ToolWheelSlots.MAX), style = NotesType.caption, color = colors.ink3)
     BoxWithConstraints(
         Modifier.fillMaxWidth()
-            .height(rawBoxH.coerceIn(188f, 340f).dp)
+            .height(rawBoxH.coerceIn(212f, 360f).dp)
             .clip(NotesShapes.card)
             .background(colors.desk)
             .border(1.dp, colors.line, NotesShapes.card),
@@ -450,13 +453,13 @@ fun WheelSlotsEditor(
         val hPx = with(density) { maxHeight.toPx() }
         val rawBoxWPx = with(density) { rawBoxW.dp.toPx() }
         val rawBoxHPx = with(density) { rawBoxH.dp.toPx() }
-        val fitScale = minOf(wPx / rawBoxWPx, hPx / rawBoxHPx, 1f).coerceAtLeast(0.6f)
+        val fitScale = minOf(wPx / rawBoxWPx, hPx / rawBoxHPx, 1f).coerceAtLeast(0.55f)
 
         val radiusPx = with(density) { (rawRadiusDp * fitScale).dp.toPx() }
         val bandPx = with(density) { (bandDp * fitScale).dp.toPx() }
-        val btnDp = (38f * fitScale).coerceAtLeast(28f).dp
+        val btnDp = (38f * fitScale).coerceAtLeast(26f).dp
         val btnPx = with(density) { btnDp.toPx() }
-        val cornerPx = with(density) { (11f * fitScale).dp.toPx() }
+        val cornerPx = with(density) { (12f * fitScale).dp.toPx() }
 
         val minXPx = with(density) { (minX * fitScale).dp.toPx() }
         val maxXPx = with(density) { (maxX * fitScale).dp.toPx() }

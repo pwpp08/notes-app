@@ -241,4 +241,15 @@ class ReflowTest {
         assertTrue(mixed.sides.isEmpty())
         assertEquals(Hold.Middle, mixed.holdAt(196f, 300f))
     }
+
+    @Test fun floatingDotMovesWithItsWordWhenReflowing() {
+        val strokes = writeLine("w", "first item", 40f, 100f)
+        val plan = ReflowPlan.of(strokes)
+        val result = plan.layout(targetWidth = 70f)
+        assertEquals(2, result.lines.size)
+        val stemMove = result.moves.getValue("w_6_stem")
+        val dotMove = result.moves.getValue("w_6_dot")
+        assertEquals(stemMove.c, dotMove.c, 0.001f)
+        assertEquals(stemMove.f, dotMove.f, 0.001f)
+    }
 }

@@ -504,7 +504,7 @@ class PageEditor(
     /** The same without putting it there yet. */
     fun drafted(extra: Extra, box: Bounds) = drafted(extra.json(), box)
 
-    private fun drafted(data: String, box: Bounds): PlacedItem {
+    fun drafted(data: String, box: Bounds): PlacedItem {
         val leaf = leafNear(box.centerY)
         return PlacedItem(
             newId(), leaf.page.id, ++topZ, ItemKind.Image, box.left - leaf.left, box.top - leaf.top, box.right - box.left, box.bottom - box.top,
@@ -835,8 +835,36 @@ class PageEditor(
     fun select(loop: Loop, ink: Boolean = true, images: Boolean = true, text: Boolean = true, extras: Boolean = true) {
         val area = loop.bounds ?: return selectOnly(emptySet())
         val placed = items.filter { it.matches(images, text, extras) && loop.holds(boundsOf(it).spread(it.turn)) && !it.isAway(notes) }.map { it.id }.toSet()
-        val strokes = if (!ink) emptySet() else marksIn(area).filter { loop.holds(it.path) && !isUnder(it, placed) }.map { it.row.id }.toSet()
+        val picked = if (!ink) emptySet() else marksIn(area).filter { loop.holds(it.path) && !isUnder(it, placed) }.map { it.row.id }.toSet()
+        val strokes = if (picked.isEmpty()) picked else picked + withFloatingMarks(picked, placed)
         selectOnly(strokes + placed + linkedTo(strokes, placed, extras))
+    }
+
+    /** Grabs orphaned dots, accents, and short crossbars sitting directly above selected letters. */
+    private fun withFloatingMarks(selectedIds: Set<String>, placed: Set<String>): Set<String> {
+        val selectedMarks = marks.filter { it.row.id in selectedIds && it.row.kind == StrokeKind.Pen }
+        val boxes = selectedMarks.mapNotNull { it.bounds }
+        if (boxes.isEmpty()) return emptySet()
+        val heights = boxes.map { it.bottom - it.top }.filter { it > 0f }.sorted()
+        val scale = heights.getOrElse(heights.size / 2) { 1f }.coerceAtLeast(8f)
+        val group = boxes.reduce(Bounds::plus)
+        val search = Bounds(group.left - 0.5f * scale, group.top - 1.1f * scale, group.right + 0.5f * scale, group.bottom + 0.2f * scale)
+        val extra = HashSet<String>()
+        for (mark in marksIn(search)) {
+            if (mark.row.id in selectedIds || mark.row.kind != StrokeKind.Pen || isUnder(mark, placed)) continue
+            val b = mark.bounds ?: continue
+            val w = b.right - b.left
+            val h = b.bottom - b.top
+            val small = maxOf(w, h) <= 0.6f * scale || (h <= 0.35f * scale && w <= 1.5f * scale)
+            if (!small) continue
+            val belongs = boxes.any { m ->
+                val gapX = maxOf(0f, maxOf(m.left - b.right, b.left - m.right))
+                val above = b.bottom <= m.top + 0.4f * scale && m.top - b.bottom <= 0.9f * scale
+                above && gapX <= 0.4f * scale
+            }
+            if (belongs) extra += mark.row.id
+        }
+        return extra
     }
 
     fun selectRect(bounds: Bounds, ink: Boolean = true, images: Boolean = true, text: Boolean = true, extras: Boolean = true) {

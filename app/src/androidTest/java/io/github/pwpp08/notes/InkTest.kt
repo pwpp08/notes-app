@@ -548,8 +548,6 @@ class InkTest : TabletTest() {
         pen(line(250f, 300f, 350f, 340f))
         compose.waitUntil("the move to be saved", 30_000) { strokes("b").first().place.c in 98f..102f }
         assertEquals(40f, strokes("b").first().place.f, 2f)
-        press("Red")
-        compose.waitUntil("the color to be saved", 30_000) { strokes("b").first().color == 0xFFFF383C.toInt() }
 
         press("Copy")
         press("Paste")

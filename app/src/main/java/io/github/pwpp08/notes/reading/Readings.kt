@@ -36,7 +36,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** The handwriting on a page. Lines are in reading order and measured like the ink of that page. */
-class PageWords(val pageId: String, val revision: Long, val lines: List<ReadLine>)
+class PageWords(val pageId: String, val revision: Long, val lines: List<ReadLine>, val language: String = "")
 
 /** Where some words were found. */
 class NoteFind(val docId: String, val pageId: String, val boxes: List<Bounds>, val line: String) {
@@ -204,7 +204,35 @@ class Readings(
     suspend fun textOf(docId: String): List<PageWords> {
         val rows = dao.pages(docId).associateBy { it.pageId }
         return withContext(Dispatchers.Default) {
-            source.stamps(docId).mapNotNull { rows[it.pageId] }.map { PageWords(it.pageId, it.revision, readLines(it.lines)) }.filter { it.lines.isNotEmpty() }
+            source.stamps(docId).mapNotNull { rows[it.pageId] }.map { PageWords(it.pageId, it.revision, readLines(it.lines), it.language) }.filter { it.lines.isNotEmpty() }
+        }
+    }
+
+    /** Recognizes the selected [scraps] directly, independent of cached page rows, using auto language detection. */
+    suspend fun readSelection(scraps: List<Scrap>): List<ReadLine> = withContext(Dispatchers.Default) {
+        if (scraps.isEmpty()) return@withContext emptyList()
+        val preferred = Language.preferred
+        val readyLangs = Language.entries.filter { recogniser.ready(it) }
+        for (lang in readyLangs) _languages.update { it + (lang to Getting.Ready) }
+        if (preferred !in readyLangs) fetch(preferred)
+        if (readyLangs.isEmpty()) return@withContext emptyList()
+        val inkLines = linesOf(scraps)
+        if (inkLines.isEmpty()) return@withContext emptyList()
+        val chosen = if (readyLangs.size == 1) {
+            readyLangs.first()
+        } else {
+            val sample = inkLines.take(4)
+            val candidates = readyLangs.associateWith { lang ->
+                sample.mapNotNull { line -> recogniser.read(line, lang, "").firstOrNull() }
+            }
+            detectBestLanguage(candidates, if (preferred in readyLangs) preferred else readyLangs.first())
+        }
+        var before = ""
+        inkLines.mapNotNull { line ->
+            val guesses = recogniser.read(line, chosen, before)
+            if (guesses.isEmpty()) return@mapNotNull null
+            before = guesses[0]
+            ReadLine(guesses, line.clumps)
         }
     }
 
