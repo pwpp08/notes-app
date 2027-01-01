@@ -1,3 +1,4 @@
+Scribble to delete works far more often, takes the dots and long accents with the word, and is less likely to mistake your writing for a scribble.
 With the selection tool, tap a handwritten word twice to select it, or three times for its sentence.
 Narrowing handwriting keeps long accents, t's and last letters with their words, also in Hungarian.
 When the free quota is used up, Notely shows how to make a free Gemini key of your own and carry on.

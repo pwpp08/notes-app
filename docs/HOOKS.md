@@ -59,6 +59,8 @@ The app speaks five languages. Every text a person sees or hears read out is wri
 - `finishWriting()` also saves a shape that the pen still holds, and ends that touch.
 - `scribbledOut` leaves everything alone when the stroke is a curve around a straight line (`isAxisOf`), or drawing a sine would delete its axes. A scribble across a line is told from it by being lower than `CURVE_TALL` or closer together than `CURVE_APART`.
 - `shapeOf` turns down whatever goes to and fro as often as a scribble (`PASSES`).
+- A change to the scribble's rules has to pass `ScribbleTest`: made-up scribbles that must delete and joined writing that must not. Add a case there for each one a person reports.
+- A short loopy word written right through a hand-drawn line can still take the line with it. Undo once brings it back.
 - A new shape is a branch in `shapeOf` that returns a `Shape`. `Shape.inputs` draws it as the pen would, with a short wait at each corner, because Ink rounds corners off otherwise.
 
 ## Written answers
