@@ -60,10 +60,12 @@ class LanguageTest : TabletTest() {
             shot("language-settings-$to")
             compose.onNodeWithText("Français").performScrollTo()
             shot("language-choice-$to")
-            compose.onNodeWithText(
-                tr("Toolbar tools ({0}–{1})", io.github.pwpp08.notes.settings.ToolbarSlots.MIN, io.github.pwpp08.notes.settings.ToolbarSlots.MAX),
-            ).performScrollTo()
+            compose.onNodeWithText(tr("Customize toolbar")).performScrollTo()
             shot("language-settings-below-$to")
+            tap(tr("Customize toolbar"))
+            await(tr("Drag tools to reorder or remove them."))
+            shot("language-toolbar-$to")
+            press(tr("Close"))
             tap(tr("Flashcards"))
             await(tr("Daily review"))
             shot("language-cards-$to")

@@ -51,8 +51,6 @@ data class Preset(val color: Int, val size: Float, val look: Look? = null) {
 
 val penColors = listOf(StrokeRow.AUTO, 0xFF0088FF, 0xFFFF383C, 0xFF34C759, 0xFFFF8D28, 0xFF6D5BFF, 0xFFFF2D55).map { it.toInt() }
 val highlighterColors = listOf(0x66FFD60A, 0x6634C759, 0x660088FF, 0x66FF2D55, 0x66FF8D28)
-val penSizes = listOf(0.6f, 1.2f, 2f, 3.5f, 6f, 9f)
-val highlighterSizes = listOf(12f, 18f, 26f)
 
 /** How many pens, and how many highlighters, are ready on the toolbar. */
 private const val PRESETS = 3

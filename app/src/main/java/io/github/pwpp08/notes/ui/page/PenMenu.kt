@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -112,8 +114,8 @@ data class Hsv(val hue: Float, val saturation: Float, val value: Float) {
 
 /** A tray of the toolbar that is as high as its content, or scrolls. */
 @Composable
-internal fun ToolTray(content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.padding(8.dp).tray().width(292.dp).clip(NotesShapes.control).background(colors.surface)
+internal fun ToolTray(wide: Dp = 292.dp, content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.padding(8.dp).tray().width(wide).clip(NotesShapes.control).background(colors.surface)
         .verticalScroll(rememberScrollState()).padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
     content = content,
@@ -149,9 +151,39 @@ private fun Sample(color: Color, size: Float, look: Look?, modifier: Modifier = 
     drawLine(color, Offset(thick / 2, y), Offset(this.size.width - thick / 2, y), thick, StrokeCap.Round, gaps)
 }
 
-/** The presets of a pen and what can be changed about the one in hand. */
+/** The kinds of pen that stand in a row. Dashes and dots are ways the first one draws. */
+private val penKinds = listOf(null, Look.Fountain, Look.Brush, Look.Pencil)
+
+private fun nameOf(look: Look?) = if (look == null || look.broken) tr("Pen") else look.label
+
+/** The kinds of pen, or the highlighters that are ready, drawn with their tips up. */
 @Composable
-internal fun PenMenu(label: String, kind: StrokeKind, tools: Tools, onDropper: () -> Unit) = ToolTray {
+private fun Pens(kind: StrokeKind, tools: Tools, high: Dp) {
+    val current = tools.current(kind)
+    val millimeters = current.size / MILLIMETER
+    if (kind == StrokeKind.Pen) {
+        val color = current.color.shown()
+        PenRow(penKinds.map { DrawnPen(PenArt.of(it), nameOf(it), color, millimeters) }, penKinds.indexOfFirst { PenArt.of(it) == PenArt.of(current.look) }, high = high) { i ->
+            // Tapping the pen that is out keeps its dashes.
+            if (PenArt.of(penKinds[i]) != PenArt.of(current.look)) tools.change(kind, current.copy(look = penKinds[i]))
+        }
+    } else {
+        val ready = tools.presets(kind).mapIndexed { i, it -> DrawnPen(PenArt.Highlighter, "${tr("Highlighter")} ${i + 1}", it.color.shown(), it.size / MILLIMETER) }
+        PenRow(ready, tools.chosen(kind), high = high) { tools.choose(kind, it) }
+    }
+}
+
+@Composable
+private fun Thickness(kind: StrokeKind, tools: Tools) {
+    val current = tools.current(kind)
+    ThicknessSlider(current.size / MILLIMETER, if (kind == StrokeKind.Pen) penStops else highlighterStops) {
+        tools.change(kind, current.copy(size = it * MILLIMETER))
+    }
+}
+
+/** What can be changed about the pen in hand, which of the presets that is, and the favorites it can become. */
+@Composable
+internal fun PenMenu(label: String, kind: StrokeKind, tools: Tools, onDropper: () -> Unit) = ToolTray(wide = 340.dp) {
     val dropped = remember { tools.dropped?.takeIf { it.first == kind }?.second.also { tools.dropped = null } }
     var picking by remember { mutableStateOf(dropped != null) }
     if (picking) {
@@ -161,87 +193,48 @@ internal fun PenMenu(label: String, kind: StrokeKind, tools: Tools, onDropper: (
     val pen = kind == StrokeKind.Pen
     val current = tools.current(kind)
     fun change(to: Preset) = tools.change(kind, to)
-    Caption(tr("{0} presets", label))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Txt(if (pen) nameOf(current.look) else label, Modifier.weight(1f), NotesType.bodyStrong)
+        Star(kind, tools)
+    }
+    Pens(kind, tools, 96.dp)
+    if (pen) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         tools.presets(kind).forEachIndexed { i, preset ->
             Pick("$label ${i + 1}", i == tools.chosen(kind), Modifier.weight(1f), { tools.choose(kind, i) }) { Sample(preset.color.shown(), preset.size, preset.look) }
         }
     }
-    if (pen) {
-        val savedPresets = tools.choices.savedPenPresets
-        var savingPreset by remember { mutableStateOf(false) }
-        var presetName by remember { mutableStateOf("") }
-        if (savedPresets.isNotEmpty()) {
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                for (saved in savedPresets) {
-                    val look = Look.of(saved.look)
-                    val active = current.color == saved.color && current.size == saved.size && current.look == look
-                    Row(
-                        Modifier.clip(NotesShapes.chip)
-                            .background(if (active) colors.panel else colors.surface)
-                            .border(if (active) 1.5.dp else 1.dp, if (active) colors.ink2 else colors.line, NotesShapes.chip)
-                            .clickable(role = Role.Button) {
-                                change(Preset(saved.color, saved.size, look))
-                            }
-                            .padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(Modifier.size(10.dp).background(saved.color.shown(), CircleShape))
-                        Txt(saved.name, style = NotesType.caption, color = if (active) colors.ink else colors.ink2)
-                        Box(
-                            Modifier.size(20.dp).clip(CircleShape).clickable(role = Role.Button) {
-                                tools.choices.removePenPreset(saved.name)
-                            }.semantics { contentDescription = tr("Remove {0}", saved.name) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(R.drawable.ic_x, tint = colors.ink3, size = 12.dp)
-                        }
-                    }
+    Favorites(kind, tools)
+    var exact by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { Caption(tr("Thickness")) }
+        Box(
+            Modifier.heightIn(min = 32.dp).clip(NotesShapes.button).clickable(role = Role.Button) { exact = !exact }
+                .semantics { contentDescription = tr("Type the thickness") }.padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) { Caption("${millimeters(current.size / MILLIMETER)} mm") }
+    }
+    Thickness(kind, tools)
+    if (exact) {
+        var typed by remember(current.size) { mutableStateOf("%.2f".format(Locale.ROOT, current.size / MILLIMETER)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+            Box(Modifier.weight(1f)) {
+                Field(tr("Thickness (mm)"), typed, "0.50") { typed = it }
+            }
+            Button(tr("Apply"), {
+                val mm = typed.replace(',', '.').toFloatOrNull()
+                if (mm != null && mm.isFinite()) {
+                    change(current.copy(size = mm.coerceIn(if (pen) 0.1f else 1f, 7.5f) * MILLIMETER))
+                    exact = false
                 }
-            }
-        }
-        if (savingPreset) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                Box(Modifier.weight(1f)) {
-                    Field(tr("Preset name"), presetName, tr("e.g. Red 0.5mm dashed")) { presetName = it }
-                }
-                Button(tr("Save"), {
-                    val name = presetName.trim().ifEmpty {
-                        "%.1f mm".format(Locale.ROOT, current.size / MILLIMETER)
-                    }
-                    tools.choices.savePenPreset(SavedPenPreset(name, current.color, current.size, current.look?.key))
-                    presetName = ""
-                    savingPreset = false
-                })
-            }
-        } else {
-            Row {
-                Button(tr("Save preset"), { savingPreset = true }, icon = R.drawable.ic_plus)
-            }
+            })
         }
     }
-    if (pen) {
-        val line = current.look?.broken == true
-        Caption(tr("Kind"))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (look in listOf(null, Look.Fountain, Look.Brush, Look.Pencil)) {
-                val on = if (look == null) current.look == null || line else current.look == look
-                val name = look?.label ?: tr("Pen")
-                Pick(name, on, Modifier.weight(1f), { if (!on) change(current.copy(look = look)) }) { Txt(name, style = NotesType.caption) }
-            }
-        }
-        // A stroke has one look, so there is no dashed brush.
-        if (current.look == null || line) {
-            Caption(tr("Line"))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (look in listOf(null, Look.Dashed, Look.Dotted)) {
-                    Pick(tr("{0} line", look?.label ?: tr("Solid")), current.look == look, Modifier.weight(1f), { change(current.copy(look = look)) }) { Sample(colors.ink, 3f, look) }
-                }
+    // A stroke has one look, so there is no dashed brush.
+    if (pen && PenArt.of(current.look) == PenArt.Ballpoint) {
+        Caption(tr("Line"))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (look in listOf(null, Look.Dashed, Look.Dotted)) {
+                Pick(tr("{0} line", look?.label ?: tr("Solid")), current.look == look, Modifier.weight(1f), { change(current.copy(look = look)) }) { Sample(colors.ink, 3f, look) }
             }
         }
     }
@@ -252,40 +245,81 @@ internal fun PenMenu(label: String, kind: StrokeKind, tools: Tools, onDropper: (
         }
     }
     YourColors(kind, tools) { picking = true }
-    Caption(tr("Thickness"))
-    Row {
-        for (size in if (pen) penSizes else highlighterSizes) {
-            val on = size == current.size
-            Box(
-                Modifier.weight(1f).height(48.dp).clip(NotesShapes.button)
-                    .background(if (on) colors.panel else colors.surface)
-                    .clickable(role = Role.RadioButton) { change(current.copy(size = size)) }
-                    .semantics {
-                        contentDescription = tr("Thickness {0}", size)
-                        selected = on
-                    },
-                contentAlignment = Alignment.Center,
-            ) { Box(Modifier.size((size * if (pen) 2 else 1).dp.coerceAtLeast(3.dp)).background(colors.ink, CircleShape)) }
-        }
-    }
     if (pen) {
-        var mmInput by remember(current.size) { mutableStateOf("%.2f".format(Locale.ROOT, current.size / MILLIMETER)) }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-            Box(Modifier.weight(1f)) {
-                Field(tr("Thickness (mm)"), mmInput, "0.50") { mmInput = it }
-            }
-            Button(tr("Apply"), {
-                val mm = mmInput.replace(',', '.').toFloatOrNull()
-                if (mm != null && mm.isFinite()) {
-                    val units = (mm.coerceIn(0.1f, 7.5f) * MILLIMETER)
-                    change(current.copy(size = units))
-                }
-            })
-        }
         Caption(tr("Steadier lines"))
         Slider(tr("Steadier lines"), tools.choices.steadiness) { tools.choices.steadiness = if (it < 0.04f) 0f else it }
     } else Toggle(tr("Keep level"), tools.choices.keepLevel) { tools.choices.keepLevel = it }
     Toggle(tr("Write with a finger"), tools.fingerWrites, onChange = tools::letFingerWrite)
+}
+
+private fun SavedPenPreset.fits(kind: StrokeKind, preset: Preset) =
+    highlights == (kind == StrokeKind.Highlighter) && color == preset.color && size == preset.size && Look.of(look) == preset.look
+
+/** Keeps the pen in hand as a favorite, or lets go of it. */
+@Composable
+private fun Star(kind: StrokeKind, tools: Tools) {
+    val current = tools.current(kind)
+    val all = tools.choices.savedPenPresets
+    val kept = all.find { it.fits(kind, current) }
+    when {
+        kept != null -> IconButton(R.drawable.ic_star_filled, tr("Remove from favorites"), { tools.choices.removePenPreset(kept.name) })
+        // A new one would push out the oldest.
+        all.size < SavedPenPreset.MOST -> IconButton(R.drawable.ic_star, tr("Add to favorites"), {
+            tools.choices.savePenPreset(SavedPenPreset.unnamed(current.color, current.size, if (kind == StrokeKind.Highlighter) SavedPenPreset.HIGHLIGHTER else current.look?.key))
+        })
+        else -> Caption(tr("Favorites are full"))
+    }
+}
+
+/** The pens that were kept, as their tips. Holding one offers to name or remove it. */
+@Composable
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+private fun Favorites(kind: StrokeKind, tools: Tools) {
+    val all = tools.choices.savedPenPresets.filter { it.highlights == (kind == StrokeKind.Highlighter) }
+    if (all.isEmpty()) return
+    val current = tools.current(kind)
+    var held by remember { mutableStateOf<String?>(null) }
+    Caption(tr("Favorites"))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (saved in all) {
+            val look = Look.of(saved.look)
+            val on = saved.fits(kind, current)
+            val millimeters = "${millimeters(saved.size / MILLIMETER)} mm"
+            val name = saved.ownName ?: "${if (saved.highlights) tr("Highlighter") else look?.label ?: tr("Pen")}, $millimeters, ${nameOf(saved.color)}"
+            Column(
+                Modifier.width(58.dp).clip(NotesShapes.button)
+                    .background(if (on) colors.panel else colors.surface)
+                    .border(if (on) 1.5.dp else 1.dp, if (on) colors.ink2 else colors.line, NotesShapes.button)
+                    .combinedClickable(role = Role.RadioButton, onLongClickLabel = tr("Change"), onLongClick = { held = saved.name }) {
+                        held = null
+                        tools.change(kind, Preset(saved.color, saved.size, look))
+                    }
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = name
+                        selected = on
+                    }
+                    .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                PenTip(if (saved.highlights) PenArt.Highlighter else PenArt.of(look), saved.color.shown(), Modifier.fillMaxWidth().height(32.dp))
+                Caption(saved.ownName ?: millimeters)
+            }
+        }
+    }
+    all.find { it.name == held }?.let { saved ->
+        var name by remember(saved.name) { mutableStateOf(saved.ownName.orEmpty()) }
+        Field(tr("Name"), name, tr("e.g. Red 0.5mm dashed")) { name = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(tr("Save"), {
+                tools.choices.renamePenPreset(saved.name, name)
+                held = null
+            })
+            Button(tr("Remove"), {
+                tools.choices.removePenPreset(saved.name)
+                held = null
+            }, icon = R.drawable.ic_trash_2)
+        }
+    }
 }
 
 /** The colors the person picked. Holding one offers to remove it. */
@@ -534,39 +568,17 @@ internal fun Flyout(onClose: () -> Unit, content: @Composable ColumnScope.() -> 
         )
     }
 
-/** Pen kinds, four colors, and the thickness in millimeters, for a pen or the highlighter. */
+/** The pens, four colors and the thickness, for a pen or the highlighter. */
 @Composable
 internal fun PenFlyout(kind: StrokeKind, tools: Tools, onMore: () -> Unit, onClose: () -> Unit) = Flyout(onClose) {
-    val pen = kind == StrokeKind.Pen
     val current = tools.current(kind)
-    fun change(to: Preset) = tools.change(kind, to)
-    if (pen) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        val line = current.look?.broken == true
-        for (look in listOf(null, Look.Fountain, Look.Brush, Look.Pencil)) {
-            val on = if (look == null) current.look == null || line else current.look == look
-            val name = look?.label ?: tr("Pen")
-            Pick(name, on, Modifier.width(64.dp), { if (!on) change(current.copy(look = look)) }) { Txt(name, style = NotesType.caption) }
-        }
-    }
+    Pens(kind, tools, 76.dp)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val shown = (listOf(current.color) + tools.palette(kind).colors + if (pen) penColors else highlighterColors).distinct().take(4)
-        for (color in shown) ColorDot(color, color == current.color, Modifier.width(44.dp)) { change(current.copy(color = color)) }
-        IconButton(R.drawable.ic_plus, tr("More"), onMore)
+        val shown = (listOf(current.color) + tools.palette(kind).colors + if (kind == StrokeKind.Pen) penColors else highlighterColors).distinct().take(4)
+        for (color in shown) ColorDot(color, color == current.color, Modifier.weight(1f)) { tools.change(kind, current.copy(color = color)) }
+        IconButton(R.drawable.ic_ellipsis, tr("More"), onMore)
     }
-    if (pen) Row(verticalAlignment = Alignment.CenterVertically) {
-        val tenths = Math.round(current.size / MILLIMETER * 10)
-        fun step(by: Int) = change(current.copy(size = ((tenths + by).coerceIn(1, 75)) / 10f * MILLIMETER))
-        IconButton(R.drawable.ic_minus, tr("Thinner"), { step(-1) })
-        Box(Modifier.width(72.dp), contentAlignment = Alignment.Center) { Txt("%.1f mm".format(Locale.ROOT, tenths / 10f), style = NotesType.caption) }
-        IconButton(R.drawable.ic_plus, tr("Thicker"), { step(1) })
-    } else Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (size in highlighterSizes) {
-            val on = size == current.size
-            Pick(tr("Thickness {0}", size), on, Modifier.width(64.dp), { change(current.copy(size = size)) }) {
-                Box(Modifier.size(width = 32.dp, height = (size / 2).dp).background(colors.ink, NotesShapes.chip))
-            }
-        }
-    }
+    Thickness(kind, tools)
 }
 
 /** How far the eraser reaches, and whether it takes whole strokes. */

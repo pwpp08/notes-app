@@ -14,7 +14,7 @@ import io.github.pwpp08.notes.settings.SavedPenPreset
 import io.github.pwpp08.notes.settings.TwoFingerTap
 import io.github.pwpp08.notes.ui.page.DocLayer
 import io.github.pwpp08.notes.ui.page.LayerData
-import io.github.pwpp08.notes.ui.page.penSizes
+import io.github.pwpp08.notes.ui.page.penStops
 import io.github.pwpp08.notes.ui.widgets.ReferenceSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -34,7 +34,7 @@ class CommunityFeaturesTest {
 
     @Test
     fun minimumPenThicknessIsThinner() {
-        assertTrue(penSizes.min() < 1.0f)
+        assertTrue(penStops.range.start < 0.2f)
     }
 
     @Test

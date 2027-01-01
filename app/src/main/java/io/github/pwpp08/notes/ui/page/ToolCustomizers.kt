@@ -226,171 +226,6 @@ private fun <T> UnplacedTools(
 }
 
 /**
- * Visual editor styled like the floating toolbar itself. Drag icons directly to reorder them,
- * tap to select, or toggle Replace/Add below to swap or append tools.
- */
-@Composable
-fun ToolbarSlotsEditor(
-    slots: ToolbarSlots,
-    onChange: (ToolbarSlots) -> Unit,
-    onReset: (() -> Unit)? = null,
-    resetLabel: String = tr("Reset to default"),
-) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    // Tablets use the gesture-activated edge widget bar, so the Widgets button is hidden there.
-    val shown = slots.slots.filter { it != ToolbarTool.Widgets }
-    val unplaced = (ToolbarTool.entries - ToolbarTool.Widgets).filter { it !in slots.slots }
-    var picked by remember { mutableStateOf<ToolbarTool?>(shown.firstOrNull()) }
-    var replaceMode by remember { mutableStateOf(false) }
-    var dragging by remember { mutableStateOf<ToolbarTool?>(null) }
-    var dragShiftX by remember { mutableFloatStateOf(0f) }
-    val active = picked?.takeIf { it in shown } ?: shown.firstOrNull()
-    val currentSlots by rememberUpdatedState(slots)
-    val currentShown by rememberUpdatedState(shown)
-    val currentOnChange by rememberUpdatedState(onChange)
-    val stepPx = with(LocalDensity.current) { 42.dp.toPx() }
-
-    Txt(tr("Toolbar tools ({0}–{1})", ToolbarSlots.MIN, ToolbarSlots.MAX), style = NotesType.caption, color = colors.ink3)
-    // Live miniature toolbar preview with direct horizontal drag-and-drop.
-    Box(
-        Modifier.fillMaxWidth()
-            .clip(NotesShapes.card)
-            .background(colors.desk)
-            .border(1.dp, colors.line, NotesShapes.card)
-            .padding(vertical = 14.dp, horizontal = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            Modifier.shadow(6.dp, NotesShapes.toolbar)
-                .background(colors.glass, NotesShapes.toolbar)
-                .border(1.dp, colors.line, NotesShapes.toolbar)
-                .padding(5.dp)
-                .horizontalScroll(rememberScrollState(), enabled = dragging == null),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(R.drawable.ic_grip_vertical, tint = colors.ink3, size = 16.dp, modifier = Modifier.padding(horizontal = 2.dp))
-            Row(
-                Modifier.clip(NotesShapes.control).background(colors.surface).padding(2.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                for (tool in shown) {
-                    val on = tool == active
-                    val isDragged = dragging == tool
-                    Box(
-                        Modifier.zIndex(if (isDragged) 1f else 0f)
-                            .graphicsLayer {
-                                if (isDragged) {
-                                    translationX = dragShiftX
-                                    scaleX = 1.12f
-                                    scaleY = 1.12f
-                                }
-                            }
-                            .size(40.dp)
-                            .shadow(if (isDragged) 6.dp else 0.dp, NotesShapes.control)
-                            .clip(NotesShapes.control)
-                            .background(if (on || isDragged) colors.panel else colors.surface)
-                            .border(
-                                if (on || isDragged) 1.5.dp else 0.dp,
-                                if (on || isDragged) colors.ink2 else colors.surface,
-                                NotesShapes.control,
-                            )
-                            .pointerInput(tool) {
-                                detectDragGestures(
-                                    onDragStart = {
-                                        picked = tool
-                                        dragging = tool
-                                        dragShiftX = 0f
-                                    },
-                                    onDrag = { change, amount ->
-                                        change.consume()
-                                        dragShiftX += amount.x
-                                        val vis = currentShown
-                                        val visIdx = vis.indexOf(tool)
-                                        if (visIdx >= 0) {
-                                            val shift = when {
-                                                dragShiftX > stepPx * 0.55f && visIdx < vis.lastIndex -> 1
-                                                dragShiftX < -stepPx * 0.55f && visIdx > 0 -> -1
-                                                else -> 0
-                                            }
-                                            if (shift != 0) {
-                                                val targetTool = vis[visIdx + shift]
-                                                val targetFullIdx = currentSlots.slots.indexOf(targetTool)
-                                                if (targetFullIdx >= 0) {
-                                                    currentOnChange(currentSlots.moveTo(tool, targetFullIdx))
-                                                    dragShiftX -= shift * stepPx
-                                                }
-                                            }
-                                        }
-                                    },
-                                    onDragEnd = {
-                                        dragging = null
-                                        dragShiftX = 0f
-                                    },
-                                    onDragCancel = {
-                                        dragging = null
-                                        dragShiftX = 0f
-                                    },
-                                )
-                            }
-                            .clickable(role = Role.RadioButton) { picked = tool }
-                            .semantics {
-                                contentDescription = tool.label
-                                selected = on
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(tool.icon(), tint = if (on || isDragged) colors.ink else colors.ink2, size = 18.dp)
-                    }
-                }
-            }
-        }
-    }
-    if (active != null) {
-        val idx = shown.indexOf(active)
-        val canRemove = active !in ToolbarSlots.REQUIRED && slots.slots.size > ToolbarSlots.MIN
-        SelectedToolBar(
-            item = active,
-            index = idx,
-            lastIndex = shown.lastIndex,
-            label = active.label,
-            icon = active.icon(),
-            canRemove = canRemove,
-            onMove = { tool, by ->
-                val targetShown = (idx + by).coerceIn(0, shown.lastIndex)
-                val targetFull = slots.slots.indexOf(shown[targetShown])
-                if (targetFull >= 0) onChange(slots.moveTo(tool, targetFull))
-                picked = tool
-            },
-            onRemove = { tool ->
-                val next = slots.toggle(tool)
-                onChange(next)
-                picked = next.slots.firstOrNull { it != ToolbarTool.Widgets }
-            },
-        )
-    }
-    UnplacedTools(
-        available = unplaced,
-        selectedLabel = active?.label,
-        canReplace = active != null && active !in ToolbarSlots.REQUIRED,
-        replaceMode = replaceMode,
-        onReplaceMode = { replaceMode = it },
-        canAdd = slots.slots.size < ToolbarSlots.MAX,
-        label = { it.label },
-        icon = { it.icon() },
-        onPick = { tool, replacing ->
-            if (replacing && active != null) {
-                onChange(slots.replace(active, tool))
-                picked = tool
-            } else {
-                onChange(slots.toggle(tool))
-                picked = tool
-            }
-        },
-    )
-    if (onReset != null) Row { Button(resetLabel, onReset) }
-}
-
-/**
  * Visual editor styled like the curved, rounded-rectangle expanding tool wheel.
  * The preview dynamically expands to fit all icons with zero clipping. Drag icons around the arc
  * to reorder them, or toggle Replace/Add below to swap or append tools.
@@ -626,6 +461,8 @@ fun FolderToolsDialog(
     val (inheritedWheel, inheritedWheelSource) = settings.resolveFolderWheel(parentChain)
     val customWheel = settings.wheelForFolder(folder.id)
 
+    var arranging by remember { mutableStateOf(false) }
+
     NotesDialog(tr("Toolbar & wheel"), onClose, wide = 520.dp) {
         Txt(folder.name, style = NotesType.bodyStrong, color = colors.ink)
         Toggle(
@@ -636,12 +473,8 @@ fun FolderToolsDialog(
             settings.setToolbarForFolder(folder.id, if (on) inheritedToolbar else null)
         }
         if (customToolbar != null) {
-            ToolbarSlotsEditor(
-                slots = customToolbar,
-                onChange = { settings.setToolbarForFolder(folder.id, it) },
-                onReset = { settings.setToolbarForFolder(folder.id, null) },
-                resetLabel = tr("Use inherited"),
-            )
+            Row { Button(tr("Customize toolbar"), { arranging = true }) }
+            if (arranging) ToolbarDialog(customToolbar, { settings.setToolbarForFolder(folder.id, it) }, { arranging = false })
         }
         Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).background(colors.line).size(1.dp))
         Toggle(
@@ -679,34 +512,6 @@ internal fun OverrideRow(title: String, sourceText: String, icon: Int, onClick: 
         }
         Icon(R.drawable.ic_arrow_right, tint = colors.ink3, size = 16.dp)
     }
-}
-
-@Composable
-internal fun ToolbarOverridePage(
-    docId: String,
-    folderChain: List<String>,
-    library: Library,
-    settings: Settings,
-    onBack: () -> Unit,
-) {
-    val own = settings.toolbarForDoc(docId)
-    val (inherited, inheritedSource) = settings.resolveFolderToolbar(folderChain)
-    val active = own ?: inherited
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(R.drawable.ic_arrow_left, tr("Back"), onBack)
-        Txt(tr("Toolbar"), style = NotesType.bodyStrong)
-    }
-    Txt(
-        if (own == null) inheritedSource.describe(library) else tr("Only here"),
-        style = NotesType.caption,
-        color = colors.ink3,
-    )
-    ToolbarSlotsEditor(
-        slots = active,
-        onChange = { settings.setToolbarForDoc(docId, it) },
-        onReset = if (own != null) ({ settings.setToolbarForDoc(docId, null) }) else null,
-        resetLabel = tr("Use inherited"),
-    )
 }
 
 @Composable
