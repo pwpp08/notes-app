@@ -38,7 +38,7 @@ private val stays get() = Point(R.drawable.ic_shield_check, tr("Your notes stay 
 
 private val onTablet get() = listOf(
     Point(R.drawable.ic_pencil, tr("Write with the pen"), tr("A finger moves the page. Scribble over a word to delete it.")),
-    Point(R.drawable.ic_lasso, tr("Circle to ask"), tr("Tap Ask tutor, circle a problem and get the next step. This needs an invite.")),
+    Point(R.drawable.ic_lasso, tr("Circle to ask"), tr("Tap Ask tutor, circle a problem and get the next step. This needs an account.")),
     stays,
 )
 

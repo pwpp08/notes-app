@@ -162,7 +162,19 @@ test("a person's own key does all of it, and is named when Google refuses it", a
   const fetched = await handle(mine(get("job1")), bad.s);
   console.error = usual;
   for (const r of [started, fetched]) assert.deepEqual([r.status, (await r.json()).message], [403, BAD_KEY]);
-  assert.deepEqual(bad.count, { taken: 3, givenBack: 6 });
+  assert.deepEqual(bad.count, { taken: 0, givenBack: 3 });
   assert.equal(bad.jobs.size, 0);
   assert.ok(log.length > 0 && !log.join().includes(own));
+});
+
+test("the app is told when a key of one's own would get past the refusal", async () => {
+  const month = await handle(post(), server({}, { take: async () => false }).s);
+  assert.deepEqual([month.status, (await month.json()).ownKey], [429, true]);
+  const usual = console.error;
+  console.error = () => {};
+  const out = await handle(post(), server({ POST: new Response("{}", { status: 429 }) }).s);
+  const busy = await handle(post(), server({ POST: new Response("{}", { status: 503 }) }).s);
+  console.error = usual;
+  assert.deepEqual([out.status, (await out.json()).ownKey], [503, true]);
+  assert.equal((await busy.json()).ownKey, undefined);
 });

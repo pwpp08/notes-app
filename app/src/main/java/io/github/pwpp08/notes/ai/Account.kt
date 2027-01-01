@@ -43,6 +43,9 @@ class Account(
     val ownKey = OwnKey(File(file.path + ".key"), userId, scope, safe)
     val nvidia = NvidiaTrial(File(file.path + ".nvidia"), File(file.path + ".nvidia-key"), userId, scope, safe)
 
+    /** Set when the app's free quota ran out, until the person has been shown how to make a key. */
+    val wantsKey = MutableStateFlow(false)
+
     suspend fun signIn(email: String, password: String): Unit = turn.withLock {
         val body = JSONObject().put("email", email.trim()).put("password", password)
         val (status, answer) = call("/auth/v1/token?grant_type=password", body)
@@ -55,12 +58,11 @@ class Account(
         Unit
     }
 
-    /** Makes an account with an invite code and signs in to it. */
-    suspend fun join(name: String, email: String, password: String, invite: String, adult: Boolean) {
-        val body = JSONObject().put("name", name.trim()).put("email", email.trim()).put("password", password)
-            .put("invite", invite).put("adult", adult)
+    /** Makes an account and signs in to it. */
+    suspend fun join(name: String, email: String, password: String, adult: Boolean) {
+        val body = JSONObject().put("name", name.trim()).put("email", email.trim()).put("password", password).put("adult", adult)
         val (status, answer) = call("/functions/v1/join", body)
-        if (status != 201) throw TutorProblem(answer.optString("message").ifEmpty { tr("Joining didn't work. Try again in a minute.") })
+        if (status != 201) throw TutorProblem(answer.optString("message").ifEmpty { tr("The account could not be made. Try again in a minute.") })
         signIn(email, password)
     }
 

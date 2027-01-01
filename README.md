@@ -88,7 +88,7 @@ A phone is for viewing, organizing and studying; notes are written on a tablet. 
 
 ## AI
 
-`supabase/functions/ask` calls Gemini. The app's API key is a secret on the server, never in this repository or in the app. People can bring their own, which only passes through. With a key from NVIDIA the tutor asks a model there instead (`ai/Nvidia.kt`, `ask/nvidia.ts`). See its README. `supabase/functions/transcribe` has Gemini turn recordings into text, with a monthly limit in minutes of its own. `supabase/functions/join` makes an account for whoever has an invite code; codes are rows in the `invites` table.
+`supabase/functions/ask` calls Gemini. The app's API key is a secret on the server, never in this repository or in the app. People can bring their own, which only passes through; when the free quota is used up, the app shows how to make one. With a key from NVIDIA the tutor asks a model there instead (`ai/Nvidia.kt`, `ask/nvidia.ts`). See its README. `supabase/functions/transcribe` has Gemini turn recordings into text, with a monthly limit in minutes of its own. `supabase/functions/join` makes an account for anybody who asks; no code is needed.
 
 In the app, everything is in the `ai` package. `Tutor` keeps the conversations, the tutors and their files, and goes on answering when the panel or the page is closed. `TutorServer` is the way to the server; tests put a stand-in there. `Account` holds the sign-in, in a file that Android never backs up. `RichText` shows Markdown with equations, also outside the chat.
 

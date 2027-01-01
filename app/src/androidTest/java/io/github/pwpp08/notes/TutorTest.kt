@@ -268,7 +268,7 @@ class TutorTest : TabletTest() {
         askAbout("Next")
         await("Sign in to use the tutor.")
         tap("Sign in")
-        tap("Join")
+        tap("Create account")
         await("I am 18 or older")
         shot("tutor-join")
     }
@@ -314,6 +314,16 @@ class TutorTest : TabletTest() {
         open("Account")
         tap("Sign out")
         compose.waitUntil("the key to go", 30_000) { !file.exists() }
+    }
+
+    @Test fun aUsedUpQuotaShowsHowToMakeAKey() {
+        signIn()
+        show(sample())
+        tutor.account.wantsKey.value = true
+        await("2. Tap Create API key, then copy the key.")
+        shot("own-key-quota")
+        press("Close")
+        compose.waitUntil("the popup to stay closed", 30_000) { !tutor.account.wantsKey.value }
     }
 
     @Test fun aBuiltTutorTeachesWithItsFiles() {

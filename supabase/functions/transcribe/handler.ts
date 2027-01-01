@@ -1,4 +1,4 @@
-import { BAD_KEY, keyFor, NO_KEY, refusesKey, without } from "../_shared/key.ts";
+import { BAD_KEY, keyFor, NO_KEY, refusesKey, WANTS_KEY, without } from "../_shared/key.ts";
 import { secondsOf } from "./m4a.ts";
 
 export interface Job {
@@ -13,7 +13,7 @@ export interface Server {
   key: string | undefined;
   /** Who is asking, from their sign-in token, or null. */
   userOf(request: Request): Promise<string | null>;
-  /** Counts seconds of sound. False when they no longer fit in this person's month. */
+  /** Counts seconds of sound on the server's key. False when they no longer fit in this person's month. */
   take(user: string, seconds: number): Promise<boolean>;
   /** Takes back what was not written out. */
   giveBack(user: string, seconds: number): Promise<void>;
@@ -32,7 +32,7 @@ const MAX_BYTES = 10_000_000;
 // The app sends ten minutes at a time, and up to a third more at the end.
 const MAX_SECONDS = 15 * 60;
 
-const fail = (status: number, message: string) => Response.json({ message }, { status });
+const fail = (status: number, message: string, more: object = {}) => Response.json({ message, ...more }, { status });
 const BUSY = "Google is busy, or today's free limit is used up. Try again later.";
 
 /**
@@ -47,15 +47,18 @@ export async function handle(request: Request, server: Server): Promise<Response
   const key = keyFor(request, server.key);
   if (key === "bad") return fail(403, BAD_KEY);
   if (!key) return fail(403, NO_KEY);
+  // Set when the server's key has no quota left, which a key of one's own gets past.
+  const quota = { out: false };
   const google: Google = async (url, init = {}) => {
     const reply = await server.fetch(url, { ...init, headers: { "x-goog-api-key": key.value, "api-revision": "2026-05-20", ...(init.headers as Record<string, string>) } });
     if (reply.ok) return reply;
     const text = await reply.text();
     console.error(init.method ?? "GET", reply.status, without(key.value, text));
     if (key.own && refusesKey(reply.status, text)) throw new KeyRefused();
+    if (!key.own && reply.status === 429) quota.out = true;
     return new Response(null, { status: reply.status });
   };
-  return request.method === "POST" ? start(request, server, user, google) : result(request, server, user, google);
+  return request.method === "POST" ? start(request, server, user, google, key.own, quota) : result(request, server, user, google);
 }
 
 /** Logs what Google refuses. Throws [KeyRefused] when that is the person's own key. */
@@ -63,7 +66,7 @@ type Google = (url: string, init?: RequestInit) => Promise<Response>;
 
 class KeyRefused extends Error {}
 
-async function start(request: Request, server: Server, user: string, google: Google): Promise<Response> {
+async function start(request: Request, server: Server, user: string, google: Google, own: boolean, quota: { out: boolean }): Promise<Response> {
   // Checked before reading the body, and again after, since the first is only what the sender says.
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BYTES) return fail(413, "The recording is too large.");
   const sound = new Uint8Array(await request.arrayBuffer());
@@ -71,8 +74,11 @@ async function start(request: Request, server: Server, user: string, google: Goo
   const length = secondsOf(sound);
   if (length === null) return fail(400, "This is not a recording from the app.");
   if (length > MAX_SECONDS) return fail(413, "The recording is too long.");
-  const seconds = Math.ceil(length);
-  if (!(await server.take(user, seconds))) return fail(429, "You have used up this month's minutes for turning recordings into text.");
+  // The month's limit guards the server's key, so an own key counts nothing and has nothing to get back.
+  const seconds = own ? 0 : Math.ceil(length);
+  if (!own && !(await server.take(user, seconds))) {
+    return fail(429, "You have used up this month's minutes for turning recordings into text.", WANTS_KEY);
+  }
 
   let file: string | null = null;
   let id: string | null = null;
@@ -105,7 +111,8 @@ async function start(request: Request, server: Server, user: string, google: Goo
   }
   await server.giveBack(user, seconds);
   await clean(google, id, file);
-  return badKey ? fail(403, BAD_KEY) : fail(503, BUSY);
+  if (badKey) return fail(403, BAD_KEY);
+  return quota.out ? fail(503, "The app's free quota is used up for now.", WANTS_KEY) : fail(503, BUSY);
 }
 
 async function result(request: Request, server: Server, user: string, google: Google): Promise<Response> {

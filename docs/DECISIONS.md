@@ -103,6 +103,9 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 
 | Decision | By | Why |
 | --- | --- | --- |
+| Making an account needs no invite code | Owner | "We dont need it", 1 January 2027. Anybody can then make accounts, see [SERVER.md](SERVER.md) |
+| When the free quota is used up, a popup tells how to make a Gemini key of one's own | Owner | 1 January 2027 |
+| The monthly limits don't count for an own key | Agent | Or the popup would send somebody to make a key that does not get them further |
 | A trial of NVIDIA's free models for the tutor. With a key from NVIDIA it is who answers, otherwise Gemini | Owner | To compare the answers. The agent had proposed to leave it switched off until turned on |
 | Every free NVIDIA model that reads pictures can be chosen | Owner | The list was taken from the model cards on 25 December 2026. Models for one narrow job or about to be withdrawn are left out |
 | The server turns the question into NVIDIA's shape, instead of the app calling NVIDIA itself | Agent | The prompts stay in one place, and the app reads both answers alike |

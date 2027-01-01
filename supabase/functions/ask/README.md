@@ -27,9 +27,7 @@ If one model is over its limit or busy, the other one answers. A question that g
 
 1. Apply `supabase/migrations`, then deploy `ask` and `join`.
 2. The owner of the key adds it in the Supabase dashboard under Edge Functions, Secrets, as `GEMINI_API_KEY`. Never put it in this repository, the app, or a chat.
-3. Optional: `AI_MONTHLY_LIMIT`, questions per person per month. The default is 1,000.
-
-4. Give friends an invite code: `insert into invites (code, uses_left) values ('ABCD2345', 5)`. Codes are stored in capitals without dashes. `join` makes the account; nobody can join without a code.
+3. Optional: `AI_MONTHLY_LIMIT`, questions per person per month on the server's key or NVIDIA. An own Gemini key is not counted. The default is 1,000.
 
 Google's terms allow the free tier in the EU only for the developer's own testing. Turn on billing for the key before friends use the app. Users must be 18 or older.
 

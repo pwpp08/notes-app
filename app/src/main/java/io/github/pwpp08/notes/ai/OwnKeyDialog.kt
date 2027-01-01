@@ -21,9 +21,16 @@ import kotlinx.coroutines.launch
 
 private const val MAKE_ONE = "https://aistudio.google.com/apikey"
 
+/** Comes up by itself when the app's free quota has run out, over whatever was open. */
+@Composable
+fun OutOfQuota(tutor: Tutor) {
+    val wanted by tutor.account.wantsKey.collectAsState()
+    if (wanted) OwnKeyDialog(tutor, outOfQuota = true) { tutor.account.wantsKey.value = false }
+}
+
 /** Entering, replacing or removing a Gemini key of one's own. Asks to sign in first, since the server only answers people it knows. */
 @Composable
-fun OwnKeyDialog(tutor: Tutor, onClose: () -> Unit) {
+fun OwnKeyDialog(tutor: Tutor, outOfQuota: Boolean = false, onClose: () -> Unit) {
     val person by tutor.account.person.collectAsState()
     if (person == null) return AccountDialog(tutor, onClose)
     val isSet by tutor.account.ownKey.isSet.collectAsState()
@@ -35,11 +42,18 @@ fun OwnKeyDialog(tutor: Tutor, onClose: () -> Unit) {
     val web = LocalUriHandler.current
 
     NotesDialog(tr("Your own Gemini key"), onClose) {
-        Txt(
-            if (isSet == true) tr("Your key is in use on this device. The tutor and transcribing use your own limit at Google.")
-            else tr("With a key of your own, the tutor and transcribing use your own limit at Google. Make one with your own Google account and copy it here."),
-            color = colors.ink2, maxLines = 5,
-        )
+        if (isSet == true) {
+            Txt(tr("Your key is in use on this device. The tutor and transcribing use your own limit at Google."), color = colors.ink2, maxLines = 5)
+        } else {
+            Txt(
+                if (outOfQuota) tr("The app's free quota is used up. To carry on, make a free Gemini key of your own.")
+                else tr("With a key of your own, the tutor and transcribing use your own limit at Google."),
+                color = colors.ink2, maxLines = 5,
+            )
+            Txt(tr("1. Tap Get a key from Google and sign in with your Google account."), maxLines = 4)
+            Txt(tr("2. Tap Create API key, then copy the key."), maxLines = 4)
+            Txt(tr("3. Come back here, paste it below and tap Save."), maxLines = 4)
+        }
         Button(tr("Get a key from Google"), { web.openUri(MAKE_ONE) }, icon = R.drawable.ic_globe)
         Entry(if (isSet == true) tr("Another key") else tr("Your key"), key, KeyboardType.Password) {
             key = it

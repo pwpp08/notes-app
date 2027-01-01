@@ -6,7 +6,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** Something went wrong in a way worth telling. [message] is a sentence fit to show. */
-class TutorProblem(override val message: String, val signIn: Boolean = false, cause: Throwable? = null) : Exception(message, cause)
+class TutorProblem(
+    override val message: String, val signIn: Boolean = false, cause: Throwable? = null,
+    /** The app's free quota is used up, and a Gemini key of one's own would get past that. */
+    val wantsKey: Boolean = false,
+) : Exception(message, cause)
 
 /**
  * The app's server. Both values are public by design: the key only names the project, and

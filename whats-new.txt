@@ -1,5 +1,7 @@
 With the selection tool, tap a handwritten word twice to select it, or three times for its sentence.
 Narrowing handwriting keeps long accents, t's and last letters with their words, also in Hungarian.
+When the free quota is used up, Notely shows how to make a free Gemini key of your own and carry on.
+Making an account no longer needs an invite code.
 Smarter Make digital: smooth curve rendering, zero-baseline area fills, a Smooth/Straight toggle, and automatic detection of drawn diagrams/charts/tables right on the selection menu (with the old selection color dots removed).
 Pen hover tooltips now appear when hovering a stylus or mouse over toolbar buttons, selection actions, icon buttons, and tool-wheel icons.
 Handwriting fixes: To text reads the selected ink directly with improved line grouping, spellcheck adds everyday English and Hungarian words and checks alternative OCR guesses, and lasso/reflow keep dots and accents attached to their letters.

@@ -12,8 +12,10 @@ One Supabase project does accounts, sync, the tutor and writing out recordings. 
 | --- | --- | --- |
 | `ask` | Sends questions to Gemini and streams the answer. See its [README](../supabase/functions/ask/README.md) | 1,000 questions a month for each person, or `AI_MONTHLY_LIMIT`. A scanned sheet that is rewritten counts as one, and so do ten minutes of a transcript that are corrected |
 | `transcribe` | Turns recordings into text with `gemini-transcribe-1` | 2,400 minutes a month for each person, or `VOICE_MONTHLY_MINUTES`; 15 minutes and 10 MB for one piece |
-| `join` | Makes an account for an invite code. Asks for 18 or older, as Google's terms do | Uses left on the code |
+| `join` | Makes an account for anybody who asks, without a code. Asks for 18 or older, as Google's terms do | None, see below |
 | `delete-account` | Removes a person, their rows and their files | |
+
+**Anybody can make an account**, as many as they like: the server's address is in this public repository, and no confirmation by mail or limit on sign-ups stands in the way. The monthly limits are for each account, so they don't cap what strangers can use on the server's Gemini key, and storage is not capped by account either. Deleting the secret `GEMINI_API_KEY` is what stops strangers using that key (see Secrets).
 
 All have `verify_jwt = false` in `config.toml` because each checks by itself who is calling. Keep it that way when deploying, and keep that check.
 
@@ -31,7 +33,7 @@ With the header `x-nvidia-key` the tutor's own actions (`next`, `find`, `explain
 
 - `ai_usage`, `voice_usage`: what each person used this month. A question without an answer is given back.
 - `voice_jobs`: who started which transcription, so that nobody fetches another person's text.
-- `invites`: code and uses left.
+- `invites`: codes from when joining needed one. Nothing reads it any more.
 - `sync_heads`, `sync_rows`: everybody's own rows, as the app sent them. The server does not know the app's tables, so a new table in the app needs nothing here.
 - `boards`, `board_people`, `board_rows`, `board_files`: documents that several people write on, pictures included. Nobody can read these tables directly; the functions `board_*` check who takes part. 10 boards for each person, 20 people and 40 MB for each board. One that was not changed for 30 days goes when anybody starts a new one.
 - The private bucket `files`: pictures, PDFs and recordings, in a folder for each person, up to 50 MB each.
@@ -49,7 +51,8 @@ In the app's settings people can enter a Gemini key of their own. The tutor, aut
 - Whoever has none uses the server's key. **Delete the secret `GEMINI_API_KEY` once everybody has their own**, and nobody shares a limit any more; people without one are then told to add theirs.
 - It is in no log. Supabase writes down only headers from a list of its own; a made-up `x-gemini-key` was sent on 25 December 2026 and did not show up in `function_edge_logs`. Google's error messages can quote a key, so log them through `without()`.
 - On the device it is encrypted with Android's key store, in `noBackupFilesDir` (`ai/OwnKey.kt`), so it is in no backup and no sync. Signing out or deleting the account removes it. Each device needs it entered once.
-- The monthly limits above count for people with their own key as well.
+- The monthly limits above only count what the server's key pays for (and questions to NVIDIA). Whoever uses their own is held to Google's limits alone.
+- When the server's key has no quota left, or somebody's month is used up, `ask` and `transcribe` say `"ownKey": true` with the refusal, and the app opens the dialog that tells how to make a key (`OutOfQuota` in `ai/OwnKeyDialog.kt`).
 - What was uploaded with one key can't be read with another, so `local_uploads` says which key a file went up with.
 
 ## What people are told
@@ -67,7 +70,6 @@ In the app's settings people can enter a Gemini key of their own. The tutor, aut
 
 ## Common jobs
 
-- **Invite somebody:** in the SQL editor, `insert into invites (code, uses_left) values ('<CODE>', 1)`, with a long random code in capitals without dashes. Never write a real code down here.
 - **Forgotten password:** there is no reset and no confirmation by mail, because Supabase's built-in mail only reaches the project's own team. Set a new one with `auth.admin.updateUserById` and the service key, on the owner's own machine.
 - **Deploy a function:** `supabase functions deploy <name>` from the repository's root, with the [Supabase CLI](https://supabase.com/docs/guides/cli) signed in as the owner.
 - **Change the database:** a new file in `supabase/migrations`, tested with `supabase/tests/run.sh`, then applied. Never edit one that was applied.

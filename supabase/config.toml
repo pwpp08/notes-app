@@ -1,6 +1,6 @@
 project_id = "fugpqrwsdqsvjrsskbpu"
 
-# Both check for themselves who is calling: ask by the sign-in token, join by the invite code.
+# Both check for themselves who is calling: ask by the sign-in token, join is open to anybody.
 [functions.ask]
 verify_jwt = false
 
