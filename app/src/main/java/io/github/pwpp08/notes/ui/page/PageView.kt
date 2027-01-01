@@ -808,6 +808,9 @@ class PageView(
 
     /** Live handwriting reflow while a side handle is dragged. */
     private var reflowLeft = false
+    private var reflowFoot = false
+    private var linedFor: Selection? = null
+    private var lined = false
     private var reflowPlan: ReflowPlan? = null
     private var reflowResult: ReflowResult? = null
     private var reflowMarks: List<Mark> = emptyList()
@@ -967,6 +970,7 @@ class PageView(
         if (held is Hold.Corner) anchor = held
         if (held is Hold.Edge) edge = held
         if (held is Hold.Side) reflowLeft = held.left
+        reflowFoot = held == Hold.Foot
         job = if (held != null) held.job() else when (tool) {
             Tool.Pen, Tool.Highlighter -> {
                 if (!type.paged || leaf.bounds.contains(px, py)) Job.Ink else return
@@ -1024,7 +1028,7 @@ class PageView(
                 reflowMarks = editor.marks.filter { it.row.id in ids }
                 val plan = ReflowPlan.of(reflowMarks.mapNotNull { m -> m.bounds?.let { ReflowStroke(m.row.id, it) } })
                 reflowPlan = plan
-                reflowResult = plan.originalBounds?.let { plan.layout(it.right - it.left) }
+                reflowResult = if (reflowFoot) plan.spread(0f) else plan.originalBounds?.let { plan.layout(it.right - it.left) }
                 val taken = editor.inHand
                 cache.lift(taken, shown = false)
                 under?.lift(taken, shown = false)
@@ -1148,6 +1152,10 @@ class PageView(
             }
             Job.Reflow -> reflowPlan?.let { plan ->
                 val orig = plan.originalBounds ?: return@let
+                if (reflowFoot) {
+                    reflowResult = plan.spread(viewport.toPageY(y) - viewport.toPageY(startY))
+                    return@let
+                }
                 val px = viewport.toPageX(x)
                 val (targetWidth, originLeft) = if (reflowLeft) {
                     val w = maxOf(plan.minWidth, orig.right - px)
@@ -1488,17 +1496,28 @@ class PageView(
 
     /** The part of the selection's box a touch at this point takes hold of, or null when it misses. */
     private fun holdAt(x: Float, y: Float) = editor.selection?.let {
-        if (cropping) CropBox(it, viewport, dp).holdAt(x, y) else SelectionBox(it, viewport, dp).holdAt(x, y)
+        if (cropping) CropBox(it, viewport, dp).holdAt(x, y) else SelectionBox(it, viewport, dp, lined(it)).holdAt(x, y)
     }
 
     private val cropping get() = editor.cropping
+
+    /** Whether the selection is handwriting on more than one line. Asked on every frame, so it is kept. */
+    private fun lined(selection: Selection): Boolean {
+        if (selection !== linedFor) {
+            linedFor = selection
+            lined = selection.onlyInk && ReflowPlan.of(
+                editor.marks.mapNotNull { m -> m.bounds?.takeIf { m.row.id in selection.ids }?.let { ReflowStroke(m.row.id, it) } },
+            ).lineCount > 1
+        }
+        return lined
+    }
 
     private fun Hold.job() = when (this) {
         Hold.Middle -> Job.Move
         Hold.Knob -> Job.Rotate
         is Hold.Corner -> Job.Scale
         is Hold.Edge -> Job.Crop
-        is Hold.Side -> Job.Reflow
+        is Hold.Side, Hold.Foot -> Job.Reflow
     }
 
     /** One finger drags the page, two also zoom. A quick tap with two undoes, with three redoes. Resting on an item picks it up. */
@@ -2040,7 +2059,7 @@ class PageView(
             val shownSelection = if (job == Job.Reflow) {
                 reflowResult?.bounds?.let { Selection(selection.ids, it, hasInk = selection.hasInk, onlyInk = selection.onlyInk) } ?: selection
             } else selection
-            val frame = SelectionBox(shownSelection, v, dp)
+            val frame = SelectionBox(shownSelection, v, dp, if (job == Job.Reflow) (reflowResult?.lines?.size ?: 0) > 1 else lined(selection))
             val s = frame.box
             // The live change happens on the page; the box is drawn in pixels.
             val onScreen = Matrix().apply {
@@ -2066,6 +2085,12 @@ class PageView(
                     val hh = 11f * dp
                     drawRoundRect(sx - hw, sy - hh, sx + hw, sy + hh, hw, hw, fill)
                     drawRoundRect(sx - hw, sy - hh, sx + hw, sy + hh, hw, hw, line)
+                }
+                frame.foot?.let { (fx, fy) ->
+                    val hw = 11f * dp
+                    val hh = 3.5f * dp
+                    drawRoundRect(fx - hw, fy - hh, fx + hw, fy + hh, hh, hh, fill)
+                    drawRoundRect(fx - hw, fy - hh, fx + hw, fy + hh, hh, hh, line)
                 }
             }
         }

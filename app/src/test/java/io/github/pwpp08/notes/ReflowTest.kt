@@ -308,4 +308,34 @@ class ReflowTest {
         assertTrue(plan.words.take(5).all { word -> word.ids.none { it.startsWith("second_") } })
         assertTrue(plan.words.drop(5).all { word -> word.ids.all { it.startsWith("second_") } })
     }
+
+    @Test fun draggingTheFootChangesOnlyTheGapBetweenLines() {
+        val strokes = writeLine("a", "quick brown", 40f, 100f) + writeLine("b", "fox jumps", 40f, 140f) + writeLine("c", "over", 40f, 180f)
+        val plan = ReflowPlan.of(strokes)
+        assertEquals(3, plan.lineCount)
+
+        val wider = plan.spread(30f)
+        for ((id, move) in wider.moves) {
+            assertEquals(0f, move.c, 0.001f)
+            assertEquals(mapOf('a' to 0f, 'b' to 15f, 'c' to 30f).getValue(id.first()), move.f, 0.001f)
+        }
+        assertEquals(strokes.size, wider.moves.size)
+        assertEquals(plan.originalBounds!!.bottom + 30f, wider.bounds!!.bottom, 0.001f)
+
+        // Dragged far up, the lines stop before they cross.
+        val closed = plan.spread(-500f)
+        val step = 40f + closed.moves.getValue("b_0").f
+        assertEquals(plan.scale, step, 0.001f)
+        assertTrue(plan.spread(Float.NaN).moves.values.all { it.f == 0f })
+    }
+
+    @Test fun footHandleOnlyAppearsForHandwritingOfSeveralLines() {
+        val frame = Bounds(100f, 100f, 300f, 200f)
+        val v = Viewport(2f, 0f, 0f)
+        val ink = Selection(setOf("s1"), frame, hasInk = true, onlyInk = true)
+        // Screen box is (192..608, 192..408), so the bottom middle is (400, 408).
+        assertEquals(Hold.Foot, SelectionBox(ink, v, 1f, lined = true).holdAt(400f, 408f))
+        assertNull(SelectionBox(ink, v, 1f).foot)
+        assertNull(SelectionBox(Selection(setOf("i"), frame, hasInk = false, onlyInk = false), v, 1f, lined = true).foot)
+    }
 }

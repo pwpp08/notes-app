@@ -358,6 +358,24 @@ class ThingsOnPageTabletTest : PenTest() {
         shot("table-filled")
     }
 
+    @Test fun theFootSetsTheGapBetweenLines() {
+        openDoc("Mind map")
+        for (y in listOf(200f, 300f)) for (x in listOf(200f, 300f)) pen(line(x, y, x + 30, y + 30))
+        awaitStrokes("b", 4)
+        press("Lasso")
+        pen(ring(265f, 265f, 130f, 120f))
+        compose.waitForIdle()
+        val frame = checkNotNull(page().editor.selection).frame
+        val foot = frame.bottom + 8 * compose.activity.resources.displayMetrics.density / page().viewport.scale
+        shot("line-gap")
+        pen(line(frame.centerX, foot, frame.centerX, foot + 60))
+        compose.waitUntil("the lower line to move", 30_000) { strokes("b").count { it.place.f > 30 } == 2 }
+        val after = strokes("b")
+        assertEquals("the upper line stays", 2, after.count { abs(it.place.f) < 0.5f })
+        assertTrue("nothing goes sideways", after.all { abs(it.place.c) < 0.5f })
+        shot("line-gap-opened")
+    }
+
     // Handwriting to text and sums
 
     @Test fun handwritingBecomesText() {
