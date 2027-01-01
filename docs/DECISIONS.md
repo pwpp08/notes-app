@@ -37,6 +37,16 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | One PDF can be in several notebooks, and stays in the library when taken off | Agent | |
 | The page a document was left at is kept on each device, not synced | Agent | |
 
+## Attaching and drawing
+
+| Decision | By | Why |
+| --- | --- | --- |
+| One attach menu with the entries of Samsung Notes, and a drawing suite that opens from it, in the app's own look and artwork | Owner | From photos of Samsung Notes |
+| A drawing is a picture that carries its strokes inside its PNG | Agent | Stays editable without a new database version, and syncs, backs up and shows in older versions as it is |
+| The suite's paper is white in both themes | Agent | The picture looks the same wherever it is put |
+| Closing the suite with Android's back button keeps the drawing; throwing it away asks first | Agent | No stroke is ever lost |
+| "Document scan" places the scan as a picture; "Scan paper" still turns sheets into ink pages | Agent | Samsung attaches the scan, and the ink version is for whole notes |
+
 ## PDFs
 
 | Decision | By | Why |

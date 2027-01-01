@@ -3,8 +3,13 @@ package io.github.pwpp08.notes
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.PlacedItem
@@ -75,6 +80,16 @@ class AttachTabletTest : PenTest() {
         SystemClock.sleep(700)
     }
 
+    /** Presses a button of the drawing suite. The page under it has a pen, an eraser and an undo of its own. */
+    private fun inSuite(button: String) {
+        val here = hasContentDescription(button) and hasAnyAncestor(isDialog())
+        compose.waitUntil("the button \"$button\"", 30_000) { count(here) > 0 }
+        val node = compose.onNode(here)
+        if (count(here and hasAnyAncestor(hasScrollAction())) > 0) node.performScrollTo()
+        node.performClick()
+        compose.waitForIdle()
+    }
+
     @Test fun theMenuHoldsAllThatCanBeAttached() {
         openDoc("Power series")
         press("Attach")
@@ -93,16 +108,16 @@ class AttachTabletTest : PenTest() {
         val tools = listOf("Pen", "Fountain", "Calligraphy", "Brush", "Watercolor", "Crayon", "Marker")
         val paints = listOf("Blue", "Red", "Violet", "Green", "Orange", "Brown", "Yellow")
         for (i in tools.indices) {
-            press(tools[i])
-            press(paints[i])
+            inSuite(tools[i])
+            inSuite(paints[i])
             val y = 0.43f + i * 0.055f
             draw(0.25f, y, 0.65f, y, wave = 0.015f)
         }
-        press("Eraser")
+        inSuite("Eraser")
         draw(0.45f, 0.4f, 0.45f, 0.8f)
         shot("drawing-suite")
-        press("Undo")
-        press("Redo")
+        inSuite("Undo")
+        inSuite("Redo")
         tap("Done")
         val item = awaitDrawing("the drawing on the page") { it.lines.size == 9 }
         assertEquals("eraser", drawingOf(item).lines.last().tool)
@@ -115,8 +130,8 @@ class AttachTabletTest : PenTest() {
         compose.waitUntil("the drawing suite", 30_000) { count(hasText("Done")) > 0 }
         compose.waitForIdle()
         SystemClock.sleep(700)
-        press("Pencil")
-        press("Black")
+        inSuite("Pencil")
+        inSuite("Black")
         draw(0.75f, 0.3f, 0.85f, 0.8f)
         tap("Done")
         val again = awaitDrawing("the changed drawing") { it.lines.size == 10 }
@@ -134,7 +149,7 @@ class AttachTabletTest : PenTest() {
         shot("drawing-suite-dark")
         val draft = File(context.noBackupFilesDir, "drawing-a")
         compose.waitUntil("the draft", 30_000) { draft.exists() && DrawingData.of(draft.readBytes())?.lines?.size == 1 }
-        press("Discard drawing")
+        inSuite("Discard drawing")
         tap("Discard")
         compose.waitUntil("the draft to go", 30_000) { !draft.exists() }
         assertTrue(items().isEmpty())

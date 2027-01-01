@@ -81,6 +81,16 @@ The app speaks five languages. Every text a person sees or hears read out is wri
 - Over the page of a notebook with attached PDFs lie its tabs (`Switcher.kt`), `TABS` dp high below `tools.clearTop`. `tools.flip` goes from the notes to the PDF that was open last, or back; it is null when there is none. `Actions.flip` goes to a certain one.
 - A document on a page is drawn from its `Face`, in `ui/page/Cards.kt`. `rememberFaces` reads faces and reads them again after `InkStore.saved` or a change in the library; `editor.faces` holds them. A face inside a face has a name only, so nothing shows itself without end.
 
+## Drawings and what can be attached
+
+- A drawing is an ordinary picture item whose file ends in `.drawing.png` and holds the strokes in a PNG chunk of its own (`ui/draw/DrawingData.kt`). So sync, backup, duplicating and older versions need nothing. Anything that rewrites picture files or re-encodes them would lose the strokes.
+- A picture's file is never rewritten: editing makes a new file, and `redrawn` keeps the ink where it was on the page.
+- `DrawTool` in `ui/draw/DrawTools.kt` is saved by `key`. As for the pens, **never change what a tool draws** once people have it: a drawing is shaped anew when it is opened.
+- The picture is rendered with `HardwareRenderer` (`pictureOfDrawing`): on a software canvas Ink draws no grain, and pencil and crayon would come out smooth.
+- Each line is written to a draft in `noBackupFilesDir` (`Draft`) until the picture is on the page or thrown away.
+- The suite is a dialog with its own window, so the activity does not see the pen in it; the pad calls `SPen.read` itself.
+- What else should be attachable goes into `Attaching` and `AttachList` in `ui/page/Attach.kt`. Whatever goes through another app is launched in `rememberBringing`, which stays composed after the menu has closed.
+
 ## Pens and what moves them
 
 - `brush()` in `ui/page/Brushes.kt` makes every pen from `StrokeKind`, color, size and `Look`. **Never change a family there once people have it:** ink is shaped anew each time it is drawn, so old notes would change. Add a `Look` instead. A name that is not known reads as null, the ordinary pen.
