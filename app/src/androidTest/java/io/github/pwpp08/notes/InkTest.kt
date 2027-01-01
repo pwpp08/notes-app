@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.Orientation
@@ -330,7 +331,7 @@ class InkTest : TabletTest() {
             val labelText = if (doc("a").penButton == null) "As in Settings" else "Only here"
             val rowMatcher = androidx.compose.ui.test.hasText(labelText) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())
             compose.waitUntil("\"$labelText\" in Paper menu", 30_000) { count(rowMatcher) > 0 }
-            compose.onAllNodes(rowMatcher).onFirst().performClick()
+            compose.onAllNodes(rowMatcher).onFirst().performScrollTo().performClick()
             await("Hold it while the pen touches the page. This is for this document only.")
             tap(label)
             compose.waitUntil("$label to be saved", 30_000) { doc("a").penButton == name }
