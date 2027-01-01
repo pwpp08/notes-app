@@ -77,6 +77,7 @@ The app speaks five languages. Every text a person sees or hears read out is wri
 - What is being dragged goes through `cache.lift(ids)` and `cache.drop()`; ids may be of strokes and of items.
 - Look things up by place with `editor.marksIn` and `itemsIn`, not by going through all `marks`: a canvas may hold tens of thousands. `Mark.bounds` and `Mark.stroke` work out the shape when first asked, `Mark.reach` and `Mark.path` do not.
 - Widgets float over the screen and are not part of the document. They are composables in the `Box` of `Page` in `ui/page/PageScreen.kt`, between `PageView` and `Toolbar`. Pen input outside them must still reach `PageView`.
+- While the header is hidden, `BackButton` (`ui/page/DocChrome.kt`) takes the upper left corner of the page, and moves beside a toolbar that reaches into it. Keep that corner free.
 - `tools.toolbarAt` is where the toolbar lies, in pixels in that same `Box`; keep out of it. It can be on any edge (`tools.edge`).
 - Over the page of a notebook with attached PDFs lie its tabs (`Switcher.kt`), `TABS` dp high below `tools.clearTop`. `tools.flip` goes from the notes to the PDF that was open last, or back; it is null when there is none. `Actions.flip` goes to a certain one.
 - A document on a page is drawn from its `Face`, in `ui/page/Cards.kt`. `rememberFaces` reads faces and reads them again after `InkStore.saved` or a change in the library; `editor.faces` holds them. A face inside a face has a name only, so nothing shows itself without end.

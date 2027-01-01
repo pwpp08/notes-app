@@ -97,6 +97,8 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Five tools share the button "More tools", and Image moved in with them | Agent | A longer toolbar pushes the side panel's button out of sight on a tablet that lies |
 | Sums are worked out on the tablet. Anything that is not plainly a sum gets no answer | Agent | A wrong answer that looks right is worse than none. So `1,000`, `200 + 10 %` and signs that were misread give nothing, and what was read stands below the answer |
 | Only `http` and `https` can be linked to | Agent | Notes also come from backups and other tablets |
+| While the header is hidden, a back arrow lies in the upper left corner, on top of the page | Owner, agent | The owner found no way back without zooming or opening More tools. The corner is the agent's choice. It goes Home when there is nothing to go back to, and is left out when the toolbar already has Back |
+| The name of a tool on the wheel lies above the wheel, clear of both arcs | Agent | It lay under the buttons, and the hand with the pen covers what is below |
 
 ## Tutor
 

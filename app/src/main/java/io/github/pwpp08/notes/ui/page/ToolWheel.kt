@@ -449,7 +449,10 @@ fun WheelTool.icon(): Int = when (this) {
     WheelTool.Undo -> R.drawable.ic_undo_2
 }
 
-/** Computes a safe center so neither the curved main arc nor its outer sub-arc clips off-screen. */
+/**
+ * Computes a safe center so neither the curved main arc nor its outer sub-arc clips off-screen.
+ * Keeps [labelPx] free above them for the name of the tool, unless the window is too low for that.
+ */
 internal fun safeWheelCenter(
     raw: Offset,
     widthPx: Float,
@@ -460,6 +463,7 @@ internal fun safeWheelCenter(
     marginPx: Float,
     startDeg: Float = WHEEL_ARC_START_DEG,
     endDeg: Float = WHEEL_ARC_END_DEG,
+    labelPx: Float = 0f,
 ): Offset {
     var minX = 0f
     var maxX = 0f
@@ -484,8 +488,9 @@ internal fun safeWheelCenter(
     }
     val loX = (-minX + marginPx).coerceAtLeast(marginPx)
     val hiX = (widthPx - maxX - marginPx).coerceAtLeast(loX)
-    val loY = (-minY + marginPx).coerceAtLeast(marginPx)
-    val hiY = (heightPx - maxY - marginPx).coerceAtLeast(loY)
+    val topY = (-minY + marginPx).coerceAtLeast(marginPx)
+    val hiY = (heightPx - maxY - marginPx).coerceAtLeast(topY)
+    val loY = minOf(topY + labelPx, hiY)
     return Offset(raw.x.coerceIn(loX, hiX), raw.y.coerceIn(loY, hiY))
 }
 
@@ -559,7 +564,7 @@ fun ToolWheelOverlay(
         val cornerPx = with(density) { 14.dp.toPx() }
         val wPx = with(density) { maxWidth.toPx() }
         val hPx = with(density) { maxHeight.toPx() }
-        val safe = safeWheelCenter(center, wPx, hPx, mainRadiusPx, subRadiusPx, mainBandPx, marginPx, arcStartDeg, arcEndDeg)
+        val safe = safeWheelCenter(center, wPx, hPx, mainRadiusPx, subRadiusPx, mainBandPx, marginPx, arcStartDeg, arcEndDeg, labelPx = with(density) { 36.dp.toPx() })
         val cx = safe.x
         val cy = safe.y
         val currentCx by rememberUpdatedState(cx)
@@ -660,19 +665,24 @@ fun ToolWheelOverlay(
                 }
             }
 
-            // Show a concise hover label pill next to the center anchor naming the hovered tool or sub-option.
+            // Name the hovered tool or sub-option, clear of both arcs.
             val hoveredLabel = if (!editing) {
                 if (highlightedSub != null) subOptions.getOrNull(highlightedSub)?.label
                 else highlighted?.let { slots.getOrNull(it)?.label }
             } else null
             if (!hoveredLabel.isNullOrBlank()) {
-                val pillOffsetY = with(density) { 46.dp.toPx() }
+                val bands = listOfNotNull(
+                    WheelBand(mainRadiusPx, mainBandPx, arcStartDeg, arcEndDeg),
+                    subRange?.let { WheelBand(subRadiusPx, subBandPx, it.first, it.second) },
+                )
+                val labelGapPx = with(density) { 8.dp.toPx() }
                 Box(
                     Modifier
                         .layout { measurable, limits ->
                             val placeable = measurable.measure(limits.copy(minWidth = 0, minHeight = 0))
                             layout(0, 0) {
-                                placeable.place((cx - placeable.width / 2f).roundToInt(), (cy + pillOffsetY).roundToInt())
+                                val at = wheelLabelAt(Size(placeable.width.toFloat(), placeable.height.toFloat()), Offset(cx, cy), bands, Size(wPx, hPx), labelGapPx)
+                                placeable.place(at.x.roundToInt(), at.y.roundToInt())
                             }
                         }
                         .shadow(4.dp, io.github.pwpp08.notes.ui.theme.NotesShapes.chip)
@@ -841,7 +851,8 @@ fun ToolWheelOverlay(
                                 Box(Modifier.size(opt.circleDp.dp).border(1.5.dp, if (active || opt.selected) iconActive else iconIdle, CircleShape))
                             }
                             opt.icon != null -> {
-                                Icon(opt.icon, tint = if (active || opt.selected) iconActive else iconIdle, size = 16.dp)
+                                // As large as on the main arc: smaller, its lines get thinner and look fainter.
+                                Icon(opt.icon, tint = if (active || opt.selected) iconActive else iconIdle, size = 18.dp)
                             }
                         }
                     }
