@@ -953,7 +953,7 @@ class PageEditor(
     fun selectWritten(x: Float, y: Float, sentence: Boolean, paged: Boolean, slop: Float, extras: Boolean = true): Boolean {
         if (coverAt(x, y) != null) return false
         val note = noteAt(x, y)?.id
-        val leaf = leafNear(y)
+        val leaf = leafNear(x, y)
         // A canvas has no pages to stop at, so only what is written near by is looked through.
         val near = if (paged) leaf.bounds.grown(slop) else Bounds(x - NEAR, y - NEAR, x + NEAR, y + NEAR)
         val strokes = marksIn(near).mapNotNull { m ->

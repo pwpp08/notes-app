@@ -71,7 +71,7 @@ jobs:
           - shard: handwriting-and-scan
             classes: "io.github.pwpp08.notes.HandwritingTest,io.github.pwpp08.notes.RealReadingTest,io.github.pwpp08.notes.PenToolsTabletTest,io.github.pwpp08.notes.ScanTabletTest"
           - shard: widgets-and-voice
-            classes: "io.github.pwpp08.notes.WidgetsTest,io.github.pwpp08.notes.VoiceTabletTest,io.github.pwpp08.notes.BesideTest,io.github.pwpp08.notes.LanguageTest,io.github.pwpp08.notes.UpdateTest"
+            classes: "io.github.pwpp08.notes.WidgetsTest,io.github.pwpp08.notes.VoiceTabletTest,io.github.pwpp08.notes.BesideTest,io.github.pwpp08.notes.LanguageTest,io.github.pwpp08.notes.UpdateTest,io.github.pwpp08.notes.StyleTabletTest"
           - shard: misc-and-pics2
             classes: "io.github.pwpp08.notes.LeavingTest,io.github.pwpp08.notes.AttachTabletTest,io.github.pwpp08.notes.BackupSyncTest,io.github.pwpp08.notes.BoardTabletTest,io.github.pwpp08.notes.UpgradeTest,io.github.pwpp08.notes.FirstStartTest,io.github.pwpp08.notes.KeyboardTest,io.github.pwpp08.notes.PicturesTest#whatCannotBeDrawnKeepsItsPlace,io.github.pwpp08.notes.PicturesTest#aNewPictureCanBeCroppedUntilATapElsewhere,io.github.pwpp08.notes.PicturesTest#aPictureIsPastedFromAnotherApp,io.github.pwpp08.notes.PicturesTest#picturesAreKeptUprightAndNotTooLarge"
     steps:
