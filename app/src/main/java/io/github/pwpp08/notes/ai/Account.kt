@@ -55,12 +55,11 @@ class Account(
         Unit
     }
 
-    /** Makes an account with an invite code and signs in to it. */
-    suspend fun join(name: String, email: String, password: String, invite: String, adult: Boolean) {
-        val body = JSONObject().put("name", name.trim()).put("email", email.trim()).put("password", password)
-            .put("invite", invite).put("adult", adult)
+    /** Makes an account and signs in to it. */
+    suspend fun join(name: String, email: String, password: String, adult: Boolean) {
+        val body = JSONObject().put("name", name.trim()).put("email", email.trim()).put("password", password).put("adult", adult)
         val (status, answer) = call("/functions/v1/join", body)
-        if (status != 201) throw TutorProblem(answer.optString("message").ifEmpty { tr("Joining didn't work. Try again in a minute.") })
+        if (status != 201) throw TutorProblem(answer.optString("message").ifEmpty { tr("The account could not be made. Try again in a minute.") })
         signIn(email, password)
     }
 

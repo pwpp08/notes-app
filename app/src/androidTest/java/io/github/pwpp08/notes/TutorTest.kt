@@ -268,7 +268,7 @@ class TutorTest : TabletTest() {
         askAbout("Next")
         await("Sign in to use the tutor.")
         tap("Sign in")
-        tap("Join")
+        tap("Create account")
         await("I am 18 or older")
         shot("tutor-join")
     }

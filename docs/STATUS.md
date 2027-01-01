@@ -25,7 +25,9 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Nothing waits. The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 11 (deployed 31 December 2026 with the updated `figure` prompt for hand-drawn curves/waves), `transcribe` version 4, `join` version 2, `delete-account` version 2, and the functions for writing together.
+**Before it is released, deploy `join`** from this code: `supabase functions deploy join`. It no longer asks for an invite code. The app people have now keeps working with it (it sends a code, which is ignored), but the new app can't make accounts on the old `join`.
+
+The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 11 (deployed 31 December 2026 with the updated `figure` prompt for hand-drawn curves/waves), `transcribe` version 4, `join` version 2, `delete-account` version 2, and the functions for writing together.
 
 ## Put aside
 

@@ -51,7 +51,7 @@ import io.github.pwpp08.notes.ui.theme.NotesType
 import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.launch
 
-/** Signing in, joining with an invite code, or what is left of the month for whoever is signed in. */
+/** Signing in, making an account, or what is left of the month for whoever is signed in. */
 @Composable
 fun AccountDialog(tutor: Tutor, onClose: () -> Unit) {
     val person by tutor.account.person.collectAsState()
@@ -95,7 +95,6 @@ private fun SignInDialog(account: Account, onClose: () -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
     // Not kept when Android closes the app, since that would write it to disk.
     var password by remember { mutableStateOf("") }
-    var invite by rememberSaveable { mutableStateOf("") }
     var adult by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -103,16 +102,15 @@ private fun SignInDialog(account: Account, onClose: () -> Unit) {
     var reading by remember { mutableStateOf(false) }
     if (reading) PrivacyDialog { reading = false }
 
-    NotesDialog(if (joining) tr("Join with an invite") else tr("Sign in"), onClose) {
+    NotesDialog(if (joining) tr("Create an account") else tr("Sign in"), onClose) {
         Choices(listOf(false, true), joining, {
             joining = it
             problem = null
-        }) { Txt(if (it) tr("Join") else tr("Sign in")) }
+        }) { Txt(if (it) tr("Create account") else tr("Sign in")) }
         if (joining) Entry(tr("Your name"), name, KeyboardType.Text, KeyboardCapitalization.Words) { name = it }
         Entry(tr("Email"), email, KeyboardType.Email) { email = it }
         Entry(if (joining) tr("Password, 8 characters or more") else tr("Password"), password, KeyboardType.Password) { password = it }
         if (joining) {
-            Entry(tr("Invite code"), invite, KeyboardType.Text, KeyboardCapitalization.Characters) { invite = it }
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(NotesShapes.button)
                     .clickable(role = Role.Checkbox) { adult = !adult }.semantics { selected = adult },
@@ -133,13 +131,13 @@ private fun SignInDialog(account: Account, onClose: () -> Unit) {
             QuietButton(tr("What is stored and shared")) { reading = true }
         }
         problem?.let { Txt(it, color = colors.red, maxLines = 4) }
-        val ready = email.isNotBlank() && password.isNotEmpty() && (!joining || (adult && invite.isNotBlank()))
-        WideButton(if (busy) tr("One moment\u2026") else if (joining) tr("Join") else tr("Sign in"), {
+        val ready = email.isNotBlank() && password.isNotEmpty() && (!joining || adult)
+        WideButton(if (busy) tr("One moment\u2026") else if (joining) tr("Create account") else tr("Sign in"), {
             busy = true
             problem = null
             scope.launch {
                 try {
-                    if (joining) account.join(name, email, password, invite, adult) else account.signIn(email, password)
+                    if (joining) account.join(name, email, password, adult) else account.signIn(email, password)
                     onClose()
                 } catch (e: TutorProblem) {
                     problem = e.message

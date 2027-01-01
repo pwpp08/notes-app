@@ -1,19 +1,19 @@
 That email and password don't match.	Az e-mail-cím és a jelszó nem illik össze.	E-Mail und Passwort passen nicht zusammen.	El correo y la contraseña no coinciden.	L'e-mail et le mot de passe ne correspondent pas.
 Too many tries. Wait a minute and try again.	Túl sok próbálkozás. Várj egy percet, és próbáld újra.	Zu viele Versuche. Warte eine Minute und versuche es noch einmal.	Demasiados intentos. Espera un minuto y prueba otra vez.	Trop d'essais. Attends une minute et réessaie.
 Signing in didn't work. Try again in a minute.	A bejelentkezés nem sikerült. Próbáld újra egy perc múlva.	Die Anmeldung hat nicht geklappt. Versuche es in einer Minute noch einmal.	No se pudo iniciar sesión. Prueba otra vez en un minuto.	La connexion n'a pas marché. Réessaie dans une minute.
-Joining didn't work. Try again in a minute.	A csatlakozás nem sikerült. Próbáld újra egy perc múlva.	Der Beitritt hat nicht geklappt. Versuche es in einer Minute noch einmal.	No fue posible unirse. Prueba otra vez en un minuto.	L'inscription n'a pas marché. Réessaie dans une minute.
+The account could not be made. Try again in a minute.	A fiókot nem sikerült létrehozni. Próbáld újra egy perc múlva.	Das Konto konnte nicht erstellt werden. Versuche es in einer Minute noch einmal.	No se pudo crear la cuenta. Prueba otra vez en un minuto.	Le compte n'a pas pu être créé. Réessaie dans une minute.
 The tutor's server is not answering. Try again in a minute.	A tutor szervere nem válaszol. Próbáld újra egy perc múlva.	Der Server des Tutors antwortet nicht. Versuche es in einer Minute noch einmal.	El servidor del tutor no responde. Prueba otra vez en un minuto.	Le serveur du tuteur ne répond pas. Réessaie dans une minute.
 Account	Fiók	Konto	Cuenta	Compte
 Sign out	Kijelentkezés	Abmelden	Cerrar sesión	Se déconnecter
 {0} of {1} questions used this month	{0} / {1} kérdés ebben a hónapban	{0} von {1} Fragen in diesem Monat gestellt	{0} de {1} preguntas usadas este mes	{0} questions sur {1} utilisées ce mois-ci
-Join with an invite	Csatlakozás meghívóval	Mit Einladung beitreten	Unirse con invitación	Rejoindre avec une invitation
+Create an account	Fiók létrehozása	Konto erstellen	Crear una cuenta	Créer un compte
 Sign in	Bejelentkezés	Anmelden	Iniciar sesión	Se connecter
 Join	Csatlakozás	Beitreten	Unirse	Rejoindre
 Your name	A neved	Dein Name	Tu nombre	Ton nom
 Email	E-mail	E-Mail	Correo	E-mail
 Password, 8 characters or more	Jelszó, legalább 8 karakter	Passwort, mindestens 8 Zeichen	Contraseña, 8 caracteres o más	Mot de passe, 8 caractères ou plus
 Password	Jelszó	Passwort	Contraseña	Mot de passe
-Invite code	Meghívókód	Einladungscode	Código de invitación	Code d'invitation
+Create account	Regisztráció	Konto anlegen	Crear cuenta	Créer le compte
 I am 18 or older	Elmúltam 18 éves	Ich bin mindestens 18	Tengo 18 años o más	J'ai 18 ans ou plus
 Your notes are then copied to the app's server. What you ask the tutor goes to Google's Gemini, so leave out anything private.	A jegyzeteid ezután az alkalmazás szerverére másolódnak. Amit a tutortól kérdezel, a Google Geminihez kerül, ezért bizalmas dolgot ne írj bele.	Deine Notizen werden dann auf den Server der App kopiert. Was du den Tutor fragst, geht an Googles Gemini, also lass Privates weg.	Tus notas se copian entonces en el servidor de la aplicación. Lo que preguntas al tutor va a Gemini, de Google, así que no incluyas nada privado.	Tes notes sont alors copiées sur le serveur de l'application. Ce que tu demandes au tuteur va à Gemini de Google, alors n'y mets rien de privé.
 What is stored and shared	Mit tárolunk és osztunk meg	Was gespeichert und geteilt wird	Qué se guarda y se comparte	Ce qui est stocké et partagé
@@ -341,7 +341,7 @@ They are kept on this device. They go online only when you sign in to sync them.
 Write with the pen	Írj a tollal	Schreibe mit dem Stift	Escribe con el lápiz	Écris avec le stylet
 A finger moves the page. Scribble over a word to delete it.	Az ujjad az oldalt mozgatja. Firkálj át egy szót a törléshez.	Ein Finger bewegt die Seite. Kritzle über ein Wort, um es zu löschen.	Un dedo mueve la página. Garabatea sobre una palabra para borrarla.	Un doigt déplace la page. Gribouille sur un mot pour l'effacer.
 Circle to ask	Karikázz be, és kérdezz	Einkreisen und fragen	Rodea para preguntar	Entoure pour demander
-Tap Ask tutor, circle a problem and get the next step. This needs an invite.	Koppints a Tutor kérdezése gombra, karikázz be egy feladatot, és megkapod a következő lépést. Ehhez meghívó kell.	Tippe auf Tutor fragen, kreise eine Aufgabe ein und erhalte den nächsten Schritt. Dafür brauchst du eine Einladung.	Toca Preguntar al tutor, rodea un problema y recibe el paso siguiente. Hace falta una invitación.	Touche Demander au tuteur, entoure un problème et reçois l'étape suivante. Il faut une invitation.
+Tap Ask tutor, circle a problem and get the next step. This needs an account.	Koppints a Tutor kérdezése gombra, karikázz be egy feladatot, és megkapod a következő lépést. Ehhez fiók kell.	Tippe auf Tutor fragen, kreise eine Aufgabe ein und erhalte den nächsten Schritt. Dafür brauchst du ein Konto.	Toca Preguntar al tutor, rodea un problema y recibe el paso siguiente. Hace falta una cuenta.	Touche Demander au tuteur, entoure un problème et reçois l'étape suivante. Il faut un compte.
 Read your notes	Olvasd a jegyzeteidet	Lies deine Notizen	Lee tus notas	Lis tes notes
 Sign in to see what you wrote on your tablet.	Jelentkezz be, hogy lásd, mit írtál a táblagépeden.	Melde dich an, um zu sehen, was du auf dem Tablet geschrieben hast.	Inicia sesión para ver lo que escribiste en la tableta.	Connecte-toi pour voir ce que tu as écrit sur ta tablette.
 Study your flashcards	Tanuld a kártyáidat	Lerne mit deinen Karteikarten	Estudia tus tarjetas	Étudie tes cartes
