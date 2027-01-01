@@ -25,7 +25,9 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Nothing waits. The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 11 (deployed 31 December 2026 with the updated `figure` prompt for hand-drawn curves/waves), `transcribe` version 4, `join` version 2, `delete-account` version 2, and the functions for writing together.
+Reading mode (branch `claude/project-thread-uiigyi`): its tablet test is `InkTest#readingModeLeavesThePageAsItIs`. Not tried with a real S Pen or a resting hand.
+
+The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 11 (deployed 31 December 2026 with the updated `figure` prompt for hand-drawn curves/waves), `transcribe` version 4, `join` version 2, `delete-account` version 2, and the functions for writing together.
 
 ## Put aside
 

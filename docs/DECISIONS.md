@@ -36,6 +36,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | PDFs attached to a notebook are tabs over the page | Owner | A button to switch was the wish. That they float at the top, and that holding a tab is a quick look, is the agent's |
 | One PDF can be in several notebooks, and stays in the library when taken off | Agent | |
 | The page a document was left at is kept on each device, not synced | Agent | |
+| Reading mode puts away everything that writes, the widgets too. Finding words stays, and what only opens or uncovers still answers a tap. Each document remembers it on its device | Owner asked for the mode, agent chose the rest | "No pens or anything". Remembered, so that a resting hand cannot write after coming back |
 
 ## PDFs
 

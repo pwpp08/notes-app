@@ -294,6 +294,29 @@ class InkTest : TabletTest() {
         assertTrue("still as drawn", ring.right - ring.left - (ring.bottom - ring.top) > 2f)
     }
 
+    @Test fun readingModeLeavesThePageAsItIs() {
+        openDoc("Mind map")
+        pen(line(100f, 200f, 400f, 200f))
+        awaitStrokes("b", 1)
+        press("More tools")
+        tap("Reading mode")
+        compose.waitUntil("the pens to be put away", 30_000) { count(hasContentDescription("Eraser")) == 0 && count(hasText("Sticky note")) == 0 }
+        compose.waitForIdle()
+        SystemClock.sleep(500)
+        shot("reading-mode")
+
+        val before = page().viewport
+        pen(line(300f, 400f, 300f, 300f))
+        compose.waitUntil("the pen to move the page", 30_000) { page().viewport != before }
+        assertEquals("and to write nothing", 1, strokes("b").size)
+
+        press("Stop reading")
+        awaitPage()
+        SystemClock.sleep(500)
+        pen(line(100f, 260f, 400f, 260f))
+        awaitStrokes("b", 2)
+    }
+
     @Test fun aCanceledStrokeLeavesNothing() {
         openDoc("Mind map")
         pen(line(100f, 200f, 400f, 200f), cancel = true)

@@ -124,6 +124,7 @@ import io.github.pwpp08.notes.ui.MenuItem
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.menuFor
+import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.panel.DocumentsTab
 import io.github.pwpp08.notes.ui.panel.PanelTab
 import io.github.pwpp08.notes.ui.panel.WithSidePanel
@@ -310,6 +311,8 @@ private fun Page(
     val side = rememberSidePanel()
     val phone = LocalRoom.current.phone
     val viewer = LocalRoom.current.viewer
+    // A phone is only for reading as it is.
+    val readMode = !viewer && tools.readingMode(doc.id)
     var searching by rememberSaveable { mutableStateOf(false) }
     var deck by rememberSaveable { mutableStateOf<String?>(null) }
     val widgets = rememberWidgets(doc.id, widgetStore, side)
@@ -430,8 +433,8 @@ private fun Page(
             }
             is Link -> follow(top)
             is Sticky -> {
-                if (extra.folded) editor.fold(top.id, away = false, kept = !viewer)
-                else if (editor.onCorner(top, x, y, 40 * dp)) editor.fold(top.id, away = true, kept = !viewer)
+                if (extra.folded) editor.fold(top.id, away = false, kept = !viewer && !tools.readingMode(doc.id))
+                else if (editor.onCorner(top, x, y, 40 * dp)) editor.fold(top.id, away = true, kept = !viewer && !tools.readingMode(doc.id))
                 else return false
             }
             else -> return false
@@ -531,7 +534,8 @@ private fun Page(
                             }
                         }
                         val dp = it.resources.displayMetrics.density
-                        it.keepClear((tools.clearTop + if (tabbed) TABS else 0f) * dp, tools.clearBottom * dp + bar + under)
+                        it.readOnly = readMode
+                        it.keepClear(((if (readMode) 0f else tools.clearTop) + if (tabbed) TABS else 0f) * dp, (if (readMode) 0f else tools.clearBottom) * dp + bar + under)
                         it.penButton = penButton
                         it.onDrop = { x, y ->
                             val kind = tools.dropper
@@ -558,9 +562,9 @@ private fun Page(
             }
             // Beside the toolbar, which stays in reach whatever is open.
             // Or beside the tray, which would cover the corner that changes a widget's size.
-            widgets?.let { WidgetLayer(it, if (reading) PaddingValues(end = TRAY - 12.dp) else tools.edge.clear, windows = !viewer) }
+            if (!readMode) widgets?.let { WidgetLayer(it, if (reading) PaddingValues(end = TRAY - 12.dp) else tools.edge.clear, windows = !viewer) }
             view?.let { page ->
-                if (!viewer && typing == null) {
+                if (!viewer && !readMode && typing == null) {
                     if (tools.choices.solvesSums) {
                         SumLayer(
                             doc, editor, page,
@@ -587,7 +591,7 @@ private fun Page(
             if (doc.type == DocType.Canvas && !reading) view?.let {
                 // In a corner that the toolbar leaves free.
                 val corner = if (tools.edge == Edge.Left) Alignment.BottomEnd else Alignment.BottomStart
-                MiniMap(editor, it, Modifier.align(corner).padding(16.dp).padding(bottom = tools.clearBottom.dp))
+                MiniMap(editor, it, Modifier.align(corner).padding(16.dp).padding(bottom = if (readMode) 0.dp else tools.clearBottom.dp))
             }
             // The dialogs of what the toolbar opens stay when its button is not on it.
             var showLayers by remember { mutableStateOf(false) }
@@ -625,7 +629,12 @@ private fun Page(
                 editor.deselect()
                 tools.tool = Tool.Ask
             }
-            if (!reading) Toolbar(
+            if (readMode) ReadingBar(
+                searchName.takeIf { searches }, searching, { searching = !searching },
+                { tools.readingMode(doc.id, false) },
+                Modifier.align(Alignment.TopEnd).padding(top = if (tabbed) TABS.dp else 0.dp).padding(12.dp),
+            )
+            if (!reading && !readMode) Toolbar(
                 editor, tools, toolbarSlots,
                 canPaste = pictures.copied || (tools.tool == Tool.Lasso || tools.snapped) && !tools.clipboard.isEmpty,
                 onPaste = { if (pictures.copied) pictures.paste() else view?.paste() },
@@ -686,6 +695,16 @@ private fun Page(
                             backLabel = chrome?.backLabel,
                             onHome = chrome?.onHome,
                             docMenuItems = menuFor(doc, library, actions),
+                            onRead = {
+                                tools.finishWriting()
+                                tools.typing?.end()
+                                typing = null
+                                editor.deselect()
+                                tools.dropper = null
+                                showLayers = false
+                                side.close()
+                                tools.readingMode(doc.id, true)
+                            },
                             showDocHeader = chrome?.showHeader == true,
                             onToggleDocHeader = chrome?.onToggleHeader,
                         )
@@ -714,7 +733,7 @@ private fun Page(
                 )
             }
             if (tools.dropper != null) Hint(tr("Tap a color on the page."), Modifier.align(Alignment.BottomCenter).padding(bottom = tools.clearBottom.dp))
-            if (tools.tool == Tool.Ask && !reading) view?.let {
+            if (tools.tool == Tool.Ask && !reading && !readMode) view?.let {
                 val pdfs = LocalPdfs.current
                 AskTray(
                     it, tools,
@@ -736,7 +755,7 @@ private fun Page(
                     },
                 )
             }
-            view?.let { page ->
+            view?.takeIf { !readMode }?.let { page ->
                 SelectionMenu(
                     editor, tools, page, { id -> making = id }, { again -> typing = page.typeAt(0f, 0f, again) },
                     { over, old -> linking = Linking(over, old) }, follow, if (LocalReadings.current == null) null else { ink -> converting = ink },
@@ -766,10 +785,11 @@ private fun Page(
             }
             if (searching) view?.let {
                 val pdfs = LocalPdfs.current
-                val top = tools.clearTop.dp + 12.dp + if (tabbed) TABS.dp else 0.dp
+                // While reading, the bar that leads back to writing is up there.
+                val top = (if (readMode) 64.dp else tools.clearTop.dp) + 12.dp + if (tabbed) TABS.dp else 0.dp
                 PageSearchBar(doc, remember(doc.pdf) { doc.pdf?.let(pdfs::text) }, editor, it, Modifier.align(Alignment.TopCenter).padding(top = top)) { searching = false }
             }
-            val below = Modifier.align(Alignment.BottomCenter).padding(bottom = tools.clearBottom.dp, end = if (reading) TRAY - 10.dp else 0.dp)
+            val below = Modifier.align(Alignment.BottomCenter).padding(bottom = if (readMode) 0.dp else tools.clearBottom.dp, end = if (reading) TRAY - 10.dp else 0.dp)
             VoiceBar(listening, below.padding(16.dp))
             if (pdf.missing) Hint(tr("This PDF is still on its way to this device."), below) else SnapshotHint(taken, below)
             LassoCardMaker(doc.name)
@@ -892,6 +912,14 @@ private fun Page(
     converting?.let { ink -> ToTextDialog(ink, doc, editor) { converting = null } }
     if (choosing) AddToCanvasDialog(library, doc, { choosing = false }, { place { onNew(DocType.Notebook) } }) { place { it } }
 }
+
+/** All that reading mode leaves on the screen: finding words, and the way back to the pens. */
+@Composable
+private fun ReadingBar(search: String?, searching: Boolean, onSearch: () -> Unit, onStop: () -> Unit, modifier: Modifier) =
+    Row(modifier.tray().stopTaps(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (search != null) ToolButton(search, R.drawable.ic_text_search, searching, onClick = onSearch)
+        ToolButton(tr("Stop reading"), R.drawable.ic_pencil, false, onClick = onStop)
+    }
 
 /** A link that is being made [over] a word, or an [old] one that is changed. */
 private class Linking(val over: Bounds, val old: PlacedItem?)
