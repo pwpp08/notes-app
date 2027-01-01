@@ -233,6 +233,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 
 | Decision | By | Why |
 | --- | --- | --- |
+| A toolbar nobody arranged is: pen, highlighter, eraser, lasso; undo, redo; Attach, More tools; Snapshot; side panel, Paper, More. One that was arranged stays | Owner | Sent as a picture. That an arranged one stays is the agent's choice |
 | The pen picker, the thickness slider and the arranging of the toolbar follow Samsung Notes | Owner | Sent as pictures |
 | Our own drawings, not Samsung's | Agent | The app has its own look, and the repository is public |
 | The three presets and the line styles stay beside the drawn pens | Agent | The pen's button and the tool wheel go by the presets |

@@ -1,5 +1,6 @@
 Tapping Back twice in a hurry no longer closes Notely.
 Drag the new bottom handle of selected handwriting to set the gap between its lines.
+A new standard toolbar: pens first, then undo, attach and more tools. If you arranged your own, it stays; Reset gives you the new one.
 With the selection tool, tap a handwritten word twice to select it, or three times for its sentence.
 Narrowing handwriting keeps long accents, t's and last letters with their words, also in Hungarian.
 When the free quota is used up, Notely shows how to make a free Gemini key of your own and carry on.
