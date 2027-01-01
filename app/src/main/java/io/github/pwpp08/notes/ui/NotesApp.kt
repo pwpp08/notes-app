@@ -355,6 +355,14 @@ private fun LoadedApp(
         trail = ArrayList(to)
     }
 
+    /**
+     * One step back, and never past the first place. Two Backs can land before the screen is drawn
+     * again, such as a double tap on a busy tablet, while the first has already left nothing to leave.
+     */
+    fun back() {
+        if (trail.size > 1) go(trail.dropLast(1))
+    }
+
     /** Sidebar destinations start a fresh trail, so Back always leads Home and then out. */
     fun jump(to: String) {
         go(if (to == Place.HOME) listOf(Place.HOME) else listOf(Place.HOME, to))
@@ -389,7 +397,7 @@ private fun LoadedApp(
         else if (notice?.full == true) notice = null
     }
 
-    BackHandler(trail.size > 1) { go(trail.dropLast(1)) }
+    BackHandler(trail.size > 1) { back() }
 
     // New things land where the person is looking, or in the first space from anywhere else.
     val hereDoc = library.doc(place.removePrefix("doc:"))
@@ -701,15 +709,15 @@ private fun LoadedApp(
                             CompositionLocalProvider(LocalGoTo provides actions::open, LocalGoToSource provides goToSource) {
                                 Screen(
                                     library, place, from, actions, { drawer = true }.takeIf { phone }, settings,
-                                    { readings?.let { WritingTest(it, tools.fingerWrites) { go(trail.dropLast(1)) } } },
-                                    typefaceStudio = { io.github.pwpp08.notes.reading.TypefaceStudioScreen { go(trail.dropLast(1)) } },
+                                    { readings?.let { WritingTest(it, tools.fingerWrites) { back() } } },
+                                    typefaceStudio = { io.github.pwpp08.notes.reading.TypefaceStudioScreen { back() } },
                                     showDocHeader = showDocHeader,
-                                    onBack = { go(trail.dropLast(1)) }.takeIf { trail.size > 1 },
+                                    onBack = { back() }.takeIf { trail.size > 1 },
                                 ) { doc, home ->
                                     val chrome = DocChrome(
                                         showHeader = showDocHeader,
                                         onToggleHeader = { showDocHeader = !showDocHeader }.takeIf { !phone },
-                                        onBack = { go(trail.dropLast(1)) }.takeIf { trail.size > 1 },
+                                        onBack = { back() }.takeIf { trail.size > 1 },
                                         backLabel = from?.takeIf { home == null || home == doc }?.let { tr("Back to {0}", it.name) },
                                         onHome = { jump(Place.HOME) },
                                     )
