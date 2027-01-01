@@ -8,10 +8,15 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.Orientation
@@ -21,6 +26,8 @@ import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.settings.Pressure
+import io.github.pwpp08.notes.settings.ToolbarSlots
+import io.github.pwpp08.notes.ui.page.Edge
 import io.github.pwpp08.notes.ui.page.Mark
 import io.github.pwpp08.notes.ui.page.PageView
 import io.github.pwpp08.notes.ui.page.SHEET_GAP
@@ -443,6 +450,40 @@ class InkTest : TabletTest() {
         compose.runOnUiThread { tools.choices.penButtonTwice = PenButton.Undo }
         pressTwice()
         awaitStrokes("b", 1)
+    }
+
+    @Test fun theWheelNamesAToolBesideItself() {
+        openDoc("Mind map")
+        compose.runOnUiThread { tools.choices.penButton = PenButton.Erase }
+        pen(List(2) { 500f to 400f }, buttons = MotionEvent.BUTTON_STYLUS_PRIMARY)
+        fun names(tool: String, picture: String) {
+            compose.waitUntil("$tool on the wheel", 30_000) { count(hasContentDescription(tool)) > 0 }
+            compose.onNodeWithContentDescription(tool).performMouseInput { moveTo(center) }
+            await(tool)
+            shot(picture)
+            // Merged, the name is part of the whole overlay, which closes the wheel when tapped.
+            val label = compose.onNodeWithText(tool, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            for (other in listOf("Pen 1", "Highlighter", "Eraser", "Lasso", "Ask tutor", "Cancel", "Next", "Find", "Explain", "Check", "Black or white", "Fountain pen", "Pencil")) {
+                for (button in compose.onAllNodes(hasContentDescription(other) and hasClickAction()).fetchSemanticsNodes()) {
+                    assertFalse("\"$tool\" lies on $other", label.overlaps(button.boundsInRoot))
+                }
+            }
+        }
+        names("Ask tutor", "wheel-label-ask")
+        names("Pen 1", "wheel-label-pen")
+        names("Black or white", "wheel-label-color")
+    }
+
+    @Test fun aHiddenHeaderLeavesAWayBack() {
+        tools.choices.toolbarTools = ToolbarSlots.DEFAULT
+        openDoc("Power series")
+        compose.onNodeWithContentDescription("Back").assertIsDisplayed()
+        shot("back-button")
+        compose.runOnUiThread { tools.dock(Edge.Left) }
+        compose.waitForIdle()
+        shot("back-button-toolbar-left")
+        press("Back")
+        await("Recents")
     }
 
     @Test fun paperCanStayWhiteInTheDark() {

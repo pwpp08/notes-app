@@ -556,6 +556,11 @@ private fun Page(
                     },
                 )
             }
+            // Under the widgets, whose header it would cover.
+            LocalDocChrome.current?.let { chrome ->
+                val onToolbar = ToolbarTool.Back in tools.choices.resolveToolbar(doc.id, library.path(doc.folderId).asReversed().map { it.id }).first.slots
+                if (chrome.onToggleHeader != null && !chrome.showHeader && !(onToolbar && chrome.onBack != null)) BackButton(chrome, tools)
+            }
             // Beside the toolbar, which stays in reach whatever is open.
             // Or beside the tray, which would cover the corner that changes a widget's size.
             widgets?.let { WidgetLayer(it, if (reading) PaddingValues(end = TRAY - 12.dp) else tools.edge.clear, windows = !viewer) }
