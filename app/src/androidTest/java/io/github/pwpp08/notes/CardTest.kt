@@ -22,6 +22,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.ui.test.performSemanticsAction
 import org.junit.runner.RunWith
 import java.io.File
 
@@ -38,7 +39,9 @@ class CardTest : TabletTest() {
         tap("Add card")
         fun type(field: String, text: String) = compose.onNode(hasSetTextAction() and hasContentDescription(field)).performTextInput(text)
         fun add() = compose.onAllNodes(androidx.compose.ui.test.hasText("Add card")).let { it[it.fetchSemanticsNodes().lastIndex] }.performScrollTo().performClick()
-        fun pick(kind: String) = compose.onNode(androidx.compose.ui.test.hasText(kind) and androidx.compose.ui.test.hasClickAction()).performScrollTo().performClick()
+        // The keyboard leaves little room, and scrolling to a chip moves only its own row.
+        fun pick(kind: String) = compose.onNode(androidx.compose.ui.test.hasText(kind) and androidx.compose.ui.test.hasClickAction())
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         pick("Multiple choice")
         type("Front", "Which organ pumps blood?")
         type("Back", "Heart")
