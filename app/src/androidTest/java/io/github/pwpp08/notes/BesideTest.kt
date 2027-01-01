@@ -49,7 +49,7 @@ class BesideTest : TabletTest() {
     private val notes get() = view(reader = false)!!
     private val reader get() = view(reader = true)!!
 
-    /** Opens the notes with the book beside them, by the button on the tabs. */
+    /** Opens the notes with the book beside them, in the side panel. */
     private fun open(theme: ThemeChoice = ThemeChoice.Light) {
         val store = show(sample(), theme)
         book = runBlocking {
@@ -61,7 +61,9 @@ class BesideTest : TabletTest() {
         runBlocking { store.attach(store.ready().doc("a")!!, listOf(book)) }
         tap("Power series")
         compose.waitUntil("the notes", 30_000) { view(reader = false)?.let { it.width > 0 } == true }
-        press("Notes and PDF side by side")
+        press("Side panel")
+        press("Read beside")
+        tap("Energy")
         awaitReader()
     }
 

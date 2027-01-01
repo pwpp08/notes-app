@@ -75,9 +75,13 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
     /** Set by the open page. */
     var writing: (() -> Unit)? = null
 
+    /** The same for the second page of a split screen. */
+    var writingSplit: (() -> Unit)? = null
+
     /** Makes sure the newest ink is on the page and on its way to being saved. */
     fun finishWriting() {
         writing?.invoke()
+        writingSplit?.invoke()
         typing?.save()
     }
 
@@ -212,6 +216,37 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
         if (pdf != lastBeside(doc)) settings.edit { putString("beside:$doc", pdf) }
     }
 
+    private val hidden = mutableStateMapOf<String, Set<String>>()
+
+    /** The PDFs of a notebook whose tabs were put away. Only on this device: they stay attached. */
+    fun hiddenPdfs(doc: String): Set<String> = hidden[doc] ?: settings.getStringSet("hidden:$doc", null).orEmpty()
+
+    fun hidePdf(doc: String, pdf: String, hide: Boolean) {
+        val now = if (hide) hiddenPdfs(doc) + pdf else hiddenPdfs(doc) - pdf
+        hidden[doc] = now
+        settings.edit { putStringSet("hidden:$doc", now) }
+        if (hide && splitPdf(doc) == pdf) split(doc, null)
+    }
+
+    private val splits = mutableStateMapOf<String, String>()
+
+    /** The PDF that shares the screen with a notebook, or null while the screen is not split. */
+    fun splitPdf(doc: String): String? = (splits[doc] ?: settings.getString("split:$doc", null))?.ifEmpty { null }
+
+    fun split(doc: String, pdf: String?) {
+        splits[doc] = pdf.orEmpty()
+        settings.edit { if (pdf == null) remove("split:$doc") else putString("split:$doc", pdf) }
+    }
+
+    /** How much of a split screen the notes take. */
+    var splitShare by mutableStateOf(settings.getFloat("splitShare", 0.5f))
+        private set
+
+    fun splitShare(share: Float) {
+        splitShare = share.coerceIn(0.3f, 0.7f)
+        settings.edit { putFloat("splitShare", splitShare) }
+    }
+
     /** What was last read in the side panel of a document. */
     fun beside(doc: String): String? = besides[doc] ?: settings.getString("reader:$doc", null)
     private val besides = mutableStateMapOf<String, String>()
@@ -220,9 +255,6 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
         besides[host] = doc.id
         settings.edit { putString("reader:$host", doc.id) }
     }
-
-    /** Asks the page of a document, by its id, to open the side panel with what is read beside it. */
-    var askedBeside by mutableStateOf<String?>(null)
 
     /** How documents in the side panel were moved and zoomed when they were left. A page that fills the screen has other measures. */
     private val placesBeside = mutableMapOf<String, Viewport>()

@@ -487,7 +487,6 @@ Large	Nagy	Groß	Grande	Grand
 Notes and PDF side by side	Jegyzet és PDF egymás mellett	Notizen und PDF nebeneinander	Notas y PDF lado a lado	Notes et PDF côte à côte
 Attached PDFs	Csatolt PDF-ek	Angehängte PDFs	PDF adjuntos	PDF joints
 Keep a book or a task sheet at hand in this notebook, one tap away from your notes.	Tarts kéznél egy könyvet vagy feladatlapot ebben a füzetben, egy koppintásra a jegyzeteidtől.	Halte ein Buch oder Aufgabenblatt in diesem Notizbuch bereit, einen Tipp von deinen Notizen entfernt.	Ten a mano un libro o una hoja de ejercicios en este cuaderno, a un toque de tus notas.	Garde un livre ou une feuille d'exercices sous la main dans ce carnet, à une touche de tes notes.
-Tap a tab to switch. Hold it to take a quick look, and let go to be back.	Koppints egy fülre a váltáshoz. Tartsd nyomva, ha csak belenéznél, és engedd el a visszatéréshez.	Tippe auf einen Reiter, um zu wechseln. Halte ihn für einen kurzen Blick und lass los, um zurück zu sein.	Toca una pestaña para cambiar. Mantenla pulsada para echar un vistazo y suelta para volver.	Touche un onglet pour changer. Garde-le appuyé pour jeter un coup d'œil, et relâche pour revenir.
 Take {0} off	{0} levétele	{0} abnehmen	Quitar {0}	Enlever {0}
 Saved beside this notebook	A füzet mellé mentve	Neben diesem Notizbuch gespeichert	Se guarda junto a este cuaderno	Enregistré à côté de ce carnet
 Move toolbar	Eszköztár mozgatása	Werkzeugleiste verschieben	Mover barra de herramientas	Déplacer la barre d'outils
@@ -1484,3 +1483,9 @@ Watercolor	Vízfesték	Aquarell	Acuarela	Aquarelle
 Crayon	Zsírkréta	Wachsmalstift	Cera	Pastel
 Marker	Filctoll	Marker	Rotulador	Marqueur
 Only recordings made here and M4A files can be turned into text.	Csak az itt készült felvételek és az M4A-fájlok írhatók át szöveggé.	Nur hier gemachte Aufnahmen und M4A-Dateien lassen sich in Text umwandeln.	Solo las grabaciones hechas aquí y los archivos M4A se pueden convertir en texto.	Seuls les enregistrements faits ici et les fichiers M4A peuvent être transcrits.
+{0} stays in your library, with what you wrote on it.	A(z) {0} a könyvtáradban marad azzal együtt, amit ráírtál.	{0} bleibt in deiner Bibliothek, mit allem, was du darauf geschrieben hast.	{0} sigue en tu biblioteca, con lo que escribiste en él.	{0} reste dans votre bibliothèque, avec ce que vous avez écrit dessus.
+Tap a tab to switch. Hold a PDF's tab to hide or detach it.	Koppints egy fülre a váltáshoz. Tartsd nyomva egy PDF fülét az elrejtéséhez vagy leválasztásához.	Tippe auf einen Tab, um zu wechseln. Halte den Tab eines PDFs, um es auszublenden oder zu lösen.	Toca una pestaña para cambiar. Mantén pulsada la de un PDF para ocultarlo o quitarlo.	Touchez un onglet pour changer. Maintenez l’onglet d’un PDF pour le masquer ou le détacher.
+Hide	Elrejtés	Ausblenden	Ocultar	Masquer
+Detach	Leválasztás	Lösen	Desadjuntar	Détacher
+Hidden	Rejtett	Ausgeblendet	Oculto	Masqué
+Resize split screen	Osztott képernyő átméretezése	Geteilten Bildschirm anpassen	Cambiar tamaño de la pantalla dividida	Redimensionner l’écran partagé

@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -64,6 +65,8 @@ import io.github.pwpp08.notes.ui.Actions
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.LocalRoom
+import io.github.pwpp08.notes.ui.MenuButton
+import io.github.pwpp08.notes.ui.MenuItem
 import io.github.pwpp08.notes.ui.NotesDialog
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.WideButton
@@ -94,14 +97,29 @@ internal fun Modifier.tabsOver(tools: Tools, free: Boolean): Modifier {
  * one of them; holding it shows it only for as long as the finger stays.
  */
 @Composable
-internal fun Switcher(home: Doc, attached: List<Doc>, open: Doc, tools: Tools, onFlip: (home: Doc, to: Doc) -> Unit, onMore: () -> Unit) {
+internal fun Switcher(
+    home: Doc,
+    attached: List<Doc>,
+    open: Doc,
+    split: Doc?,
+    tools: Tools,
+    onFlip: (home: Doc, to: Doc) -> Unit,
+    onHide: (Doc) -> Unit,
+    onDetach: (Doc) -> Unit,
+    onMore: () -> Unit,
+) {
     var peeking by remember { mutableStateOf(false) }
     val here by rememberUpdatedState(open)
     // A peek is not where the person was reading.
     LaunchedEffect(open.id, peeking) { if (open.id != home.id && !peeking) tools.openedBeside(home.id, open.id) }
-    val flip = {
-        val to = if (here.id != home.id) home else attached.find { it.id == tools.lastBeside(home.id) } ?: attached.first()
-        onFlip(home, to)
+    LaunchedEffect(split?.id) { split?.let { tools.openedBeside(home.id, it.id) } }
+    /** The PDF that was open last, or the first. Null when all tabs are put away. */
+    fun latest() = attached.find { it.id == tools.lastBeside(home.id) } ?: attached.firstOrNull()
+    val both by rememberUpdatedState(split)
+    val flip: () -> Unit = {
+        // With both on the screen there is nothing to switch to.
+        val to = if (here.id != home.id) home else latest()
+        if (both == null && to != null) onFlip(home, to)
     }
     SideEffect { tools.flip = flip }
     DisposableEffect(tools) { onDispose { tools.flip = null } }
@@ -119,11 +137,20 @@ internal fun Switcher(home: Doc, attached: List<Doc>, open: Doc, tools: Tools, o
                 for (doc in listOf(home) + attached) key(doc.id) {
                     Tab(
                         doc, if (doc.id == home.id) tr("Notes") else doc.name, tools.pageNumber(doc.id).takeIf { doc.type == DocType.Pdf },
-                        on = doc.id == open.id, peeking = peeking,
-                        onOpen = { if (here.id != doc.id) onFlip(home, doc) },
+                        on = doc.id == open.id || doc.id == split?.id, peeking = peeking,
+                        onOpen = {
+                            // On a split screen another PDF takes the second half.
+                            if (split != null) {
+                                if (doc.id != home.id) tools.split(home.id, doc.id)
+                            } else if (here.id != doc.id) onFlip(home, doc)
+                        },
+                        menu = if (doc.id == home.id || LocalRoom.current.viewer) emptyList() else listOf(
+                            MenuItem(tr("Hide"), R.drawable.ic_eye_off, colors.ink) { onHide(doc) },
+                            MenuItem(tr("Detach"), R.drawable.ic_x, colors.ink) { onDetach(doc) },
+                        ),
                         onPeek = {
                             val from = here
-                            if (from.id == doc.id) null else {
+                            if (split != null || from.id == doc.id) null else {
                                 peeking = true
                                 onFlip(home, doc)
                                 val back = {
@@ -135,11 +162,15 @@ internal fun Switcher(home: Doc, attached: List<Doc>, open: Doc, tools: Tools, o
                         },
                     )
                 }
-                if (!LocalRoom.current.phone) ToolButton(tr("Notes and PDF side by side"), R.drawable.ic_columns_2, false) {
-                    val pdf = if (here.id != home.id) here else attached.find { it.id == tools.lastBeside(home.id) } ?: attached.first()
-                    tools.readBeside(home.id, pdf)
-                    tools.askedBeside = home.id
-                    if (here.id != home.id) onFlip(home, home)
+                if (!LocalRoom.current.phone && attached.isNotEmpty()) ToolButton(tr("Notes and PDF side by side"), R.drawable.ic_columns_2, split != null) {
+                    if (split != null) tools.split(home.id, null)
+                    else {
+                        val pdf = if (here.id != home.id) here else latest()
+                        if (pdf != null) {
+                            tools.split(home.id, pdf.id)
+                            if (here.id != home.id) onFlip(home, home)
+                        }
+                    }
                 }
                 if (!LocalRoom.current.viewer) ToolButton(tr("Attached PDFs"), R.drawable.ic_plus, false, onClick = onMore)
             }
@@ -147,11 +178,15 @@ internal fun Switcher(home: Doc, attached: List<Doc>, open: Doc, tools: Tools, o
     }
 }
 
-/** [onPeek] gives what is to happen when the finger is lifted, or null when there is nothing to look at. */
+/**
+ * Holding a tab with a [menu] opens it. Holding one without looks at it: [onPeek] gives what is to
+ * happen when the finger is lifted, or null when there is nothing to look at.
+ */
 @Composable
-private fun Tab(doc: Doc, name: String, page: Int?, on: Boolean, peeking: Boolean, onOpen: () -> Unit, onPeek: () -> (() -> Unit)?) {
+private fun Tab(doc: Doc, name: String, page: Int?, on: Boolean, peeking: Boolean, onOpen: () -> Unit, menu: List<MenuItem>, onPeek: () -> (() -> Unit)?) = MenuButton({ showMenu ->
     val open by rememberUpdatedState(onOpen)
     val peek by rememberUpdatedState(onPeek)
+    val held by rememberUpdatedState(showMenu.takeIf { menu.isNotEmpty() })
     val buzz = LocalHapticFeedback.current
     val view = remember { BringIntoViewRequester() }
     LaunchedEffect(on) { if (on) view.bringIntoView() }
@@ -166,6 +201,10 @@ private fun Tab(doc: Doc, name: String, page: Int?, on: Boolean, peeking: Boolea
                     open()
                     true
                 }
+                if (menu.isNotEmpty()) onLongClick {
+                    showMenu()
+                    true
+                }
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -173,6 +212,16 @@ private fun Tab(doc: Doc, name: String, page: Int?, on: Boolean, peeking: Boolea
                     if (awaitLongPressOrCancellation(down.id) == null) {
                         // Lifted early, or moved to scroll the tabs.
                         if (currentEvent.changes.all { it.changedToUpIgnoreConsumed() }) open()
+                        return@awaitEachGesture
+                    }
+                    held?.let { show ->
+                        buzz.performHapticFeedback(HapticFeedbackType.LongPress)
+                        // The menu opens once the finger is up, or the lift would close it.
+                        do {
+                            val event = awaitPointerEvent()
+                            event.changes.forEach { it.consume() }
+                        } while (event.changes.any { it.pressed })
+                        show()
                         return@awaitEachGesture
                     }
                     val back = peek() ?: return@awaitEachGesture
@@ -195,11 +244,11 @@ private fun Tab(doc: Doc, name: String, page: Int?, on: Boolean, peeking: Boolea
         Txt(name, Modifier.widthIn(max = 160.dp), if (on) NotesType.bodyStrong else NotesType.body, if (on) colors.ink else colors.ink3)
         if (page != null) Txt("$page", Modifier.background(colors.panel, NotesShapes.key).padding(horizontal = 6.dp, vertical = 1.dp), NotesType.caption, colors.ink3)
     }
-}
+}, menu)
 
 /** Which PDFs are at hand in [home], and which could be. */
 @Composable
-internal fun AttachDialog(library: Library, home: Doc, attached: List<Doc>, actions: Actions, onClose: () -> Unit) = NotesDialog(tr("Attached PDFs"), onClose) {
+internal fun AttachDialog(library: Library, home: Doc, attached: List<Doc>, tools: Tools, actions: Actions, onClose: () -> Unit) = NotesDialog(tr("Attached PDFs"), onClose) {
     @Composable
     fun Line(name: String, detail: String?, icon: Int, tint: Color, onClick: (() -> Unit)?, end: @Composable () -> Unit = {}) = Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(NotesShapes.button)
@@ -216,11 +265,13 @@ internal fun AttachDialog(library: Library, home: Doc, attached: List<Doc>, acti
     }
     Txt(
         if (attached.isEmpty()) tr("Keep a book or a task sheet at hand in this notebook, one tap away from your notes.")
-        else tr("Tap a tab to switch. Hold it to take a quick look, and let go to be back."),
+        else tr("Tap a tab to switch. Hold a PDF's tab to hide or detach it."),
         style = NotesType.caption, color = colors.ink3, maxLines = 3,
     )
     Column(Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
-        for (pdf in attached) Line(pdf.name, null, pdf.type.icon(), pdf.type.tint(), null) {
+        val hidden = tools.hiddenPdfs(home.id)
+        for (pdf in attached) Line(pdf.name, tr("Hidden").takeIf { pdf.id in hidden }, pdf.type.icon(), pdf.type.tint(), null) {
+            if (pdf.id in hidden) IconButton(R.drawable.ic_eye, tr("Show {0}", pdf.name), { tools.hidePdf(home.id, pdf.id, false) }, iconSize = 18.dp)
             IconButton(R.drawable.ic_x, tr("Take {0} off", pdf.name), { actions.detach(home, pdf) }, tint = colors.ink3, iconSize = 18.dp)
         }
         Line(tr("New file"), tr("Saved beside this notebook"), R.drawable.ic_file_plus, colors.ink, {
