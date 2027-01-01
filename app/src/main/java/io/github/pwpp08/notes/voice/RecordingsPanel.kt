@@ -232,7 +232,11 @@ private fun Said(passage: Passage, at: Long?, onWord: (Word) -> Unit) = Column(v
 /** The button that has the recording written out, and how that is going. */
 @Composable
 private fun Write(recording: Recording, voice: Voice, any: Boolean) {
-    if (recording.file == null) return
+    val file = recording.file ?: return
+    if (!Voice.canBeWritten(file)) {
+        Txt(tr("Only recordings made here and M4A files can be turned into text."), Modifier.padding(12.dp), style = NotesType.caption, color = colors.ink3, maxLines = 3)
+        return
+    }
     val writing = voice.writing[recording.id]
     val done by remember(voice, recording.id) { voice.isWritten(recording) }.collectAsState(true)
     if (done && writing == null) return

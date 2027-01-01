@@ -76,6 +76,7 @@ fun ToolbarTool.icon(): Int = when (this) {
     ToolbarTool.Lasso -> R.drawable.ic_lasso
     ToolbarTool.Snapshot -> R.drawable.ic_snapshot
     ToolbarTool.Image -> R.drawable.ic_image
+    ToolbarTool.Attach -> R.drawable.ic_paperclip
     ToolbarTool.Undo -> R.drawable.ic_undo_2
     ToolbarTool.Redo -> R.drawable.ic_redo_2
     ToolbarTool.Ask -> R.drawable.ic_sparkles

@@ -364,7 +364,7 @@ private fun ColorPage(kind: StrokeKind, start: Int, tools: Tools, onDropper: () 
 
 /** All hues around and all strengths from the middle outwards. */
 @Composable
-private fun Wheel(color: Hsv, onChange: (Hsv) -> Unit) {
+internal fun Wheel(color: Hsv, onChange: (Hsv) -> Unit) {
     val now by rememberUpdatedState(color)
     val change by rememberUpdatedState(onChange)
     Canvas(

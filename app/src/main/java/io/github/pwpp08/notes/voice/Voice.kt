@@ -21,6 +21,7 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 
 val LocalVoice = staticCompositionLocalOf<Voice> { error("No recorder") }
 
@@ -175,6 +176,41 @@ class Voice(
         withContext(Dispatchers.IO) { files.listFiles()?.filter { it.name !in used && now() - it.lastModified() > 86_400_000 }?.forEach { it.delete() } }
     }
 
+    /**
+     * Keeps a copy of an audio file from elsewhere as a recording of [docId]. [length] says how long
+     * the copy is, in milliseconds, or null when it is no sound. Null when nothing was kept. Throws
+     * [TooLarge] for a file that the server would not take.
+     */
+    suspend fun bring(docId: String, name: String?, extension: String, from: InputStream, length: (File) -> Long?): Recording? {
+        val id = newId()
+        val kept = withContext(Dispatchers.IO) {
+            files.mkdirs()
+            val half = File(files, "$id.part")
+            try {
+                var size = 0L
+                half.outputStream().use { to ->
+                    val some = ByteArray(1 shl 16)
+                    while (true) {
+                        val count = from.read(some)
+                        if (count < 0) break
+                        size += count
+                        if (size > MOST_BYTES) throw TooLarge()
+                        to.write(some, 0, count)
+                    }
+                }
+                val long = length(half)?.takeIf { it > 0 }
+                val file = File(files, "$id.$extension")
+                if (long == null || !half.renameTo(file)) null else file.name to long
+            } finally {
+                half.delete()
+            }
+        } ?: return null
+        val made = now()
+        return Recording(id, docId, name?.trim()?.ifEmpty { null }, kept.first, kept.second, made).also { dao.put(it) }
+    }
+
+    class TooLarge : IOException("Too large to keep")
+
     fun rename(recording: Recording, name: String) {
         scope.launch { dao.rename(recording.id, name.trim().ifEmpty { null }, now()) }
     }
@@ -284,6 +320,12 @@ class Voice(
     }
 
     companion object {
+        /** The largest file the sync server takes. */
+        const val MOST_BYTES = 50L shl 20
+
+        /** Whether a recording is of a kind that can be cut into stretches and written out. */
+        fun canBeWritten(file: String) = file.substringAfterLast('.').lowercase() in setOf("m4a", "mp4", "aac")
+
         /** Short enough that little has to be sent again when the connection breaks or Google is busy. */
         const val STRETCH = 10 * 60_000L
 
