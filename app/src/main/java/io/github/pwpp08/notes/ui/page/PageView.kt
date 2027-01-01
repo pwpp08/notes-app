@@ -1561,12 +1561,12 @@ class PageView(
 
     // For the tutor
 
-    /** The circled part of the page with its ring and a little around it, or null when nothing is circled. */
-    suspend fun circledPicture(): Bitmap? {
+    /** The circled part of the page with its ring and a little around it, or nothing around it when [alone]. Null when nothing is circled. */
+    suspend fun circledPicture(alone: Boolean = false): Bitmap? {
         val ring = circled ?: return null
         val box = ring.bounds ?: return null
         val area = box.grown(24f + 0.08f * maxOf(box.right - box.left, box.bottom - box.top))
-        return pictureOf(this, area, most = SEEN_MOST).also {
+        return pictureOf(this, area, most = SEEN_MOST, within = ring.takeIf { alone }).also {
             val scale = it.width / (area.right - area.left)
             over.drawRing(Canvas(it), ring.points.asList(), Viewport(scale, -area.left * scale, -area.top * scale), closed = true, width = 10f)
         }

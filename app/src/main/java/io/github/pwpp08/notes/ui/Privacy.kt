@@ -28,7 +28,7 @@ internal val privacy get() = listOf(
         "Stop sharing deletes it from there. So do 30 days in which nobody writes on it."),
     tr("When you ask the tutor") to
         tr("What you circled or typed goes to Google's Gemini by way of the server. So do the pages around it, the name of the document, the conversation, " +
-        "the files you gave the tutor and what it learned about how you study. You can leave out the whole page when you ask. ") +
+        "the files you gave the tutor and what it learned about how you study. With Send whole page off, only what is inside your ring goes, without the pages, the name and the conversation. ") +
         tr("When you make a table or chart digital, that picture and the words in it go there. " +
         "Where you turned on automatic flashcards, the pages you write go there by themselves."),
     tr("When you scan paper") to

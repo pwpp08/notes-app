@@ -103,7 +103,7 @@ fun AskTray(
                     scope.launch {
                         try {
                             val ring = view.circled ?: return@launch
-                            view.circledPicture()?.let { onSend(action, it.webp(), ring) }
+                            view.circledPicture(alone = !tools.tellAround)?.let { onSend(action, it.webp(), ring) }
                         } finally {
                             sending = false
                         }
@@ -120,7 +120,7 @@ fun AskTray(
                         sending = true
                         scope.launch {
                             try {
-                                view.circledPicture()?.let { onMakeCards(it.webp()) }
+                                view.circledPicture(alone = !tools.tellAround)?.let { onMakeCards(it.webp()) }
                             } finally {
                                 sending = false
                             }
@@ -138,7 +138,7 @@ fun AskTray(
                         sending = true
                         scope.launch {
                             try {
-                                view.circledPicture()?.let { onRestyle(it.webp()) }
+                                view.circledPicture(alone = !tools.tellAround)?.let { onRestyle(it.webp()) }
                             } finally {
                                 sending = false
                             }

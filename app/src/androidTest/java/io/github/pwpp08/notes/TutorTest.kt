@@ -1,6 +1,9 @@
 package io.github.pwpp08.notes
 
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
+import android.util.Base64
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
@@ -170,6 +173,48 @@ class TutorTest : TabletTest() {
         val asked = tutorServer.asked.single()
         assertTrue(asked.has("image"))
         assertFalse(asked.has("pages") || asked.has("where") || asked.has("context"))
+    }
+
+    /** The darkest there is at a place of the page, in the picture of what [circle] held. */
+    private fun darkest(asked: JSONObject, x: Float, y: Float): Int {
+        val bytes = Base64.decode(asked.getJSONObject("image").getString("data"), Base64.DEFAULT)
+        val picture = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        // The ring is 352 wide, with 24 and 8 percent of that around it.
+        val scale = picture.width / (352f + 2 * (24f + 0.08f * 352f))
+        val px = ((x - (296f - 176f - 24f - 0.08f * 352f)) * scale).toInt()
+        val py = ((y - (208f - 48f - 24f - 0.08f * 352f)) * scale).toInt()
+        return (-6..6).flatMap { dx -> (-6..6).map { dy -> Color.green(picture.getPixel(px + dx, py + dy)) } }.min()
+    }
+
+    @Test fun whatIsNotCircledStaysOut() {
+        signIn()
+        openPage()
+        writeEquation()
+        // In the corner of the box around the ring, but not in the ring.
+        pen(line(126f to 160f, 146f to 160f))
+        fun ask(send: () -> Unit): JSONObject {
+            val before = tutorServer.asked.size
+            press("Ask the tutor")
+            circle()
+            send()
+            compose.waitUntil("the answer", 30_000) { tutorServer.asked.size > before && count(hasContentDescription("Try again")) > 0 }
+            return tutorServer.asked.last()
+        }
+        val whole = ask { tap("Send Next") }
+        assertTrue("the line beside the ring goes with the page", darkest(whole, 136f, 160f) < 100)
+        val alone = ask {
+            tap("Send whole page")
+            tap("Send Next")
+        }
+        shot("tutor-ring-alone")
+        assertTrue("nothing beside the ring", darkest(alone, 136f, 160f) > 150)
+        assertTrue("what is inside is there", darkest(alone, 403f, 208f) < 100)
+        assertEquals("nothing from before", 0, alone.getJSONArray("history").length())
+        val again = ask {
+            tap("Send whole page")
+            tap("Send Next")
+        }
+        assertEquals("the conversation goes with the page", 4, again.getJSONArray("history").length())
     }
 
     @Test fun notesBecomeFlashcardsByThemselves() {
