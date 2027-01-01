@@ -63,7 +63,7 @@ The app speaks five languages. Every text a person sees or hears read out is wri
 
 ## Written answers
 
-- `reading/MathHand.kt` writes an answer in the person's own signs: from the line itself, then the typeface studio, then `math_hand.json` (what earlier calculations held), then plain drawn lines.
+- `reading/MathHand.kt` writes an answer in the person's own signs: from the line itself, then the typeface studio, then `math_hand.json` (lines whose answer was kept), then numbers in their notes, then plain drawn lines.
 - A stroke of an answer names the ink it answers in its id (`answerId`, `sourcesOf`), so no column was needed. `PageEditor.commit` takes it away with any of those strokes, in the same step to undo. Copies get ordinary ids and stay.
 - `PageView.onOffer` gets a still tap of the pen or a finger first. A faint offer takes no touches otherwise, so writing over it works.
 

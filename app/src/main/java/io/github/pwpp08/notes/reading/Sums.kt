@@ -88,11 +88,14 @@ private class Offer(
     val note: String?,
     /** In the measure of the document. */
     val strokes: List<List<Pair<Float, Float>>>,
+    /** The signs of the line it answers, to learn once it is kept. */
+    val signs: Map<Char, Sign>,
 ) {
     val box = strokes.flatten().let { all -> Bounds(all.minOf { it.first }, all.minOf { it.second }, all.maxOf { it.first }, all.maxOf { it.second }) }.grown(preset.size + 6)
 }
 
-private fun keep(editor: PageEditor, offer: Offer) {
+private fun keep(editor: PageEditor, offer: Offer, hand: MathHand) {
+    hand.learn(offer.signs)
     val marks = offer.strokes.map { points ->
         val batch = MutableStrokeInputBatch()
         var t = 0L
@@ -141,7 +144,6 @@ private fun offerFor(editor: PageEditor, written: Written, text: String, hand: M
     val sum = sumOf(text)
     val solution = if (sum == null) solutionOf(text) ?: return null else null
     val (writing, signs) = learnFrom(text, written.line.scraps)
-    hand.learn(signs)
     val high = writing.height
     val box = written.line.box
     val known = { c: Char -> signs[c] ?: hand.sign(c) }
@@ -171,7 +173,7 @@ private fun offerFor(editor: PageEditor, written: Written, text: String, hand: M
     val preset = Preset(mark.row.color, written.marks.map { it.width }.sorted()[written.marks.size / 2], mark.look)
     val note = mark.row.onItem?.takeIf { id -> editor.items.any { it.id == id } }
     val said = sum?.answer ?: solution!!.answer.joinToString(", ")
-    return Offer(said, written.leaf, written.marks.map { it.row.id }.toSet(), preset, note, strokes)
+    return Offer(said, written.leaf, written.marks.map { it.row.id }.toSet(), preset, note, strokes, signs)
 }
 
 /** Whether nothing is where these strokes would go, and they stay on the paper. */
@@ -199,6 +201,16 @@ fun SumLayer(editor: PageEditor, view: PageView) {
     }
     val read = remember(editor) { HashMap<String, String>() }
     var offers by remember(editor) { mutableStateOf(emptyList<Offer>()) }
+    LaunchedEffect(hand) {
+        // Beside the reading, so that the first answer does not wait for all the notes.
+        withContext(Dispatchers.Default) {
+            hand.study(
+                readings.written().flatten().mapIndexed { i, word ->
+                    word.text to word.tracks.mapIndexed { j, t -> Scrap("$i.$j", j.toLong(), t.points) }
+                },
+            )
+        }
+    }
     val version = editor.version
     LaunchedEffect(editor, version) {
         // What no longer stands goes at once; what is new waits for the pen to rest.
@@ -214,7 +226,7 @@ fun SumLayer(editor: PageEditor, view: PageView) {
             val hit = offers.firstOrNull { it.box.contains(x, y) }
             if (hit != null) {
                 offers = offers - hit
-                keep(editor, hit)
+                keep(editor, hit, hand)
             }
             hit != null
         }
@@ -246,7 +258,7 @@ fun SumLayer(editor: PageEditor, view: PageView) {
                 contentDescription = tr("Keep the answer {0}", offer.said)
                 onClick {
                     offers = offers - offer
-                    keep(editor, offer)
+                    keep(editor, offer, hand)
                     true
                 }
             },

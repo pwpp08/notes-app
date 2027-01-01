@@ -128,18 +128,28 @@ fun layOut(text: String, signs: (Char) -> Sign?): Pair<List<List<Pair<Float, Flo
 
 /** The signs this person has written in calculations so far, kept on this tablet in the form of their own typeface. */
 class MathHand(private val own: TypefaceStore, private val drawn: () -> PersonalTypeface) {
+    /** Only from a line whose answer was kept, so that a misread sign is not learned. The newest way of writing wins. */
     fun learn(signs: Map<Char, Sign>) {
-        val kept = own.typeface.value.glyphs
         for ((c, sign) in signs) {
             // A dot is too small to be told from a speck that was read as one.
-            if (c in ".," || kept[c.toString()] != null) continue
+            if (c in ".,") continue
             own.saveGlyph(c.toString(), sign.strokes.map { s -> GlyphStroke(s.map { (x, y) -> x * UNIT to PersonalTypeface.BASELINE_Y + y * UNIT }) })
         }
     }
 
-    /** As they last drew it in the typeface studio, or else as they wrote it in a calculation. */
+    private val noted = java.util.concurrent.ConcurrentHashMap<Char, Sign>()
+
+    /** Takes digits and signs from numbers found in their notes, for those that no calculation has shown yet. */
+    fun study(words: List<Pair<String, List<Scrap>>>) {
+        for ((text, scraps) in words) {
+            if (text.none { it.isDigit() } || !text.all { it.isDigit() || it in "+-=()" }) continue
+            for ((c, sign) in learnFrom(text, scraps).second) noted.putIfAbsent(c, sign)
+        }
+    }
+
+    /** As they drew it in the typeface studio, wrote it in a calculation, or else in their notes. */
     fun sign(c: Char): Sign? {
-        val glyph = drawn().glyphs[c.toString()] ?: own.typeface.value.glyphs[c.toString()] ?: return null
+        val glyph = drawn().glyphs[c.toString()] ?: own.typeface.value.glyphs[c.toString()] ?: return noted[c]
         val left = glyph.strokes.minOf { s -> s.points.minOf { it.first } }
         return Sign(glyph.strokes.map { s -> s.points.map { (x, y) -> (x - left) / UNIT to (y - PersonalTypeface.BASELINE_Y) / UNIT } })
     }
