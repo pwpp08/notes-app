@@ -29,6 +29,7 @@ Waiting: the fix for build 471 ending on a second Back (branch `claude/project-t
 
 Before that, pull requests 32 to 41 went out as one release on 1 January 2027 (database version 19). The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 12, `transcribe` version 5, `join` version 3 and `delete-account` version 2, all deployed from the released code, and the functions for writing together.
 Waiting on a branch: flashcards for every quiz mode (`claude/project-thread-j6nr5r`). **It needs the `ask` function deployed with the release**; with the old function the tutor makes plain cards whatever kind is picked. Not tried against the real Gemini: how well it writes wrong options, steps and pairs.
+Waiting on its own pull request: tables that can be made wider and narrower, and the new table picker. Not tried on a real tablet: dragging the side of a table with an S Pen.
 
 Pull requests 32 to 41 went out as one release on 1 January 2027 (database version 19). The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 12, `transcribe` version 5, `join` version 3 and `delete-account` version 2, all deployed from the released code, and the functions for writing together.
 

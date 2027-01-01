@@ -4,6 +4,7 @@ A new standard toolbar: pens first, then undo, attach and more tools. If you arr
 Math: a kept answer is no longer offered again, and is written as heavy as your question.
 Make flashcards for each quiz mode: pick flashcards, multiple choice, true or false, typing, ordering or matching pairs when you write a card, or those and a mix when the tutor makes them.
 Share notes straight from Samsung Notes into Notely, many at once: pick them there, tap Share, then Notely.
+Drag the side of a table to make it wider or narrower: its words go on in new lines. A new table shows a preview, and Add puts it on the page.
 With the selection tool, tap a handwritten word twice to select it, or three times for its sentence.
 Narrowing handwriting keeps long accents, t's and last letters with their words, also in Hungarian.
 When the free quota is used up, Notely shows how to make a free Gemini key of your own and carry on.

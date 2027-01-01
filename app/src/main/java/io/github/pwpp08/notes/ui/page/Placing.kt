@@ -6,8 +6,10 @@ import io.github.pwpp08.notes.data.StrokeRow
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** Copied ink and items, in the measure of the document they were copied from. */
 class Copied(val strokes: List<StrokeRow> = emptyList(), val items: List<PlacedItem> = emptyList()) {
@@ -24,9 +26,24 @@ class Selection(
     val turn: Float = 0f,
     val hasInk: Boolean = true,
     val onlyInk: Boolean = hasInk,
+    /** A single digital table, whose side handles make it wider or narrower. */
+    val rewraps: Boolean = false,
 ) {
     /** The upright box around all of it. */
     val bounds = frame.turned(turn)
+}
+
+/**
+ * This item made [width] by [height], turned as it is. Its upper corner on the side away from the
+ * one that is dragged, the [left] or the right one, stays where it is.
+ */
+fun PlacedItem.resized(width: Float, height: Float, left: Boolean): PlacedItem {
+    // How far the middle goes, along the edges of the item.
+    val along = (width - this.width) / 2 * if (left) -1 else 1
+    val down = (height - this.height) / 2
+    val cx = x + this.width / 2 + along * cos(turn) - down * sin(turn)
+    val cy = y + this.height / 2 + along * sin(turn) + down * cos(turn)
+    return copy(x = cx - width / 2, y = cy - height / 2, width = width, height = height)
 }
 
 /** Turns around the middle of [box]. */
@@ -95,7 +112,7 @@ sealed interface Hold {
     /** An edge of a picture being cropped, or two of them at a corner: -1 for left or top, 1 for right or bottom. */
     data class Edge(val x: Int, val y: Int) : Hold
 
-    /** Left or right side handle on an ink-only selection, to reflow handwriting into a new width. */
+    /** Left or right side handle, to reflow handwriting or a digital table into a new width. */
     data class Side(val left: Boolean) : Hold
 
     /** Bottom handle on handwriting of several lines, to set the gap between them. */
@@ -110,9 +127,9 @@ class SelectionBox(private val selection: Selection, v: Viewport, private val dp
     /** Clockwise, so the one opposite is two further. */
     val corners = box.run { listOf(left to top, right to top, right to bottom, left to bottom) }
 
-    /** Left and right side handles for reflowing handwriting when only strokes are selected. */
+    /** Left and right side handles for reflowing, when only strokes or a digital table are selected. */
     val sides: List<Pair<Float, Float>> =
-        if (selection.onlyInk) listOf(box.left to box.centerY, box.right to box.centerY) else emptyList()
+        if (selection.onlyInk || selection.rewraps) listOf(box.left to box.centerY, box.right to box.centerY) else emptyList()
 
     /** The bottom handle, on handwriting of several lines ([lined]). */
     val foot: Pair<Float, Float>? = if (selection.onlyInk && lined) box.centerX to box.bottom else null

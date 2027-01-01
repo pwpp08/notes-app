@@ -1,6 +1,9 @@
 package io.github.pwpp08.notes
 
 import io.github.pwpp08.notes.data.Affine
+import io.github.pwpp08.notes.ui.page.resized
+import io.github.pwpp08.notes.data.PlacedItem
+import io.github.pwpp08.notes.data.ItemKind
 import io.github.pwpp08.notes.data.shrunk
 import io.github.pwpp08.notes.ui.page.Bounds
 import io.github.pwpp08.notes.ui.page.Hold
@@ -32,6 +35,17 @@ class PlacingTest {
         assertEquals(expected.top, actual.top, 0.01f)
         assertEquals(expected.right, actual.right, 0.01f)
         assertEquals(expected.bottom, actual.bottom, 0.01f)
+    }
+
+    @Test fun aResizedItemKeepsTheCornerThatIsNotDragged() {
+        val item = PlacedItem("a", "page", 1, ItemKind.Image, 100f, 100f, 200f, 100f, createdAt = 0)
+        item.resized(300f, 80f, left = false).let { assertEquals(listOf(100f, 100f, 300f, 80f), listOf(it.x, it.y, it.width, it.height)) }
+        item.resized(150f, 140f, left = true).let { assertEquals(listOf(150f, 100f), listOf(it.x, it.y)) }
+        // Turned a quarter, its upper left corner is the upper right one on the screen.
+        val turned = item.copy(turn = quarter)
+        val wider = turned.resized(300f, 100f, left = false)
+        assertEquals(100f, wider.x + wider.width / 2 - 100f, 0.01f)
+        assertEquals(200f, wider.y + wider.height / 2, 0.01f)
     }
 
     @Test fun aTurnedBoxIsTouchedWhereItIsSeen() {

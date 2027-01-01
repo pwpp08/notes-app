@@ -35,6 +35,7 @@ import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.data.put
 import io.github.pwpp08.notes.data.stacking
 import io.github.pwpp08.notes.digital.Digital
+import io.github.pwpp08.notes.digital.DigitalKind
 import io.github.pwpp08.notes.reading.Scrap
 import io.github.pwpp08.notes.reading.scribbledOut
 import io.github.pwpp08.notes.reading.shortId
@@ -999,12 +1000,14 @@ class PageEditor(
         selectOnly(setOf(item.id))
     }
 
+    private val PlacedItem.table get() = data?.takeIf { kind == ItemKind.Image && extra == null }?.let(Digital::of)?.takeIf { it.kind == DigitalKind.Table }
+
     private fun selectOnly(ids: Set<String>) {
         if (ids != selection?.ids) beingCropped = null
         val ink = marks.filter { it.row.id in ids }.mapNotNull { it.bounds }
         val placed = items.filter { it.id in ids }
         val one = placed.singleOrNull().takeIf { ink.isEmpty() }
-        selection = if (one != null) Selection(ids, boundsOf(one), one.turn, hasInk = false, onlyInk = false)
+        selection = if (one != null) Selection(ids, boundsOf(one), one.turn, hasInk = false, onlyInk = false, rewraps = one.table != null)
         else (ink + placed.map { boundsOf(it).turned(it.turn) }).reduceOrNull(Bounds::plus)?.let {
             Selection(ids, it, hasInk = ink.isNotEmpty(), onlyInk = ink.isNotEmpty() && placed.isEmpty())
         }

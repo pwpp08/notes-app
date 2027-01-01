@@ -147,6 +147,7 @@ What another app opens or shares arrives in `extractFiles` (`MainActivity.kt`) a
 - `PlacedItem.data` makes a picture a digital table or chart; `Digital` reads and writes it, `DigitalPainter` draws it. **Read it with `Digital.of`, which returns null for what it does not understand, and show the picture then.** A new kind of chart goes in `DigitalKind`, `Digital.kinds` and `DigitalPainter`, and an older version shows its picture.
 - How tables and charts look is in [DESIGN.md](DESIGN.md). To see a change in `DigitalPainter` within seconds, draw it to a PNG in a plain test with Robolectric: add `org.robolectric:robolectric` and `isIncludeAndroidResources` for the moment, run with `@GraphicsMode(NATIVE)`, and do not commit that.
 - Digital items are never cropped, and `PdfExport` draws them as a picture.
+- A single selected table has side handles (`Selection.rewraps`, `Job.Rewrap` in `PageView`). `DigitalPainter.rewrapped` works out new column widths, which are saved in `widths`; `PlacedItem.resized` keeps the other side where it was. A table without `widths` is laid out from its text, as before.
 
 ## Recordings
 

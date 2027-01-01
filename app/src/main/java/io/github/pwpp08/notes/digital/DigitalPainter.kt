@@ -49,6 +49,10 @@ private const val EDGE = 10f
 private const val CELL_X = 14f
 private const val CELL_Y = 9f
 private const val WIDEST = 240f
+/** How narrow a column with long lines can be made, even when its words are short. */
+private const val SHORTEST_LINE = 90f
+/** More than a cell would ever need, so that making a table narrow does not cut its text off. */
+private const val MOST_LINES = 200
 
 /** The lowest row of a table made by hand, which leaves room for handwriting. */
 private const val BLANK_ROW = 44f
@@ -145,16 +149,41 @@ class DigitalPainter(font: Typeface?) {
         val all = listOf(of.columns) + of.rows
         fun paint(r: Int, c: Int) = if (r == 0) label else if (c == 0) strong else plain
         var widths = of.columns.indices.map { c ->
-            // A table to write in is as wide as it was made, and what is typed goes on in the next line.
-            if (of.blank) of.widths[c]
-            else all.withIndex().maxOf { (r, row) -> paint(r, c).measureText(row[c]) }.coerceIn(24f, WIDEST) + 1
+            // A table to write in, or one that was resized, is as wide as it was made, and what is typed goes on in the next line.
+            of.widths.getOrNull(c) ?: (all.withIndex().maxOf { (r, row) -> paint(r, c).measureText(row[c]) }.coerceIn(24f, WIDEST) + 1)
         }
         // A little wider rather than a title in many lines.
         val short = minOf(head.measureText(of.title) + 2 * CELL_X + 2, 340f) - (widths.sum() + 2 * CELL_X * widths.size)
-        if (short > 0) widths = widths.map { it + short / widths.size }
+        if (short > 0 && (of.blank || of.widths.isEmpty())) widths = widths.map { it + short / widths.size }
         val numbers = of.columns.indices.map { it > 0 && it in of.numeric }
-        val cells = all.mapIndexed { r, row -> row.mapIndexed { c, text -> broken(text, paint(r, c), widths[c], numbers[c]) } }
+        val cells = all.mapIndexed { r, row -> row.mapIndexed { c, text -> broken(text, paint(r, c), widths[c], numbers[c], lines = MOST_LINES) } }
         return Table(widths, cells, cells.map { row -> maxOf(row.maxOf { it.height } + 2 * CELL_Y, if (of.blank) BLANK_ROW else 0f) })
+    }
+
+    /**
+     * The table [of] made about [width] wide as a whole, its words going on in new lines. No column gets
+     * narrower than its longest word, and one that was read from something no wider than its longest line.
+     */
+    fun rewrapped(of: Digital, width: Float): Digital {
+        val all = listOf(of.columns) + of.rows
+        fun paint(r: Int, c: Int) = if (r == 0) label else if (c == 0) strong else plain
+        fun longest(c: Int, parts: Regex) = all.withIndex().maxOf { (r, row) -> row.getOrElse(c) { "" }.split(parts).maxOf { paint(r, c).measureText(it) } } + 1
+        val room = width - 2 * EDGE - 2 * CELL_X * of.columns.size
+        val words = of.columns.indices.map { longest(it, Regex("\\s+")).coerceIn(if (of.blank) Digital.range.start else Digital.set.start, WIDEST) }
+        val widths = if (of.blank) {
+            // Columns that were made by hand keep their shares.
+            val now = of.columns.indices.map { of.widths.getOrElse(it) { Digital.WIDTH } }
+            now.indices.map { (now[it] * room / now.sum()).coerceIn(minOf(words[it], Digital.range.endInclusive), Digital.range.endInclusive) }
+        } else {
+            val lines = of.columns.indices.map { longest(it, Regex("\n")).coerceIn(words[it], Digital.set.endInclusive) }
+            // A column of sentences does not shrink to one word a line.
+            val least = words.indices.map { maxOf(words[it], minOf(lines[it], SHORTEST_LINE)) }
+            // Each column gets the same part of what it could still use.
+            val spare = lines.sum() - least.sum()
+            val part = if (spare > 0) ((room - least.sum()) / spare).coerceIn(0f, 1f) else 1f
+            least.indices.map { least[it] + part * (lines[it] - least[it]) }
+        }
+        return of.copy(widths = widths)
     }
 
     private fun Table.wide() = widths.sum() + 2 * CELL_X * widths.size
