@@ -703,9 +703,7 @@ Every new card comes back several times in its first week, so 20 a day grows to 
 Add cards	Kártyák hozzáadása	Karten hinzufügen	Añadir tarjetas	Ajouter des cartes
 Edit card	Kártya szerkesztése	Karte bearbeiten	Editar tarjeta	Modifier la carte
 Wrong options	Rossz válaszok	Falsche Antworten	Opciones incorrectas	Mauvaises réponses
-One on each line, for multiple choice	Soronként egy, a feleletválasztóshoz	Eine je Zeile, für Multiple Choice	Una por línea, para opción múltiple	Une par ligne, pour le choix multiple
 Add card	Kártya hozzáadása	Karte hinzufügen	Añadir tarjeta	Ajouter la carte
-Write wrong options	Rossz válaszok írása	Falsche Antworten schreiben	Escribir opciones incorrectas	Écrire de mauvaises réponses
 {0} added	{0} hozzáadva	{0} hinzugefügt	Añadido: {0}	Ajouté : {0}
 Resume	Folytatás	Fortsetzen	Reanudar	Reprendre
 Star	Csillag	Stern	Estrella	Étoile
@@ -1484,3 +1482,19 @@ Watercolor	Vízfesték	Aquarell	Acuarela	Aquarelle
 Crayon	Zsírkréta	Wachsmalstift	Cera	Pastel
 Marker	Filctoll	Marker	Rotulador	Marqueur
 Only recordings made here and M4A files can be turned into text.	Csak az itt készült felvételek és az M4A-fájlok írhatók át szöveggé.	Nur hier gemachte Aufnahmen und M4A-Dateien lassen sich in Text umwandeln.	Solo las grabaciones hechas aquí y los archivos M4A se pueden convertir en texto.	Seuls les enregistrements faits ici et les fichiers M4A peuvent être transcrits.
+Kind of card	A kártya fajtája	Art der Karte	Tipo de tarjeta	Type de carte
+Make cards	Kártyák készítése	Karten erstellen	Crear tarjetas	Créer les cartes
+Choose another kind	Másik fajta választása	Andere Art wählen	Elegir otro tipo	Choisir un autre type
+Nothing here suits this kind of card.	Itt semmi sem illik ehhez a kártyafajtához.	Hier passt nichts zu dieser Art Karte.	Aquí no hay nada para este tipo de tarjeta.	Rien ici ne convient à ce type de carte.
+Wrong: {0}	Rossz: {0}	Falsch: {0}	Incorrectas: {0}	Fausses : {0}
+Wrong answer	Rossz válasz	Falsche Antwort	Respuesta incorrecta	Mauvaise réponse
+Three of them, one on each line	Három darab, soronként egy	Drei Stück, eine pro Zeile	Tres, una en cada línea	Trois, une par ligne
+One that could be believed	Egy, ami hihető	Eine, die man glauben könnte	Una que parezca creíble	Une qui soit crédible
+A few words to type	Néhány begépelendő szó	Ein paar Wörter zum Tippen	Unas palabras para escribir	Quelques mots à taper
+3 to 8 steps, one on each line	3–8 lépés, soronként egy	3 bis 8 Schritte, einer pro Zeile	De 3 a 8 pasos, uno en cada línea	3 à 8 étapes, une par ligne
+One pair on each line, like Heart = pump	Soronként egy pár, például Szív = pumpa	Ein Paar pro Zeile, etwa Herz = Pumpe	Un par en cada línea, como Corazón = bomba	Une paire par ligne, comme Cœur = pompe
+Needs a short answer and 3 wrong options that differ from it.	Rövid válasz és 3 tőle eltérő rossz válasz kell.	Braucht eine kurze Antwort und 3 falsche, die sich davon unterscheiden.	Necesita una respuesta corta y 3 incorrectas distintas.	Il faut une réponse courte et 3 mauvaises réponses différentes.
+Needs a short answer and a wrong one that differs from it.	Rövid válasz és egy tőle eltérő rossz válasz kell.	Braucht eine kurze Antwort und eine andere, falsche.	Necesita una respuesta corta y una incorrecta distinta.	Il faut une réponse courte et une mauvaise réponse différente.
+The answer has to be one short line that the front does not say.	A válasz egy rövid sor legyen, ami nincs benne a kérdésben.	Die Antwort muss eine kurze Zeile sein, die nicht vorne steht.	La respuesta debe ser una línea corta que no esté en el anverso.	La réponse doit tenir en une courte ligne absente du recto.
+Needs 3 to 8 different steps.	3–8 különböző lépés kell.	Braucht 3 bis 8 verschiedene Schritte.	Necesita de 3 a 8 pasos distintos.	Il faut 3 à 8 étapes différentes.
+Needs 3 to 6 different pairs, like Heart = pump.	3–6 különböző pár kell, például Szív = pumpa.	Braucht 3 bis 6 verschiedene Paare, etwa Herz = Pumpe.	Necesita de 3 a 6 pares distintos, como Corazón = bomba.	Il faut 3 à 6 paires différentes, comme Cœur = pompe.

@@ -29,6 +29,35 @@ import java.io.File
 class CardTest : TabletTest() {
     private fun study() = runBlocking { cards.study.first { it != null }!! }
 
+    @Test fun aCardIsWrittenForAQuizMode() {
+        show(sample())
+        tap("Flashcards")
+        tap("New deck")
+        compose.onNode(hasSetTextAction() and hasContentDescription("Name")).performTextInput("Biology")
+        tap("Create")
+        tap("Add card")
+        fun type(field: String, text: String) = compose.onNode(hasSetTextAction() and hasContentDescription(field)).performTextInput(text)
+        fun add() = compose.onAllNodes(androidx.compose.ui.test.hasText("Add card")).let { it[it.fetchSemanticsNodes().lastIndex] }.performScrollTo().performClick()
+        tap("Multiple choice")
+        type("Front", "Which organ pumps blood?")
+        type("Back", "Heart")
+        type("Wrong options", "Liver\nLung")
+        await("Needs a short answer and 3 wrong options that differ from it.")
+        shot("cards-kind-choice")
+        type("Wrong options", "\nKidney")
+        add()
+        await("1 card added")
+        tap("Ordering")
+        type("Front", "Put a heartbeat in order")
+        type("Back", "Atria fill\nAtria contract\nVentricles contract")
+        shot("cards-kind-ordering")
+        add()
+        await("2 cards added")
+        val made = study().run { cardsIn(decks.single().id) }
+        assertEquals("Liver\nLung\nKidney", made[0].wrong)
+        assertEquals("1. Atria fill\n2. Atria contract\n3. Ventricles contract", made[1].back)
+    }
+
     @Test fun aDeckIsMadeReviewedAndRemembered() {
         show(sample())
         tap("Flashcards")

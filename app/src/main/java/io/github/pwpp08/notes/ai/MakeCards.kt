@@ -32,11 +32,16 @@ import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.cards.CardText
 import io.github.pwpp08.notes.cards.DeckPicker
+import io.github.pwpp08.notes.cards.KindPicker
+import io.github.pwpp08.notes.cards.QuizMode
+import io.github.pwpp08.notes.cards.asked
+import io.github.pwpp08.notes.cards.kindOf
 import io.github.pwpp08.notes.cards.LocalCards
 import io.github.pwpp08.notes.cards.NewCard
 import io.github.pwpp08.notes.cards.usualDeck
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.pdf.Pdfs
+import io.github.pwpp08.notes.ui.Button
 import io.github.pwpp08.notes.ui.IconButton
 import io.github.pwpp08.notes.ui.NotesDialog
 import io.github.pwpp08.notes.ui.Txt
@@ -66,17 +71,31 @@ fun MakeCardsDialog(
     var made by remember { mutableStateOf<List<MadeCard>?>(null) }
     var problem by remember { mutableStateOf<TutorProblem?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(attempt) {
+    var picked by remember { mutableStateOf(store.lastKind) }
+    var kind by remember { mutableStateOf<QuizMode?>(null) }
+    LaunchedEffect(kind, attempt) {
+        val wanted = kind ?: return@LaunchedEffect
         problem = null
         try {
             made = tutor.makeCards(
                 picture = picture,
                 text = text?.takeIf { it.isNotBlank() },
                 pages = pages,
-            ).ifEmpty { throw TutorProblem(tr("There was nothing here to make cards from.")) }
+                modes = wanted.asked,
+            ).ifEmpty {
+                throw TutorProblem(if (wanted.asked.isEmpty()) tr("There was nothing here to make cards from.") else tr("Nothing here suits this kind of card."))
+            }
         } catch (e: TutorProblem) {
             problem = e
         }
+    }
+    if (kind == null) {
+        KindPicker(listOf(QuizMode.Mixed) + QuizMode.types, picked, wrap = true) { picked = it }
+        WideButton(tr("Make cards"), {
+            store.lastKind = picked
+            kind = picked
+        })
+        return@NotesDialog
     }
     val study by store.study.collectAsState()
     val cards = made
@@ -85,6 +104,10 @@ fun MakeCardsDialog(
     if (failed != null) {
         Txt(failed.message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, maxLines = 6)
         WideButton(tr("Try again"), { attempt++ })
+        Button(tr("Choose another kind"), {
+            problem = null
+            kind = null
+        })
         return@NotesDialog
     }
     if (cards == null || decks == null) {
@@ -97,6 +120,9 @@ fun MakeCardsDialog(
             Column(Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 CardText(card.front, NotesType.bodyStrong)
                 CardText(card.back, NotesType.body)
+                val made = kindOf(card.back, card.wrong)
+                if (made != QuizMode.Flashcards) Txt(made.label, style = NotesType.caption, color = colors.ink3)
+                card.wrong?.let { Txt(tr("Wrong: {0}", it.replace("\n", " \u00B7 ")), style = NotesType.caption, color = colors.ink3, maxLines = 6) }
             }
             IconButton(R.drawable.ic_x, tr("Leave this card out"), {
                 made = cards - card
@@ -109,7 +135,7 @@ fun MakeCardsDialog(
         store.work {
             val deck = deckId ?: addDeck(title).id
             lastDeck = deck
-            val added = addCards(deck, cards.map { NewCard(it.front, it.back) })
+            val added = addCards(deck, cards.map { NewCard(it.front, it.back, wrong = it.wrong) })
             learning.decided(doc.id, cards.zip(added.map { it.id }), left)
         }
         onClose()

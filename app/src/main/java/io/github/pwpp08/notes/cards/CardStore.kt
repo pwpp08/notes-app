@@ -48,6 +48,8 @@ class CardStore(
     /** The card being made from circled ink, if any, and the deck the last one went to. */
     var lassoCard by mutableStateOf<LassoCard?>(null)
     var lastDeck: String? = null
+    /** The kind of card the tutor was last asked for. */
+    var lastKind = QuizMode.Flashcards
 
     /** Quizzes under way by their place, and where lists were scrolled to. Kept while the app is alive, so that leaving a screen loses nothing. */
     internal val quizzes = mutableStateMapOf<String, Quiz>()
