@@ -178,6 +178,16 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
     /** What the toolbar covers of the open page, in pixels from the page's corner. Empty when there is none. */
     var toolbarAt by mutableStateOf(IntRect.Zero)
 
+    private val readers = mutableStateMapOf<String, Boolean>()
+
+    /** Whether a document is only being read, with all that writes put away. Remembered for each one, on this device. */
+    fun readingMode(doc: String): Boolean = readers[doc] ?: settings.getBoolean("read:$doc", false)
+
+    fun readingMode(doc: String, on: Boolean) {
+        readers[doc] = on
+        settings.edit { if (on) putBoolean("read:$doc", true) else remove("read:$doc") }
+    }
+
     /** How each document was moved and zoomed when it was left, by its id. Kept while the app is open. */
     val places = mutableMapOf<String, Viewport>()
 

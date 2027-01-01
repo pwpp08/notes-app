@@ -74,6 +74,8 @@ The first start, in `ui/Welcome.kt`: three lines about the app and a question fo
 
 Crash reports, in `crash/`: `CrashReports` writes down what ended the app and offers it on Home at the next start. The report is shown in full and leaves the device only when the person shares it with an app of their own.
 
+Reading mode, under More tools, is for going through notes without changing them: the toolbar, widgets, selection and writing helpers go, pen and finger only move and zoom the page, and tape, notes, links and recordings still answer a tap. Search stays, beside the button that brings the pens back. Each document remembers it on this device (`Tools.readingMode`, `PageView.readOnly`).
+
 ## On a phone
 
 A phone is for viewing, organizing and studying; notes are written on a tablet. `Tools.phone` and `Room.viewer` go by the device and leave out the toolbar, new notebooks and canvases, recordings, the tutor and the larger widgets. A document fills the screen and one finger moves it, with the buttons of `PhoneTray` in the corner: widgets, and the side panel (`PhonePanel`), which slides over the page.

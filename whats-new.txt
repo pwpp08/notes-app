@@ -7,6 +7,7 @@ Pick a pen from a drawing of it, set the thickness on a slider with minus and pl
 Arrange the toolbar by dragging on the new Customize toolbar screen: tap the toolbar's handle and Customize.
 Math: answers now appear faintly in your own handwriting, sooner, and equations with x show the steps. Tap to keep them; they are ordinary ink, and go when you erase the equation. The labels around the equation are gone.
 Design covers with patterns, pictures and stickers, print planners, study and journal pages, pick nine paper colors, and turn pages sideways, one or two at a time: see Note style and Page settings in the Paper menu, and Edit cover in a document's menu.
+Reading mode: under More tools, puts the pens and everything else away, so a pen or a finger only moves through your notes.
 Smarter Make digital: smooth curve rendering, zero-baseline area fills, a Smooth/Straight toggle, and automatic detection of drawn diagrams/charts/tables right on the selection menu (with the old selection color dots removed).
 Pen hover tooltips now appear when hovering a stylus or mouse over toolbar buttons, selection actions, icon buttons, and tool-wheel icons.
 Handwriting fixes: To text reads the selected ink directly with improved line grouping, spellcheck adds everyday English and Hungarian words and checks alternative OCR guesses, and lasso/reflow keep dots and accents attached to their letters.

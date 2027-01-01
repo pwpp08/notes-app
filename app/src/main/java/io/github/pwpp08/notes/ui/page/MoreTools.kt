@@ -75,6 +75,7 @@ internal fun MoreTools(
     backLabel: String? = null,
     onHome: (() -> Unit)? = null,
     docMenuItems: List<MenuItem> = emptyList(),
+    onRead: (() -> Unit)? = null,
     showDocHeader: Boolean = false,
     onToggleDocHeader: (() -> Unit)? = null,
     buttonSize: Dp = 48.dp,
@@ -197,6 +198,7 @@ internal fun MoreTools(
                 }
             }
             val tiles = buildList<Triple<String, Int, Pair<Boolean, () -> Unit>>> {
+                if (onRead != null) add(Triple(tr("Reading mode"), R.drawable.ic_eye, false to { open = false; onRead() }))
                 add(Triple(tr("Text"), R.drawable.ic_type, (tools.tool == Tool.Text) to { take(Tool.Text) }))
                 add(Triple(tr("Sticky note"), R.drawable.ic_sticky_note, false to { view.placeNote(); open = false }))
                 add(Triple(tr("Tape"), R.drawable.ic_bandage, (tools.tool == Tool.Tape) to { take(Tool.Tape) }))

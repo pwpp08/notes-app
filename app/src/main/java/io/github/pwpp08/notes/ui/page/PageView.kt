@@ -206,8 +206,25 @@ class PageView(
         over.invalidate()
     }
 
+    /** Reading mode: pen and finger only move the page and tap what opens, and nothing is changed. */
+    var readOnly = false
+        set(value) {
+            if (value == field) return
+            if (value) {
+                finishWriting()
+                editor.deselect()
+                tools.dropper = null
+                ruler = null
+                calipers = null
+                ringed = null
+                clearCircled()
+                over.invalidate()
+            }
+            field = value
+        }
+
     /** Whether pens and fingers can change anything here. */
-    private val writes get() = tools.out && grab == null
+    private val writes get() = tools.out && grab == null && !readOnly
 
     var colors: PaperColors = PaperColors(0, 0, 0, 0, 0, 0, 0, 0)
         set(value) {
@@ -745,7 +762,7 @@ class PageView(
             PenButton.Ask -> now.copy(tool = Tool.Ask)
             PenButton.Undo, PenButton.Flip, PenButton.Move, PenButton.Write -> null
         }
-        if (job == null) when {
+        if (job == null && !readOnly) when {
             next != null -> {
                 val to = if (now != next) next else swapped?.takeIf { it.second == now }?.first ?: now.copy(tool = Tool.Pen)
                 swapped = now to to
@@ -884,6 +901,8 @@ class PageView(
     }
 
     private fun works(event: MotionEvent, index: Int): Boolean {
+        // The pen is a finger here.
+        if (readOnly) return false
         if (event.getToolType(index).isPen()) return true
         if (event.pointerCount > 1 || SPen.isNear) return false
         val x = event.getX(index)
@@ -1530,6 +1549,7 @@ class PageView(
                 grab.seek(this@PageView, viewport.toPageX(x), viewport.toPageY(y)) { if (it != null && on && !moved && most == 1 && touch == now) pickUp(it) }
                 return@Runnable
             }
+            if (readOnly) return@Runnable
             val item = editor.itemAt(viewport.toPageX(x), viewport.toPageY(y)) ?: return@Runnable
             drop()
             editor.selectItem(item.id)
@@ -1558,7 +1578,7 @@ class PageView(
 
         fun down(event: MotionEvent) {
             if (event.actionMasked == MotionEvent.ACTION_DOWN || !on) {
-                if (SPen.isNear) return
+                if (SPen.isNear && !readOnly) return
                 on = true
                 touch++
                 most = 0
@@ -1595,15 +1615,17 @@ class PageView(
             val at = (0 until event.pointerCount).filter { it != except }
             count = at.size
             if (at.isEmpty()) return
-            x = at.map { event.getX(it) }.average().toFloat()
-            y = at.map { event.getY(it) }.average().toFloat()
-            spread = at.map { hypot(event.getX(it) - x, event.getY(it) - y) }.average().toFloat()
-            angle = if (at.size < 2) 0f else atan2(event.getY(at[1]) - event.getY(at[0]), event.getX(at[1]) - event.getX(at[0]))
+            // While reading, the hand that holds the pen may rest on the screen and must not pull the page about.
+            val led = if (readOnly) at.filter { event.getToolType(it).isPen() }.ifEmpty { at } else at
+            x = led.map { event.getX(it) }.average().toFloat()
+            y = led.map { event.getY(it) }.average().toFloat()
+            spread = led.map { hypot(event.getX(it) - x, event.getY(it) - y) }.average().toFloat()
+            angle = if (led.size < 2) 0f else atan2(event.getY(led[1]) - event.getY(led[0]), event.getX(led[1]) - event.getX(led[0]))
         }
 
         fun move(event: MotionEvent) {
             if (!on || event.pointerCount != count) return
-            if (SPen.isNear) return drop()
+            if (SPen.isNear && !readOnly) return drop()
             speed?.addMovement(event)
             val (x0, y0, spread0) = Triple(x, y, spread)
             val angle0 = angle
@@ -1628,7 +1650,7 @@ class PageView(
             val rawZoom = if (count > 1 && spread0 > 1f && !tools.choices.zoomLocked) spread / spread0 else 1f
             val zoom = if (rawZoom.isFinite() && rawZoom > 0f) rawZoom else 1f
             zoomed *= zoom
-            if (count == 1 && tools.choices.twoFingerPanOnly) return
+            if (count == 1 && tools.choices.twoFingerPanOnly && !readOnly) return
             val asked = viewport.moved(x - x0, y - y0, zoom, x0, y0, zoomLimits)
             look(asked)
             // What the page would not follow counts as pulling. Require a deliberate pull and brief hold.
@@ -1666,7 +1688,7 @@ class PageView(
             }
             // After a pinch the last finger's speed means nothing. Two fingers that only moved the page may let it glide,
             // since they are the way to scroll while one of them writes.
-            val slides = (most == 1 && !tools.choices.twoFingerPanOnly) || most == 2 && (tools.fingerWrites || tools.choices.twoFingerPanOnly) && abs(zoomed - 1) < 0.08f
+            val slides = (most == 1 && (!tools.choices.twoFingerPanOnly || readOnly)) || most == 2 && (tools.fingerWrites || tools.choices.twoFingerPanOnly) && abs(zoomed - 1) < 0.08f
             val from = turning
             if (moved && from != null && viewport.scale <= fit() * 1.02f) {
                 if (slides) settle(from, vx, vy)
@@ -1674,7 +1696,7 @@ class PageView(
             if (moved || event.eventTime - since > 350) return
             if (most == 1 && grab == null && typing == null && writes && onOffer(viewport.toPageX(x), viewport.toPageY(y))) return
             when (most) {
-                1 -> if (grab != null) mark(x, y) else if (typing != null) onLeaveText() else if (writes && tools.tool == Tool.Text) onText(viewport.toPageX(x), viewport.toPageY(y), null) else if (tools.out && tools.tool == Tool.Lasso) tap(x, y, since, event.eventTime) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
+                1 -> if (grab != null) mark(x, y) else if (typing != null) onLeaveText() else if (writes && tools.tool == Tool.Text) onText(viewport.toPageX(x), viewport.toPageY(y), null) else if (writes && tools.tool == Tool.Lasso) tap(x, y, since, event.eventTime) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
                 2 -> if (writes) when (tools.choices.twoFingerTap) {
                     TwoFingerTap.Undo -> tools.undo(editor)
                     TwoFingerTap.Redo -> tools.redo(editor)

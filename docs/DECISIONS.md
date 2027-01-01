@@ -37,6 +37,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | One PDF can be in several notebooks, and stays in the library when taken off | Agent | |
 | The page a document was left at is kept on each device, not synced | Agent | |
 | A handwritten sentence is found by the shape of its marks (a dot on the line), blank lines and wide gaps, not by reading the text | Agent | Works at once, offline, in any language and without the downloaded handwriting model |
+| Reading mode puts away everything that writes, the widgets too. Finding words stays, and what only opens or uncovers still answers a tap. Each document remembers it on its device | Owner asked for the mode, agent chose the rest | "No pens or anything". Remembered, so that a resting hand cannot write after coming back |
 
 ## Covers, note styles and page settings
 
