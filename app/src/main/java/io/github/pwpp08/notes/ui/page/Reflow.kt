@@ -276,6 +276,22 @@ private fun estimateScale(strokes: List<ReflowStroke>): Float {
 private fun ReflowStroke.isSmall(scale: Float): Boolean =
     max(bounds.wide, bounds.tall) <= 0.55f * scale || (bounds.tall < 0.3f * scale && bounds.wide < 1.5f * scale)
 
+/**
+ * Splits [strokes] into letter bodies and marks, which join a line or a word but never start one.
+ * Small strokes are marks. So is a narrow one hanging just over another stroke: a long Hungarian
+ * accent is taller than a dot, and left as a letter it starts a line of its own above the writing,
+ * which then takes the t's and k's with it.
+ */
+private fun marksApart(strokes: List<ReflowStroke>, scale: Float): Pair<List<ReflowStroke>, List<ReflowStroke>> {
+    val (marks, bodies) = strokes.partition { s -> s.isSmall(scale) || strokes.any { s.hangsOver(it, scale) } }
+    return if (bodies.isEmpty()) strokes to emptyList() else bodies to marks
+}
+
+private fun ReflowStroke.hangsOver(other: ReflowStroke, scale: Float): Boolean =
+    bounds.wide <= 0.7f * scale && bounds.tall <= scale &&
+        bounds.left <= other.bounds.right + 0.25f * scale && bounds.right >= other.bounds.left - 0.25f * scale &&
+        bounds.bottom <= other.bounds.centerY && other.bounds.top - bounds.bottom <= 0.8f * scale
+
 private class LineRow(first: ReflowStroke) {
     val main = mutableListOf(first)
     val small = mutableListOf<ReflowStroke>()
@@ -304,9 +320,7 @@ private class LineRow(first: ReflowStroke) {
 }
 
 private fun clusterLines(strokes: List<ReflowStroke>, scale: Float): List<LineRow> {
-    val (smallRaw, mainRaw) = strokes.partition { it.isSmall(scale) }
-    val main = if (mainRaw.isEmpty()) strokes else mainRaw
-    val small = if (mainRaw.isEmpty()) emptyList() else smallRaw
+    val (main, small) = marksApart(strokes, scale)
 
     val rows = mutableListOf<LineRow>()
     for (stroke in main.sortedBy { it.bounds.left }) {
@@ -333,9 +347,7 @@ private class StrokeClump(val box: Bounds, val ids: List<String>)
 
 /** Merges horizontally overlapping strokes on a line into clumps, keeping dots and accents with their letter. */
 private fun clumpsOf(strokes: List<ReflowStroke>, scale: Float): List<StrokeClump> {
-    val (smallRaw, mainRaw) = strokes.partition { it.isSmall(scale) }
-    val main = if (mainRaw.isEmpty()) strokes else mainRaw
-    val small = if (mainRaw.isEmpty()) emptyList() else smallRaw
+    val (main, small) = marksApart(strokes, scale)
     val clumps = mutableListOf<StrokeClump>()
     for (s in main.sortedBy { it.bounds.left }) {
         val last = clumps.lastOrNull()

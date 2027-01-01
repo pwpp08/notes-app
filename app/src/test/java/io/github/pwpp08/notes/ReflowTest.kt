@@ -252,4 +252,60 @@ class ReflowTest {
         assertEquals(stemMove.c, dotMove.c, 0.001f)
         assertEquals(stemMove.f, dotMove.f, 0.001f)
     }
+
+    /** "Az oroszlánok évente kétszer párzanak", boxes traced from a photo of it on the owner's tablet. */
+    private fun hungarianSentence(): List<List<ReflowStroke>> {
+        fun word(name: String, vararg boxes: IntArray) = boxes.mapIndexed { i, (l, t, r, b) ->
+            ReflowStroke("$name$i", Bounds(l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat()))
+        }
+        fun box(l: Int, t: Int, r: Int, b: Int) = intArrayOf(l, t, r, b)
+        return listOf(
+            word("az", box(35, 45, 105, 178), box(104, 140, 130, 180)),
+            word(
+                "oroszlanok",
+                box(305, 128, 345, 165), box(348, 128, 372, 162), box(374, 126, 410, 165), box(412, 126, 450, 166),
+                box(452, 124, 490, 166), box(492, 88, 535, 165), box(537, 125, 580, 164), box(590, 95, 606, 125),
+                box(582, 128, 620, 162), box(622, 126, 650, 162), box(652, 90, 688, 162),
+            ),
+            word(
+                "evente",
+                box(850, 140, 885, 182), box(872, 82, 890, 115), box(892, 142, 925, 180), box(928, 142, 958, 184),
+                box(962, 142, 1002, 184), box(1012, 78, 1048, 186), box(1005, 122, 1058, 132), box(1042, 158, 1062, 190),
+            ),
+            word(
+                "ketszer",
+                box(1175, 96, 1232, 180), box(1246, 68, 1262, 100), box(1232, 138, 1262, 180), box(1262, 100, 1292, 182),
+                box(1294, 138, 1330, 180), box(1332, 140, 1368, 178), box(1370, 142, 1420, 176),
+            ),
+            word(
+                "parzanak",
+                box(1515, 130, 1565, 238), box(1566, 140, 1600, 180), box(1578, 96, 1596, 122), box(1602, 140, 1635, 178),
+                box(1637, 140, 1670, 180), box(1672, 140, 1705, 178), box(1707, 142, 1738, 180), box(1736, 92, 1852, 182),
+            ),
+        )
+    }
+
+    @Test fun hungarianAccentsAndTallLettersStayWithTheirWords() {
+        val written = hungarianSentence()
+        val expected = written.map { word -> word.map { it.id }.toSet() }
+        val plan = ReflowPlan.of(written.flatten())
+        assertEquals(expected, plan.words.map { it.ids.toSet() })
+
+        // Narrowed, every word still moves in one piece and reads in the same order.
+        val narrow = plan.layout(targetWidth = 900f)
+        assertTrue(narrow.lines.size >= 2)
+        assertEquals(expected, narrow.lines.flatten().map { it.ids.toSet() })
+        for (word in expected) assertEquals(1, word.map { narrow.moves.getValue(it) }.distinct().size)
+    }
+
+    @Test fun anAccentDoesNotStartALineOfItsOwnOnTwoLines() {
+        val first = hungarianSentence().flatten()
+        val second = first.map {
+            ReflowStroke("second_" + it.id, Bounds(it.bounds.left, it.bounds.top + 200f, it.bounds.right, it.bounds.bottom + 200f))
+        }
+        val plan = ReflowPlan.of(first + second)
+        assertEquals(10, plan.words.size)
+        assertTrue(plan.words.take(5).all { word -> word.ids.none { it.startsWith("second_") } })
+        assertTrue(plan.words.drop(5).all { word -> word.ids.all { it.startsWith("second_") } })
+    }
 }
