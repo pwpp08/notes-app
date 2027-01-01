@@ -122,7 +122,7 @@ fun SettingsScreen(
         if (!LocalRoom.current.viewer) {
             Group(tr("Pen and gestures")) {
                 Toggle(tr("Scribble to delete"), settings.scribbleDeletes, tr("Scribble over a word, line or shape with the pen to remove it")) { settings.scribbleDeletes = it }
-                Toggle(tr("Solve written sums"), settings.solvesSums, tr("Write a sum that ends in = to see the answer behind it. Tap the answer to keep it")) { settings.solvesSums = it }
+                Toggle(tr("Solve written sums"), settings.solvesSums, tr("Write a sum that ends in = or an equation with x to see the answer in your handwriting. Tap it to keep it")) { settings.solvesSums = it }
                 Toggle(tr("Auto-refine handwriting"), settings.autoRefineInk, tr("Gently smooths handwritten strokes on device as you write")) { settings.autoRefineInk = it }
                 Toggle(tr("Check handwriting spelling"), settings.spellcheckInk, tr("Underlines misspelled handwritten words and rewrites fixes in your handwriting")) { settings.spellcheckInk = it }
                 Toggle(tr("Autocomplete sentences"), settings.autocompleteInk, tr("Suggests word completions from your notes and writes them in your handwriting")) { settings.autocompleteInk = it }

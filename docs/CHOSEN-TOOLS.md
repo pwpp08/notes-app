@@ -88,7 +88,7 @@ Behind "More tools". Draw along what should be hidden, and a level strip lies th
 
 *Write a sum that ends in = and the answer appears. Your tutor explains; this only fills in the result.*
 
-When a line written since the document was opened ends in `=`, the answer shows behind it in orange with what was read below. A tap keeps it as a text box. Whatever is not plainly a sum gets no answer. Fractions, roots and columns are not part of this. The switch is "Solve written sums" in the settings.
+Changed on 1 January 2027 from the drawing above: when a line written since the document was opened ends in `=`, or is an equation with one unknown, the answer or the steps to it show faintly in the person's own handwriting. A tap of the pen or a finger writes them as ink. The eraser takes that ink away, and it goes by itself when what it answers is rubbed out. Equations of the first and second degree are solved exactly; whatever is not plainly one gets no answer. Columns, roots in what is written and two unknowns are not part of this. The switch is "Solve written sums" in the settings.
 
 ## Things to put on a page
 

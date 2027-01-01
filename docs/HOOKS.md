@@ -61,6 +61,12 @@ The app speaks five languages. Every text a person sees or hears read out is wri
 - `shapeOf` turns down whatever goes to and fro as often as a scribble (`PASSES`).
 - A new shape is a branch in `shapeOf` that returns a `Shape`. `Shape.inputs` draws it as the pen would, with a short wait at each corner, because Ink rounds corners off otherwise.
 
+## Written answers
+
+- `reading/MathHand.kt` writes an answer in the person's own signs: from the line itself, then the typeface studio, then `math_hand.json` (lines whose answer was kept), then numbers in their notes, then plain drawn lines.
+- A stroke of an answer names the ink it answers in its id (`answerId`, `sourcesOf`), so no column was needed. `PageEditor.commit` takes it away with any of those strokes, in the same step to undo. Copies get ordinary ids and stay.
+- `PageView.onOffer` gets a still tap of the pen or a finger first. A faint offer takes no touches otherwise, so writing over it works.
+
 ## Things on a page
 
 `PlacedItem` in `data/Ink.kt` is one row for anything placed on a page: a picture or another document (`shownDoc`, any type). `addItem`, `changeItem` and `removeItem` on the editor can be undone.

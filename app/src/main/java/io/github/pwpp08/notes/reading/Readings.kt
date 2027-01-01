@@ -236,6 +236,19 @@ class Readings(
         }
     }
 
+    /**
+     * What one line of a calculation says, at once: digits read the same in every language, so
+     * only one model is asked. Null while none is here.
+     */
+    suspend fun readMath(line: InkLine): String? {
+        val language = listOf(Language.English, Language.preferred).plus(Language.entries).firstOrNull { recogniser.ready(it) }
+        if (language == null) {
+            fetch(Language.preferred)
+            return null
+        }
+        return recogniser.read(line, language, "").firstOrNull()
+    }
+
     /** Where [typed] was typed on a page or in a table there. */
     private suspend fun inTyped(typed: String, docId: String?): List<NoteFind> {
         val wanted = spellings(typed).firstOrNull() ?: return emptyList()

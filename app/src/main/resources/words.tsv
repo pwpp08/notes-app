@@ -913,7 +913,7 @@ Pen and gestures	Toll és mozdulatok	Stift und Gesten	Lápiz y gestos	Stylet et 
 Scribble to delete	Firka a törléshez	Zum Löschen kritzeln	Garabatear para borrar	Gribouiller pour effacer
 Scribble over a word, line or shape with the pen to remove it	Firkálj át a tollal egy szót, vonalat vagy alakzatot, és eltűnik	Kritzle mit dem Stift über ein Wort, eine Linie oder Form, um sie zu entfernen	Garabatea con el lápiz sobre una palabra, línea o forma para quitarla	Gribouille avec le stylet sur un mot, un trait ou une forme pour l'enlever
 Solve written sums	Leírt számítások megoldása	Geschriebene Rechnungen lösen	Resolver cuentas escritas	Résoudre les calculs écrits
-Write a sum that ends in = to see the answer behind it. Tap the answer to keep it	Írj egy =-re végződő számítást, és mögötte megjelenik az eredmény. Koppints rá, ha megtartanád	Schreibe eine Rechnung, die mit = endet, und dahinter steht das Ergebnis. Tippe darauf, um es zu behalten	Escribe una cuenta que acabe en = para ver el resultado detrás. Toca el resultado para conservarlo	Écris un calcul qui finit par = pour voir le résultat derrière. Touche le résultat pour le garder
+Write a sum that ends in = or an equation with x to see the answer in your handwriting. Tap it to keep it	Írj =-re végződő számítást vagy x-es egyenletet, és megjelenik a válasz a kézírásoddal. Koppints rá, ha megtartanád	Schreibe eine Rechnung, die auf = endet, oder eine Gleichung mit x, um die Antwort in deiner Handschrift zu sehen. Tippe sie an, um sie zu behalten	Escribe una cuenta que termine en = o una ecuación con x para ver la respuesta con tu letra. Tócala para conservarla	Écris un calcul qui finit par = ou une équation avec x pour voir la réponse dans ton écriture. Touche-la pour la garder
 Hold for a clean shape	Tartsd a szép alakzathoz	Halten für eine saubere Form	Mantener para una forma limpia	Maintenir pour une forme nette
 Keep the pen still after drawing a circle, a line or a rectangle	Ne mozdítsd a tollat, miután kört, vonalat vagy téglalapot rajzoltál	Halte den Stift still, nachdem du einen Kreis, eine Linie oder ein Rechteck gezeichnet hast	Deja quieto el lápiz después de dibujar un círculo, una línea o un rectángulo	Garde le stylet immobile après avoir tracé un cercle, un trait ou un rectangle
 Off, a finger moves the page	Ki, az ujjad az oldalt mozgatja	Aus, ein Finger bewegt die Seite	No, un dedo mueve la página	Désactivé, un doigt déplace la page
@@ -1237,12 +1237,6 @@ Autocomplete sentences	Mondatok automatikus kiegészítése	Sätze automatisch v
 Suggests word completions from your notes and writes them in your handwriting	Kiegészítéseket javasol a jegyzeteidből és a saját kézírásoddal írja be	Schlägt Ergänzungen aus deinen Notizen vor und schreibt sie in deiner Handschrift	Sugiere palabras de tus notas y las escribe con tu letra	Suggère des complétions depuis vos notes dans votre écriture
 Ignore	Mellőzés	Ignorieren	Ignorar	Ignorer
 More…	Továbbiak…	Mehr…	Más…	Plus…
-Solve	Megoldás	Lösen	Resolver	Résoudre
-Insert graph	Grafikon beszúrása	Graphen einfügen	Insertar gráfico	Insérer un graphique
-Ask AI	AI megkérdezése	KI fragen	Preguntar a la IA	Demander à l’IA
-Copy LaTeX	LaTeX másolása	LaTeX kopieren	Copiar LaTeX	Copier LaTeX
-Copied LaTeX.	LaTeX kimásolva.	LaTeX kopiert.	LaTeX copiado.	LaTeX copié.
-Convert	Átalakítás	Umwandeln	Convertir	Convertir
 Restyle	Újrarajzolás	Neu zeichnen	Rediseñar	Redessiner
 Diagram	Diagram	Diagramm	Diagrama	Diagramme
 3D	3D	3D	3D	3D
