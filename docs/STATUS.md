@@ -88,6 +88,8 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Two and three taps on handwriting** with a real S Pen and real notes: the pause between taps (`TAPS_APART` in `PageView.kt`), and whether full stops, question and exclamation marks are told from commas. Sentences are found by the shape of the marks, not by reading the text, so a heading without a stop joins the sentence under it unless a blank line parts them.
 - **Quick record** from the New menu with a real microphone and permission prompt, and **precision partial erasing / auto-deselect / rectangular lasso** with a real S Pen.
 
+- **The drawn pen picker, thickness slider and "Customize toolbar"** were tried on a virtual tablet only: not with a real pen or finger, whose drag on the slider and on the list may feel different.
+
 ## Known gaps
 
 - "What is new", a few messages from the server and the name under the icon are in English in every language.

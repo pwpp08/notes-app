@@ -104,12 +104,18 @@ data class ToolbarSlots(val slots: List<ToolbarTool>) {
         return ToolbarSlots(copy)
     }
 
-    fun replace(old: ToolbarTool, with: ToolbarTool): ToolbarSlots {
-        val index = slots.indexOf(old)
-        if (index < 0 || old in REQUIRED || with in slots) return this
-        val copy = slots.toMutableList()
-        copy[index] = with
-        return ToolbarSlots(copy)
+    /**
+     * Puts a tool at a place among those that [shows] lets through, which is how a person sees them.
+     * Any place past the last one takes it off the toolbar. Gives back the same when that cannot be.
+     */
+    fun place(tool: ToolbarTool, at: Int, shows: (ToolbarTool) -> Boolean = { true }): ToolbarSlots {
+        val others = slots.filter { shows(it) && it != tool }
+        val on = tool in slots
+        // The place after the last one is still on the toolbar for a tool that comes to it.
+        if (at > others.size || at < 0) return if (on) toggle(tool) else this
+        val rest = slots - tool
+        val next = others.getOrNull(at)?.let(rest::indexOf) ?: others.lastOrNull()?.let { rest.indexOf(it) + 1 } ?: rest.size
+        return ToolbarSlots(rest.take(next) + tool + rest.drop(next))
     }
 
     companion object {
@@ -266,13 +272,18 @@ enum class TwoFingerTap(private val said: String) {
     }
 }
 
-/** A user-saved named pen preset (e.g. "Red 0.5mm dashed"). */
+/** A favorite pen or highlighter. [name] tells it from the others; whoever did not give it one sees what it is instead. */
 data class SavedPenPreset(
     val name: String,
     val color: Int,
     val size: Float,
     val look: String? = null,
 ) {
+    val highlights get() = look == HIGHLIGHTER
+
+    /** Null when nobody named it. */
+    val ownName get() = name.takeIf { it != unnamed(color, size, look).name }
+
     fun encode(): String = listOf(
         name.replace("|", " ").replace(";", " ").trim(),
         color.toString(),
@@ -281,6 +292,13 @@ data class SavedPenPreset(
     ).joinToString("|")
 
     companion object {
+        const val MOST = 12
+
+        /** Stands where the look of a pen does. */
+        const val HIGHLIGHTER = "highlighter"
+
+        fun unnamed(color: Int, size: Float, look: String?) = SavedPenPreset("${look ?: "pen"} $size $color", color, size, look)
+
         fun decode(raw: String): SavedPenPreset? {
             val parts = raw.split('|')
             if (parts.size < 3) return null
@@ -292,10 +310,10 @@ data class SavedPenPreset(
         }
 
         fun decodeList(raw: String): List<SavedPenPreset> =
-            raw.split(';').mapNotNull(::decode).take(12)
+            raw.split(';').mapNotNull(::decode).take(MOST)
 
         fun encodeList(list: List<SavedPenPreset>): String =
-            list.take(12).joinToString(";") { it.encode() }
+            list.take(MOST).joinToString(";") { it.encode() }
     }
 }
 
@@ -343,8 +361,17 @@ class Settings(private val saved: SharedPreferences) {
     var savedPenPresetsRaw by choice("savedPenPresets", "") { it }
     val savedPenPresets: List<SavedPenPreset> get() = SavedPenPreset.decodeList(savedPenPresetsRaw)
     fun savePenPreset(preset: SavedPenPreset) {
-        val next = (savedPenPresets.filterNot { it.name.equals(preset.name, ignoreCase = true) } + preset).takeLast(12)
+        val next = (savedPenPresets.filterNot { it.name.equals(preset.name, ignoreCase = true) } + preset).takeLast(SavedPenPreset.MOST)
         savedPenPresetsRaw = SavedPenPreset.encodeList(next)
+    }
+    /** An empty name takes the given one away again. One that another has already is not taken. */
+    fun renamePenPreset(old: String, to: String) {
+        val all = savedPenPresets
+        val preset = all.find { it.name == old } ?: return
+        val clean = to.replace('|', ' ').replace(';', ' ').trim()
+        val next = if (clean.isEmpty()) SavedPenPreset.unnamed(preset.color, preset.size, preset.look) else preset.copy(name = clean)
+        if (all.any { it !== preset && it.name.equals(next.name, ignoreCase = true) }) return
+        savedPenPresetsRaw = SavedPenPreset.encodeList(all.map { if (it === preset) next else it })
     }
     fun removePenPreset(name: String) {
         savedPenPresetsRaw = SavedPenPreset.encodeList(savedPenPresets.filterNot { it.name == name })

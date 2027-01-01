@@ -630,6 +630,9 @@ private fun Page(
                 editor.deselect()
                 tools.tool = Tool.Ask
             }
+            // Here and not in the toolbar, whose buttons are made anew while they are moved about.
+            var arranging by remember { mutableStateOf(false) }
+            if (arranging) DocToolbarDialog(doc.id, folderChain, library, tools.choices) { arranging = false }
             if (!reading) Toolbar(
                 editor, tools, toolbarSlots,
                 canPaste = pictures.copied || (tools.tool == Tool.Lasso || tools.snapped) && !tools.clipboard.isEmpty,
@@ -639,6 +642,7 @@ private fun Page(
                     val pageId = view?.let { editor.leaves.getOrNull(it.current)?.page?.id } ?: editor.leaves.firstOrNull()?.page?.id
                     if (pageId != null) editor.clearPage(pageId)
                 },
+                onCustomize = { arranging = true },
             ) { tool ->
                 when (tool) {
                     ToolbarTool.Widgets -> if (viewer) widgets?.let { WidgetTools(it) }
@@ -646,6 +650,7 @@ private fun Page(
                         editor, doc.type, desk, onDesk, penButton, onPenButton, tools, doc,
                         library = library,
                         folderChain = folderChain,
+                        onToolbar = { arranging = true },
                         showDocHeader = chrome?.showHeader == true,
                         onToggleDocHeader = chrome?.onToggleHeader,
                         onPdfCards = if (doc.type == DocType.Pdf) { { pickingPdfCards = true } } else null,

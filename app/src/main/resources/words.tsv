@@ -449,14 +449,11 @@ this notebook and its PDFs	ez a füzet és a PDF-jei	dieses Notizbuch und seine 
 this document only	csak ez a dokumentum	nur dieses Dokument	solo este documento	ce document seulement
 Hold it while the pen touches the page. This is for {0}.	Tartsd nyomva, amíg a toll az oldalhoz ér. Erre vonatkozik: {0}.	Halte sie, während der Stift die Seite berührt. Das gilt für: {0}.	Mantenlo pulsado mientras el lápiz toca la página. Vale para {0}.	Garde-le appuyé pendant que le stylet touche la page. Cela vaut pour {0}.
 Use Settings: {0}	Beállítások szerint: {0}	Wie Einstellungen: {0}	Usar Ajustes: {0}	Selon Réglages : {0}
-{0} presets	Mentett beállítások: {0}	Vorgaben: {0}	Preajustes: {0}	Préréglages : {0}
-Kind	Fajta	Art	Tipo	Type
 Pen	Toll	Stift	Pluma	Stylo
 Line	Vonal	Linie	Línea	Trait
 {0} line	Vonal: {0}	Linie: {0}	Línea: {0}	Trait : {0}
 Solid	Folytonos	Durchgezogen	Continua	Plein
 Thickness	Vastagság	Stärke	Grosor	Épaisseur
-Thickness {0}	Vastagság: {0}	Stärke {0}	Grosor {0}	Épaisseur {0}
 Steadier lines	Nyugodtabb vonalak	Ruhigere Linien	Líneas más firmes	Traits plus stables
 Keep level	Vízszintesen tartás	Waagerecht halten	Mantener horizontal	Garder horizontal
 Write with a finger	Írás ujjal	Mit dem Finger schreiben	Escribir con un dedo	Écrire avec un doigt
@@ -1309,7 +1306,6 @@ Newest first	Legújabb elöl	Neueste zuerst	Más recientes primero	Plus récents
 Oldest first	Legrégebbi elöl	Älteste zuerst	Más antiguos primero	Plus anciens d’abord
 One finger will not scroll the page	Egy ujj nem görgeti az oldalt	Ein Finger scrollt die Seite nicht	Un dedo no desplazará la página	Un doigt ne fera pas défiler la page
 Pan with two fingers only	Görgetés csak két ujjal	Nur mit zwei Fingern verschieben	Desplazar solo con dos dedos	Déplacer avec deux doigts uniquement
-Preset name	Beállítás neve	Vorlagenname	Nombre del ajuste	Nom du préréglage
 Prevents pinches from changing the zoom level	Megakadályozza, hogy a csípés megváltoztassa a nagyítást	Verhindert, dass Zoomen mit Fingern die Stufe ändert	Evita que pellizcar cambie el nivel de zoom	Empêche le pincement de modifier le zoom
 PubMed	PubMed	PubMed	PubMed	PubMed
 Recall	Felidézés	Abrufen	Recuerdo	Rappel
@@ -1318,7 +1314,6 @@ Reference lookup	Szakirodalom-kereső	Nachschlagen	Consulta de referencias	Reche
 References	Hivatkozások	Referenzen	Referencias	Références
 Remove linked card	Csatolt kártya eltávolítása	Verknüpfte Karte entfernen	Quitar tarjeta vinculada	Retirer la carte liée
 Reveal	Felfedés	Aufdecken	Revelar	Révéler
-Save preset	Beállítás mentése	Vorlage speichern	Guardar ajuste	Enregistrer le préréglage
 Saves typed text and recognized handwriting as a plain text file.	A gépelt szöveget és a felismert kézírást egyszerű szövegfájlként menti.	Speichert getippten Text und erkannte Handschrift als Textdatei.	Guarda el texto y la escritura reconocida como archivo de texto.	Enregistre le texte saisi et l’écriture reconnue en fichier texte.
 Saves typed text, tables, and recognized handwriting as Markdown.	A gépelt szöveget, táblázatokat és a felismert kézírást Markdownként menti.	Speichert getippten Text, Tabellen und erkannte Handschrift als Markdown.	Guarda texto, tablas y escritura reconocida como Markdown.	Enregistre texte, tableaux et écriture reconnue en Markdown.
 Search cards	Kártyák keresése	Karten suchen	Buscar tarjetas	Rechercher des cartes
@@ -1350,7 +1345,6 @@ Use inherited	Örökölt használata	Geerbtes verwenden	Usar lo heredado	Utilise
 Toolbar & wheel	Eszköztár és kerék	Werkzeugleiste und Rad	Barra y rueda	Barre et roue
 Custom toolbar for this folder	Saját eszköztár ehhez a mappához	Eigene Werkzeugleiste für diesen Ordner	Barra propia para esta carpeta	Barre propre à ce dossier
 Custom wheel for this folder	Saját kerék ehhez a mappához	Eigenes Rad für diesen Ordner	Rueda propia para esta carpeta	Roue propre à ce dossier
-Toolbar tools ({0}–{1})	Eszköztár eszközei ({0}–{1})	Werkzeuge der Leiste ({0}–{1})	Herramientas de la barra ({0}–{1})	Outils de la barre ({0}–{1})
 Tool wheel	Eszközkerék	Werkzeugrad	Rueda de herramientas	Roue d'outils
 Move {0} earlier	{0} előrébb	{0} nach vorn	Mover {0} antes	Avancer {0}
 Move {0} later	{0} hátrébb	{0} nach hinten	Mover {0} después	Reculer {0}
@@ -1366,3 +1360,16 @@ The app's free quota is used up. To carry on, make a free Gemini key of your own
 1. Tap Get a key from Google and sign in with your Google account.	1. Koppints a Kulcs kérése a Google-től gombra, és jelentkezz be a Google-fiókoddal.	1. Tippe auf Schlüssel bei Google holen und melde dich mit deinem Google-Konto an.	1. Toca Obtener una clave de Google e inicia sesión con tu cuenta de Google.	1. Touche Obtenir une clé de Google et connecte-toi avec ton compte Google.
 2. Tap Create API key, then copy the key.	2. Koppints a Create API key gombra, majd másold ki a kulcsot.	2. Tippe auf Create API key und kopiere dann den Schlüssel.	2. Toca Create API key y copia la clave.	2. Touche Create API key, puis copie la clé.
 3. Come back here, paste it below and tap Save.	3. Térj vissza ide, illeszd be alább, és koppints a Mentés gombra.	3. Komm hierher zurück, füge ihn unten ein und tippe auf Speichern.	3. Vuelve aquí, pégala abajo y toca Guardar.	3. Reviens ici, colle-la ci-dessous et touche Enregistrer.
+Customize toolbar	Eszköztár testreszabása	Werkzeugleiste anpassen	Personalizar la barra	Personnaliser la barre
+Customize#toolbar	Testreszabás	Anpassen	Personalizar	Personnaliser
+Reset	Visszaállítás	Zurücksetzen	Restablecer	Réinitialiser
+Drag tools to reorder or remove them.	Húzd az eszközöket, hogy átrendezd vagy eltávolítsd őket.	Ziehe Werkzeuge, um sie zu ordnen oder zu entfernen.	Arrastra las herramientas para ordenarlas o quitarlas.	Fais glisser les outils pour les ranger ou les retirer.
+Not on the toolbar	Nincs az eszköztáron	Nicht in der Leiste	Fuera de la barra	Hors de la barre
+Drag {0}	{0} húzása	{0} ziehen	Arrastrar {0}	Faire glisser {0}
+In all documents	Minden dokumentumban	In allen Dokumenten	En todos los documentos	Dans tous les documents
+Choose which tools are on the toolbar, and in which order.	Válaszd ki, mely eszközök legyenek az eszköztáron, és milyen sorrendben.	Wähle, welche Werkzeuge in der Leiste sind und in welcher Reihenfolge.	Elige qué herramientas hay en la barra y en qué orden.	Choisis les outils de la barre et leur ordre.
+Type the thickness	Vastagság beírása	Stärke eintippen	Escribir el grosor	Saisir l'épaisseur
+Favorites	Kedvencek	Favoriten	Favoritos	Favoris
+Add to favorites	Hozzáadás a kedvencekhez	Zu Favoriten hinzufügen	Añadir a favoritos	Ajouter aux favoris
+Remove from favorites	Eltávolítás a kedvencek közül	Aus Favoriten entfernen	Quitar de favoritos	Retirer des favoris
+Favorites are full	A kedvencek megteltek	Favoriten sind voll	Favoritos llenos	Favoris pleins

@@ -96,7 +96,7 @@ private val Edge.icon
  * Where it lies is in [Tools.toolbarAt], for whatever else floats over the page.
  */
 @Composable
-internal fun Toolbar(editor: PageEditor, tools: Tools, slots: ToolbarSlots, canPaste: Boolean, onPaste: () -> Unit, onClearPage: () -> Unit, extra: @Composable (ToolbarTool) -> Unit) {
+internal fun Toolbar(editor: PageEditor, tools: Tools, slots: ToolbarSlots, canPaste: Boolean, onPaste: () -> Unit, onClearPage: () -> Unit, onCustomize: () -> Unit, extra: @Composable (ToolbarTool) -> Unit) {
     val edge = tools.edge
     val spots = remember { Spots() }
     // The finger that drags the toolbar: where it began and where it is on the page.
@@ -130,7 +130,8 @@ internal fun Toolbar(editor: PageEditor, tools: Tools, slots: ToolbarSlots, canP
                 .semantics { contentDescription = tr("Move toolbar") },
             contentAlignment = Alignment.Center,
         ) { Icon(if (edge.upright) R.drawable.ic_grip_horizontal else R.drawable.ic_grip_vertical, tint = colors.ink3) }
-    }, Edge.entries.filter { it != edge }.map { to -> MenuItem(to.label, to.icon, colors.ink) { tools.dock(to) } }, towardsPage())
+    }, Edge.entries.filter { it != edge }.map { to -> MenuItem(to.label, to.icon, colors.ink) { tools.dock(to) } } +
+        MenuItem(tr("Customize#toolbar"), R.drawable.ic_sliders_horizontal, colors.ink, onCustomize), towardsPage())
 
     Box(Modifier.fillMaxSize().onPlaced { spots.page = it }) {
         finger?.let { spots.nearest(it) }?.let { to ->
@@ -209,6 +210,14 @@ private val ToolbarTool.kind
         else -> 3
     }
 
+/** Runs of the same kind, in the order that was chosen. */
+internal fun ToolbarSlots.runs() = buildList<List<ToolbarTool>> {
+    for (tool in slots) {
+        val last = lastOrNull()
+        if (last != null && tool.kind != null && last.first().kind == tool.kind) set(lastIndex, last + tool) else add(listOf(tool))
+    }
+}
+
 @Composable
 private fun Groups(editor: PageEditor, tools: Tools, slots: ToolbarSlots, canPaste: Boolean, onPaste: () -> Unit, onClearPage: () -> Unit, extra: @Composable (ToolbarTool) -> Unit) {
     fun pick(tool: Tool) {
@@ -228,13 +237,7 @@ private fun Groups(editor: PageEditor, tools: Tools, slots: ToolbarSlots, canPas
         else -> extra(tool)
     }
 
-    // Runs of the same kind, in the order that was chosen.
-    val runs = buildList<List<ToolbarTool>> {
-        for (tool in slots.slots) {
-            val last = lastOrNull()
-            if (last != null && tool.kind != null && last.first().kind == tool.kind) set(lastIndex, last + tool) else add(listOf(tool))
-        }
-    }
+    val runs = slots.runs()
     val pasteBefore = runs.indexOfFirst { it.first().kind == 2 }.let { if (it < 0) runs.size else it }
     runs.forEachIndexed { i, run ->
         if (i == pasteBefore && canPaste) Group { ToolButton(tr("Paste"), R.drawable.ic_clipboard_paste, false, onClick = onPaste) }

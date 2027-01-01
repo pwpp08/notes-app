@@ -373,6 +373,7 @@ fun PaperTool(
     penButton: PenButton?, onPenButton: (PenButton?) -> Unit, tools: Tools, doc: Doc,
     library: Library? = null,
     folderChain: List<String> = emptyList(),
+    onToolbar: () -> Unit = {},
     showDocHeader: Boolean = false,
     onToggleDocHeader: (() -> Unit)? = null,
     onPdfCards: (() -> Unit)? = null,
@@ -397,10 +398,6 @@ fun PaperTool(
             when (subPage) {
                 "button" -> {
                     PenButtonPage(penButton, tools, onPenButton) { subPage = null }
-                    return@Column
-                }
-                "toolbar" -> if (library != null) {
-                    ToolbarOverridePage(doc.id, folderChain, library, tools.choices) { subPage = null }
                     return@Column
                 }
                 "wheel" -> if (library != null) {
@@ -511,7 +508,10 @@ fun PaperTool(
                 PenButtonRow(penButton, tools) { subPage = "button" }
                 if (library != null) {
                     val (_, toolbarSource) = tools.choices.resolveToolbar(doc.id, folderChain)
-                    OverrideRow(tr("Toolbar"), toolbarSource.describe(library), R.drawable.ic_sliders_horizontal) { subPage = "toolbar" }
+                    OverrideRow(tr("Toolbar"), toolbarSource.describe(library), R.drawable.ic_sliders_horizontal) {
+                        open = false
+                        onToolbar()
+                    }
                     val (_, wheelSource) = tools.choices.resolveWheel(doc.id, folderChain)
                     OverrideRow(tr("Tool wheel"), wheelSource.describe(library), R.drawable.ic_lasso) { subPage = "wheel" }
                 }

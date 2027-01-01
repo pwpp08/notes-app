@@ -4,6 +4,14 @@ import android.accessibilityservice.AccessibilityService
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import io.github.pwpp08.notes.settings.ToolbarSlots
+import io.github.pwpp08.notes.settings.ToolbarTool
+import io.github.pwpp08.notes.ui.page.MILLIMETER
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.Look
 import io.github.pwpp08.notes.data.StrokeKind
@@ -110,6 +118,70 @@ class PenToolsTabletTest : PenTest() {
         assertEquals(0xFF4D7EA8.toInt(), strokes("b").single().color)
         val later = Tools(context.getSharedPreferences("test-tools", 0))
         assertEquals(listOf(0xFF4D7EA8.toInt()), later.choices.penColors.colors)
+    }
+
+    @Test fun aFavoritePenComesBack() {
+        openDoc("Mind map")
+        press("Pen")
+        press("Fountain")
+        press("Thicker")
+        press("Add to favorites")
+        press("Pen 2")
+        press("Brush")
+        press("Add to favorites")
+        shot("pen-menu-favorites")
+        press("Fountain, 0.7 mm, Black or white")
+        assertEquals(Preset(StrokeRow.AUTO, 0.7f * MILLIMETER, Look.Fountain), tools.current(StrokeKind.Pen))
+        press("Remove from favorites")
+        assertEquals(listOf("brush"), tools.choices.savedPenPresets.map { it.look })
+        back("Add to favorites")
+        compose.onNodeWithContentDescription("Pen").performTouchInput { longClick() }
+        await("0.7")
+        shot("pen-flyout")
+        back("Thinner")
+        press("Highlighter")
+        press("Highlighter")
+        press("Add to favorites")
+        shot("highlighter-menu")
+        assertTrue(tools.choices.savedPenPresets.last().highlights)
+    }
+
+    @Test fun thePenMenuInTheDark() {
+        openDoc("Mind map", ThemeChoice.Dark)
+        press("Pen")
+        press("Pencil")
+        shot("pen-menu-dark")
+    }
+
+    @Test fun theToolbarIsArrangedByDragging() {
+        tools.choices.toolbarTools = ToolbarSlots.DEFAULT
+        openDoc("Mind map")
+        press("Move toolbar")
+        tap("Customize")
+        await("Customize toolbar")
+        shot("customize-toolbar")
+        val row = 52 * context.resources.displayMetrics.density
+        fun drag(tool: String, rows: Float) {
+            compose.onNodeWithContentDescription("Drag $tool").performScrollTo().performTouchInput {
+                down(center)
+                repeat(20) { moveBy(Offset(0f, rows * row / 20)) }
+                up()
+            }
+            compose.waitForIdle()
+        }
+        fun bar() = tools.choices.toolbarTools.slots
+        val before = bar().indexOf(ToolbarTool.Lasso)
+        drag("Lasso", -2f)
+        assertEquals(before - 2, bar().indexOf(ToolbarTool.Lasso))
+        press("Remove Redo")
+        assertTrue(ToolbarTool.Redo !in bar())
+        press("Add Search")
+        assertEquals(ToolbarTool.Search, bar().last())
+        // Down past the heading is off the toolbar.
+        drag("Snapshot", (bar().size - bar().indexOf(ToolbarTool.Snapshot)).toFloat())
+        assertTrue(ToolbarTool.Snapshot !in bar())
+        shot("customize-toolbar-changed")
+        press("Close")
     }
 
     @Test fun theDropperTakesAColorOffThePage() {

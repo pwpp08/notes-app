@@ -172,11 +172,10 @@ fun SettingsScreen(
                 }
             }
             Group(tr("Pages")) {
-                io.github.pwpp08.notes.ui.page.ToolbarSlotsEditor(
-                    slots = settings.toolbarTools,
-                    onChange = { settings.toolbarTools = it },
-                    onReset = if (settings.toolbarTools != ToolbarSlots.DEFAULT) ({ settings.toolbarTools = ToolbarSlots.DEFAULT }) else null,
-                )
+                var arranging by remember { mutableStateOf(false) }
+                Txt(tr("Choose which tools are on the toolbar, and in which order."), color = colors.ink2, maxLines = 3)
+                Row { Button(tr("Customize toolbar"), { arranging = true }) }
+                if (arranging) io.github.pwpp08.notes.ui.page.ToolbarDialog(settings.toolbarTools, { settings.toolbarTools = it }, { arranging = false })
             }
             Group(tr("Videos")) {
                 Pick(tr("Open YouTube videos in"), VideoApp.entries, settings.videoApp, { it.label }) { settings.videoApp = it }
