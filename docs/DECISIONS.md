@@ -27,7 +27,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | --- | --- | --- |
 | Android's Ink library in a preview version (1.1.0-alpha14) | Agent | 1.0.0 crashes when a page closes right after writing. Move to 1.1.0 when it is final |
 | Pressure changes what the pen reports, not the brush | Agent | Old ink is drawn again with the brush and would change |
-| Scribbling over words, lines and shapes deletes them. On by default | Owner | It takes 5 passes, over older pen ink. A line or shape goes when at least half of the passes cross it near its middle |
+| Scribbling over words, lines and shapes deletes them. On by default | Owner | It takes 5 passes, or 4 that go straight back and forth, over older pen ink that the passes cross. A line or shape goes when at least half of the passes cross it near its middle, and only for a scribble no longer than 2.2 of its passes, since joined letters run on further (agent) |
 | Holding the pen still at the end makes a clean shape. On by default | Owner | Half a second within 5dp. Undo once brings back what the hand drew. The times are guesses until tried with a real pen |
 | The highlighter's icon is black like the others, not the color it marks in | Owner | The pen's icon still shows its color |
 | Pen button: own choice for each notebook, else the one in the settings | Owner | The list of choices is the agent's |
