@@ -201,6 +201,10 @@ class TutorTest : TabletTest() {
             return tutorServer.asked.last()
         }
         val whole = ask { tap("Send Next") }
+        androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let {
+            File(it, "tutor-debug-whole.webp").writeBytes(Base64.decode(whole.getJSONObject("image").getString("data"), Base64.DEFAULT))
+        }
+        shot("tutor-debug-before")
         assertTrue("the line beside the ring goes with the page", darkest(whole, 136f, 160f) < 100)
         val alone = ask {
             tap("Send whole page")
