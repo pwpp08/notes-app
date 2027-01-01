@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.ink.strokes.StrokeInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import io.github.pwpp08.notes.data.Affine
@@ -407,6 +408,12 @@ class ThingsOnPageTabletTest : PenTest() {
         shot("equation")
         press("Keep the answer x = 3")
         compose.waitUntil("the steps in ink", 30_000) { strokes("b").size > 7 }
+        // Long enough for the line to be read again: what is answered gets no second offer.
+        SystemClock.sleep(3_000)
+        compose.waitForIdle()
+        assertEquals(0, count(hasContentDescription("Keep the answer x = 3")))
+        val heavy = strokes("b").map { row -> Trace.of(row).inputs.let { it.populate(it.size / 2, StrokeInput()).pressure } }
+        assertTrue("as heavy as what was written: $heavy", heavy.all { abs(it - heavy.first()) < 0.01f })
         shot("equation-kept")
         compose.runOnIdle { page().editor.let { e -> e.replaceStrokes(setOf(e.marks.minBy { it.row.z }.row.id), emptyList()) } }
         awaitStrokes("b", 6)
