@@ -77,6 +77,7 @@ In the app's settings people can enter a Gemini key of their own. The tutor, aut
 
 ## Gemini
 
+- Cards can be asked for with `modes`, some of the quiz modes in `CARD_MODES`. The answer may then carry `wrong` options. Without `modes` they are plain question and answer, as older apps get them.
 - Harder questions go to `gemini-3.8-flash`, chat and cards to `gemini-3.5-flash-lite`. When one is busy or over its limit the other answers. On the free tier Flash was often busy.
 - `figure`, for "Make digital", reads a table or chart with Flash. The app sends the picture and the print that a PDF has there, and it counts as one question.
 - `transcript` finds misheard words in what `transcribe` wrote out, with Flash-Lite. The app sends the text in numbered lines and puts the corrections in itself.

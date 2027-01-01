@@ -25,7 +25,9 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Nothing waits. Pull requests 32 to 41 went out as one release on 1 January 2027 (database version 19). The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 12, `transcribe` version 5, `join` version 3 and `delete-account` version 2, all deployed from the released code, and the functions for writing together.
+Waiting on a branch: flashcards for every quiz mode (`claude/project-thread-j6nr5r`). **It needs the `ask` function deployed with the release**; with the old function the tutor makes plain cards whatever kind is picked. Not tried against the real Gemini: how well it writes wrong options, steps and pairs.
+
+Pull requests 32 to 41 went out as one release on 1 January 2027 (database version 19). The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 12, `transcribe` version 5, `join` version 3 and `delete-account` version 2, all deployed from the released code, and the functions for writing together.
 
 Never tried: making an account without a code from the app against the live server, Google's real refusal for a used-up quota, and the steps in the popup on AI Studio's current page. Reading mode has not been tried with a real S Pen or a resting hand.
 
