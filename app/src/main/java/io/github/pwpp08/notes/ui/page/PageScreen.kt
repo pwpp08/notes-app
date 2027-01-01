@@ -1127,16 +1127,20 @@ private fun Page(
     }
     CarryLayer(carry)
     val drawingOn = view
-    DisposableEffect(drawing, drawingOn) {
+    DisposableEffect(drawing, drawingOn, mainView, otherView) {
         val id = drawing
+        // Both halves of a split screen.
+        val pages = listOfNotNull(mainView, otherView)
         if (id != null && drawingOn != null) {
-            // The page's own ink layer would lie over the screen beside the suite's.
-            drawingOn.finishWriting()
-            drawingOn.visibility = View.INVISIBLE
+            // A page's own ink layer would lie over the screen beside the suite's.
+            pages.forEach {
+                it.finishWriting()
+                it.visibility = View.INVISIBLE
+            }
             tools.cover = { Drawing(id, doc, drawingOn, tools, onNotice) { drawing = null } }
         }
         onDispose {
-            drawingOn?.visibility = View.VISIBLE
+            pages.forEach { it.visibility = View.VISIBLE }
             tools.cover = null
         }
     }

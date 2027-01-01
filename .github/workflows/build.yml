@@ -63,7 +63,7 @@ jobs:
           - shard: ink
             classes: "io.github.pwpp08.notes.InkTest"
           - shard: app-and-docs
-            classes: "io.github.pwpp08.notes.AppTest,io.github.pwpp08.notes.PlacedDocTest,io.github.pwpp08.notes.AttachedTest,io.github.pwpp08.notes.ImportTest,io.github.pwpp08.notes.CardTest,io.github.pwpp08.notes.SettingsTest"
+            classes: "io.github.pwpp08.notes.AppTest,io.github.pwpp08.notes.PlacedDocTest,io.github.pwpp08.notes.AttachedTest,io.github.pwpp08.notes.ImportTest,io.github.pwpp08.notes.ShareInTest,io.github.pwpp08.notes.CardTest,io.github.pwpp08.notes.SettingsTest"
           - shard: pages-and-pics1
             classes: "io.github.pwpp08.notes.ThingsOnPageTabletTest,io.github.pwpp08.notes.CanvasTest,io.github.pwpp08.notes.PicturesTest#aPictureIsPlacedMovedResizedAndReopened,io.github.pwpp08.notes.PicturesTest#aPictureShowsByItselfOnceItsFileArrives,io.github.pwpp08.notes.PicturesTest#thePenWritesOverAPictureAndTheLassoTakesBoth,io.github.pwpp08.notes.PicturesTest#picturesTurnAreCopiedAndGoToOtherPages"
           - shard: pdf-and-tutor
