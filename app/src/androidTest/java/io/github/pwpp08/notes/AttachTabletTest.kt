@@ -7,13 +7,14 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.pwpp08.notes.data.PlacedItem
 import io.github.pwpp08.notes.data.ThemeChoice
+import io.github.pwpp08.notes.ui.draw.DRAWING_SUITE
 import io.github.pwpp08.notes.ui.draw.DrawingData
 import io.github.pwpp08.notes.ui.draw.isDrawing
 import io.github.pwpp08.notes.ui.draw.readDrawing
@@ -82,7 +83,7 @@ class AttachTabletTest : PenTest() {
 
     /** Presses a button of the drawing suite. The page under it has a pen, an eraser and an undo of its own. */
     private fun inSuite(button: String) {
-        val here = hasContentDescription(button) and hasAnyAncestor(isDialog())
+        val here = hasContentDescription(button) and hasAnyAncestor(hasTestTag(DRAWING_SUITE))
         compose.waitUntil("the button \"$button\"", 30_000) { count(here) > 0 }
         val node = compose.onNode(here)
         if (count(here and hasAnyAncestor(hasScrollAction())) > 0) node.performScrollTo()
@@ -140,6 +141,9 @@ class AttachTabletTest : PenTest() {
         assertEquals(item.width / drawingOf(item).shownWide, again.width / drawingOf(again).shownWide, 0.01f)
         press("Undo")
         awaitDrawing("the drawing as it was") { it.lines.size == 9 }
+        // The page was hidden under the suite, and takes the pen again.
+        draw(0.15f, 0.8f, 0.3f, 0.85f)
+        compose.waitUntil("a stroke on the page", 30_000) { runBlocking { ink.open("a").strokes.isNotEmpty() } }
     }
 
     @Test fun aDrawingThatWasNotFinishedIsStillThere() {

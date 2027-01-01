@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RenderNode
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
@@ -29,16 +30,16 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 import kotlin.math.ceil
 
-/** A finished line: what was saved of it, and its shape. */
-class PadLine(val tool: DrawTool, val color: Int, val stroke: Stroke) {
+/** A finished line: what was saved of it, and its shape. [key] says which brush drew it, see [brushOf]. */
+class PadLine(val tool: DrawTool, val color: Int, val stroke: Stroke, val key: String = tool.key) {
     /** Once, because the draft is written after every line. */
-    val saved by lazy { DrawnLine(tool.key, color, stroke.brush.size, ByteArrayOutputStream().also { stroke.inputs.encode(it) }.toByteArray()) }
+    val saved by lazy { DrawnLine(key, color, stroke.brush.size, ByteArrayOutputStream().also { stroke.inputs.encode(it) }.toByteArray()) }
 
     companion object {
         fun of(line: DrawnLine): PadLine {
             val tool = DrawTool.of(line.tool)
             val inputs = StrokeInputBatch.decode(ByteArrayInputStream(line.inputs))
-            return PadLine(tool, line.color, Stroke(tool.brush(line.color, line.size), inputs))
+            return PadLine(tool, line.color, Stroke(brushOf(line.tool, line.color, line.size), inputs), line.tool)
         }
     }
 }
@@ -92,11 +93,29 @@ class DrawingPad(context: Context, start: DrawingData?, private val onChange: ()
     private val paper = object : View(context) {
         private val renderer = CanvasStrokeRenderer.create(Grain)
 
+        /** The older lines, kept as a picture on the graphics chip. */
+        private val old = RenderNode("drawn").apply { setUseCompositingLayer(true, null) }
+
         override fun onDraw(canvas: Canvas) {
             canvas.drawColor(Color.WHITE)
-            drawLines(canvas, renderer, done, Matrix().apply { setScale(zoom, zoom); postTranslate(x0, y0) })
+            val toScreen = Matrix().apply { setScale(zoom, zoom); postTranslate(x0, y0) }
+            // Drawing every line again after each stroke would hold up the next one more and more.
+            if (folded > done.size || done.size - folded > FOLD || !old.hasDisplayList() || old.width != width || old.height != height) {
+                old.setPosition(0, 0, width, height)
+                drawLines(old.beginRecording(), renderer, done, toScreen)
+                old.endRecording()
+                folded = done.size
+            }
+            // On a layer of their own, so that the eraser takes away ink and not the paper.
+            val all = canvas.saveLayer(null, null)
+            canvas.drawRenderNode(old)
+            drawLines(canvas, renderer, done.subList(folded, done.size), toScreen)
+            canvas.restoreToCount(all)
         }
     }
+
+    /** How many lines [paper] keeps as a picture. */
+    private var folded = 0
     private val wet = InProgressStrokesView(context)
     private val predictor = MotionEventPredictor.newInstance(this)
 
@@ -122,15 +141,14 @@ class DrawingPad(context: Context, start: DrawingData?, private val onChange: ()
         zoom = minOf(w / wide, h / high)
         x0 = (w - wide * zoom) / 2
         y0 = (h - high * zoom) / 2
+        folded = 0
         paper.invalidate()
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent) = true
 
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(raw: MotionEvent): Boolean {
-        // The dialog has a window of its own, which the activity does not see the pen in.
-        val event = SPen.read(raw)
+    override fun onTouchEvent(event: MotionEvent): Boolean {
         val index = event.actionIndex
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
@@ -201,6 +219,7 @@ class DrawingPad(context: Context, start: DrawingData?, private val onChange: ()
     fun undo() {
         finishDrawing()
         undone += done.removeLastOrNull() ?: return
+        if (folded > done.size) folded = 0
         paper.invalidate()
         onChange()
     }
@@ -229,5 +248,8 @@ class DrawingPad(context: Context, start: DrawingData?, private val onChange: ()
 
     private companion object {
         const val MARGIN = 12f
+
+        /** How many new lines are drawn one by one before they join the picture of the old ones. */
+        const val FOLD = 8
     }
 }

@@ -1,5 +1,9 @@
 package io.github.pwpp08.notes.ui.draw
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.util.Log
 import androidx.compose.foundation.Canvas
@@ -50,8 +54,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.core.content.edit
@@ -88,6 +90,9 @@ private val paints get() = listOf(
     0x111111 to tr("Black"), 0xFF383C to tr("Red"), 0xFF8D28 to tr("Orange"), 0xFFD60A to tr("Yellow"), 0x34C759 to tr("Green"), 0x00C7BE to tr("Turquoise"),
     0x0088FF to tr("Blue"), 0x1F3A93 to tr("Navy"), 0x6D5BFF to tr("Violet"), 0xFF2D55 to tr("Pink"), 0x8B5A2B to tr("Brown"), 0x9A9AA0 to tr("Gray"),
 )
+
+/** What tests find the suite by, since the page under it has buttons of the same names. */
+const val DRAWING_SUITE = "drawing suite"
 
 /** Writes drafts one after another, and outlives the screen, so that the last one is never cut off. */
 private val writing = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
@@ -168,7 +173,9 @@ fun DrawingScreen(key: String, start: DrawingData?, tools: Tools, onNotice: (Str
     }
 
     // Android's back button keeps the drawing: nothing is thrown away without being asked.
-    Dialog(onDismissRequest = ::done, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+    BackHandler(onBack = ::done)
+    // Not a dialog: in a window of its own, over the page's, ink trails the pen.
+    Box(Modifier.fillMaxSize().background(colors.page).stopTaps().safeDrawingPadding().testTag(DRAWING_SUITE)) {
         Box(Modifier.fillMaxSize().background(Color.White)) {
             AndroidView(
                 factory = {
@@ -179,7 +186,8 @@ fun DrawingScreen(key: String, start: DrawingData?, tools: Tools, onNotice: (Str
                         writing.launch { draft.write(now) }
                     }.also { made -> pad = made }
                 },
-                modifier = Modifier.fillMaxSize(),
+                // Android would take a line that starts at the edge of the screen for going back.
+                modifier = Modifier.fillMaxSize().then(if (tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
                 update = {
                     it.tool = hand.tool
                     it.color = hand.color

@@ -13,7 +13,34 @@ object Grain : TextureBitmapStore {
         Bitmap.createBitmap(IntArray(shades.size) { (shades[it] shl 24) or 0xFFFFFF }, SIDE, SIDE, Bitmap.Config.ARGB_8888)
     }
 
-    override fun get(clientTextureId: String): Bitmap? = if (clientTextureId == GRAIN) tile else null
+    private val clouds by lazy {
+        val shades = clouds(SIDE)
+        Bitmap.createBitmap(IntArray(shades.size) { (shades[it] shl 24) or 0xFFFFFF }, SIDE, SIDE, Bitmap.Config.ARGB_8888)
+    }
+
+    override fun get(clientTextureId: String): Bitmap? = when (clientTextureId) {
+        GRAIN -> tile
+        WASH -> clouds
+        else -> null
+    }
+}
+
+/** How much pigment settles at each spot of a wash, 150 to 255: soft clouds whose edges meet, always the same. */
+fun clouds(side: Int): IntArray {
+    val chance = Random(11)
+    val cells = 8
+    val noise = FloatArray(cells * cells) { chance.nextFloat() }
+    fun at(x: Int, y: Int) = noise[(y % cells) * cells + x % cells]
+    fun ease(t: Float) = t * t * (3 - 2 * t)
+    return IntArray(side * side) { i ->
+        val x = (i % side) * cells / side.toFloat()
+        val y = (i / side) * cells / side.toFloat()
+        val (cx, cy) = x.toInt() to y.toInt()
+        val (fx, fy) = ease(x - cx) to ease(y - cy)
+        val top = at(cx, cy) + (at(cx + 1, cy) - at(cx, cy)) * fx
+        val low = at(cx, cy + 1) + (at(cx + 1, cy + 1) - at(cx, cy + 1)) * fx
+        (150 + 105 * (top + (low - top) * fy)).toInt()
+    }
 }
 
 /**

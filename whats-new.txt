@@ -8,6 +8,7 @@ Drag the side of a table to make it wider or narrower: its words go on in new li
 Scribble to delete works far more often, takes the dots and long accents with the word, and is less likely to mistake your writing for a scribble.
 The split screen button now really splits the screen: your notes on one half, a PDF on the other, and you can write on both. Drag the line between them to give one more room.
 Hold an attached PDF's tab to hide it or detach it. The plus beside the tabs shows it again.
+In the drawing suite the ink follows the pen more closely, and the brush, watercolor, crayon and marker have a new look.
 With the selection tool, tap a handwritten word twice to select it, or three times for its sentence.
 Narrowing handwriting keeps long accents, t's and last letters with their words, also in Hungarian.
 When the free quota is used up, Notely shows how to make a free Gemini key of your own and carry on.

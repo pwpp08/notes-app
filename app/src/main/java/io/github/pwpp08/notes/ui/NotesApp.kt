@@ -738,6 +738,13 @@ private fun LoadedApp(
             if (phone) Drawer(drawer, { drawer = false }) { Side(true, { drawer = false }) { drawer = false } }
         }
         DragGhostOverlay(dragState)
+        tools.cover?.let { cover ->
+            Box(Modifier.fillMaxSize()) {
+                cover()
+                // What goes wrong under the cover has to be seen above it.
+                notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()) { notice = null } }
+            }
+        }
     }
 
     if (scanned.isNotEmpty()) {
