@@ -81,6 +81,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Android's own windows:** file and photo pickers, dragging in from other apps, split screen, videos handed to YouTube or Morphe.
 - **A crash report from a real crash in C++ or from the app not answering.** Those from Kotlin are tested.
 - **Updating** on a real tablet. One build replacing the other works on a virtual one.
+- **Sharing from Samsung Notes** on a real tablet: that Notely is offered for a picked batch, and that all of it arrives. The tests share made-up notes, not through Samsung's own sheet. Locked notes were not looked at.
 - **Samsung notes** with a PDF inside, typed text or shapes. One real note with ink and photos was read in full.
 - **Goodnotes and Notability files from the real apps.** Their readers follow what others found out, and were only tried on files that the tests write the same way. Try one of each first: ink, a highlighter, a PDF underneath and a picture. OneNote was tried on 13 real sections, from Windows, the web and the phone.
 - **The words in Hungarian, German, Spanish and French.** An agent translated them, and nobody who grew up with the languages has read them. The names of Samsung's and Android's own settings in them are from memory. Corrections go in `words.tsv`.

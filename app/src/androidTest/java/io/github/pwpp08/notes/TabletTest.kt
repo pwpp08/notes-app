@@ -8,6 +8,7 @@ import android.view.Display
 import android.view.WindowManager
 import android.hardware.display.DisplayManager
 import android.graphics.Point
+import android.net.Uri
 import android.os.Looper
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -194,6 +195,9 @@ abstract class TabletTest {
 
     private var upright = false
 
+    /** The files another app shares to Notely as it opens. */
+    protected var shared: List<Uri> = emptyList()
+
     @After fun closeAll() {
         // The screen goes first, or it would go on reading from a closed database.
         if (open.isNotEmpty()) compose.activityRule.scenario.moveToState(Lifecycle.State.DESTROYED)
@@ -252,7 +256,7 @@ abstract class TabletTest {
             compose.activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         compose.setContent {
-            val app = @Composable { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards, voice, backups, readings, updates, crashes, boards) }
+            val app = @Composable { NotesApp(store, ink, widgets, cards, tools, tutor, autoCards, voice, backups, readings, updates, crashes, boards, incomingFiles = shared) }
             CompositionLocalProvider(*provided.toTypedArray()) {
                 if (upright) DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 1200.dp)), app) else app()
             }

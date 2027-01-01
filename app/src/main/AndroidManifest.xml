@@ -50,15 +50,14 @@
                 <data android:scheme="content" android:mimeType="application/pdf" />
                 <data android:scheme="file" android:mimeType="application/pdf" />
             </intent-filter>
+            <!-- One file or many from another app's share sheet: PDFs, the notes of other apps and links.
+                 Any type, because apps name their note files as they like and a filter cannot go by the
+                 ending of a shared file. What cannot be read is turned down when it arrives. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="application/pdf" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
+                <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
         <activity-alias

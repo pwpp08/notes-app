@@ -24,6 +24,10 @@ The app speaks five languages. Every text a person sees or hears read out is wri
 - `Spare` keeps 16 MB aside and gives them back when the device is about to be full; `InkStore` then tries again until the ink is saved. `InkStore.full` says so to the screen. A new writer of something that cannot be made again should do the same (`isFull()`).
 - Files go in a named folder under `filesDir`, are named by `newId()` and are never rewritten. There are `images`, `pdfs`, `pictures` (of spaces), `card-pictures`, `widgets`, `context` (of tutors) and `recordings`. What belongs to one device, such as the sign-in, goes in `noBackupFilesDir`; what can be made again goes in `cacheDir`.
 
+## Files from outside
+
+What another app opens or shares arrives in `extractFiles` (`MainActivity.kt`) and goes through `importFiles`, which tells files apart by their content. A batch runs in `Imports` on the app's own scope, one file after another; a screen only shows `at` and takes `finished`.
+
 ## Backup and sync
 
 - A table with a single text key called `id` is backed up and synced without doing anything. `local_` tables are left out.

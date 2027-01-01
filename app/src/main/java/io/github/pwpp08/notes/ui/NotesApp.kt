@@ -106,7 +106,10 @@ import io.github.pwpp08.notes.ui.widgets.look
 import io.github.pwpp08.notes.reading.LocalReadings
 import io.github.pwpp08.notes.reading.Readings
 import io.github.pwpp08.notes.reading.WritingTest
+import io.github.pwpp08.notes.imports.Imports
 import io.github.pwpp08.notes.imports.importFiles
+import io.github.pwpp08.notes.imports.nameOf
+import kotlinx.coroutines.MainScope
 import io.github.pwpp08.notes.scan.LocalPaperScanner
 import io.github.pwpp08.notes.scan.ScanDialog
 import io.github.pwpp08.notes.scan.addScan
@@ -170,7 +173,6 @@ sealed interface Ask {
     data object NewSpace : Ask
     data class Rename(val item: Item) : Ask
     data class Move(val item: Item) : Ask
-    data class OpenPdf(val uri: Uri) : Ask
     data class OpenUrl(val url: String, val title: String?) : Ask
     /** [page] is the one on the screen, when there are others too. */
     data class Export(val doc: Doc, val page: String? = null) : Ask
@@ -248,7 +250,8 @@ private class Notice(val text: String, val stays: Boolean = false, val full: Boo
 fun NotesApp(
     store: LibraryStore, ink: InkStore, widgets: WidgetStore, cards: CardStore, tools: Tools, tutor: Tutor, autoCards: AutoCards, voice: Voice,
     backups: Backups? = null, readings: Readings? = null, updates: Updates? = null, crashes: CrashReports? = null, boards: Boards? = null,
-    incomingPdf: Uri? = null, onConsumeIncomingPdf: () -> Unit = {},
+    imports: Imports? = null,
+    incomingFiles: List<Uri> = emptyList(), onConsumeIncomingFiles: () -> Unit = {},
     incomingUrl: Pair<String, String?>? = null, onConsumeIncomingUrl: () -> Unit = {},
 ) {
     val loaded by store.library.collectAsState()
@@ -261,6 +264,7 @@ fun NotesApp(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val browser = LocalUriHandler.current
+    val taking = imports ?: remember { Imports(MainScope()) }
     val links = remember(context, browser) { VideoLinks(context, tools.choices, browser) }
     val choices = tools.choices
     LaunchedEffect(choices.speech) { Words.speech = choices.speech }
@@ -288,7 +292,7 @@ fun NotesApp(
                 if (welcome) Welcome { name ->
                     store.setYou(name, library.theme)
                     welcome = false
-                } else LoadedApp(store, library, ink, backups, updates, crashes, tools, incomingPdf, onConsumeIncomingPdf, widgets, incomingUrl, onConsumeIncomingUrl) { doc, home, actions, onNotice ->
+                } else LoadedApp(store, library, ink, backups, updates, crashes, tools, taking, incomingFiles, onConsumeIncomingFiles, widgets, incomingUrl, onConsumeIncomingUrl) { doc, home, actions, onNotice ->
                     PageScreen(
                         doc, home, library, ink, widgets, tools, actions, onNotice,
                         onDesk = { desk -> scope.launch { store.setDesk(doc, desk) } },
@@ -311,8 +315,9 @@ private fun LoadedApp(
     updates: Updates?,
     crashes: CrashReports?,
     tools: Tools,
-    incomingPdf: Uri?,
-    onConsumeIncomingPdf: () -> Unit,
+    imports: Imports,
+    incomingFiles: List<Uri>,
+    onConsumeIncomingFiles: () -> Unit,
     widgetStore: WidgetStore,
     incomingUrl: Pair<String, String?>?,
     onConsumeIncomingUrl: () -> Unit,
@@ -329,10 +334,14 @@ private fun LoadedApp(
     var notice by remember { mutableStateOf<Notice?>(null) }
     val place = trail.last()
 
-    LaunchedEffect(incomingPdf) {
-        if (incomingPdf != null) {
-            ask = Ask.OpenPdf(incomingPdf)
-            onConsumeIncomingPdf()
+    // Files from another app, while the person says where they go. Saved, so turning the tablet keeps them.
+    var shared by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    LaunchedEffect(incomingFiles) {
+        if (incomingFiles.isNotEmpty()) {
+            tools.finishWriting()
+            ask = null
+            shared = incomingFiles.mapTo(ArrayList()) { it.toString() }
+            onConsumeIncomingFiles()
         }
     }
     LaunchedEffect(incomingUrl) {
@@ -377,8 +386,8 @@ private fun LoadedApp(
     val crash = crashes?.report?.collectAsState()?.value
     val offered = updates?.state?.collectAsState()?.value?.offer == true
     val recording = LocalVoice.current.live != null
-    LaunchedEffect(crash, offered, place, ask, recording, scanned) {
-        if (recording || scanned.isNotEmpty() || place != Place.HOME || ask != null) return@LaunchedEffect
+    LaunchedEffect(crash, offered, place, ask, recording, scanned, shared) {
+        if (recording || scanned.isNotEmpty() || shared.isNotEmpty() || place != Place.HOME || ask != null) return@LaunchedEffect
         if (crash?.offer == true) ask = Ask.Crash else if (offered) ask = Ask.Update
     }
 
@@ -408,13 +417,10 @@ private fun LoadedApp(
     }
 
     val context = LocalContext.current
+    fun takeIn(from: List<Uri>, spaceId: String, folderId: String?, pairWith: String? = null) =
+        imports.start(spaceId, folderId, pairWith) { onFile -> store.importFiles(context, from, spaceId, folderId, onFile) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { chosen ->
-        if (chosen.isNotEmpty()) scope.launch {
-            notice = Notice(if (chosen.size == 1) tr("Opening the file\u2026") else tr("Opening {0} files\u2026", chosen.size), stays = true)
-            val done = store.importFiles(context, chosen, hereSpace, hereFolder?.id)
-            done.docs.singleOrNull()?.let { go(trail + Place.doc(it.id)) }
-            notice = done.summary()?.let { Notice(it) }
-        }
+        if (chosen.isNotEmpty()) takeIn(chosen, hereSpace, hereFolder?.id)
     }
 
     var attachTo by rememberSaveable { mutableStateOf<String?>(null) }
@@ -742,6 +748,41 @@ private fun LoadedApp(
         }
     }
 
+    LaunchedEffect(imports.at) {
+        val (number, of) = imports.at ?: return@LaunchedEffect
+        notice = Notice(if (of == 1) tr("Opening the file\u2026") else tr("Opening file {0} of {1}\u2026", number, of), stays = true)
+    }
+    LaunchedEffect(imports.finished) {
+        val done = imports.finished ?: return@LaunchedEffect
+        imports.finished = null
+        val only = done.files.docs.singleOrNull()
+        val pairWith = done.pairWith?.let(library::doc)
+        when {
+            only != null && pairWith != null && only.type == DocType.Pdf -> {
+                store.attach(pairWith, listOf(only))
+                actions.flip(pairWith, only)
+            }
+            only != null -> actions.open(Place.doc(only.id))
+            // A batch shows where it went, but never takes a page from under the pen.
+            done.files.docs.isNotEmpty() && place == Place.HOME -> actions.open(done.folderId?.let(Place::folder) ?: Place.space(done.spaceId))
+        }
+        notice = done.files.summary()?.let { Notice(it) }
+    }
+    if (shared.isNotEmpty()) {
+        val from = remember(shared) { shared.map(Uri::parse) }
+        var first by remember(shared) { mutableStateOf<Pair<String, Boolean>?>(null) }
+        LaunchedEffect(from) {
+            val name = nameOf(context, from.first())
+            first = name to (name.endsWith(".pdf", ignoreCase = true) || runCatching { context.contentResolver.getType(from.first()) }.getOrNull() == "application/pdf")
+        }
+        first?.let { (name, pdf) ->
+            ImportSharedDialog(library, name, from.size, pdf, hereSpace, hereFolder?.id, { shared = arrayListOf() }) { spaceId, folderId, pairWith ->
+                shared = arrayListOf()
+                takeIn(from, spaceId, folderId, pairWith?.id)
+            }
+        }
+    }
+
     val close = { ask = null }
     when (val a = ask) {
         null -> Unit
@@ -780,30 +821,6 @@ private fun LoadedApp(
         is Ask.Move -> MoveDialog(library, a.item, close) { spaceId, folderId ->
             close()
             scope.launch { store.move(a.item, spaceId, folderId) }
-        }
-        is Ask.OpenPdf -> {
-            val fileName = remember(a.uri) {
-                runCatching {
-                    context.contentResolver.query(a.uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                        if (c.moveToFirst()) c.getString(0) else null
-                    }
-                }.getOrNull() ?: a.uri.lastPathSegment ?: "PDF"
-            }
-            OpenPdfDialog(library, fileName, hereSpace, hereFolder?.id, close) { spaceId, folderId, pairWith ->
-                close()
-                scope.launch {
-                    notice = Notice(tr("Opening the file\u2026"), stays = true)
-                    val done = store.importFiles(context, listOf(a.uri), spaceId, folderId)
-                    val imported = done.docs.firstOrNull()
-                    if (imported != null && pairWith != null && imported.type == DocType.Pdf) {
-                        store.attach(pairWith, listOf(imported))
-                        actions.flip(pairWith, imported)
-                    } else if (imported != null) {
-                        actions.open(Place.doc(imported.id))
-                    }
-                    notice = done.summary()?.let { Notice(it) }
-                }
-            }
         }
         is Ask.OpenUrl -> {
             val openDoc = place.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }

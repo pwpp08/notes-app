@@ -1484,3 +1484,7 @@ Watercolor	Vízfesték	Aquarell	Acuarela	Aquarelle
 Crayon	Zsírkréta	Wachsmalstift	Cera	Pastel
 Marker	Filctoll	Marker	Rotulador	Marqueur
 Only recordings made here and M4A files can be turned into text.	Csak az itt készült felvételek és az M4A-fájlok írhatók át szöveggé.	Nur hier gemachte Aufnahmen und M4A-Dateien lassen sich in Text umwandeln.	Solo las grabaciones hechas aquí y los archivos M4A se pueden convertir en texto.	Seuls les enregistrements faits ici et les fichiers M4A peuvent être transcrits.
++ 1 more file	+ még 1 fájl	+ 1 weitere Datei	+ 1 archivo más	+ 1 autre fichier
++ {0} more files	+ még {0} fájl	+ {0} weitere Dateien	+ {0} archivos más	+ {0} autres fichiers
+Import {0} files	{0} fájl importálása	{0} Dateien importieren	Importar {0} archivos	Importer {0} fichiers
+Opening file {0} of {1}…	{0}. fájl megnyitása ({1} közül)…	Datei {0} von {1} wird geöffnet…	Abriendo archivo {0} de {1}…	Ouverture du fichier {0} sur {1}…

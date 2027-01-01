@@ -25,19 +25,24 @@ internal fun extractSharedUrl(rawText: String?, rawSubject: String? = null): Pai
     return url to title
 }
 
-internal fun extractPdfUri(intent: Intent?): Uri? = when (intent?.action) {
-    Intent.ACTION_VIEW -> intent.data
-    Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
-    else -> null
+/** The files another app opens Notely with or shares to it, one or many. */
+internal fun extractFiles(intent: Intent?): List<Uri> = when (intent?.action) {
+    Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+    Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+    Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty().filterNotNull()
+    else -> emptyList()
 }
 
 class MainActivity : ComponentActivity() {
-    private var incomingPdf by mutableStateOf<Uri?>(null)
+    private var incomingFiles by mutableStateOf<List<Uri>>(emptyList())
     private var incomingUrl by mutableStateOf<Pair<String, String?>?>(null)
 
     private fun handleIntent(intent: Intent?) {
-        extractPdfUri(intent)?.let {
-            incomingPdf = it
+        // Opened again from the recent apps, the files were taken in already and may no longer be read.
+        if (intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val files = extractFiles(intent)
+        if (files.isNotEmpty()) {
+            incomingFiles = files
             return
         }
         if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
@@ -56,9 +61,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             NotesApp(
                 app.store, app.ink, app.widgets, app.cards, app.tools, app.tutor, app.autoCards, app.voice,
-                app.backups, app.readings, app.updates, app.crashes, app.boards,
-                incomingPdf = incomingPdf,
-                onConsumeIncomingPdf = { incomingPdf = null },
+                app.backups, app.readings, app.updates, app.crashes, app.boards, app.imports,
+                incomingFiles = incomingFiles,
+                onConsumeIncomingFiles = { incomingFiles = emptyList() },
                 incomingUrl = incomingUrl,
                 onConsumeIncomingUrl = { incomingUrl = null },
             )

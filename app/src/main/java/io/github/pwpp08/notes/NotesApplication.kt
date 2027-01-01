@@ -18,6 +18,7 @@ import io.github.pwpp08.notes.data.NotesDatabase
 import io.github.pwpp08.notes.data.OldLibraryFile
 import io.github.pwpp08.notes.data.Spare
 import io.github.pwpp08.notes.data.WidgetStore
+import io.github.pwpp08.notes.imports.Imports
 import io.github.pwpp08.notes.reading.MlKitRecogniser
 import io.github.pwpp08.notes.reading.ReadingDatabase
 import io.github.pwpp08.notes.reading.Readings
@@ -82,6 +83,9 @@ class NotesApplication : Application() {
     val boards by lazy { boardsWith(AccountSession(account), database, ink, filesDir, scope) }
 
     val updates: Updates by lazy { PackageUpdater.updates(this, settings, scope) }
+
+    /** Files being taken in. A batch from another app goes on while the tablet is turned. */
+    val imports by lazy { Imports(scope) }
 
     val crashes by lazy { CrashReports.of(this) }
 
