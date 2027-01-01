@@ -9,6 +9,7 @@ import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.pdf.PdfRefused
 import io.github.pwpp08.notes.words.tr
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -38,7 +39,9 @@ class ImportedFiles(val docs: List<Doc>, private val problems: List<String>, pri
  * zip with several of them, which is how some apps export a folder, gives a document for each.
  * One bad file does not hold up the others.
  */
-suspend fun LibraryStore.importFiles(context: Context, from: List<Uri>, spaceId: String, folderId: String?): ImportedFiles {
+suspend fun LibraryStore.importFiles(
+    context: Context, from: List<Uri>, spaceId: String, folderId: String?, onFile: (number: Int, of: Int) -> Unit = { _, _ -> },
+): ImportedFiles {
     val docs = ArrayList<Doc>()
     val problems = ArrayList<String>()
     var leftOut = 0
@@ -67,14 +70,26 @@ suspend fun LibraryStore.importFiles(context: Context, from: List<Uri>, spaceId:
                 withContext(Dispatchers.IO + NonCancellable) { work.deleteRecursively() }
             }
         } catch (e: ImportProblem) {
-            problems += e.message.orEmpty()
+            problems += told(name, e.message.orEmpty(), several = inside || from.size > 1)
         } catch (e: PdfRefused) {
-            problems += e.message.orEmpty()
+            problems += told(name, e.message.orEmpty(), several = inside || from.size > 1)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Whatever a file trips a reader over, the ones after it still come in.
+            Log.w("Import", "Not imported", e)
+            problems += told(name, tr("That file could not be read. It may be damaged, or the device may be full."), several = inside || from.size > 1)
         }
     }
-    for (uri in from) take(uri, nameOf(context, uri), inside = false)
+    from.forEachIndexed { i, uri ->
+        onFile(i + 1, from.size)
+        take(uri, nameOf(context, uri), inside = false)
+    }
     return ImportedFiles(docs, problems, leftOut)
 }
+
+/** Among several files, a problem says which one it was. */
+private fun told(name: String, problem: String, several: Boolean) = if (several) "\u201C${name.substringAfterLast('/')}\u201D: $problem" else problem
 
 /** The first bytes of a file, or null when it cannot be opened. */
 private fun headOf(context: Context, uri: Uri): ByteArray? = try {
@@ -102,9 +117,13 @@ private fun copied(context: Context, uri: Uri, work: File): File = try {
     throw ImportProblem(tr("That file may not be read."), e)
 }
 
-private suspend fun nameOf(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
-    val shown = if (uri.scheme != "content") null else {
+internal suspend fun nameOf(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
+    val shown = if (uri.scheme != "content") null else try {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    } catch (e: RuntimeException) {
+        // The app that shared it may refuse, or be gone. Reading it will say what is wrong.
+        Log.w("Import", "No name", e)
+        null
     }
     shown ?: uri.lastPathSegment.orEmpty()
 }

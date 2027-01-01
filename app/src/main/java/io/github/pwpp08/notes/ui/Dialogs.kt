@@ -610,9 +610,12 @@ fun NotYetDialog(ask: Ask.NotYet, onClose: () -> Unit) = NotesDialog(ask.title, 
 }
 
 @Composable
-fun OpenPdfDialog(
+fun ImportSharedDialog(
     library: Library,
     fileName: String,
+    count: Int,
+    /** A single PDF can also be attached to a notebook or canvas. */
+    pdf: Boolean,
     initialSpaceId: String,
     initialFolderId: String?,
     onClose: () -> Unit,
@@ -625,15 +628,23 @@ fun OpenPdfDialog(
         library.docs.filter { it.spaceId == spaceId && it.type != DocType.Pdf }.sortedByDescending { it.editedAt }
     }
     val pairWith = pairWithId?.let { id -> candidates.find { it.id == id } }
-    NotesDialog(tr("Open PDF"), onClose) {
+    val single = count == 1
+    val title = when {
+        !single -> tr("Import {0} files", count)
+        pdf -> tr("Open PDF")
+        else -> tr("Import file")
+    }
+    NotesDialog(title, onClose) {
         Txt(fileName, style = NotesType.bodyStrong, color = colors.ink, maxLines = 2)
+        if (count == 2) Txt(tr("+ 1 more file"), color = colors.ink2)
+        if (count > 2) Txt(tr("+ {0} more files", count - 1), color = colors.ink2)
         Txt(tr("Save in"), style = NotesType.caption, color = colors.ink3)
         PlaceList(library, spaceId, folderId, emptySet()) { space, folder ->
             if (space != spaceId) pairWithId = null
             spaceId = space
             folderId = folder
         }
-        if (candidates.isNotEmpty()) {
+        if (single && pdf && candidates.isNotEmpty()) {
             Txt(tr("Pair with notebook or canvas"), style = NotesType.caption, color = colors.ink3)
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 160.dp)
@@ -668,7 +679,7 @@ fun OpenPdfDialog(
                 }
             }
         }
-        WideButton(if (pairWith != null) tr("Import and attach") else tr("Open PDF"), { onImport(spaceId, folderId, pairWith) })
+        WideButton(if (pairWith != null) tr("Import and attach") else title, { onImport(spaceId, folderId, pairWith) })
     }
 }
 

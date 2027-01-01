@@ -1498,3 +1498,7 @@ Needs a short answer and a wrong one that differs from it.	Rövid válasz és eg
 The answer has to be one short line that the front does not say.	A válasz egy rövid sor legyen, ami nincs benne a kérdésben.	Die Antwort muss eine kurze Zeile sein, die nicht vorne steht.	La respuesta debe ser una línea corta que no esté en el anverso.	La réponse doit tenir en une courte ligne absente du recto.
 Needs 3 to 8 different steps.	3–8 különböző lépés kell.	Braucht 3 bis 8 verschiedene Schritte.	Necesita de 3 a 8 pasos distintos.	Il faut 3 à 8 étapes différentes.
 Needs 3 to 6 different pairs, like Heart = pump.	3–6 különböző pár kell, például Szív = pumpa.	Braucht 3 bis 6 verschiedene Paare, etwa Herz = Pumpe.	Necesita de 3 a 6 pares distintos, como Corazón = bomba.	Il faut 3 à 6 paires différentes, comme Cœur = pompe.
++ 1 more file	+ még 1 fájl	+ 1 weitere Datei	+ 1 archivo más	+ 1 autre fichier
++ {0} more files	+ még {0} fájl	+ {0} weitere Dateien	+ {0} archivos más	+ {0} autres fichiers
+Import {0} files	{0} fájl importálása	{0} Dateien importieren	Importar {0} archivos	Importer {0} fichiers
+Opening file {0} of {1}…	{0}. fájl megnyitása ({1} közül)…	Datei {0} von {1} wird geöffnet…	Abriendo archivo {0} de {1}…	Ouverture du fichier {0} sur {1}…
