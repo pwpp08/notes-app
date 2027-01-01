@@ -675,7 +675,9 @@ private fun Page(
                                         otherView = made
                                     }
                                 },
-                                modifier = Modifier.fillMaxSize().then(if (tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
+                                // A toolbar on the right would lie over the page.
+                                modifier = Modifier.fillMaxSize().padding(end = if (!stacked && !readMode && tools.edge == Edge.Right) 72.dp else 0.dp)
+                                    .then(if (tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
                                 update = {
                                     it.onUsed = { use(true) }
                                     it.inkColor = ink
