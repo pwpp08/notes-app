@@ -177,7 +177,7 @@ class AttachTabletTest : PenTest() {
         press("Attach")
         tap("Table")
         press("2 by 3")
-        press("Add")
+        tap("Add")
         compose.waitUntil("a table", 30_000) { items().singleOrNull()?.data != null }
         assertEquals(0, count(hasContentDescription("2 by 3")))
     }

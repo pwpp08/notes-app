@@ -348,7 +348,7 @@ class ThingsOnPageTabletTest : PenTest() {
         pick("Table")
         shot("table-size")
         press("3 by 3")
-        press("Add")
+        tap("Add")
         val table = awaitItem("b", "the table with its picture") { it.image != null }
         assertEquals(3, Digital.of(table.data!!)!!.columns.size)
         shot("table-empty")
