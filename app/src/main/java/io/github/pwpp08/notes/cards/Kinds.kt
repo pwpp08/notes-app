@@ -88,11 +88,12 @@ internal fun missingFor(kind: QuizMode, card: Card): String? {
     }
 }
 
-/** The kinds to choose from. [wrap] shows them all at once, otherwise they are one row that scrolls. */
+/** The kinds to choose from. [wrap] shows them all at once under a heading, otherwise they are one low row that scrolls. */
 @Composable
 internal fun KindPicker(kinds: List<QuizMode>, on: QuizMode, wrap: Boolean, onPick: (QuizMode) -> Unit) =
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Txt(tr("Kind of card"), style = NotesType.caption, color = colors.ink3)
+        // Without the heading where the keyboard leaves little room: the chips say what they are.
+        if (wrap) Txt(tr("Kind of card"), style = NotesType.caption, color = colors.ink3)
         val chips: @Composable () -> Unit = {
             for (kind in kinds) Row(
                 Modifier.height(40.dp).clip(NotesShapes.button).background(if (kind == on) colors.panel else colors.surface)
