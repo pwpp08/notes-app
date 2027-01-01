@@ -112,7 +112,7 @@ private fun Pick(name: String, on: Boolean, onClick: () -> Unit, named: Boolean 
     verticalArrangement = Arrangement.spacedBy(4.dp),
 ) {
     Box(Modifier.border(2.dp, if (on) colors.ink else Color.Transparent, NotesShapes.control).padding(4.dp)) { picture() }
-    if (named) Txt(name, style = NotesType.caption, color = if (on) colors.ink else colors.ink2)
+    if (named) Txt(name, style = NotesType.caption, color = if (on) colors.ink else colors.ink2, maxLines = 2)
 }
 
 private enum class CoverTab { Pattern, Illustration, Text }

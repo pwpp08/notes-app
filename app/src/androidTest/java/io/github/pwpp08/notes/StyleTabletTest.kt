@@ -7,6 +7,7 @@ import io.github.pwpp08.notes.style.CoverArt
 import io.github.pwpp08.notes.style.CoverColor
 import io.github.pwpp08.notes.style.CoverDesign
 import io.github.pwpp08.notes.style.CoverLayout
+import io.github.pwpp08.notes.data.Page
 import io.github.pwpp08.notes.data.Rows
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -82,6 +83,8 @@ class StyleTabletTest : TabletTest() {
 
     private fun openDoc() {
         show(sample())
+        // Several pages, so that the ways of laying them out can be told apart.
+        runBlocking { database.ink().putPages((0..3).map { Page("p$it", "a", position = it, createdAt = 1) }) }
         tap("Power series")
         compose.waitUntil("the page to open", 30_000) { count(hasContentDescription("Eraser")) > 0 }
         compose.waitForIdle()

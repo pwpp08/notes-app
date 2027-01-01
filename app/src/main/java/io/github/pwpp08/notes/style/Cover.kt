@@ -243,7 +243,12 @@ private fun art(canvas: Canvas, w: Float, h: Float, art: CoverArt, strong: Int, 
         }, fill)
     }
     // The same scatter every time: a cover may not change between one look and the next.
-    fun scattered(i: Int, salt: Int) = ((i * 7919 + salt * 104729) % 997) / 997f
+    // Mixed well, or two salts of one number give points that lie on a line.
+    fun scattered(i: Int, salt: Int): Float {
+        var n = i * 374761393 + salt * 668265263
+        n = (n xor (n ushr 13)) * 1274126177
+        return ((n xor (n ushr 16)) and 0xFFFF) / 65536f
+    }
     when (art) {
         CoverArt.Blossom -> {
             ground(soft)
