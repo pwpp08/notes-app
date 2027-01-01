@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -49,6 +51,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -181,13 +184,19 @@ fun PageScreen(
     onNew: suspend (DocType) -> Doc,
 ) = Box(Modifier.fillMaxSize()) {
     val attached = home?.let(library::attached).orEmpty()
+    // A tab that was put away stays away, unless its PDF is the one on the screen.
+    val hidden = home?.let { tools.hiddenPdfs(it.id) }.orEmpty()
+    val tabbed = attached.filter { it.id !in hidden || it.id == doc.id }
+    // Two pages share the screen of a tablet, with the notes first.
+    val split = home?.takeIf { it.id == doc.id && !LocalRoom.current.phone }
+        ?.let { tools.splitPdf(it.id) }?.let { id -> tabbed.find { it.id == id } }
     // What is open in the tabs stays read, so that going from one to the other takes no time.
     val kept = remember(home?.id) { HashMap<String, PageEditor>() }
     DisposableEffect(tools) { onDispose { tools.pageAt = null } }
     // One document can lead straight to another, and nothing of the first may stay.
     key(doc.id) {
         OpenDoc(
-            doc, home, kept.takeIf { attached.isNotEmpty() }, library, store, widgets, tools, actions, onNotice, onDesk,
+            doc, home, kept.takeIf { attached.isNotEmpty() }, split, library, store, widgets, tools, actions, onNotice, onDesk,
             // A notebook and its PDFs are used as one, so the way back is under the same button.
             PenButton.of((home ?: doc).penButton), onPenButton, onOpen, onNew,
             tabs = attached.isNotEmpty(),
@@ -195,30 +204,28 @@ fun PageScreen(
         )
     }
     // Outside of the key, so that a finger can stay on a tab while the page under it changes.
-    if (home != null && attached.isNotEmpty()) Switcher(home, attached, doc, tools, actions::flip) { actions.ask(Ask.Attach(home)) }
+    if (home != null && attached.isNotEmpty()) {
+        Switcher(
+            home, tabbed, doc, split, tools, actions::flip,
+            onHide = {
+                if (doc.id == it.id) actions.flip(home, home)
+                tools.hidePdf(home.id, it.id, true)
+            },
+            onDetach = {
+                if (tools.splitPdf(home.id) == it.id) tools.split(home.id, null)
+                actions.detach(home, it)
+                onNotice(tr("{0} stays in your library, with what you wrote on it.", it.name))
+            },
+        ) { actions.ask(Ask.Attach(home)) }
+    }
 }
 
-/** The page, with the tools floating along one edge. */
+/**
+ * The editor of a document that is on the screen, or null while it is being read. [kept] holds
+ * those of the tabs, so that one document never has two.
+ */
 @Composable
-private fun OpenDoc(
-    doc: Doc,
-    home: Doc?,
-    kept: MutableMap<String, PageEditor>?,
-    library: Library,
-    store: InkStore,
-    widgets: WidgetStore,
-    tools: Tools,
-    actions: Actions,
-    onNotice: (String) -> Unit,
-    onDesk: (Desk) -> Unit,
-    penButton: PenButton?,
-    onPenButton: (PenButton?) -> Unit,
-    onOpen: (Doc) -> Unit,
-    onNew: suspend (DocType) -> Doc,
-    tabs: Boolean,
-    onAttach: (() -> Unit)?,
-) {
-    val ink = colors.pageInk.toArgb()
+private fun rememberEditor(doc: Doc, kept: MutableMap<String, PageEditor>?, store: InkStore, tools: Tools, ink: Int): PageEditor? {
     val before = remember { store.arrived.value }
     val editor by produceState(kept?.get(doc.id)) {
         value?.let { ready ->
@@ -269,6 +276,32 @@ private fun OpenDoc(
     // Imported notes come with ink that was never written here.
     val readings = LocalReadings.current
     LaunchedEffect(readings) { readings?.look(doc.id) }
+    return editor
+}
+
+/** The page, with the tools floating along one edge. */
+@Composable
+private fun OpenDoc(
+    doc: Doc,
+    home: Doc?,
+    kept: MutableMap<String, PageEditor>?,
+    split: Doc?,
+    library: Library,
+    store: InkStore,
+    widgets: WidgetStore,
+    tools: Tools,
+    actions: Actions,
+    onNotice: (String) -> Unit,
+    onDesk: (Desk) -> Unit,
+    penButton: PenButton?,
+    onPenButton: (PenButton?) -> Unit,
+    onOpen: (Doc) -> Unit,
+    onNew: suspend (DocType) -> Doc,
+    tabs: Boolean,
+    onAttach: (() -> Unit)?,
+) {
+    val ink = colors.pageInk.toArgb()
+    val editor = rememberEditor(doc, kept, store, tools, ink)
     val desk = if (doc.type.paged) doc.desk ?: Desk.Plain else Desk.Plain
     // The trays take on the desk's color.
     val phone = LocalRoom.current.phone
@@ -276,7 +309,7 @@ private fun OpenDoc(
     CompositionLocalProvider(LocalNotesColors provides colors.on(desk).let { if (phone && desk == Desk.Plain) it.copy(desk = it.thumb) else it }) {
         Box(Modifier.fillMaxSize().padding(top = if (phone) 0.dp else 12.dp).background(if (doc.type == DocType.Canvas) colors.canvas else colors.desk)) {
             val open = editor
-            if (open != null) Page(doc, home, open, library, store, widgets, tools, ink, desk, actions, onNotice, onDesk, penButton, onPenButton, onOpen, onNew, tabs, onAttach)
+            if (open != null) Page(doc, home, open, kept, split, library, store, widgets, tools, ink, desk, actions, onNotice, onDesk, penButton, onPenButton, onOpen, onNew, tabs, onAttach)
             else tools.arriving?.takeIf { it.doc.id == doc.id }?.let { Box(if (phone) Modifier.safeDrawingPadding() else Modifier) { Grown(it, tools) } }
         }
     }
@@ -299,7 +332,9 @@ internal fun paperOf(colors: NotesColors, type: DocType) = PaperColors(
 private fun Page(
     doc: Doc,
     home: Doc?,
-    editor: PageEditor,
+    main: PageEditor,
+    kept: MutableMap<String, PageEditor>?,
+    split: Doc?,
     library: Library,
     store: InkStore,
     widgetStore: WidgetStore,
@@ -316,7 +351,21 @@ private fun Page(
     tabbed: Boolean,
     onAttach: (() -> Unit)?,
 ) {
-    var view by remember(editor) { mutableStateOf<PageView?>(null) }
+    var mainView by remember(main) { mutableStateOf<PageView?>(null) }
+    // The second page of a split screen. The toolbar and what opens over a page go to the one touched last.
+    val other = split?.let { key(it.id) { rememberEditor(it, kept, store, tools, ink) } }
+    var otherView by remember(other) { mutableStateOf<PageView?>(null) }
+    var onOther by remember(other) { mutableStateOf(false) }
+    val second = onOther && other != null && otherView != null
+    val editor = if (second) other else main
+    val view = if (second) otherView else mainView
+    val shownDoc = if (second) split else doc
+    fun use(toOther: Boolean) {
+        if (toOther == onOther) return
+        tools.typing?.end()
+        (if (toOther) main else other)?.deselect()
+        onOther = toOther
+    }
     val look = colors
     val paper = remember(look, doc.type) { paperOf(look, doc.type) }
     val tutor = LocalTutor.current
@@ -335,29 +384,24 @@ private fun Page(
     // Inside a document the cover is part of its note style.
     val cover = tr("Edit cover")
     val docItems = menuFor(doc, library, actions).filter { it.name != cover } + styleItems
-    LaunchedEffect(view, doc.layout) {
-        if (doc.type.paged) view?.arrange(PageFlow.of(doc.layout))
+    LaunchedEffect(mainView, doc.layout) {
+        if (doc.type.paged) mainView?.arrange(PageFlow.of(doc.layout))
     }
     var deck by rememberSaveable { mutableStateOf<String?>(null) }
     val widgets = rememberWidgets(doc.id, widgetStore, side)
     widgets?.kinds = if (viewer) simpleWidgets else WidgetKind.entries
     // A notebook and its PDFs share one list.
     val family = remember(home, doc, library) { (home ?: doc).let { listOf(it) + library.attached(it) } }
-    val listening = rememberListening(editor, view, onNotice)
+    val listening = rememberListening(main, mainView, onNotice)
     val record = rememberRecord(doc.id, onNotice)
     val live = LocalVoice.current.live
-    val carry = rememberCarry(view, tools, onNotice)
-    LaunchedEffect(tools.askedBeside) {
-        if (tools.askedBeside != doc.id) return@LaunchedEffect
-        tools.askedBeside = null
-        if (!phone) side.show("beside")
-    }
+    val carry = rememberCarry(mainView, tools, onNotice)
     val searches = doc.pdf != null || LocalReadings.current != null
     val searchName = tr("Search in {0}", doc.type.label)
     val tabs = buildList {
         if (phone) add(PanelTab("documents", tr("Documents"), R.drawable.ic_folder) {
             // A single page needs no question about which one.
-            val page = view?.takeIf { editor.leaves.size > 1 }?.let { editor.leaves.getOrNull(it.current)?.page?.id }
+            val page = mainView?.takeIf { main.leaves.size > 1 }?.let { main.leaves.getOrNull(it.current)?.page?.id }
             val more = docItems.filter { it.name != tr("Rename") && it.name != tr("Export") }
             val search = MenuItem(searchName, R.drawable.ic_text_search, colors.ink) {
                 side.close()
@@ -365,8 +409,8 @@ private fun Page(
             }
             DocumentsTab(doc, library, if (searches) listOf(search) + more else more, { actions.ask(Ask.Rename(doc)) }, { actions.ask(Ask.Export(doc, page)) })
         })
-        if (doc.type.paged) view?.let {
-            add(PanelTab("pages", tr("Pages"), if (phone) R.drawable.ic_file_text else R.drawable.ic_gallery_vertical_end, width = 232.dp) { PagesPanel(editor, it, paper) })
+        if (doc.type.paged) mainView?.let {
+            add(PanelTab("pages", tr("Pages"), if (phone) R.drawable.ic_file_text else R.drawable.ic_gallery_vertical_end, width = 232.dp) { PagesPanel(main, it, paper) })
         }
         // A small window has no room for two documents.
         if (!phone) add(PanelTab("beside", tr("Read beside"), R.drawable.ic_columns_2) {
@@ -378,7 +422,9 @@ private fun Page(
         widgets?.let { addAll(it.tabs()) }
     }
     val pictures = rememberPictureTools(view, tools, onNotice)
-    val faces = rememberFaces(editor, library, store, tools)
+    val mainFaces = rememberFaces(main, library, store, tools)
+    val otherFaces = other?.let { rememberFaces(it, library, store, tools) }
+    val faces = if (second) otherFaces!! else mainFaces
     val scope = rememberCoroutineScope()
     var choosing by remember { mutableStateOf(false) }
     /** The picture whose table or chart is being read or changed, by its id. */
@@ -446,7 +492,7 @@ private fun Page(
     }
 
     /** What lies on top of the ink takes a tap first. Says whether something did. */
-    fun tapped(x: Float, y: Float, dp: Float): Boolean {
+    fun tapped(editor: PageEditor, x: Float, y: Float, dp: Float): Boolean {
         val top = editor.itemAt(x, y)
             // A link over a flat word, or a dash, is lower than a finger.
             ?: editor.itemsIn(Bounds(x, y, x, y).grown(10 * dp)).lastOrNull { it.extra is Link && !editor.isAway(it) }
@@ -470,7 +516,8 @@ private fun Page(
         return true
     }
 
-    LaunchedEffect(editor, ink) { editor.setInk(ink) }
+    LaunchedEffect(main, ink) { main.setInk(ink) }
+    LaunchedEffect(other, ink) { other?.setInk(ink) }
     val boards = LocalBoards.current
     val sharing = boards?.shared?.collectAsState()?.value?.get(doc.id)
     val life = LocalLifecycleOwner.current
@@ -481,20 +528,20 @@ private fun Page(
     }
     val pdf = pdfOf(doc)
     var taken by remember { mutableIntStateOf(0) }
-    LaunchedEffect(view, tools.goal) {
+    LaunchedEffect(mainView, tools.goal) {
         val goal = tools.goal?.takeIf { it.docId == doc.id } ?: return@LaunchedEffect
-        val page = view ?: return@LaunchedEffect
-        val leaf = editor.leaf(goal.pageId)
+        val page = mainView ?: return@LaunchedEffect
+        val leaf = main.leaf(goal.pageId)
         if (leaf == null) onNotice(tr("The page this leads to is no longer there."))
         else {
             if (page.width == 0) page.startAt = goal else page.show(goal)
-            goal.area?.run { editor.uncover(Bounds(left + leaf.left, top + leaf.top, right + leaf.left, bottom + leaf.top), kept = false) }
+            goal.area?.run { main.uncover(Bounds(left + leaf.left, top + leaf.top, right + leaf.left, bottom + leaf.top), kept = false) }
         }
         tools.goal = null
     }
 
-    LaunchedEffect(view) {
-        val open = view ?: return@LaunchedEffect
+    LaunchedEffect(mainView) {
+        val open = mainView ?: return@LaunchedEffect
         // Its place is known once it was laid out, which moves it.
         snapshotFlow { open.viewport.let { if (open.width == 0) null else open.current + 1 } }.filterNotNull().collect { tools.turnedTo(doc.id, it) }
     }
@@ -503,10 +550,10 @@ private fun Page(
     fun leave(open: PageView?) {
         if (open == null || open.width == 0) return
         val page = open.current.takeIf { doc.type != DocType.Canvas && it > 0 }
-        tools.leave(doc.id, open.viewport, page?.let { editor.leaves[it].page.id }, open.whole)
+        tools.leave(doc.id, open.viewport, page?.let { main.leaves[it].page.id }, open.whole)
     }
-    DisposableEffect(view) {
-        val open = view
+    DisposableEffect(mainView) {
+        val open = mainView
         val finish = open?.let { it::finishWriting }
         tools.writing = finish
         onDispose {
@@ -514,6 +561,25 @@ private fun Page(
             if (tools.writing === finish) tools.writing = null
             leave(open)
         }
+    }
+    DisposableEffect(otherView) {
+        val open = otherView
+        val finish = open?.let { it::finishWriting }
+        tools.writingSplit = finish
+        onDispose {
+            if (open == null) return@onDispose
+            open.finishWriting()
+            if (tools.writingSplit === finish) tools.writingSplit = null
+            val at = split ?: return@onDispose
+            if (open.width > 0) tools.leave(at.id, open.viewport, open.editor.leaves[open.current].page.id.takeIf { open.current > 0 }, open.whole)
+            // The page that stays takes the pen back.
+            mainView?.claimPen()
+        }
+    }
+    LaunchedEffect(otherView) {
+        val open = otherView ?: return@LaunchedEffect
+        val at = split ?: return@LaunchedEffect
+        snapshotFlow { open.viewport.let { if (open.width == 0) null else open.current + 1 } }.filterNotNull().collect { tools.turnedTo(at.id, it) }
     }
     val talk = remember(tutor, doc.id) { tutor.chat(doc.id) }
     DisposableEffect(talk, view) {
@@ -524,10 +590,10 @@ private fun Page(
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         tools.finishWriting()
         // Android may end the app from here on without a word.
-        leave(view)
+        leave(mainView)
     }
     // The picture in the side panel is of the page that was last left.
-    LaunchedEffect(side.open) { if (phone && side.open != null) leave(view) }
+    LaunchedEffect(side.open) { if (phone && side.open != null) leave(mainView) }
     // The page itself runs on under the bars at the bottom of a phone, and what floats over it does not.
     val low = if (phone) WindowInsets.safeDrawing.getBottom(LocalDensity.current) else 0
     val bar = if (phone) WindowInsets.navigationBars.getBottom(LocalDensity.current) else 0
@@ -539,19 +605,26 @@ private fun Page(
         val free = !(phone && side.current(tabs) != null) && growing == null
         val room = if (phone) Modifier.fillMaxSize().safeDrawingPadding() else Modifier.fillMaxSize().clip(remember(under) { Over(under) })
         Box(room.tabsOver(tools, free)) {
-            key(editor) {
+            val stacked = LocalRoom.current.upright
+            val share = tools.splitShare
+            fun part(of: Float) = if (stacked) Modifier.fillMaxWidth().fillMaxHeight(of) else Modifier.fillMaxHeight().fillMaxWidth(of)
+            val first = if (split == null) Modifier.fillMaxSize() else part(share)
+            // Where the second page lies, from the other corner.
+            val rest = part(1 - share).align(Alignment.BottomEnd)
+            key(main) {
                 AndroidView(
                     factory = {
-                        PageView(it, editor, tools, doc.type).also { made ->
+                        PageView(it, main, tools, doc.type).also { made ->
                             made.start = tools.places[doc.id]
                             made.startWhole = doc.id in tools.wholes
                             made.startPage = tools.lastPage(doc.id)
-                            view = made
+                            mainView = made
                         }
                     },
                     // Android would take a line that starts at the edge of the screen for going back.
-                    modifier = Modifier.fillMaxSize().reaching(low + under).then(if (tools.out && tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
+                    modifier = first.clipToBounds().reaching(low + under).then(if (tools.out && tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
                     update = {
+                        it.onUsed = { use(false) }
                         it.inkColor = ink
                         it.colors = paper
                         it.pdf = pdf.pages
@@ -572,7 +645,7 @@ private fun Page(
                         }
                         it.moment = listening.voice::moment
                         // Ink lies on top of cards and pictures.
-                        it.onTap = { x, y -> if (!tapped(x, y, dp / it.viewport.scale) && !listening.jump(x, y, 12 * dp / it.viewport.scale)) editor.itemAt(x, y)?.let(::openCard) }
+                        it.onTap = { x, y -> if (!tapped(main, x, y, dp / it.viewport.scale) && !listening.jump(x, y, 12 * dp / it.viewport.scale)) main.itemAt(x, y)?.let(::openCard) }
                         it.onLeaveText = {
                             tools.typing?.end()
                             typing = null
@@ -581,12 +654,70 @@ private fun Page(
                             if (again != null && again.extra !is Words) {
                                 if (again.extra == null) making = again.id
                             } else {
-                                editor.deselect()
+                                main.deselect()
                                 typing = it.typeAt(x, y, again)
                             }
                         }
                     },
                 )
+            }
+            if (split != null) {
+                val pages = pdfOf(split)
+                Box(rest.background(colors.desk).clipToBounds()) {
+                    other?.let { beside ->
+                        key(beside) {
+                            AndroidView(
+                                factory = {
+                                    PageView(it, beside, tools, split.type).also { made ->
+                                        made.start = tools.places[split.id]
+                                        made.startPage = tools.lastPage(split.id)
+                                        made.contentDescription = tr("Page of {0}", split.name)
+                                        otherView = made
+                                    }
+                                },
+                                // A toolbar on the right would lie over the page.
+                                modifier = Modifier.fillMaxSize().padding(end = if (!stacked && !readMode && tools.edge == Edge.Right) 72.dp else 0.dp)
+                                    .then(if (tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
+                                update = {
+                                    it.onUsed = { use(true) }
+                                    it.inkColor = ink
+                                    it.colors = paper
+                                    it.pdf = pages.pages
+                                    it.onSnapshot = { leaf, area ->
+                                        scope.launch {
+                                            tools.copy(snapshot(it, leaf, area, split.id, pages.pages), snapshot = true)
+                                            taken++
+                                        }
+                                    }
+                                    val dp = it.resources.displayMetrics.density
+                                    it.readOnly = readMode
+                                    // Below the notes, the tabs and a toolbar at the top are not over it.
+                                    it.keepClear(if (stacked || readMode) 0f else (tools.clearTop + TABS) * dp, if (readMode) 0f else tools.clearBottom * dp)
+                                    it.penButton = penButton
+                                    it.moment = listening.voice::moment
+                                    it.onDrop = { x, y ->
+                                        val kind = tools.dropper
+                                        tools.dropper = null
+                                        if (kind != null) scope.launch { tools.dropped = kind to colorAt(it, x, y) }
+                                    }
+                                    it.onTap = { x, y -> tapped(beside, x, y, dp / it.viewport.scale) }
+                                    it.onLeaveText = {
+                                        tools.typing?.end()
+                                        typing = null
+                                    }
+                                    it.onText = { x, y, again ->
+                                        if (again == null || again.extra is Words) {
+                                            beside.deselect()
+                                            typing = it.typeAt(x, y, again)
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    if (pages.missing) Hint(tr("This PDF is still on its way to this device."), Modifier.align(Alignment.Center))
+                }
+                SplitDivider(stacked, share, tools::splitShare)
             }
             // Under the widgets, whose header it would cover.
             LocalDocChrome.current?.let { chrome ->
@@ -596,27 +727,27 @@ private fun Page(
             // Beside the toolbar, which stays in reach whatever is open.
             // Or beside the tray, which would cover the corner that changes a widget's size.
             if (!readMode) widgets?.let { WidgetLayer(it, if (reading) PaddingValues(end = TRAY - 12.dp) else tools.edge.clear, windows = !viewer) }
-            view?.let { page ->
-                if (!viewer && !readMode && typing == null) {
+            mainView?.let { page ->
+                if (!viewer && !readMode && (typing == null || second)) {
                     if (tools.choices.solvesSums) {
-                        SumLayer(editor, page)
+                        SumLayer(main, page)
                     }
                     if (tools.choices.spellcheckInk) {
-                        io.github.pwpp08.notes.reading.SpellcheckLayer(doc, editor, page)
+                        io.github.pwpp08.notes.reading.SpellcheckLayer(doc, main, page)
                     }
                     if (tools.choices.autocompleteInk) {
-                        io.github.pwpp08.notes.reading.AutocompleteLayer(doc, editor, page)
+                        io.github.pwpp08.notes.reading.AutocompleteLayer(doc, main, page)
                     }
                 }
             }
-            view?.let {
-                CardButtons(editor, it, ::openCard)
-                PagePlayers(editor, it, listening)
+            mainView?.let {
+                CardButtons(main, it, ::openCard)
+                PagePlayers(main, it, listening)
             }
-            if (doc.type == DocType.Canvas && !reading) view?.let {
+            if (doc.type == DocType.Canvas && !reading) mainView?.let {
                 // In a corner that the toolbar leaves free.
                 val corner = if (tools.edge == Edge.Left) Alignment.BottomEnd else Alignment.BottomStart
-                MiniMap(editor, it, Modifier.align(corner).padding(16.dp).padding(bottom = if (readMode) 0.dp else tools.clearBottom.dp))
+                MiniMap(main, it, Modifier.align(corner).padding(16.dp).padding(bottom = if (readMode) 0.dp else tools.clearBottom.dp))
             }
             // The dialogs of what the toolbar opens stay when its button is not on it.
             var showLayers by remember { mutableStateOf(false) }
@@ -696,7 +827,7 @@ private fun Page(
                 when (tool) {
                     ToolbarTool.Widgets -> if (viewer) widgets?.let { WidgetTools(it) }
                     ToolbarTool.Paper -> PaperTool(
-                        editor, doc.type, desk, onDesk, penButton, onPenButton, tools, doc,
+                        editor, shownDoc.type, desk, onDesk, penButton, onPenButton, tools, shownDoc,
                         library = library,
                         folderChain = folderChain,
                         onToolbar = { arranging = true },
@@ -768,7 +899,7 @@ private fun Page(
                 }
             }
             // A PDF's own pages keep the look they have; these are about the pages of plain paper.
-            val plain = editor.leaves.firstOrNull { it.page.pdfPage == null }?.page
+            val plain = main.leaves.firstOrNull { it.page.pdfPage == null }?.page
             if (styling) {
                 val paperNow = plain?.let { page ->
                     val template = Template.of(page.template)
@@ -779,7 +910,7 @@ private fun Page(
                     if (made != doc.cover) actions.setCover(doc, made)
                     if (paper != null) {
                         tools.finishWriting()
-                        editor.setPaper(paper.paper, paper.template)
+                        main.setPaper(paper.paper, paper.template)
                     }
                 }
             }
@@ -790,7 +921,7 @@ private fun Page(
                 colored = plain != null && doc.type.paged,
                 onTint = {
                     tools.finishWriting()
-                    editor.setPaperTint(it)
+                    main.setPaperTint(it)
                 },
                 onClose = { settingPages = false },
             )
@@ -837,6 +968,7 @@ private fun Page(
                 )
             }
             view?.takeIf { !readMode }?.let { page ->
+              Box(if (second) rest else first) {
                 SelectionMenu(
                     editor, tools, page, { id -> making = id }, { again -> typing = page.typeAt(0f, 0f, again) },
                     { over, old -> linking = Linking(over, old) }, follow, if (LocalReadings.current == null) null else { ink -> converting = ink },
@@ -861,15 +993,16 @@ private fun Page(
                     }
                 }
                 typing?.let { now -> key(now) { TypingLayer(now, page, tools) { page.onLeaveText() } } }
+              }
                 if (editor.open.isNotEmpty()) Box(Modifier.align(Alignment.TopCenter).padding(top = tools.clearTop.dp + 12.dp + if (tabbed) TABS.dp else 0.dp).tray().clip(NotesShapes.control)) {
                     Button(tr("Cover all"), editor::coverAll, icon = R.drawable.ic_eye_off)
                 }
             }
-            if (searching) view?.let {
+            if (searching) mainView?.let {
                 val pdfs = LocalPdfs.current
                 // While reading, the bar that leads back to writing is up there.
                 val top = (if (readMode) 64.dp else tools.clearTop.dp) + 12.dp + if (tabbed) TABS.dp else 0.dp
-                PageSearchBar(doc, remember(doc.pdf) { doc.pdf?.let(pdfs::text) }, editor, it, Modifier.align(Alignment.TopCenter).padding(top = top)) { searching = false }
+                PageSearchBar(doc, remember(doc.pdf) { doc.pdf?.let(pdfs::text) }, main, it, Modifier.align(Alignment.TopCenter).padding(top = top)) { searching = false }
             }
             val below = Modifier.align(Alignment.BottomCenter).padding(bottom = if (readMode) 0.dp else tools.clearBottom.dp, end = if (reading) TRAY - 10.dp else 0.dp)
             VoiceBar(listening, below.padding(16.dp))
@@ -910,15 +1043,21 @@ private fun Page(
             val (wheelSlots, wheelSource) = tools.choices.resolveWheel(doc.id, folderChain)
             view?.let { page ->
                 DisposableEffect(page, wheelSlots) {
+                    // The second page of a split screen does not begin in the corner.
+                    fun at(x: Float, y: Float): Offset {
+                        val own = IntArray(2).also(page::getLocationInWindow)
+                        val corner = IntArray(2).also { mainView?.getLocationInWindow(it) }
+                        return Offset(x + own[0] - corner[0], y + own[1] - corner[1])
+                    }
                     page.onWheelStart = { x, y ->
-                        wheelCenter = Offset(x, y)
+                        wheelCenter = at(x, y)
                         wheelPointer = null
                         wheelHighlight = null
                         wheelHighlightSub = null
                     }
                     page.onWheelMove = move@{ x, y ->
                         if (wheelCenter == null) return@move
-                        wheelPointer = Offset(x, y)
+                        wheelPointer = at(x, y)
                     }
                     page.onWheelEnd = { keep ->
                         val slots = wheelSlots.slots

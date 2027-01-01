@@ -207,16 +207,110 @@ class AttachedTest : TabletTest() {
         awaitPage(DocType.Notebook)
     }
 
-    @Test fun holdingATabOnlyLooks() {
+    @Test fun holdingTheNotesTabOnlyLooks() {
         openWithTwo()
-        tab("Linear algebra").performTouchInput { down(center) }
-        compose.mainClock.advanceTimeBy(1000)
+        tab("Linear algebra").performClick()
         awaitPage(DocType.Pdf)
+        tab("Notes").performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(1000)
+        awaitPage(DocType.Notebook)
         settle()
         shot("attached-peek")
-        tab("Linear algebra").performTouchInput { up() }
-        awaitPage(DocType.Notebook)
-        compose.runOnUiThread { assertNull("a look is not remembered", tools.lastBeside("a")) }
+        tab("Notes").performTouchInput { up() }
+        awaitPage(DocType.Pdf)
+    }
+
+    private fun hold(name: String) {
+        tab(name).performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(1000)
+        tab(name).performTouchInput { up() }
+        await("Detach")
+    }
+
+    @Test fun holdingAPdfsTabHidesOrDetachesIt() {
+        val store = openWithTwo()
+        hold("Linear algebra")
+        shot("attached-menu")
+        tap("Hide")
+        awaitGone("Detach")
+        assertEquals(0, count(hasText("Linear algebra")))
+        assertEquals("it stays attached", 2, store.ready().run { attached(doc("a")!!) }.size)
+        // And comes back from the list behind the plus.
+        press("Attached PDFs")
+        await("Hidden")
+        shot("attach-dialog-hidden")
+        press("Show Linear algebra")
+        awaitGone("Hidden")
+        tap("Done")
+        hold("Solutions")
+        tap("Detach")
+        compose.waitUntil("one", 10_000) { store.ready().run { attached(doc("a")!!) }.map { it.name } == listOf("Linear algebra") }
+        assertNotNull("it stays in the library", store.ready().docs.find { it.name == "Solutions" })
+    }
+
+    private fun pages(): List<PageView> {
+        fun all(view: View): List<PageView> = when (view) {
+            is PageView -> listOf(view)
+            is ViewGroup -> (0 until view.childCount).flatMap { all(view.getChildAt(it)) }
+            else -> emptyList()
+        }
+        return compose.runOnUiThread { all(compose.activity.window.decorView) }
+    }
+
+    /** A short line with the pen across the middle of a page. */
+    private fun write(page: PageView) {
+        val corner = compose.runOnUiThread { IntArray(2).also(page::getLocationOnScreen) }
+        val x = corner[0] + page.width / 2f
+        val y = corner[1] + page.height / 2f
+        val down = SystemClock.uptimeMillis()
+        for (i in 0..20) {
+            val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; 20 -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+            val event = MotionEvent.obtain(
+                down, SystemClock.uptimeMillis(), action, 1,
+                arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }),
+                arrayOf(MotionEvent.PointerCoords().apply { this.x = x + 6 * i; this.y = y + 2 * i; pressure = 0.5f; size = 1f }),
+                0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0,
+            )
+            assertTrue(device.injectInputEvent(event, true))
+            event.recycle()
+            SystemClock.sleep(8)
+        }
+        compose.waitForIdle()
+    }
+
+    @Test fun theScreenSplitsAndBothPagesAreWrittenOn() {
+        val store = openWithTwo()
+        val book = runBlocking { store.ready() }.docs.first { it.name == "Linear algebra" }
+        press("Notes and PDF side by side")
+        compose.waitUntil("two pages", 30_000) { pages().let { p -> p.size == 2 && p.all { it.width > 0 } && p.any { it.pdf != null } } }
+        settle()
+        val (notes, pdf) = pages().let { p -> p.first { it.type == DocType.Notebook } to p.first { it.type == DocType.Pdf } }
+        write(notes)
+        compose.waitUntil("the line on the notes", 15_000) { compose.runOnUiThread { notes.editor.marks.size } == 1 }
+        write(pdf)
+        compose.waitUntil("the line on the PDF", 15_000) { compose.runOnUiThread { pdf.editor.marks.size } == 1 }
+        settle()
+        shot("split-screen")
+        // The toolbar works on the page touched last.
+        press("Undo")
+        compose.waitUntil("taken back from the PDF", 10_000) { compose.runOnUiThread { pdf.editor.marks.size } == 0 }
+        assertEquals(1, compose.runOnUiThread { notes.editor.marks.size })
+        press("Redo")
+        write(notes)
+        press("Undo")
+        compose.waitUntil("taken back from the notes", 10_000) { compose.runOnUiThread { notes.editor.marks.size } == 1 }
+        assertEquals(1, compose.runOnUiThread { pdf.editor.marks.size })
+        // Another PDF takes the second half.
+        tab("Solutions").performClick()
+        compose.waitUntil("the other book", 30_000) { pages().let { p -> p.size == 2 && p.none { it === pdf } && p.any { it.pdf != null } } }
+        settle()
+        press("Notes and PDF side by side")
+        compose.waitUntil("one page again", 10_000) { pages().size == 1 }
+        tab("Linear algebra").performClick()
+        awaitPage(DocType.Pdf)
+        settle()
+        assertEquals("what was written on the split screen is there", 1, runBlocking { ink.open(book.id).strokes.size })
+        assertEquals(1, runBlocking { ink.open("a").strokes.size })
     }
 
     @Test fun attachesAndTakesOff() {

@@ -450,6 +450,9 @@ class PageView(
     /** Called where the text tool touched the page, and with a text box that is tapped again while it is selected. */
     var onText: (x: Float, y: Float, again: PlacedItem?) -> Unit = { _, _, _ -> }
 
+    /** Called when a pen or finger comes down, so that a split screen knows which page is worked on. */
+    var onUsed: () -> Unit = {}
+
     /** Called when something is done on the page while a text box is typed in. */
     var onLeaveText: () -> Unit = {}
 
@@ -779,6 +782,11 @@ class PageView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        claimPen()
+    }
+
+    /** Two presses of the pen's button go to this page from now on. */
+    fun claimPen() {
         if (!tools.phone && grab == null) SPen.onPressTwice = pressedTwice
     }
 
@@ -870,6 +878,8 @@ class PageView(
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            claimPen()
+            onUsed()
             scroller.forceFinished(true)
             // On a screen that scrolls, a stroke that starts downwards would be taken for scrolling.
             parent?.requestDisallowInterceptTouchEvent(true)

@@ -871,7 +871,7 @@ private fun LoadedApp(
                 if (several) folderExporter.launch(null) else exporter.launch(wish.format.mime to "${a.doc.name}.${wish.format.ending}")
             }
         }
-        is Ask.Attach -> AttachDialog(library, a.home, library.attached(a.home), actions, close)
+        is Ask.Attach -> AttachDialog(library, a.home, library.attached(a.home), tools, actions, close)
         is Ask.DeleteForever -> DeleteForeverDialog(a.items, close) {
             close()
             scope.launch { store.deleteForever(a.items) }

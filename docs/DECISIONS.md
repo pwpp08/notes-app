@@ -33,7 +33,10 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Pen button: own choice for each notebook, else the one in the settings | Owner | The list of choices is the agent's |
 | Two presses of the pen's button do nothing until chosen | Agent | Easily pressed by accident. The pen of this tablet has no Bluetooth, so presses only count while it hovers over the page |
 | A new picture can be cropped at once. The file stays whole | Owner, agent | |
-| PDFs attached to a notebook are tabs over the page | Owner | A button to switch was the wish. That they float at the top, and that holding a tab is a quick look, is the agent's |
+| PDFs attached to a notebook are tabs over the page | Owner | A button to switch was the wish. That they float at the top is the agent's |
+| Holding a PDF's tab offers Hide and Detach; the quick look stays on holding the Notes tab | Owner, agent | The owner asked for the popup on long press, which the quick look had taken on PDF tabs |
+| Hidden tabs are kept on each device, not synced | Agent | Needs no database change, and the PDF stays attached |
+| The split screen button shows notes and PDF as two full pages that are both written on, with one toolbar | Owner, agent | The owner asked for a real split instead of the side panel. One toolbar for both, and the halves, are the agent's |
 | One PDF can be in several notebooks, and stays in the library when taken off | Agent | |
 | The page a document was left at is kept on each device, not synced | Agent | |
 | A handwritten sentence is found by the shape of its marks (a dot on the line), blank lines and wide gaps, not by reading the text | Agent | Works at once, offline, in any language and without the downloaded handwriting model |
@@ -65,7 +68,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Android's `PdfRenderer` draws, PdfBox reads words and exports. Not Jetpack PDF | Agent | Jetpack PDF only passes on to `PdfRenderer`, and its search needs Android 15 or a recent system update. PdfBox adds about 16 MB before shrinking |
 | PDFs with a password are refused with a message | Agent | Left for later |
 | Pieces of a PDF are dragged into the note from a reader beside it | Owner | |
-| The reader is a tab of the side panel, not a second full page | Agent | Left when the tablet lies, below when it stands, any size, with nothing new to learn. It only reads: writing in the PDF stays with the tabs over the page |
+| The reader is a tab of the side panel, not a second full page | Agent | Left when the tablet lies, below when it stands, any size, with nothing new to learn. It only reads: to write in the PDF, switch tabs or split the screen |
 | Hold to pick up, draw a box for the rest | Agent | One finger has to go on scrolling the reader |
 | The edges of a piece are found from the empty space around it, on the tablet | Agent | Works offline, at once and in scans. A PDF does not say what is one chart |
 | A piece is a picture that knows its source, like a snapshot | Agent | What it shows never changes when the PDF is written on or deleted |

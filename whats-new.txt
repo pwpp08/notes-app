@@ -6,6 +6,8 @@ Make flashcards for each quiz mode: pick flashcards, multiple choice, true or fa
 Share notes straight from Samsung Notes into Notely, many at once: pick them there, tap Share, then Notely.
 Drag the side of a table to make it wider or narrower: its words go on in new lines. A new table shows a preview, and Add puts it on the page.
 Scribble to delete works far more often, takes the dots and long accents with the word, and is less likely to mistake your writing for a scribble.
+The split screen button now really splits the screen: your notes on one half, a PDF on the other, and you can write on both. Drag the line between them to give one more room.
+Hold an attached PDF's tab to hide it or detach it. The plus beside the tabs shows it again.
 With the selection tool, tap a handwritten word twice to select it, or three times for its sentence.
 Narrowing handwriting keeps long accents, t's and last letters with their words, also in Hungarian.
 When the free quota is used up, Notely shows how to make a free Gemini key of your own and carry on.
@@ -87,7 +89,7 @@ Undo always takes back the newest thing, also right after writing or while erasi
 A full device no longer costs you a stroke: Notely says so, and saves what you wrote as soon as there is room.
 Transcripts correct themselves: misheard words are fixed to fit your notes and slides. Show as heard brings back the first version, and Correct text does the same for older transcripts.
 The highlighter's icon is black like the others. Tap it twice to see its colors.
-Read a PDF beside your notes: tap the two columns next to the tabs. Hold a chart, picture or table there and drag it into your note, or draw a box around any other piece.
+Read a PDF beside your notes: open Read beside in the side panel. Hold a chart, picture or table there and drag it into your note, or draw a box around any other piece.
 Turn a picture of a table or chart into a digital one with Make digital, and correct its values.
 Keep a recording on the page as a small player, next to the notes you wrote during it. Recordings of a notebook and its PDFs are in one list.
 Scan paper notes: a photo becomes a page of ink you can edit, with the layout, colors and highlights of the paper.
@@ -102,7 +104,7 @@ A short welcome for whoever opens Notely for the first time.
 See in Settings what is stored online and what goes to the AI.
 If Notely ever closes by itself, you can read a report of what happened and share it. Nothing is sent unless you do.
 Hold the tablet standing up: the side panel sits below your notes, and you can drag it to any size.
-Attach PDFs to a notebook and switch between your notes and the book with one tap. Hold a tab for a quick look.
+Attach PDFs to a notebook and switch between your notes and the book with one tap.
 Every notebook can have its own choice for the button on the pen: tap Paper on the toolbar. New ones are your three pens, Snapshot, Ask tutor, Move page and Undo.
 Press the button on the pen twice above the page to change tools: choose what for in Settings.
 Keep the pen still after drawing a circle, line, rectangle, triangle, star or arrow, and it becomes a clean shape.
