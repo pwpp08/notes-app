@@ -56,7 +56,7 @@ PDFs can be attached to notebooks and canvases (`Attachment`, a row for each pai
 
 A PDF or another document can also be read beside the note, in the side panel (`ui/page/Beside.kt`). Holding a picture, chart, table or paragraph there picks it up (`Piece.kt` finds its edges), a pen or finger can mark any other piece, and dragging it over leaves a copy on the page that knows its source.
 
-Digital tables and charts, in `digital/`: "Make digital" on a picture has Gemini read the values once. They are shown beside the picture to be checked, and can be changed and drawn as a table, bars, lines or a pie, offline from then on. It stays a picture on the page, with its values in `PlacedItem.data`.
+Digital tables and charts, in `digital/`: "Make digital" on a picture has Gemini read the values once. They are shown beside the picture to be checked, and can be changed and drawn as a table, bars, lines or a pie, offline from then on. A selected table, made digital or by hand, has a handle on each side that makes it wider or narrower, its words going on in new lines. A new table is sized on a grid, shown as it will be, and put on the page with Add. It stays a picture on the page, with its values in `PlacedItem.data`.
 
 Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language at a time (`docs.language`), after a download of about 20 MB for each.
 

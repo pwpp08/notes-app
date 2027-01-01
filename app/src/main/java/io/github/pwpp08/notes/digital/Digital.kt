@@ -29,7 +29,7 @@ data class Digital(
     val rough: Boolean = false,
     /** A table made by hand, whose empty rows and columns are there to be filled in. */
     val blank: Boolean = false,
-    /** The least width of each column, for such a table. */
+    /** The least width of each column, for such a table, or of any table that was made wider or narrower. */
     val widths: List<Float> = emptyList(),
     /** Whether a [DigitalKind.Lines] chart connects points with a smooth curve instead of straight segments. */
     val smooth: Boolean = false,
@@ -74,7 +74,8 @@ data class Digital(
             title = title.trim(), unit = unit.trim(), columns = used.map { columns[it].trim() },
             rows = rows.filter { row -> row.any { it.isNotBlank() } }.map { row -> used.map { row.getOrElse(it) { "" }.trim() } },
         )
-        return if (kept.kind in kept.kinds) kept else kept.copy(kind = DigitalKind.Table)
+        val sized = kept.copy(widths = if (widths.isEmpty()) widths else used.map { widths.getOrElse(it) { WIDTH } })
+        return if (sized.kind in sized.kinds) sized else sized.copy(kind = DigitalKind.Table)
     }
 
     val isEmpty get() = columns.isEmpty() || rows.isEmpty() && !blank
@@ -83,7 +84,8 @@ data class Digital(
         .put("rows", JSONArray(rows.map(::JSONArray))).put("unit", unit).put("rough", rough)
         .apply {
             if (kind == DigitalKind.Lines || smooth) put("smooth", smooth)
-            if (blank) put("blank", true).put("widths", JSONArray(widths.map { it.toDouble() }))
+            if (blank) put("blank", true)
+            if (blank || widths.isNotEmpty()) put("widths", JSONArray(widths.map { it.toDouble() }))
         }.toString()
 
     /** This table without one of its rows, or of its columns. The last one stays. */
@@ -99,6 +101,8 @@ data class Digital(
         /** How wide a column of a new table is, and between what it can be changed. */
         const val WIDTH = 110f
         val range = 50f..420f
+        /** The same for a table that was read from something and then resized. Its text may be long. */
+        val set = 24f..2000f
 
         /** An empty table. Its first row is the one with the names of the columns. */
         fun blank(rows: Int, columns: Int) = Digital(DigitalKind.Table, "", List(columns) { "" }, List(rows - 1) { List(columns) { "" } }, blank = true, widths = List(columns) { WIDTH })
@@ -111,11 +115,12 @@ data class Digital(
             fun JSONArray.texts() = List(length()) { i -> if (isNull(i)) "" else get(i).toString() }
             val columns = o.getJSONArray("columns").texts().take(MOST_COLUMNS)
             val rows = o.getJSONArray("rows").let { all -> List(minOf(all.length(), MOST_ROWS)) { all.getJSONArray(it).texts() } }
+            val blank = o.optBoolean("blank")
             val parsed = Digital(
                 DigitalKind.entries.find { it.name.equals(o.optString("kind"), ignoreCase = true) } ?: DigitalKind.Table,
                 o.optString("title"), columns + List((rows.maxOfOrNull { it.size } ?: 0).coerceIn(columns.size, maxOf(MOST_COLUMNS, columns.size)) - columns.size) { "" },
-                rows, o.optString("unit"), o.optBoolean("rough"), o.optBoolean("blank"),
-                o.optJSONArray("widths")?.let { all -> List(all.length()) { all.optDouble(it, WIDTH.toDouble()).toFloat().let { w -> if (w.isFinite()) w.coerceIn(range) else WIDTH } } }.orEmpty(),
+                rows, o.optString("unit"), o.optBoolean("rough"), blank,
+                o.optJSONArray("widths")?.let { all -> List(all.length()) { all.optDouble(it, WIDTH.toDouble()).toFloat().let { w -> if (w.isFinite()) w.coerceIn(if (blank) range else set) else WIDTH } } }.orEmpty(),
                 smooth = o.optBoolean("smooth", false),
             ).tidy()
             val final = if (!o.has("smooth") && parsed.looksSmoothCurve()) parsed.copy(smooth = true) else parsed

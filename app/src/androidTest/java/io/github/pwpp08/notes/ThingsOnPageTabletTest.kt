@@ -24,6 +24,7 @@ import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.data.Words
 import io.github.pwpp08.notes.data.extra
 import io.github.pwpp08.notes.digital.Digital
+import io.github.pwpp08.notes.digital.DigitalKind
 import io.github.pwpp08.notes.pdf.PdfExport
 import io.github.pwpp08.notes.ui.page.Bounds
 import io.github.pwpp08.notes.ui.page.Tool
@@ -347,6 +348,7 @@ class ThingsOnPageTabletTest : PenTest() {
         pick("Table")
         shot("table-size")
         press("3 by 3")
+        press("Add")
         val table = awaitItem("b", "the table with its picture") { it.image != null }
         assertEquals(3, Digital.of(table.data!!)!!.columns.size)
         shot("table-empty")
@@ -356,6 +358,27 @@ class ThingsOnPageTabletTest : PenTest() {
         tap("Save")
         awaitItem("b", "the word in the table") { it.data!!.contains("Voltage") }
         shot("table-filled")
+    }
+
+    @Test fun aDigitalTableIsMadeNarrowerAndItsWordsGoOn() {
+        openDoc("Mind map")
+        val read = Digital(
+            DigitalKind.Table, "", listOf("Planet", "What it is like"),
+            listOf(listOf("Mercury", "Small and rocky, with no air to hold the warmth, so nights are cold and days hot."), listOf("Jupiter", "A giant of gas with many moons.")),
+        )
+        val before = onScreen { page().editor.addTable(read.json(), Bounds(100f, 100f, 560f, 300f)).also { page().editor.selectItem(it.id) } }
+        shot("table-selected")
+        // By the handle at the middle of its right side.
+        val beside = 8 * compose.activity.resources.displayMetrics.density / onScreen { page().viewport.scale }
+        val x = before.x + before.width + beside
+        val y = before.y + before.height / 2
+        pen(line(x, y, x - 140f, y))
+        val after = awaitItem("b", "the narrower table") { it.id == before.id && it.width < before.width - 80 }
+        assertEquals(before.x, after.x, 1f)
+        assertTrue("its words did not go on in new lines", after.height > before.height)
+        shot("table-narrower")
+        onScreen { tools.undo(page().editor) }
+        awaitItem("b", "the table as it was") { it.id == before.id && abs(it.width - before.width) < 1 }
     }
 
     // Handwriting to text and sums

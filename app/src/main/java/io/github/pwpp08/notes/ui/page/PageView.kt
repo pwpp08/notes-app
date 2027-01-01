@@ -1,5 +1,7 @@
 package io.github.pwpp08.notes.ui.page
 
+import io.github.pwpp08.notes.digital.DigitalPainter
+import io.github.pwpp08.notes.digital.Digital
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -786,7 +788,7 @@ class PageView(
         if (SPen.onPressTwice === pressedTwice) SPen.onPressTwice = null
     }
 
-    private enum class Job { Ink, Shape, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Reflow, Crop, Pan, Press, Trim, Carry, Drop, Type, Tape, Wheel }
+    private enum class Job { Ink, Shape, Erase, Lasso, Circle, Snap, Move, Scale, Rotate, Reflow, Rewrap, Crop, Pan, Press, Trim, Carry, Drop, Type, Tape, Wheel }
 
     /** What the pen's button makes of the touch under way. Null while it is not held. */
     private var button: PenButton? = null
@@ -811,6 +813,12 @@ class PageView(
     private var reflowPlan: ReflowPlan? = null
     private var reflowResult: ReflowResult? = null
     private var reflowMarks: List<Mark> = emptyList()
+
+    /** A digital table while a side handle is dragged: as it was, what it holds, and as it will be. */
+    private var rewrapFrom: PlacedItem? = null
+    private var rewrapValues: Digital? = null
+    private var rewrapped: PlacedItem? = null
+    private val tables by lazy { DigitalPainter(context) }
 
     /** Tells a tap from a drag. */
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -1030,6 +1038,16 @@ class PageView(
                 under?.lift(taken, shown = false)
                 above.lift(taken, shown = false)
             }
+            Job.Rewrap -> {
+                busy = true
+                rewrapFrom = editor.items.find { it.id in editor.selection?.ids.orEmpty() }
+                rewrapValues = rewrapFrom?.data?.let(Digital::of)
+                rewrapped = null
+                val taken = editor.inHand
+                cache.lift(taken, shown = false)
+                under?.lift(taken, shown = false)
+                above.lift(taken, shown = false)
+            }
             else -> {
                 busy = true
                 val taken = editor.inHand
@@ -1157,11 +1175,28 @@ class PageView(
                 }
                 reflowResult = plan.layout(targetWidth, originLeft, plan.originTop)
             }
+            Job.Rewrap -> rewrapTo(x, y)
             else -> Unit
         }
         lastX = x
         lastY = y
         if (busy) dry.invalidate()
+    }
+
+    /** The table made as much wider as the pen has gone along its edge. Its letters stay as large as they are. */
+    private fun rewrapTo(x: Float, y: Float) {
+        val item = rewrapFrom ?: return
+        val values = rewrapValues ?: return
+        val by = item.width / tables.sizeOf(values).first
+        val along = ((x - startX) * cos(item.turn) + (y - startY) * sin(item.turn)) / viewport.scale
+        var width = item.width + if (reflowLeft) -along else along
+        // Not off the side of the paper, unless it was there already.
+        if (type.paged && item.turn == 0f) editor.leaf(item.pageId)?.let { leaf ->
+            width = minOf(width, maxOf(item.width, if (reflowLeft) item.x + item.width else leaf.width - item.x))
+        }
+        val now = tables.rewrapped(values, width / by)
+        val (wide, high) = tables.sizeOf(now)
+        rewrapped = item.resized(wide * by, high * by, reflowLeft).copy(data = now.json())
     }
 
     private fun rubTo(x: Float, y: Float) = editor.rub(
@@ -1218,7 +1253,7 @@ class PageView(
             return
         }
         // The box around a selected word takes the third tap, which must not be lost on a handle.
-        val onSelection = tapped && (job == Job.Move || job == Job.Scale || job == Job.Rotate || job == Job.Reflow)
+        val onSelection = tapped && (job == Job.Move || job == Job.Scale || job == Job.Rotate || job == Job.Reflow || job == Job.Rewrap)
         val again = onSelection && selecting && follows(startX, startY, since)
         if (onSelection && !again && editor.selection?.hasInk == true) count(startX, startY, since, event.eventTime)
         if (again) tap(startX, startY, since, event.eventTime) else when (job) {
@@ -1309,6 +1344,13 @@ class PageView(
             Job.Move -> if (tapped && editor.selection?.hasInk == false) tap(startX, startY, since, event.eventTime) else if (keep && change != Affine()) editor.place(change)
             Job.Scale, Job.Rotate -> if (keep && !tapped && change != Affine()) editor.place(change)
             Job.Reflow -> if (keep && !tapped && reflowed != null) editor.reflow(reflowed.moves)
+            Job.Rewrap -> rewrapped?.let { new ->
+                if (keep && !tapped) {
+                    editor.changeItem(new)
+                    // A table made by hand has a picture for older versions of the app.
+                    if (rewrapValues?.blank == true) editor.items.find { it.id == new.id }?.let { drawForOlder(context, editor, it) }
+                }
+            }
             Job.Crop -> if (keep && !tapped && part != null) editor.crop(part)
             Job.Drop -> if (keep) onDrop(viewport.toPageX(lastX), viewport.toPageY(lastY)) else tools.dropper = null
             Job.Pan, Job.Press, null -> Unit
@@ -1496,9 +1538,9 @@ class PageView(
     private fun Hold.job() = when (this) {
         Hold.Middle -> Job.Move
         Hold.Knob -> Job.Rotate
+        is Hold.Side -> if (editor.selection?.rewraps == true) Job.Rewrap else Job.Reflow
         is Hold.Corner -> Job.Scale
         is Hold.Edge -> Job.Crop
-        is Hold.Side -> Job.Reflow
     }
 
     /** One finger drags the page, two also zoom. A quick tap with two undoes, with three redoes. Resting on an item picks it up. */
@@ -1813,6 +1855,7 @@ class PageView(
                     painter.stroke(canvas, mark, mark.at.then(move), v)
                 }
             }
+            if (job == Job.Rewrap) (rewrapped ?: rewrapFrom)?.let { painter.item(canvas, it, editor.boundsOf(it), v, colors, editor.faces) }
         }
     }
 
@@ -2037,7 +2080,9 @@ class PageView(
                 if (job != Job.Move) drawCrop(canvas, selection, v)
                 return
             }
-            val shownSelection = if (job == Job.Reflow) {
+            val shownSelection = if (job == Job.Rewrap) {
+                rewrapped?.let { Selection(selection.ids, editor.boundsOf(it), it.turn, hasInk = false, rewraps = true) } ?: selection
+            } else if (job == Job.Reflow) {
                 reflowResult?.bounds?.let { Selection(selection.ids, it, hasInk = selection.hasInk, onlyInk = selection.onlyInk) } ?: selection
             } else selection
             val frame = SelectionBox(shownSelection, v, dp)

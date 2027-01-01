@@ -11,6 +11,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DigitalTest {
+    @Test fun theWidthOfAResizedTableIsKept() {
+        val table = Digital(DigitalKind.Table, "", listOf("a", "", "b"), listOf(listOf("1", "", "a long text")), widths = listOf(60f, 100f, 900f))
+        assertEquals("the empty column goes with its width", listOf(60f, 900f), table.tidy().widths)
+        assertEquals(listOf(60f, 900f), Digital.of(table.tidy().json())!!.widths)
+        assertEquals(emptyList<Float>(), Digital.of(table.copy(widths = emptyList()).json())!!.widths)
+    }
+
     @Test fun numbersAreReadAsPeopleWriteThem() {
         for ((text, number) in mapOf(
             "12.5" to 12.5, "12,5" to 12.5, "1,234" to 1234.0, "0,125" to 0.125, "1.234,5" to 1234.5, "1,234.5" to 1234.5, "1 234 567" to 1234567.0,

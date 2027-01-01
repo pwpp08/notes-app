@@ -1,5 +1,9 @@
 package io.github.pwpp08.notes.ui.page
 
+import io.github.pwpp08.notes.ui.WideButton
+import io.github.pwpp08.notes.digital.Preview
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -284,18 +288,29 @@ internal fun NoteColors(chosen: NoteColor?, modifier: Modifier = Modifier, onCho
     }
 }
 
-/** A grid of squares: the one that is tapped is the lower right corner of the table. */
+/** A grid of squares to size the table with, a preview of it, and the button that puts it on the page. */
 @Composable
 internal fun TableSize(onChoose: (rows: Int, columns: Int) -> Unit) {
+    var rows by rememberSaveable { mutableIntStateOf(3) }
+    var columns by rememberSaveable { mutableIntStateOf(3) }
     Caption(tr("Rows and columns"))
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         for (r in 1..MOST_ROWS) Row {
             for (c in 1..MOST_COLUMNS) Box(
-                Modifier.size(44.dp).clickable(role = Role.Button) { onChoose(r, c) }.semantics { contentDescription = tr("{0} by {1}", r, c) },
+                Modifier.size(44.dp).clickable(role = Role.Button) { rows = r; columns = c }.semantics {
+                    contentDescription = tr("{0} by {1}", r, c)
+                    selected = r == rows && c == columns
+                },
                 contentAlignment = Alignment.Center,
-            ) { Box(Modifier.size(36.dp).background(colors.panel, NotesShapes.button).border(1.dp, colors.line, NotesShapes.button)) }
+            ) {
+                val inside = r <= rows && c <= columns
+                Box(Modifier.size(36.dp).background(if (inside) colors.blue.copy(alpha = 0.25f) else colors.panel, NotesShapes.button).border(1.dp, if (inside) colors.blue else colors.line, NotesShapes.button))
+            }
         }
     }
+    Txt(tr("{0} by {1}", rows, columns), style = NotesType.caption, color = colors.ink3)
+    Preview(remember(rows, columns) { Digital.blank(rows, columns) }, 140.dp)
+    WideButton(tr("Add"), { onChoose(rows, columns) })
 }
 
 /** What one page unit of a sheet is here. On a canvas things are put down as large as they look at the zoom of a page. */

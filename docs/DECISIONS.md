@@ -238,3 +238,11 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | The three presets and the line styles stay beside the drawn pens | Agent | The pen's button and the tool wheel go by the presets |
 | A star on the pen in hand instead of "Save preset" with a name; a name can be given by holding a favorite | Agent | One tap, as in the pictures. Earlier saved presets show as favorites |
 | The toolbar is arranged on a screen of its own, also from the handle of the toolbar and from Paper | Agent | The small preview in Settings was hard to drag on, and a long list is not |
+
+## Tables (1 January 2027)
+
+| Decision | By | Why |
+| --- | --- | --- |
+| A table is made wider or narrower with a handle on each side, and its words go on in new lines, as handwriting does | Owner asked for the effect, agent chose the handles | The same gesture as for handwriting |
+| A new table is picked on the grid, previewed, and placed with Add | Owner | A tap on the grid placed it at once |
+| A resized table keeps its column widths in `widths`, and no database change | Agent | It is part of the table's JSON already. An app older than this draws such a table squeezed into its new box until it updates |

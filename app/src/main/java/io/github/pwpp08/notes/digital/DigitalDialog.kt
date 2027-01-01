@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.scale
@@ -265,14 +266,14 @@ private fun Cell(value: String, label: String, head: Boolean, onChange: (String)
 )
 
 @Composable
-private fun Preview(digital: Digital) {
+internal fun Preview(digital: Digital, most: Dp = 280.dp) {
     val context = LocalContext.current
     val painter = remember { DigitalPainter(context) }
     val (wide, high) = remember(digital) { painter.sizeOf(digital) }
     val paper = colors.paper.toArgb()
     val look = DigitalLook(ColorUtils.calculateLuminance(paper) < 0.5, paper, colors.dot.toArgb())
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.heightIn(max = 280.dp).aspectRatio(wide / high, matchHeightConstraintsFirst = high / wide > 0.5f).semantics { contentDescription = tr("Preview") }) {
+        Canvas(Modifier.heightIn(max = most).aspectRatio(wide / high, matchHeightConstraintsFirst = high / wide > 0.5f).semantics { contentDescription = tr("Preview") }) {
             drawIntoCanvas { painter.draw(it.nativeCanvas, digital, Bounds(0f, 0f, size.width, size.height), look) }
         }
     }
