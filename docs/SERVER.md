@@ -51,7 +51,8 @@ In the app's settings people can enter a Gemini key of their own. The tutor, aut
 - Whoever has none uses the server's key. **Delete the secret `GEMINI_API_KEY` once everybody has their own**, and nobody shares a limit any more; people without one are then told to add theirs.
 - It is in no log. Supabase writes down only headers from a list of its own; a made-up `x-gemini-key` was sent on 25 December 2026 and did not show up in `function_edge_logs`. Google's error messages can quote a key, so log them through `without()`.
 - On the device it is encrypted with Android's key store, in `noBackupFilesDir` (`ai/OwnKey.kt`), so it is in no backup and no sync. Signing out or deleting the account removes it. Each device needs it entered once.
-- The monthly limits above count for people with their own key as well.
+- The monthly limits above only count what the server's key pays for (and questions to NVIDIA). Whoever uses their own is held to Google's limits alone.
+- When the server's key has no quota left, or somebody's month is used up, `ask` and `transcribe` say `"ownKey": true` with the refusal, and the app opens the dialog that tells how to make a key (`OutOfQuota` in `ai/OwnKeyDialog.kt`).
 - What was uploaded with one key can't be read with another, so `local_uploads` says which key a file went up with.
 
 ## What people are told

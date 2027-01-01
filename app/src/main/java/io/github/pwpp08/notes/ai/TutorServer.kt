@@ -52,8 +52,12 @@ class SupabaseTutorServer(private val account: Account) : TutorServer {
     }
 
     private fun refused(call: HttpURLConnection): TutorProblem {
-        val said = try { JSONObject(call.body()).optString("message") } catch (_: JSONException) { "" }
-        return TutorProblem(said.ifEmpty { tr("The tutor is not answering. Try again in a minute.") }, signIn = call.responseCode == 401)
+        val said = try { JSONObject(call.body()) } catch (_: JSONException) { JSONObject() }
+        if (said.optBoolean("ownKey")) account.wantsKey.value = true
+        return TutorProblem(
+            said.optString("message").ifEmpty { tr("The tutor is not answering. Try again in a minute.") },
+            signIn = call.responseCode == 401, wantsKey = said.optBoolean("ownKey"),
+        )
     }
 
     override fun ask(question: JSONObject): Flow<Piece> = callbackFlow {

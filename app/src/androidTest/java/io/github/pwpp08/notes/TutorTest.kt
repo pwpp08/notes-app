@@ -316,6 +316,16 @@ class TutorTest : TabletTest() {
         compose.waitUntil("the key to go", 30_000) { !file.exists() }
     }
 
+    @Test fun aUsedUpQuotaShowsHowToMakeAKey() {
+        signIn()
+        show(sample())
+        tutor.account.wantsKey.value = true
+        await("2. Tap Create API key, then copy the key.")
+        shot("own-key-quota")
+        press("Close")
+        compose.waitUntil("the popup to stay closed", 30_000) { !tutor.account.wantsKey.value }
+    }
+
     @Test fun aBuiltTutorTeachesWithItsFiles() {
         signIn()
         openPage()

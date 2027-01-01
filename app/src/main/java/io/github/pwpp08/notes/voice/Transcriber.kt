@@ -47,6 +47,7 @@ class GeminiTranscriber(private val account: Account) : Transcriber {
         // 404 without words of its own comes from the platform: the function is not there yet.
         answer.optString("message").takeIf { it.isNotEmpty() && status != 404 } ?: tr("Turning recordings into text isn't working right now. Try again later."),
         signIn = status == 401,
+        wantsKey = answer.optBoolean("ownKey"),
     )
 
     /** Google is often busy for a moment, so that is worth another try or three before the person hears of it. */
@@ -54,16 +55,23 @@ class GeminiTranscriber(private val account: Account) : Transcriber {
         for (wait in listOf(15_000L, 45_000L, 120_000L)) {
             try {
                 return ask(sound)
+            } catch (e: TutorProblem) {
+                throw told(e)
             } catch (_: Busy) {
                 delay(wait)
             }
         }
         return try {
             ask(sound)
+        } catch (e: TutorProblem) {
+            throw told(e)
         } catch (e: Busy) {
-            throw e.problem
+            // Only now, so that a short spell of too many requests does not bring up the popup.
+            throw told(e.problem)
         }
     }
+
+    private fun told(problem: TutorProblem) = problem.also { if (it.wantsKey) account.wantsKey.value = true }
 
     private class Busy(val problem: TutorProblem) : Exception(problem)
 

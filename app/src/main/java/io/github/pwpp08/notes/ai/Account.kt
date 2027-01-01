@@ -43,6 +43,9 @@ class Account(
     val ownKey = OwnKey(File(file.path + ".key"), userId, scope, safe)
     val nvidia = NvidiaTrial(File(file.path + ".nvidia"), File(file.path + ".nvidia-key"), userId, scope, safe)
 
+    /** Set when the app's free quota ran out, until the person has been shown how to make a key. */
+    val wantsKey = MutableStateFlow(false)
+
     suspend fun signIn(email: String, password: String): Unit = turn.withLock {
         val body = JSONObject().put("email", email.trim()).put("password", password)
         val (status, answer) = call("/auth/v1/token?grant_type=password", body)

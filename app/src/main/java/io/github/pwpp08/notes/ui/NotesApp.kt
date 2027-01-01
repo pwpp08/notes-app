@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.ai.AccountDialog
 import io.github.pwpp08.notes.ai.NvidiaDialog
+import io.github.pwpp08.notes.ai.OutOfQuota
 import io.github.pwpp08.notes.ai.OwnKeyDialog
 import io.github.pwpp08.notes.ai.AutoCards
 import io.github.pwpp08.notes.ai.LocalAutoCards
@@ -834,7 +835,7 @@ private fun LoadedApp(
             scope.launch { store.deleteForever(a.items) }
         }
         Ask.Account -> AccountDialog(LocalTutor.current, close)
-        Ask.OwnKey -> OwnKeyDialog(LocalTutor.current, close)
+        Ask.OwnKey -> OwnKeyDialog(LocalTutor.current, onClose = close)
         Ask.Nvidia -> NvidiaDialog(LocalTutor.current, close)
         Ask.Backup -> backups?.let { BackupDialog(it, close) { ask = Ask.Account } }
         Ask.Update -> updates?.let {
@@ -859,6 +860,8 @@ private fun LoadedApp(
         Ask.Privacy -> PrivacyDialog(close)
         is Ask.NotYet -> NotYetDialog(a, close)
     }
+    // Last, so that it lies over the dialog that was asking the AI.
+    OutOfQuota(LocalTutor.current)
 }
 
 /** Slides in from the left over everything else. A tap beside it or Back closes it. */

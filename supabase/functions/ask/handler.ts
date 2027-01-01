@@ -1,4 +1,4 @@
-import { BAD_KEY, type Key, keyFor, NO_KEY, refusesKey, without } from "../_shared/key.ts";
+import { BAD_KEY, type Key, keyFor, NO_KEY, refusesKey, WANTS_KEY, without } from "../_shared/key.ts";
 import { type Ask, attemptsFor, buildRequest, FILE_TYPES, FILES, readAsk } from "./gemini.ts";
 import { asGemini, NVIDIA_ACTIONS, NVIDIA_API, NVIDIA_KEY, NVIDIA_MODEL, NVIDIA_MODELS, nvidiaRequest } from "./nvidia.ts";
 
@@ -7,7 +7,7 @@ export interface Server {
   key: string | undefined;
   /** Who is asking, from their sign-in token, or null. */
   userOf(request: Request): Promise<string | null>;
-  /** Counts one question. False when this person has used up the month. */
+  /** Counts one question on the server's key or NVIDIA. False when this person has used up the month. */
   takeOne(userId: string): Promise<boolean>;
   /** Takes back a question that got no answer. */
   giveBack(userId: string): Promise<void>;
@@ -23,7 +23,7 @@ const UPLOAD = "https://generativelanguage.googleapis.com/upload/v1beta/files";
 const MAX_UPLOAD = 20_000_000;
 const BUSY = [429, 500, 503];
 
-const fail = (status: number, message: string) => Response.json({ message }, { status });
+const fail = (status: number, message: string, more: object = {}) => Response.json({ message, ...more }, { status });
 
 /**
  * GET says how much of the month is used, and GET .../key whether Google takes the key that came along. POST .../file uploads course material.
@@ -135,11 +135,14 @@ async function answerWithNvidia(request: Request, server: Server, user: string):
 async function answer(request: Request, server: Server, key: Key, user: string): Promise<Response> {
   const ask = readAsk(await request.json().catch(() => null));
   if (typeof ask === "string") return fail(400, ask);
-  if (!(await server.takeOne(user))) return fail(429, "You have used all your questions for this month.");
+  // The month's limit guards the server's key. Whoever pays with their own is only held to Google's.
+  if (!key.own && !(await server.takeOne(user))) return fail(429, "You have used all your questions for this month.", WANTS_KEY);
+  const giveBack = async () => void (key.own || (await server.giveBack(user)));
 
   const attempts = attemptsFor(ask.action, ask.escalate);
   // Google's busy spells often pass in a second, so the list is gone through once more.
   attempts.push(...attempts.filter((a) => !a.search));
+  // Attempts with a web search don't count: the free tier refuses those whatever is left.
   let limited = 0;
   let tried = 0;
   for (const [i, { model, search }] of attempts.entries()) {
@@ -148,7 +151,7 @@ async function answer(request: Request, server: Server, key: Key, user: string):
     // quicker. Checking takes the most thought, a scan or a transcript the most reading, so they get longer.
     const patience = new AbortController();
     const timer = setTimeout(() => patience.abort(), i === attempts.length - 1 ? 60_000 : server.patience ?? (["check", "scan", "transcript"].includes(ask.action) ? 12_000 : 7_000));
-    tried++;
+    if (!search) tried++;
     let reply: Response;
     try {
       reply = await server.fetch(`${API}/${model}:streamGenerateContent?alt=sse`, {
@@ -172,19 +175,22 @@ async function answer(request: Request, server: Server, key: Key, user: string):
     // Google's message stays in the server log; it can mention the project behind the key.
     const text = await reply.text();
     console.error(model, reply.status, without(key.value, text));
-    if (reply.status === 429) limited++;
+    if (reply.status === 429 && !search) limited++;
     if (key.own && refusesKey(reply.status, text)) {
-      await server.giveBack(user);
+      await giveBack();
       return fail(403, BAD_KEY);
     }
     // Search is refused outright on the free tier; the next attempt does without.
     if (!search && !BUSY.includes(reply.status)) {
-      await server.giveBack(user);
+      await giveBack();
       return fail(502, "The tutor could not answer that.");
     }
   }
-  await server.giveBack(user);
-  if (key.own && limited > 0 && limited === tried) return fail(503, "Your Gemini key has reached Google's limit for now. Try again later, or tomorrow.");
+  await giveBack();
+  if (limited > 0 && limited === tried) {
+    if (key.own) return fail(503, "Your Gemini key has reached Google's limit for now. Try again later, or tomorrow.");
+    return fail(503, "The app's free quota is used up for now.", WANTS_KEY);
+  }
   return fail(503, "The tutor is busy. Try again in a minute.");
 }
 

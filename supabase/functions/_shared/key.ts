@@ -12,6 +12,9 @@ export const OWN_KEY = "x-gemini-key";
 export const BAD_KEY = "Google does not accept your Gemini key. Check it in Settings.";
 export const NO_KEY = "Add your own Gemini key in Settings to use this.";
 
+/** What the app hears with a refusal that a key of one's own gets past. It then shows how to make one. */
+export const WANTS_KEY = { ownKey: true };
+
 /**
  * The person's own key if they sent one, otherwise the server's, or null when there is neither.
  * An own key never gives way to the server's, not even when it is wrong or used up: Google's

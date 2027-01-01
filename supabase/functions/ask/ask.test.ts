@@ -240,7 +240,7 @@ test("a person's own key is used alone, and the server's never steps in", async 
     assert.match((await r.json()).message, /Your Gemini key has reached/);
     assert.equal(used.calls.length, 6);
     for (const c of used.calls) assert.equal(new Headers(c.init.headers).get("x-goog-api-key"), OWN);
-    assert.equal(used.count.givenBack, 1);
+    assert.equal(used.count.givenBack, 0);
   });
   for (const wrong of ["", "short", "has a space in the middle of it"]) {
     const { s, calls } = server([200], { takeOne: async () => assert.fail("counted") });
@@ -259,7 +259,7 @@ test("a key that Google refuses is said to be the trouble, and stays out of the 
       let calls = 0;
       s.fetch = (async () => (calls++, new Response(`API key 'api_key:${OWN}' was refused`, { status }))) as typeof fetch;
       const r = await handle(withKey(OWN, { action: "find", image }), s);
-      assert.deepEqual([r.status, (await r.json()).message, calls, count.givenBack], [403, BAD_KEY, 1, 1]);
+      assert.deepEqual([r.status, (await r.json()).message, calls, count.givenBack], [403, BAD_KEY, 1, 0]);
       assert.equal((await handle(withKey(OWN, undefined, "/key"), s)).status, 403);
     }
     const file = server([], { fetch: (async () => new Response("You do not have permission to access the File abc", { status: 403 })) as typeof fetch });
@@ -267,6 +267,23 @@ test("a key that Google refuses is said to be the trouble, and stays out of the 
   });
   assert.match(log, /\[key\]/);
   assert.ok(!log.includes(OWN));
+});
+
+test("an own key is not held to the month's limit", async () => {
+  const { s } = server([200], { takeOne: async () => assert.fail("counted") });
+  assert.equal((await handle(withKey(OWN, { action: "check", image }), s)).status, 200);
+});
+
+test("the app is told when a key of one's own would get past the refusal", async () => {
+  const ask = { action: "check", image };
+  const month = await handle(post(ask), server([], { takeOne: async () => false }).s);
+  assert.deepEqual([month.status, (await month.json()).ownKey], [429, true]);
+  await logged(async () => {
+    const out = await handle(post(ask), server([429, 429, 429, 429, 429, 429]).s);
+    assert.deepEqual([out.status, (await out.json()).ownKey], [503, true]);
+    const busy = await handle(post(ask), server([429, 503, 503, 503, 503, 503]).s);
+    assert.equal((await busy.json()).ownKey, undefined);
+  });
 });
 
 test("a key can be tried without spending a question", async () => {
