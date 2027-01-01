@@ -60,6 +60,33 @@ class ReflowPlan internal constructor(
 
     private val strokeCount: Int = words.sumOf { it.ids.size }
 
+    /** How many lines it was written on. */
+    val lineCount: Int = words.map { it.line }.distinct().size
+
+    /**
+     * Opens or closes the gaps between the written lines, all by the same amount, so that the last
+     * line moves down by [by]. No word moves sideways and the first line stays. Lines close no
+     * further than a letter height from baseline to baseline.
+     */
+    fun spread(by: Float): ReflowResult {
+        val lines = words.groupBy { it.line }.toSortedMap().values.toList()
+        // A word's top lies [ReflowWord.baselineOffset] from the baseline of its line.
+        val baselines = lines.map { line -> line.first().let { it.bounds.top - it.baselineOffset } }
+        val closest = baselines.zipWithNext { above, below -> below - above }.minOrNull()
+        val extra = if (closest == null || !by.isFinite()) 0f else max(by / (lines.size - 1), min(0f, scale - closest))
+        val moves = LinkedHashMap<String, Affine>(strokeCount)
+        val placed = lines.mapIndexed { i, line ->
+            val dy = i * extra
+            val move = Affine.move(0f, dy)
+            line.map { word ->
+                for (id in word.ids) moves[id] = move
+                word.copy(bounds = word.bounds.run { Bounds(left, top + dy, right, bottom + dy) })
+            }
+        }
+        val all = placed.flatten().map { it.bounds }
+        return ReflowResult(moves, if (all.isEmpty()) null else all.reduce(Bounds::plus), placed)
+    }
+
     /**
      * Greedily wraps [words] into lines fitting within [targetWidth], anchored at
      * ([originLeft], [originTop]). A single word wider than [targetWidth] stays whole on its own line.

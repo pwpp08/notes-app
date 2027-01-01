@@ -90,7 +90,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Quizzes** with real decks, with a real keyboard, and with handwriting into the field for typed answers.
 - **Dragging pieces over** with a real finger or pen: how long to hold, and whether the box is easy to pull. Finding the edges was looked at on two scientific papers, not on scanned books.
 - **"Make digital" with real charts.** The live server read one made-up bar chart with all values right. How well it does with those in books is not known.
-- **Handwriting reflow on real notes:** word grouping, line spacing and side-handle feel with a real S Pen (`ui/page/Reflow.kt`). The long accents of Hungarian are tested on boxes traced from a photo of the owner's writing, not on the strokes themselves: narrow the same sentence again.
+- **Handwriting reflow on real notes:** word grouping, line spacing and the feel of the side and bottom handles with a real S Pen (`ui/page/Reflow.kt`). The long accents of Hungarian are tested on boxes traced from a photo of the owner's writing, not on the strokes themselves: narrow the same sentence again.
 - **Two and three taps on handwriting** with a real S Pen and real notes: the pause between taps (`TAPS_APART` in `PageView.kt`), and whether full stops, question and exclamation marks are told from commas. Sentences are found by the shape of the marks, not by reading the text, so a heading without a stop joins the sentence under it unless a blank line parts them.
 - **Quick record** from the New menu with a real microphone and permission prompt, and **precision partial erasing / auto-deselect / rectangular lasso** with a real S Pen.
 

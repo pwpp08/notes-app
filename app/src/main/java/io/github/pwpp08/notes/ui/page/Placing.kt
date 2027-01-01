@@ -97,10 +97,13 @@ sealed interface Hold {
 
     /** Left or right side handle on an ink-only selection, to reflow handwriting into a new width. */
     data class Side(val left: Boolean) : Hold
+
+    /** Bottom handle on handwriting of several lines, to set the gap between them. */
+    data object Foot : Hold
 }
 
 /** The box around a selection in pixels, before it is turned around its middle, and its handles. */
-class SelectionBox(private val selection: Selection, v: Viewport, private val dp: Float) {
+class SelectionBox(private val selection: Selection, v: Viewport, private val dp: Float, lined: Boolean = false) {
     val box = v.toScreen(selection.frame).grown(8 * dp)
     val knobY = box.top - 28 * dp
 
@@ -110,6 +113,9 @@ class SelectionBox(private val selection: Selection, v: Viewport, private val dp
     /** Left and right side handles for reflowing handwriting when only strokes are selected. */
     val sides: List<Pair<Float, Float>> =
         if (selection.onlyInk) listOf(box.left to box.centerY, box.right to box.centerY) else emptyList()
+
+    /** The bottom handle, on handwriting of several lines ([lined]). */
+    val foot: Pair<Float, Float>? = if (selection.onlyInk && lined) box.centerX to box.bottom else null
 
     fun holdAt(x: Float, y: Float): Hold? {
         val back = turning(box, -selection.turn)
@@ -134,6 +140,7 @@ class SelectionBox(private val selection: Selection, v: Viewport, private val dp
             }
             val side = sides.indexOfFirst { (sx, sy) -> hypot(px - sx, py - sy) < reach }
             if (side >= 0) return Hold.Side(left = side == 0)
+            foot?.let { (fx, fy) -> if (hypot(px - fx, py - fy) < reach) return Hold.Foot }
         }
         return if (inside) Hold.Middle else null
     }
