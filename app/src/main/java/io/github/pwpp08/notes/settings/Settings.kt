@@ -125,17 +125,18 @@ data class ToolbarSlots(val slots: List<ToolbarTool>) {
         val REQUIRED = setOf(ToolbarTool.Paper, ToolbarTool.MoreTools)
         val DEFAULT = ToolbarSlots(
             listOf(
-                ToolbarTool.Paper,
                 ToolbarTool.Pen,
                 ToolbarTool.Highlighter,
                 ToolbarTool.Eraser,
                 ToolbarTool.Lasso,
-                ToolbarTool.Snapshot,
                 ToolbarTool.Undo,
                 ToolbarTool.Redo,
                 ToolbarTool.Attach,
                 ToolbarTool.MoreTools,
+                ToolbarTool.Snapshot,
                 ToolbarTool.SidePanel,
+                ToolbarTool.Paper,
+                ToolbarTool.DocMore,
             ),
         )
 
