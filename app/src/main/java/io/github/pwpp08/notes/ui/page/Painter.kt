@@ -34,6 +34,12 @@ import io.github.pwpp08.notes.data.layer
 import io.github.pwpp08.notes.digital.Digital
 import io.github.pwpp08.notes.digital.DigitalLook
 import io.github.pwpp08.notes.digital.DigitalPainter
+import io.github.pwpp08.notes.style.PaperTint
+import io.github.pwpp08.notes.style.Print
+import io.github.pwpp08.notes.style.Template
+import io.github.pwpp08.notes.style.prints
+import io.github.pwpp08.notes.words.Speech
+import io.github.pwpp08.notes.words.Words as Words_
 import io.github.pwpp08.notes.ui.theme.DarkNotesColors
 import io.github.pwpp08.notes.ui.theme.LightNotesColors
 import io.github.pwpp08.notes.words.tr
@@ -56,13 +62,9 @@ val PaperColors.night get() = ColorUtils.calculateLuminance(paper) < 0.5
 /** How highlighter goes over the print of a PDF: as if it lay under it, so that words stay fully black. */
 val PaperColors.through get() = if (night) BlendMode.SCREEN else BlendMode.MULTIPLY
 
-/** Applies an explicit page [tint] ("white", "cream", "dark"), or keeps theme defaults when null. */
-fun PaperColors.tinted(tint: String?): PaperColors = when (tint) {
-    "white" -> PaperColors(desk, 0xFFFFFFFF.toInt(), 0xFFE9EDF3.toInt(), 0xFFD9D9D9.toInt(), accent, handle, label, onLabel)
-    "cream" -> PaperColors(desk, 0xFFFAF3E0.toInt(), 0xFFE8DFC8.toInt(), 0xFFD5CBB3.toInt(), accent, handle, label, onLabel)
-    "dark" -> PaperColors(desk, 0xFF1E1E22.toInt(), 0xFF2D2E34.toInt(), 0xFF42444C.toInt(), accent, handle, label, onLabel)
-    else -> this
-}
+/** Applies an explicit page [tint], or keeps theme defaults when null. */
+fun PaperColors.tinted(tint: String?): PaperColors =
+    PaperTint.of(tint)?.let { PaperColors(desk, it.paper, it.line, it.dot, accent, handle, label, onLabel) } ?: this
 
 /** The corner that is turned over on a sticky note, in page units. */
 const val NOTE_CORNER = 26f
@@ -120,6 +122,8 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
     ) {
         val s = v.toScreen(leaf.bounds)
         sheet(canvas, leaf, v, colors, pdf)
+        @Suppress("NAME_SHADOWING")
+        val colors = colors.tinted(leaf.page.paperTint)
         canvas.withSave {
             clipRect(s.left, s.top, s.right, s.bottom)
             placed(this, leaf, items, v, colors, faces)
@@ -315,7 +319,44 @@ class Painter(private val dp: Float, private val images: ImagePainter? = null, p
             drawColor(tinted.paper)
             val print = leaf.page.pdfPage
             if (print != null) pdf?.draw(this, print, v.toScreen(leaf.printed), tinted.night)
-            else pattern(this, leaf.page.paper ?: Paper.Grid, v, s, tinted)
+            else printed(this, leaf, v, s, tinted)
+        }
+    }
+
+    /** What is printed on a page of plain paper: its template, or else the ruling. */
+    private fun printed(canvas: Canvas, leaf: Leaf, v: Viewport, s: Bounds, colors: PaperColors) {
+        val template = Template.of(leaf.page.template)
+        if (template != null) template(canvas, template, leaf.printed, v, colors)
+        else pattern(canvas, leaf.page.paper ?: Paper.Grid, v, s, colors)
+    }
+
+    private val sheets = HashMap<Triple<Template, Pair<Float, Float>, Speech>, List<Print>>()
+
+    /** Prints [template] on the part [on] of the document. */
+    fun template(canvas: Canvas, template: Template, on: Bounds, v: Viewport, colors: PaperColors) {
+        val size = on.right - on.left to on.bottom - on.top
+        val list = sheets.getOrPut(Triple(template, size, Words_.speech)) { prints(template, size.first, size.second) }
+        val s = v.toScreen(on)
+        paint.strokeWidth = dp.coerceAtMost(v.scale).coerceAtLeast(0.5f)
+        // Fine rules would only gray the page when seen from far.
+        val guides = 12 * v.scale >= 4
+        val quiet = if (colors.night) 0xFF8E8E93.toInt() else 0xFF6E6E73.toInt()
+        for (p in list) when (p) {
+            is Print.Line -> if (p.strong || guides) {
+                paint.color = if (p.strong || template != Template.Graph && template != Template.Fine) colors.dot else colors.line
+                canvas.drawLine(s.left + p.x0 * v.scale, s.top + p.y0 * v.scale, s.left + p.x1 * v.scale, s.top + p.y1 * v.scale, paint)
+            }
+            is Print.Shade -> {
+                paint.color = colors.line
+                canvas.drawRect(s.left + p.left * v.scale, s.top + p.top * v.scale, s.left + p.right * v.scale, s.top + p.bottom * v.scale, paint)
+            }
+            is Print.Words -> {
+                text.textAlign = Paint.Align.LEFT
+                text.color = quiet
+                text.textSize = p.size * v.scale
+                canvas.drawText(p.text, s.left + p.x * v.scale, s.top + p.y * v.scale, text)
+                text.textAlign = Paint.Align.CENTER
+            }
         }
     }
 

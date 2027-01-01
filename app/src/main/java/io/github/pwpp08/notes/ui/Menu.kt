@@ -59,6 +59,7 @@ fun menuFor(item: Item, library: Library, actions: Actions): List<MenuItem> = bu
         else add(MenuItem(tr("Star"), R.drawable.ic_star, ink) { actions.toggleStar(item) })
     }
     add(MenuItem(tr("Rename"), R.drawable.ic_pencil, ink) { actions.ask(Ask.Rename(item)) })
+    if (item is Doc && !LocalRoom.current.viewer) add(MenuItem(tr("Edit cover"), R.drawable.ic_book, ink) { actions.ask(Ask.EditCover(item)) })
     when (item) {
         is Space -> add(MenuItem(tr("Change picture"), R.drawable.ic_image, ink) { actions.choosePicture(item) })
         is Folder, is Doc -> add(MenuItem(tr("Move"), R.drawable.ic_folder_input, ink) { actions.ask(Ask.Move(item)) })

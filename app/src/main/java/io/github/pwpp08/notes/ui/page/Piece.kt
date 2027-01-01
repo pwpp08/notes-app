@@ -198,7 +198,7 @@ class PieceFinder(private val view: PageView) {
     private var last: Triple<Any, Int, Stencil>? = null
 
     suspend fun at(x: Float, y: Float): Piece? {
-        val leaf = view.editor.leafNear(y)
+        val leaf = view.editor.leafNear(x, y)
         val stencil = stencil(leaf)
         val found = withContext(Dispatchers.Default) { stencil.at(x, y) } ?: return null
         // A little air around it, without leaving the page.

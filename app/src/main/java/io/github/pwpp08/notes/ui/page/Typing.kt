@@ -187,7 +187,7 @@ fun PageView.typeAt(x: Float, y: Float, again: PlacedItem? = null): Typing {
     // On a canvas as large as writing looks at this zoom.
     val by = if (type.paged) 1f else resources.displayMetrics.density / viewport.scale
     val words = Words("", Words.SIZE * by, on = editor.noteAt(x, y)?.id)
-    val right = if (type.paged) editor.leafNear(y).bounds.right - 16 else Float.MAX_VALUE
+    val right = if (type.paged) editor.leafNear(x, y).bounds.right - 16 else Float.MAX_VALUE
     val width = minOf(320f * by, right - x).coerceAtLeast(NARROWEST * 2 * by)
     // The cursor is where the tap was.
     val left = minOf(x - TEXT_EDGE, right - width)

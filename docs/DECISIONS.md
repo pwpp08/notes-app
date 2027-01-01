@@ -37,6 +37,15 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | One PDF can be in several notebooks, and stays in the library when taken off | Agent | |
 | The page a document was left at is kept on each device, not synced | Agent | |
 
+## Covers, note styles and page settings
+
+| Decision | By | Why |
+| --- | --- | --- |
+| Covers that can be designed, paper grouped by what it is for, and page settings, as Samsung Notes has them | Owner | Chosen from pictures of that app |
+| All covers and templates are drawn by the app, with its own art | Agent | The repository is public and Samsung's artwork is not ours |
+| Printed templates are a new column, not new values of `Paper` | Agent | An older app crashes on a paper name it does not know |
+| "2-page horizontal" puts two pages beside each other and one swipe turns the pair | Agent | As an open book |
+
 ## PDFs
 
 | Decision | By | Why |

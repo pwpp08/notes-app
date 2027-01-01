@@ -1,5 +1,11 @@
 package io.github.pwpp08.notes.ui.page
 
+import io.github.pwpp08.notes.data.Paper
+import io.github.pwpp08.notes.style.PageSettingsDialog
+import io.github.pwpp08.notes.style.NoteStyleDialog
+import io.github.pwpp08.notes.style.PaperChoice
+import io.github.pwpp08.notes.style.Template
+import io.github.pwpp08.notes.style.PageFlow
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -222,7 +228,8 @@ private fun OpenDoc(
         val history = tools.histories.remove(doc.id) ?: History()
         value = withContext(Dispatchers.Default) {
             // Pages open at their top. The rest is shaped when it comes into view.
-            PageEditor(open.pages, open.strokes, open.items, ink, history) { store.save(doc.id, it) }.also { it.prepare(Bounds(0f, 0f, 1400f, 900f)) }
+            val flow = if (doc.type.paged) PageFlow.of(doc.layout) else PageFlow.Down
+            PageEditor(open.pages, open.strokes, open.items, ink, history, flow = flow) { store.save(doc.id, it) }.also { it.prepare(Bounds(0f, 0f, 1400f, 900f)) }
         }
         tools.arriving = null
         // The side panel shows all pages of a notebook, and shaping their ink while scrolling would hold it up.
@@ -311,6 +318,18 @@ private fun Page(
     val phone = LocalRoom.current.phone
     val viewer = LocalRoom.current.viewer
     var searching by rememberSaveable { mutableStateOf(false) }
+    var styling by rememberSaveable { mutableStateOf(false) }
+    var settingPages by rememberSaveable { mutableStateOf(false) }
+    val styleItems = if (viewer) emptyList() else listOf(
+        MenuItem(tr("Note style"), R.drawable.ic_notebook_pen, colors.ink) { styling = true },
+        MenuItem(tr("Page settings"), R.drawable.ic_columns_2, colors.ink) { settingPages = true },
+    )
+    // Inside a document the cover is part of its note style.
+    val cover = tr("Edit cover")
+    val docItems = menuFor(doc, library, actions).filter { it.name != cover } + styleItems
+    LaunchedEffect(view, doc.layout) {
+        if (doc.type.paged) view?.arrange(PageFlow.of(doc.layout))
+    }
     var deck by rememberSaveable { mutableStateOf<String?>(null) }
     val widgets = rememberWidgets(doc.id, widgetStore, side)
     widgets?.kinds = if (viewer) simpleWidgets else WidgetKind.entries
@@ -331,7 +350,7 @@ private fun Page(
         if (phone) add(PanelTab("documents", tr("Documents"), R.drawable.ic_folder) {
             // A single page needs no question about which one.
             val page = view?.takeIf { editor.leaves.size > 1 }?.let { editor.leaves.getOrNull(it.current)?.page?.id }
-            val more = menuFor(doc, library, actions).filter { it.name != tr("Rename") && it.name != tr("Export") }
+            val more = docItems.filter { it.name != tr("Rename") && it.name != tr("Export") }
             val search = MenuItem(searchName, R.drawable.ic_text_search, colors.ink) {
                 side.close()
                 searching = true
@@ -643,6 +662,8 @@ private fun Page(
                         folderChain = folderChain,
                         showDocHeader = chrome?.showHeader == true,
                         onToggleDocHeader = chrome?.onToggleHeader,
+                        onNoteStyle = { styling = true },
+                        onPageSettings = { settingPages = true },
                         onPdfCards = if (doc.type == DocType.Pdf) { { pickingPdfCards = true } } else null,
                         visualStyle = visualStyle,
                         onVisualStyle = {
@@ -665,7 +686,7 @@ private fun Page(
                         }
                     }
                     ToolbarTool.SidePanel -> if (tabs.isNotEmpty()) ToolButton(tr("Side panel"), R.drawable.ic_panel_left, side.current(tabs) != null) { side.toggle(tabs) }
-                    ToolbarTool.DocMore -> MenuButton({ open -> ToolButton(tr("More"), R.drawable.ic_ellipsis, false, onClick = open) }, menuFor(doc, library, actions), towardsPage())
+                    ToolbarTool.DocMore -> MenuButton({ open -> ToolButton(tr("More"), R.drawable.ic_ellipsis, false, onClick = open) }, docItems, towardsPage())
                     ToolbarTool.Home -> chrome?.let { ToolButton(tr("Home"), R.drawable.ic_house, false, onClick = it.onHome) }
                     ToolbarTool.Back -> chrome?.let { c -> c.onBack?.let { back -> ToolButton(c.backLabel ?: tr("Back"), R.drawable.ic_arrow_left, false, onClick = back) } }
                     ToolbarTool.MoreTools -> view?.let {
@@ -685,7 +706,7 @@ private fun Page(
                             onBack = chrome?.onBack,
                             backLabel = chrome?.backLabel,
                             onHome = chrome?.onHome,
-                            docMenuItems = menuFor(doc, library, actions),
+                            docMenuItems = docItems,
                             showDocHeader = chrome?.showHeader == true,
                             onToggleDocHeader = chrome?.onToggleHeader,
                         )
@@ -694,6 +715,33 @@ private fun Page(
                     else -> Unit
                 }
             }
+            // A PDF's own pages keep the look they have; these are about the pages of plain paper.
+            val plain = editor.leaves.firstOrNull { it.page.pdfPage == null }?.page
+            if (styling) {
+                val paperNow = plain?.let { page ->
+                    val template = Template.of(page.template)
+                    PaperChoice(template?.base ?: page.paper ?: if (doc.type.paged) Paper.Grid else Paper.Dots, template)
+                }
+                NoteStyleDialog(doc.name, doc.cover, paperNow, doc.type.paged, plain?.paperTint, { styling = false }) { made, paper ->
+                    styling = false
+                    if (made != doc.cover) actions.setCover(doc, made)
+                    if (paper != null) {
+                        tools.finishWriting()
+                        editor.setPaper(paper.paper, paper.template)
+                    }
+                }
+            }
+            if (settingPages) PageSettingsDialog(
+                flow = if (doc.type.paged) PageFlow.of(doc.layout) else null,
+                onFlow = { actions.setLayout(doc, it.key) },
+                tint = plain?.paperTint,
+                colored = plain != null && doc.type.paged,
+                onTint = {
+                    tools.finishWriting()
+                    editor.setPaperTint(it)
+                },
+                onClose = { settingPages = false },
+            )
             var ringedCardsArea by remember { mutableStateOf<Pair<String?, ByteArray>?>(null) }
             var restylePicture by remember { mutableStateOf<ByteArray?>(null) }
             val ringedTutor = LocalTutor.current
@@ -916,7 +964,7 @@ private suspend fun aroundOf(ring: Loop, view: PageView, doc: Doc, library: Libr
         Log.w("PageScreen", "Asked without the page", e)
         emptyList()
     }
-    val middle = ring.bounds?.let { view.editor.leafNear(it.centerY) }?.page?.pdfPage
+    val middle = ring.bounds?.let { view.editor.leafNear(it.centerX, it.centerY) }?.page?.pdfPage
     val print = if (doc.pdf == null || middle == null) null else withTimeoutOrNull(4_000) {
         // Reading a large PDF cannot be broken off, so it goes on by itself when it takes too long.
         CoroutineScope(Dispatchers.IO).async { pdfs.print(doc.pdf, middle - 1..middle + 1) }.await()

@@ -139,7 +139,7 @@ fun ToTextDialog(ids: Set<String>, doc: Doc, editor: PageEditor, onClose: () -> 
                 // Tails and high letters are part of a written line, and make it higher than the letters' size.
                 val words = Words(text.trim(), (0.8f * now.tall).coerceIn(10f, 120f), color = color, on = note)
                 val painter = TextPainter(ResourcesCompat.getFont(context, R.font.space_grotesk))
-                val room = editor.leafNear(box.centerY).takeIf { it.page.pdfPage != null || editor.leaves.size > 1 }?.let { it.bounds.right - box.left } ?: Float.MAX_VALUE
+                val room = editor.leafNear(box.centerX, box.centerY).takeIf { it.page.pdfPage != null || editor.leaves.size > 1 }?.let { it.bounds.right - box.left } ?: Float.MAX_VALUE
                 val width = minOf(maxOf(painter.widthOf(words), box.wide + 2 * TEXT_EDGE), maxOf(room, 80f))
                 val left = box.left - TEXT_EDGE
                 val top = box.top - TEXT_EDGE

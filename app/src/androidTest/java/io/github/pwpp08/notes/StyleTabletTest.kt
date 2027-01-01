@@ -1,0 +1,90 @@
+package io.github.pwpp08.notes
+
+import android.accessibilityservice.AccessibilityService
+import android.os.SystemClock
+import androidx.compose.ui.test.hasContentDescription
+import io.github.pwpp08.notes.style.CoverArt
+import io.github.pwpp08.notes.style.CoverColor
+import io.github.pwpp08.notes.style.CoverDesign
+import io.github.pwpp08.notes.style.CoverLayout
+import io.github.pwpp08.notes.data.Rows
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
+
+class StyleTabletTest : TabletTest() {
+    private fun doc(id: String) = runBlocking { database.library().docs().first().single { it.id == id } }
+    private fun pages() = runBlocking { ink.open("a").pages }
+
+    private fun back() {
+        device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        SystemClock.sleep(700)
+    }
+
+    @Test fun designedCoversShowInTheLibrary() {
+        val covers = listOf(
+            CoverDesign(CoverColor.Blue, CoverLayout.Band),
+            CoverDesign(CoverColor.Purple, CoverLayout.Swoosh, sticker = "📖"),
+            CoverDesign(CoverColor.Rose, art = CoverArt.Blossom, title = ""),
+            CoverDesign(CoverColor.Green, art = CoverArt.Loops, title = ""),
+            CoverDesign(CoverColor.Teal, CoverLayout.Bound, title = "Kémia", sticker = "🧪"),
+        )
+        val sample = sample()
+        show(Rows(sample.spaces, sample.folders, sample.docs.mapIndexed { i, d -> d.copy(cover = covers[i].encode()) }))
+        shot("covers-home")
+    }
+
+    @Test fun coverPaperAndPageSettingsAreChosenInADocument() {
+        openDoc()
+        press("Paper")
+        tap("Note style")
+        await("Apply")
+        shot("style-page-basic")
+        tap("Academic")
+        tap("Cornell")
+        shot("style-page-academic")
+        tap("Cover")
+        tap("Add cover")
+        shot("style-cover-text")
+        tap("Illustration")
+        tap("Hills")
+        shot("style-cover-illustration")
+        tap("Apply")
+        compose.waitUntil("Cornell paper", 30_000) { pages().all { it.template == "cornell" } }
+        compose.waitUntil("the cover", 30_000) { doc("a").cover?.let(CoverDesign::of)?.art == CoverArt.Hills }
+        shot("style-cornell")
+
+        press("Paper")
+        tap("Note style")
+        tap("Planners")
+        tap("Week plan")
+        tap("Apply")
+        compose.waitUntil("the week plan", 30_000) { pages().all { it.template == "weekly" } }
+        press("Paper")
+        tap("Page settings")
+        await("Scrolling direction")
+        tap("Cream")
+        compose.waitUntil("cream paper", 30_000) { pages().all { it.paperTint == "cream" } }
+        tap("2-page horizontal")
+        compose.waitUntil("pages side by side", 30_000) { doc("a").layout == "pairs" }
+        shot("settings-pairs-dialog")
+        back()
+        awaitGone("Scrolling direction")
+        shot("style-spread")
+        press("Paper")
+        tap("Page settings")
+        tap("Horizontal")
+        compose.waitUntil("one at a time", 30_000) { doc("a").layout == "across" }
+        back()
+        awaitGone("Scrolling direction")
+        shot("style-across")
+    }
+
+    private fun openDoc() {
+        show(sample())
+        tap("Power series")
+        compose.waitUntil("the page to open", 30_000) { count(hasContentDescription("Eraser")) > 0 }
+        compose.waitForIdle()
+        SystemClock.sleep(1500)
+    }
+}

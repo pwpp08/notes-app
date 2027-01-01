@@ -33,6 +33,8 @@ data class Page(
     val bookmarkName: String? = null,
     /** Paper tint key ("white", "cream", "dark"), or null for the theme's default paper. */
     val paperTint: String? = null,
+    /** The key of a Template printed on it, or null for plain [paper]. */
+    val template: String? = null,
 )
 
 enum class Paper(private val said: String) { Grid(english("Squared")), Lines(english("Lined")), Dots(english("Dotted")), Blank(english("Blank")); val label get() = tr(said) }

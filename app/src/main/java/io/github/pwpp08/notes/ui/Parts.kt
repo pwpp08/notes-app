@@ -335,8 +335,6 @@ val coverPresets: List<Pair<String, Color>> = listOf(
     "slate" to Color(0xFF475569),
 )
 
-fun coverColor(key: String): Color = coverPresets.find { it.first == key }?.second ?: Color(0xFF1D6FE2)
-
 /** Small folder icon for lists, breadcrumbs and sidebar, using its custom color and icon if chosen. */
 @Composable
 fun FolderBadge(folder: Folder, size: Dp = 20.dp) =

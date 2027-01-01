@@ -6,6 +6,7 @@ import io.github.pwpp08.notes.data.ItemKind
 import io.github.pwpp08.notes.data.Link
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.StrokeKind
+import io.github.pwpp08.notes.style.PaperTint
 import io.github.pwpp08.notes.sync.Db
 import io.github.pwpp08.notes.sync.Table
 import io.github.pwpp08.notes.sync.Tables
@@ -168,7 +169,8 @@ class SharedRows(private val tables: Tables, private val readable: (ByteArray) -
             "pages" -> (data["position"] as? Long)?.let { it in 0L..100_000L } == true && data["createdAt"] is Long && data["changedAt"] is Long &&
                 maybe("width", 50.0..20_000.0) && maybe("height", 50.0..20_000.0) &&
                 maybe("margin", 0.0..5_000.0) && (data["paper"] == null || one("paper", Paper.entries)) &&
-                data["paperTint"].let { it == null || it == "white" || it == "cream" || it == "dark" }
+                data["paperTint"].let { it == null || it is String && PaperTint.of(it) != null } &&
+                data["template"].let { it == null || it is String && it.length <= 40 }
             "strokes" -> one("kind", StrokeKind.entries) && number("size", 0.001..2_000.0) && data["color"] is Long && data["z"] is Long &&
                 data["changedAt"] is Long && "abcdef".all { number("place_$it", anywhere) } && (data["inputs"] as? ByteArray)?.let(readable) == true
             "items" -> one("kind", ItemKind.entries) && number("x", anywhere) && number("y", anywhere) && number("width", 0.0..1e6) &&
