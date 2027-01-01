@@ -79,10 +79,12 @@ internal fun MoreTools(
     showDocHeader: Boolean = false,
     onToggleDocHeader: (() -> Unit)? = null,
     buttonSize: Dp = 48.dp,
+    attaching: Attaching? = null,
 ) = Box {
     var open by remember { mutableStateOf(false) }
     var sizing by remember { mutableStateOf(false) }
     var docMore by remember { mutableStateOf(false) }
+    var attach by remember { mutableStateOf(false) }
     val editor = view.editor
     val icon = when (tools.tool) {
         Tool.Text -> R.drawable.ic_type
@@ -92,6 +94,7 @@ internal fun MoreTools(
     ToolButton(tr("More tools"), icon, tools.tool == Tool.Text || tools.tool == Tool.Tape, size = buttonSize) {
         sizing = false
         docMore = false
+        attach = false
         open = true
     }
     fun take(tool: Tool) {
@@ -107,6 +110,10 @@ internal fun MoreTools(
                     tools.tool = Tool.Lasso
                     open = false
                 }
+                return@ToolTray
+            }
+            if (attach && attaching != null) {
+                AttachList(attaching) { open = false }
                 return@ToolTray
             }
             if (docMore) {
@@ -206,6 +213,7 @@ internal fun MoreTools(
                 add(Triple(tr("Ruler"), R.drawable.ic_ruler, (view.ruler != null) to { view.turnRuler(); open = false }))
                 add(Triple(tr("Calipers"), R.drawable.ic_calipers, (view.calipers != null) to { view.turnCalipers(); open = false }))
                 add(Triple(tr("Image"), R.drawable.ic_image, false to { open = false; onImage() }))
+                if (attaching != null) add(Triple(tr("Attach"), R.drawable.ic_paperclip, false to { attach = true }))
                 if (onScanPaper != null) add(Triple(tr("Scan paper"), R.drawable.ic_scan, false to { open = false; onScanPaper() }))
                 if (onLayers != null) add(Triple(tr("Layers"), R.drawable.ic_square_stack, editor.layers.hasCustomLayers to { open = false; onLayers() }))
                 add(
@@ -278,7 +286,7 @@ internal fun NoteColors(chosen: NoteColor?, modifier: Modifier = Modifier, onCho
 
 /** A grid of squares: the one that is tapped is the lower right corner of the table. */
 @Composable
-private fun TableSize(onChoose: (rows: Int, columns: Int) -> Unit) {
+internal fun TableSize(onChoose: (rows: Int, columns: Int) -> Unit) {
     Caption(tr("Rows and columns"))
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         for (r in 1..MOST_ROWS) Row {

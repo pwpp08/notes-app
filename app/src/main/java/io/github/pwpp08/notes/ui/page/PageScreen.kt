@@ -129,6 +129,11 @@ import io.github.pwpp08.notes.ui.MenuButton
 import io.github.pwpp08.notes.ui.MenuItem
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
+import io.github.pwpp08.notes.ui.draw.DrawingData
+import io.github.pwpp08.notes.ui.draw.DrawingScreen
+import io.github.pwpp08.notes.ui.draw.isDrawing
+import io.github.pwpp08.notes.ui.draw.readDrawing
+import io.github.pwpp08.notes.ui.draw.redrawn
 import io.github.pwpp08.notes.ui.menuFor
 import io.github.pwpp08.notes.ui.stopTaps
 import io.github.pwpp08.notes.ui.panel.DocumentsTab
@@ -412,6 +417,10 @@ private fun Page(
         else scope.launch { open.placeImage(picture, SnapshotSource(url = row.url.takeIf { row.kind == WidgetKind.Browser || row.kind == WidgetKind.YouTube })) }
     }
 
+    val bringing = rememberBringing(doc.id, view, listening, onNotice)
+    /** The drawing suite that is open: for a new drawing, "", or for the picture with this id. */
+    var drawing by rememberSaveable { mutableStateOf<String?>(null) }
+
     var typing by remember(editor) { mutableStateOf<Typing?>(null) }
     var linking by remember { mutableStateOf<Linking?>(null) }
     var converting by remember { mutableStateOf<Set<String>?>(null) }
@@ -641,6 +650,26 @@ private fun Page(
                 rawToolbarSlots
             }
             val placed = toolbarSlots.slots.toSet()
+            val attaching = view?.let { page ->
+                Attaching(
+                    pdf = { actions.ask(Ask.Attach(home ?: doc)) }.takeIf { doc.type != DocType.Pdf || home != null },
+                    record = { if (live == null) record() else side.show("recordings") },
+                    image = pictures.choose,
+                    camera = bringing.camera,
+                    scan = bringing.scan,
+                    audio = bringing.audio,
+                    drawing = {
+                        page.finishWriting()
+                        editor.deselect()
+                        drawing = ""
+                    },
+                    note = { page.placeNote() },
+                    table = { rows, columns ->
+                        page.placeTable(rows, columns)
+                        tools.tool = Tool.Lasso
+                    },
+                )
+            }
             fun askTutor() {
                 editor.deselect()
                 tools.tool = Tool.Ask
@@ -683,6 +712,7 @@ private fun Page(
                         },
                     )
                     ToolbarTool.Image -> ToolButton(tr("Image"), R.drawable.ic_image, false) { pictures.choose() }
+                    ToolbarTool.Attach -> attaching?.let { AttachTool(it) }
                     ToolbarTool.Ask -> ToolButton(tr("Ask the tutor"), R.drawable.ic_sparkles, tools.tool == Tool.Ask) { askTutor() }
                     ToolbarTool.Record -> ToolButton(tr("Record"), R.drawable.ic_mic, live != null, tint = if (live != null) colors.red else colors.ink) {
                         if (live == null) record() else side.show("recordings")
@@ -730,6 +760,7 @@ private fun Page(
                             },
                             showDocHeader = chrome?.showHeader == true,
                             onToggleDocHeader = chrome?.onToggleHeader,
+                            attaching = attaching.takeIf { ToolbarTool.Attach !in placed },
                         )
                     }
                     // Drawn by the toolbar itself.
@@ -811,6 +842,7 @@ private fun Page(
                     { over, old -> linking = Linking(over, old) }, follow, if (LocalReadings.current == null) null else { ink -> converting = ink },
                     onConnectSticky = { connectStickyId = it },
                     onLinkTapeCard = { linkTapeCardId = it },
+                    onDraw = { id -> drawing = id },
                     onMakeInkDigital = { ids, bounds -> makingInk = Triple(ids, bounds, page.renderSelectedInk(ids, bounds)) },
                 )
                 page.ringed?.let { ring ->
@@ -954,6 +986,7 @@ private fun Page(
         }
     }
     CarryLayer(carry)
+    drawing?.let { id -> view?.let { page -> Drawing(id, doc, page, tools, onNotice) { drawing = null } } }
     making?.let { id -> editor.items.find { it.id == id } }?.let { item -> DigitalDialog(item, editor, tutor, library, store) { making = null } }
     makingInk?.let { (ids, bounds, bmp) ->
         io.github.pwpp08.notes.digital.InkDigitalDialog(ids, bounds, bmp, editor, tutor) { makingInk = null }
@@ -970,6 +1003,34 @@ private fun ReadingBar(search: String?, searching: Boolean, onSearch: () -> Unit
         if (search != null) ToolButton(search, R.drawable.ic_text_search, searching, onClick = onSearch)
         ToolButton(tr("Stop reading"), R.drawable.ic_pencil, false, onClick = onStop)
     }
+
+/** The drawing suite over the page, for a new drawing or the one in the picture [id]. */
+@Composable
+private fun Drawing(id: String, doc: Doc, view: PageView, tools: Tools, onNotice: (String) -> Unit, onClose: () -> Unit) {
+    val editor = view.editor
+    val context = LocalContext.current
+    val image = editor.items.find { it.id == id }?.image
+    // Null while it is read, so that the suite is not opened empty over a drawing that is there.
+    val start by produceState<Result<DrawingData?>?>(null, id) { value = Result.success(withContext(Dispatchers.IO) { image?.let { readDrawing(context, it) } }) }
+    val read = start ?: return
+    if (id.isNotEmpty() && read.getOrNull() == null) {
+        LaunchedEffect(id) {
+            onNotice(tr("This drawing cannot be opened. It may still be on its way to this device."))
+            onClose()
+        }
+        return
+    }
+    DrawingScreen(
+        key = id.ifEmpty { doc.id }, start = read.getOrNull(), tools = tools, onNotice = onNotice,
+        onDone = { drawn ->
+            val old = editor.items.find { it.id == id }
+            if (old == null) drawn?.let { view.placeImage(it.image) }
+            else if (drawn == null) editor.removeItem(id)
+            else read.getOrNull()?.let { editor.changeItem(redrawn(old, it, drawn)) }
+        },
+        onClose = onClose,
+    )
+}
 
 /** A link that is being made [over] a word, or an [old] one that is changed. */
 private class Linking(val over: Bounds, val old: PlacedItem?)
@@ -1098,6 +1159,7 @@ private fun BoxScope.SelectionMenu(
     onConnectSticky: (String) -> Unit,
     onLinkTapeCard: (String) -> Unit,
     onMakeInkDigital: ((Set<String>, Bounds) -> Unit)? = null,
+    onDraw: (item: String) -> Unit = {},
 ) {
     val selection = editor.selection ?: return
     if (view.busy) return
@@ -1160,6 +1222,10 @@ private fun BoxScope.SelectionMenu(
                 // A piece of a book may well be a chart, so there the offer is in words. It is never done unasked: each reading counts as a question.
                 else if (item.sourceDoc != null) Button(tr("Make digital"), { onValues(item.id) }, Modifier.padding(horizontal = 8.dp), R.drawable.ic_chart_column, primary = true)
                 else ToolButton(tr("Make digital"), R.drawable.ic_chart_column, false) { onValues(item.id) }
+                if (!viewer && isDrawing(item.image)) ToolButton(tr("Edit drawing"), R.drawable.ic_palette, false) {
+                    editor.deselect()
+                    onDraw(item.id)
+                }
                 if (item.data == null) ToolButton(tr("Crop"), R.drawable.ic_crop, editor.cropping) { if (editor.cropping) editor.stopCropping() else editor.startCropping(item.id) }
             }
             if (!viewer && selection.hasInk && isDiagram && onMakeInkDigital != null) {
