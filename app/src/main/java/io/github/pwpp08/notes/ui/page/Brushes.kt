@@ -30,6 +30,9 @@ const val FINE = 0.0125f
 /** The name under which the renderer is asked for the pencil's grain, see [Grain]. */
 const val GRAIN = "pencil"
 
+/** And for the clouds of watercolor in the drawing suite. */
+const val WASH = "wash"
+
 /** The side of one tile of the pencil's grain, in page units. */
 private const val GRAIN_SIZE = 64f
 

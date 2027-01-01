@@ -762,7 +762,8 @@ class PageView(
             PenButton.Ask -> now.copy(tool = Tool.Ask)
             PenButton.Undo, PenButton.Flip, PenButton.Move, PenButton.Write -> null
         }
-        if (job == null && !readOnly) when {
+        // Nor while the page is hidden under the drawing suite.
+        if (job == null && !readOnly && visibility == VISIBLE) when {
             next != null -> {
                 val to = if (now != next) next else swapped?.takeIf { it.second == now }?.first ?: now.copy(tool = Tool.Pen)
                 swapped = now to to

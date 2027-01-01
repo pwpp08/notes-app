@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.ui.page
 
+import android.view.View
 import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.style.PageSettingsDialog
 import io.github.pwpp08.notes.style.NoteStyleDialog
@@ -986,7 +987,20 @@ private fun Page(
         }
     }
     CarryLayer(carry)
-    drawing?.let { id -> view?.let { page -> Drawing(id, doc, page, tools, onNotice) { drawing = null } } }
+    val drawingOn = view
+    DisposableEffect(drawing, drawingOn) {
+        val id = drawing
+        if (id != null && drawingOn != null) {
+            // The page's own ink layer would lie over the screen beside the suite's.
+            drawingOn.finishWriting()
+            drawingOn.visibility = View.INVISIBLE
+            tools.cover = { Drawing(id, doc, drawingOn, tools, onNotice) { drawing = null } }
+        }
+        onDispose {
+            drawingOn?.visibility = View.VISIBLE
+            tools.cover = null
+        }
+    }
     making?.let { id -> editor.items.find { it.id == id } }?.let { item -> DigitalDialog(item, editor, tutor, library, store) { making = null } }
     makingInk?.let { (ids, bounds, bmp) ->
         io.github.pwpp08.notes.digital.InkDigitalDialog(ids, bounds, bmp, editor, tutor) { makingInk = null }

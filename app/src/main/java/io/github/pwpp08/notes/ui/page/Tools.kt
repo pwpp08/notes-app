@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.ui.page
 
+import androidx.compose.runtime.Composable
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -268,6 +269,12 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
 
     /** The card that has just grown into the document being opened. */
     var arriving: Growing? = null
+
+    /**
+     * What covers the whole app, such as the drawing suite. It is drawn in the app's own window,
+     * because ink in a second window trails the pen.
+     */
+    var cover by mutableStateOf<(@Composable () -> Unit)?>(null)
 
 
     fun presets(kind: StrokeKind) = if (kind == StrokeKind.Pen) pens else highlighters
