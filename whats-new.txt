@@ -1,3 +1,4 @@
+With the selection tool, tap a handwritten word twice to select it, or three times for its sentence.
 Narrowing handwriting keeps long accents, t's and last letters with their words, also in Hungarian.
 Smarter Make digital: smooth curve rendering, zero-baseline area fills, a Smooth/Straight toggle, and automatic detection of drawn diagrams/charts/tables right on the selection menu (with the old selection color dots removed).
 Pen hover tooltips now appear when hovering a stylus or mouse over toolbar buttons, selection actions, icon buttons, and tool-wheel icons.

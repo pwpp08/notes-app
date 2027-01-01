@@ -151,6 +151,39 @@ class InkTest : TabletTest() {
         return (-3..3).any { Color.luminance(image.getPixel(x.toInt(), y.toInt() + it)) < 0.3f }
     }
 
+    /** Taps close behind each other, as a hand does; the app is not waited for in between. */
+    private fun penTaps(at: Point, times: Int) {
+        val on = listOf(at.onScreen())
+        repeat(times) {
+            val down = SystemClock.uptimeMillis()
+            send(MotionEvent.ACTION_DOWN, on, MotionEvent.TOOL_TYPE_STYLUS, down)
+            send(MotionEvent.ACTION_UP, on, MotionEvent.TOOL_TYPE_STYLUS, down)
+            SystemClock.sleep(60)
+        }
+        compose.waitForIdle()
+    }
+
+    @Test fun twoTapsSelectAWordAndThreeItsSentence() {
+        openDoc("Lecture 12: Sorting")
+        val before = strokes("sorting").size
+        // Two words of three strokes with a full stop after them, and the start of another sentence.
+        for (x in listOf(100f, 200f)) repeat(3) { pen(line(x + it * 17, 400f, x + it * 17 + 14, 430f)) }
+        pen(line(256f, 428f, 258f, 430f, 2))
+        repeat(3) { pen(line(300f + it * 17, 400f, 314f + it * 17, 430f)) }
+        awaitStrokes("sorting", before + 10)
+        press("Lasso")
+        val chosen = { page().editor.selection?.ids.orEmpty().size }
+
+        penTaps(124f to 415f, 2)
+        compose.waitUntil("the word to be selected", 30_000) { chosen() == 3 }
+        shot("page-word-selected")
+        SystemClock.sleep(600)
+        penTaps(224f to 415f, 3)
+        compose.waitUntil("the sentence to be selected", 30_000) { chosen() == 7 }
+        shot("page-sentence-selected")
+        assertEquals(before + 10, strokes("sorting").size)
+    }
+
     @Test fun inkLandsUnderThePenAndSurvivesARestart() {
         openDoc("Mind map")
         pen(line(100f, 200f, 400f, 200f))

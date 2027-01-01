@@ -168,6 +168,9 @@ fun opening(type: DocType, left: Viewport?, leaf: Leaf?, width: Float, dp: Float
 /** What is left free beside a sheet that is shown whole. Scales smoothly from compact 8" to large 14.6" tablets. */
 private fun besidePaper(width: Float, dp: Float) = if (width < 600 * dp) 32 * dp else minOf(200 * dp, width * 0.14f)
 
+/** The longest pause between two taps that still count together. A pen is slower at it than a finger. */
+private const val TAPS_APART = 400L
+
 /**
  * Shows a document and turns pen and finger into ink, erasing, selecting and moving about.
  * A plain view rather than Compose, because the pen must reach the screen in the same frame.
@@ -1118,7 +1121,11 @@ class PageView(
             redraw()
             return
         }
-        when (job) {
+        // The box around a selected word takes the third tap, which must not be lost on a handle.
+        val onSelection = tapped && (job == Job.Move || job == Job.Scale || job == Job.Rotate || job == Job.Reflow)
+        val again = onSelection && selecting && follows(startX, startY, since)
+        if (onSelection && !again && editor.selection?.hasInk == true) count(startX, startY, since, event.eventTime)
+        if (again) tap(startX, startY, since, event.eventTime) else when (job) {
             Job.Shape -> if (keep) saveShape() else formed = null
             Job.Ink -> strokeId?.let {
                 val p = pending[it]
@@ -1151,7 +1158,7 @@ class PageView(
                 }
             }
             Job.Lasso -> {
-                if (still) tap(startX, startY) else if (keep) {
+                if (still) tap(startX, startY, since, event.eventTime) else if (keep) {
                     val c = tools.choices
                     val area = if (c.lassoRectangular) {
                         val box = viewport.run {
@@ -1196,7 +1203,7 @@ class PageView(
             } else if (still) piece = null
             Job.Trim -> if (!keep) piece = uncut
             // A tap on a picture may be meant for something small lying on top of it.
-            Job.Move -> if (tapped && editor.selection?.hasInk == false) tap(startX, startY) else if (keep && change != Affine()) editor.place(change)
+            Job.Move -> if (tapped && editor.selection?.hasInk == false) tap(startX, startY, since, event.eventTime) else if (keep && change != Affine()) editor.place(change)
             Job.Scale, Job.Rotate -> if (keep && !tapped && change != Affine()) editor.place(change)
             Job.Reflow -> if (keep && !tapped && reflowed != null) editor.reflow(reflowed.moves)
             Job.Crop -> if (keep && !tapped && part != null) editor.crop(part)
@@ -1289,8 +1296,35 @@ class PageView(
         return part.takeIf { it.right - it.left > 8 && it.bottom - it.top > 4 }
     }
 
-    /** Selects the item under a tap, or nothing. Another tap on a text box or a table opens it. */
-    private fun tap(x: Float, y: Float) {
+    /** How many taps followed each other on one spot, and where and when the last one ended. */
+    private var taps = 0
+    private var tappedAt = 0L
+    private var tappedX = 0f
+    private var tappedY = 0f
+
+    private fun follows(x: Float, y: Float, down: Long) =
+        taps > 0 && down - tappedAt <= TAPS_APART && hypot(x - tappedX, y - tappedY) <= 24 * dp
+
+    private fun count(x: Float, y: Float, down: Long, up: Long) {
+        taps = if (follows(x, y, down)) taps + 1 else 1
+        tappedAt = up
+        tappedX = x
+        tappedY = y
+    }
+
+    /** Whether the selection tool is in hand, or held by the pen's button. */
+    private val selecting get() = tools.tool == Tool.Lasso || button == PenButton.Select
+
+    /**
+     * Selects the item under a tap, or nothing. Another tap on a text box or a table opens it. With
+     * the selection tool, two taps on handwriting select its word and three its sentence.
+     */
+    private fun tap(x: Float, y: Float, down: Long, up: Long) {
+        count(x, y, down, up)
+        val c = tools.choices
+        if (taps >= 2 && selecting && c.lassoInk &&
+            editor.selectWritten(viewport.toPageX(x), viewport.toPageY(y), taps >= 3, type.paged, 10 * dp / viewport.scale, c.lassoExtras)
+        ) return
         val item = editor.itemAt(viewport.toPageX(x), viewport.toPageY(y))
         if (item == null) editor.deselect()
         else if (editor.selection?.ids?.contains(item.id) != true) editor.selectItem(item.id)
@@ -1539,7 +1573,7 @@ class PageView(
             if (moved && slides && hypot(vx, vy) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) fling(vx, vy)
             if (moved || event.eventTime - since > 350) return
             when (most) {
-                1 -> if (grab != null) mark(x, y) else if (typing != null) onLeaveText() else if (writes && tools.tool == Tool.Text) onText(viewport.toPageX(x), viewport.toPageY(y), null) else if (tools.out && tools.tool == Tool.Lasso) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
+                1 -> if (grab != null) mark(x, y) else if (typing != null) onLeaveText() else if (writes && tools.tool == Tool.Text) onText(viewport.toPageX(x), viewport.toPageY(y), null) else if (tools.out && tools.tool == Tool.Lasso) tap(x, y, since, event.eventTime) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
                 2 -> if (writes) when (tools.choices.twoFingerTap) {
                     TwoFingerTap.Undo -> tools.undo(editor)
                     TwoFingerTap.Redo -> tools.redo(editor)

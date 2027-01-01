@@ -12,11 +12,13 @@ data class ReflowStroke(val id: String, val bounds: Bounds)
  * Strokes that belong to one handwritten word and move together.
  * [baselineOffset] is `bounds.top - lineBaseline` on the word's original line, so ascenders
  * and descenders keep their place when words from different lines share a new line.
+ * [line] counts the lines it was written on, from the top.
  */
 data class ReflowWord(
     val ids: List<String>,
     val bounds: Bounds,
     val baselineOffset: Float,
+    val line: Int = 0,
 )
 
 /**
@@ -177,7 +179,8 @@ class ReflowPlan internal constructor(
             val lineHeights = mutableListOf<Float>()
             val baselines = mutableListOf<Float>()
 
-            for ((row, clumps) in rows.zip(clumpsByRow)) {
+            for ((line, pair) in rows.zip(clumpsByRow).withIndex()) {
+                val (row, clumps) = pair
                 val baseline = row.baseline
                 baselines += baseline
                 lineHeights += row.allStrokes.map { it.bounds }.reduce(Bounds::plus).tall
@@ -189,7 +192,7 @@ class ReflowPlan internal constructor(
                 for (clump in clumps) {
                     val prevBox = currentBox
                     if (prevBox != null && clump.box.left - prevBox.right >= wordGapThreshold) {
-                        rowWords += ReflowWord(currentIds, prevBox, prevBox.top - baseline)
+                        rowWords += ReflowWord(currentIds, prevBox, prevBox.top - baseline, line)
                         observedWordGaps += clump.box.left - prevBox.right
                         currentIds = clump.ids.toMutableList()
                         currentBox = clump.box
@@ -199,7 +202,7 @@ class ReflowPlan internal constructor(
                     }
                 }
                 if (currentBox != null) {
-                    rowWords += ReflowWord(currentIds, currentBox, currentBox.top - baseline)
+                    rowWords += ReflowWord(currentIds, currentBox, currentBox.top - baseline, line)
                 }
                 allWords += rowWords
             }

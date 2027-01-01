@@ -891,6 +891,25 @@ class PageEditor(
         return over.id != mark.row.onItem && over.id !in taken
     }
 
+    /**
+     * Selects the handwritten word at a point, or the whole [sentence] it is in, and says whether
+     * there was one within [slop] of it. On a sticky note only that note's ink counts.
+     */
+    fun selectWritten(x: Float, y: Float, sentence: Boolean, paged: Boolean, slop: Float, extras: Boolean = true): Boolean {
+        if (coverAt(x, y) != null) return false
+        val note = noteAt(x, y)?.id
+        val leaf = leafNear(y)
+        // A canvas has no pages to stop at, so only what is written near by is looked through.
+        val near = if (paged) leaf.bounds.grown(slop) else Bounds(x - NEAR, y - NEAR, x + NEAR, y + NEAR)
+        val strokes = marksIn(near).mapNotNull { m ->
+            if (m.row.kind != StrokeKind.Pen || m.row.onItem != note || (note == null && isUnder(m, emptySet()))) return@mapNotNull null
+            m.bounds?.let { ReflowStroke(m.row.id, it) }
+        }
+        val ids = writtenAt(strokes, x, y, sentence, slop) ?: return false
+        selectOnly(ids + linkedTo(ids, emptySet(), extras))
+        return true
+    }
+
     fun selectItem(id: String) = selectOnly(setOf(id))
 
     /** Shows a picture as the table or chart that was read from it, or as the picture again. Its middle and its width stay. */

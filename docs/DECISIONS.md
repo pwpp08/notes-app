@@ -36,6 +36,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | PDFs attached to a notebook are tabs over the page | Owner | A button to switch was the wish. That they float at the top, and that holding a tab is a quick look, is the agent's |
 | One PDF can be in several notebooks, and stays in the library when taken off | Agent | |
 | The page a document was left at is kept on each device, not synced | Agent | |
+| A handwritten sentence is found by the shape of its marks (a dot on the line), blank lines and wide gaps, not by reading the text | Agent | Works at once, offline, in any language and without the downloaded handwriting model |
 
 ## PDFs
 
