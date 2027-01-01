@@ -428,7 +428,8 @@ class InkTest : TabletTest() {
             compose.onNodeWithContentDescription(tool).performMouseInput { moveTo(center) }
             await(tool)
             shot(picture)
-            val label = compose.onNodeWithText(tool).fetchSemanticsNode().boundsInRoot
+            // Merged, the name is part of the whole overlay, which closes the wheel when tapped.
+            val label = compose.onNodeWithText(tool, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             for (other in listOf("Pen 1", "Highlighter", "Eraser", "Lasso", "Ask tutor", "Cancel", "Next", "Find", "Explain", "Check", "Black or white", "Fountain pen", "Pencil")) {
                 for (button in compose.onAllNodes(hasContentDescription(other) and hasClickAction()).fetchSemanticsNodes()) {
                     assertFalse("\"$tool\" lies on $other", label.overlaps(button.boundsInRoot))
