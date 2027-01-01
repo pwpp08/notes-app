@@ -229,6 +229,14 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | A separate public page with only the install files, no sign-in | Owner | |
 | Fetched on Wi-Fi by itself, offered on Home only | Agent | |
 
+## Flashcards by quiz mode
+
+| Decision | By | Why |
+| --- | --- | --- |
+| A card can be made for any kind the quiz asks, or a mix | Owner | Several modes found hardly any card that fitted |
+| The kind is not saved on the card, it is read from what is on it | Agent | No database or sync change, and older versions show the same card |
+| Flashcards made by themselves stay plain question and answer | Agent | A waiting suggestion has nowhere to keep wrong options; that needs a database version |
+
 ## Pen picker and toolbar
 
 | Decision | By | Why |

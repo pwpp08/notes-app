@@ -164,6 +164,7 @@ The app speaks five languages. Every text a person sees or hears read out is wri
 - Judge against `targetOf(card)`, never `card.back`: a card can ask for only a part of its back (a gap on the front, one bold part, or the bold one of several numbered questions). Null means that it cannot be told, so only a flashcard is left.
 - Backs that are read as more than text: lines numbered from 1, or a chain with arrows, can be ordered (`stepsOf`); three to six lines with the same sign between two parts can be matched (`pairsOf`). One line that does not fit, and the whole back is plain text again.
 - Wrong options come from `Card.wrong`, then from answers in the same deck that pass `Facts.couldBe`. Loosen that only with a test in `QuestionsTest`.
+- Which kind a card was written for is not stored. `kindOf` in `Kinds.kt` reads it from the card (numbered back: ordering; pairs: matching; wrong options: multiple choice or true or false), and `missingFor` uses the quiz's own `fits`. The tutor is asked with `modes`, named as `QuizMode` in small letters (`CARD_MODES` in `ask/gemini.ts`). Keep the two lists alike.
 - What is under way is in `store.quizzes` by place, scroll positions in `store.lists` and `store.scrolls`. They live as long as the app does, not longer.
 - The same `seed` makes the same question, so undoing and changing the mode back shows it again.
 

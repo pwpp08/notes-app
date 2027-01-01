@@ -22,12 +22,45 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.ui.test.performSemanticsAction
 import org.junit.runner.RunWith
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class CardTest : TabletTest() {
     private fun study() = runBlocking { cards.study.first { it != null }!! }
+
+    @Test fun aCardIsWrittenForAQuizMode() {
+        show(sample())
+        tap("Flashcards")
+        tap("New deck")
+        compose.onNode(hasSetTextAction() and hasContentDescription("Name")).performTextInput("Biology")
+        tap("Create")
+        tap("Add card")
+        fun type(field: String, text: String) = compose.onNode(hasSetTextAction() and hasContentDescription(field)).performTextInput(text)
+        fun add() = compose.onAllNodes(androidx.compose.ui.test.hasText("Add card")).let { it[it.fetchSemanticsNodes().lastIndex] }.performScrollTo().performClick()
+        // The keyboard leaves little room, and scrolling to a chip moves only its own row.
+        fun pick(kind: String) = compose.onNode(androidx.compose.ui.test.hasText(kind) and androidx.compose.ui.test.hasClickAction())
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        pick("Multiple choice")
+        type("Front", "Which organ pumps blood?")
+        type("Back", "Heart")
+        type("Wrong options", "Liver\nLung")
+        await("Needs a short answer and 3 wrong options that differ from it.")
+        shot("cards-kind-choice")
+        type("Wrong options", "\nKidney")
+        add()
+        await("1 card added")
+        pick("Ordering")
+        type("Front", "Put a heartbeat in order")
+        type("Back", "Atria fill\nAtria contract\nVentricles contract")
+        shot("cards-kind-ordering")
+        add()
+        await("2 cards added")
+        val made = study().run { cardsIn(decks.single().id) }
+        assertEquals("Liver\nLung\nKidney", made[0].wrong)
+        assertEquals("1. Atria fill\n2. Atria contract\n3. Ventricles contract", made[1].back)
+    }
 
     @Test fun aDeckIsMadeReviewedAndRemembered() {
         show(sample())
@@ -43,7 +76,7 @@ class CardTest : TabletTest() {
             compose.onNode(hasSetTextAction() and hasContentDescription("Front")).performTextInput(front)
             compose.onNode(hasSetTextAction() and hasContentDescription("Back")).performTextInput(back)
             compose.onNode(hasSetTextAction() and hasContentDescription("Back")).assertExists()
-            compose.onAllNodes(androidx.compose.ui.test.hasText("Add card")).let { it[it.fetchSemanticsNodes().lastIndex] }.performClick()
+            compose.onAllNodes(androidx.compose.ui.test.hasText("Add card")).let { it[it.fetchSemanticsNodes().lastIndex] }.performScrollTo().performClick()
         }
         await("2 cards added")
         shot("cards-add")

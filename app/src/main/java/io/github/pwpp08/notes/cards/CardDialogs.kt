@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,9 +84,10 @@ fun CardDialog(store: CardStore, deckId: String, card: Card?, onClose: () -> Uni
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val front = rememberTextFieldState(card?.front ?: "")
-    val back = rememberTextFieldState(card?.back ?: "")
+    val was = remember { card?.let { kindOf(it.back, it.wrong) } }
+    var kind by rememberSaveable { mutableStateOf(was ?: QuizMode.Flashcards) }
+    val back = rememberTextFieldState(card?.let { typedBack(kind, it.back) } ?: "")
     val wrong = rememberTextFieldState(card?.wrong ?: "")
-    var quizzing by rememberSaveable { mutableStateOf(card?.wrong != null) }
     var frontPicture by rememberSaveable { mutableStateOf(card?.frontPicture) }
     var backPicture by rememberSaveable { mutableStateOf(card?.backPicture) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -107,15 +109,28 @@ fun CardDialog(store: CardStore, deckId: String, card: Card?, onClose: () -> Uni
 
     NotesDialog(if (card == null) tr("Add cards") else tr("Edit card"), onClose) {
         if (card == null) LaunchedEffect(Unit) { focus.requestFocus() }
+        KindPicker(QuizMode.types, kind, wrap = false) { picked ->
+            // What was typed stays, written the way the new kind is typed.
+            val typed = typedBack(picked, backOf(kind, back.text.toString()))
+            kind = picked
+            back.setTextAndPlaceCursorAtEnd(typed)
+        }
         Side(tr("Front#card"), front, frontPicture, Modifier.focusRequester(focus), { choose(true) }) { frontPicture = null }
-        Side(tr("Back#card"), back, backPicture, Modifier, { choose(false) }) { backPicture = null }
-        if (quizzing) Side(tr("Wrong options"), wrong, null, Modifier, null, tr("One on each line, for multiple choice")) {}
+        Side(tr("Back#card"), back, backPicture, Modifier, { choose(false) }, backHint(kind)) { backPicture = null }
+        if (kind == QuizMode.Choice) Side(tr("Wrong options"), wrong, null, Modifier, null, tr("Three of them, one on each line")) {}
+        if (kind == QuizMode.TrueFalse) Side(tr("Wrong answer"), wrong, null, Modifier, null, tr("One that could be believed")) {}
         problem?.let { Txt(it, style = NotesType.caption, color = colors.ink2) }
-        val ready = (front.text.isNotBlank() || frontPicture != null) && (back.text.isNotBlank() || backPicture != null)
+        val filled = (front.text.isNotBlank() || frontPicture != null) && (back.text.isNotBlank() || backPicture != null)
+        val draft = Card("", deckId, front.text.toString().trim(), backOf(kind, back.text.toString()), frontPicture, backPicture, createdAt = 0, wrong = wrong.text.toString())
+        val missing = if (filled) missingFor(kind, draft) else null
+        missing?.let { Txt(it, style = NotesType.caption, color = colors.ink2, maxLines = 3) }
+        // A card that was saved before can always be saved again as the kind it was.
+        val ready = filled && (missing == null || kind == was)
         WideButton(if (card == null) tr("Add card") else tr("Save"), {
             val f = front.text.toString().trim()
-            val b = back.text.toString().trim()
-            val w = wrong.text.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { null }
+            val b = backOf(kind, back.text.toString())
+            // Only these two kinds show the field. A card keeps what it had, whatever it is changed to.
+            val w = if (kind == QuizMode.Choice || kind == QuizMode.TrueFalse) wrong.text.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { null } else card?.wrong
             if (card == null) {
                 val new = NewCard(f, b, frontPicture, backPicture, w)
                 scope.launch { store.addCards(deckId, listOf(new)) }
@@ -133,8 +148,6 @@ fun CardDialog(store: CardStore, deckId: String, card: Card?, onClose: () -> Uni
                 }
             }
         }, ready)
-        // Below the button, which has to stay above the keyboard while cards are added one after another.
-        if (!quizzing) Button(tr("Write wrong options"), { quizzing = true }, icon = R.drawable.ic_plus)
         if (card == null) {
             if (added > 0) Txt(tr("{0} added", counted(added, "card")), style = NotesType.caption, color = colors.ink3)
         } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

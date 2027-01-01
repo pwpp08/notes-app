@@ -287,6 +287,10 @@ class TutorTest : TabletTest() {
         // Below the answer, which is longer than the panel.
         compose.waitUntil("the answer to end", 30_000) { count(hasContentDescription("Make flashcards")) > 0 }
         compose.onNodeWithContentDescription("Make flashcards").performScrollTo().performClick()
+        await("Make cards")
+        shot("tutor-card-kinds")
+        tap("Mixed")
+        tap("Make cards")
         await("Add 2 cards")
         shot("tutor-cards")
         tap("Add 2 cards")
@@ -295,6 +299,7 @@ class TutorTest : TabletTest() {
         assertEquals("cards", asked.getString("action"))
         assertTrue("reads what was circled", asked.has("image"))
         assertTrue("reads the answer", asked.getString("context").startsWith("**What it says**"))
+        assertEquals("asks for every quiz mode", 6, asked.getJSONArray("modes").length())
     }
 
     @Test fun theDarkChatFindsVideos() {

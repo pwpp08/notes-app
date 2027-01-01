@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import io.github.pwpp08.notes.cards.QuizMode
 import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.digital.Digital
 import io.github.pwpp08.notes.scan.PaperText
@@ -39,7 +40,13 @@ import java.io.File
 val LocalTutor = staticCompositionLocalOf<Tutor> { error("No tutor") }
 
 /** A flashcard the tutor made, both sides in Markdown with LaTeX between $ signs. */
-data class MadeCard(val front: String, val back: String, val kind: CardKind? = null)
+data class MadeCard(
+    val front: String,
+    val back: String,
+    val kind: CardKind? = null,
+    /** See [io.github.pwpp08.notes.cards.Card.wrong]. */
+    val wrong: String? = null,
+)
 
 /** What goes along with something that was circled. */
 class Around(
@@ -174,11 +181,12 @@ class Tutor(
 
     /**
      * Makes flashcards from pictures, a text or files, and none that ask what is in [avoid].
-     * Counts as one question. Empty when there is nothing in it for a card.
+     * Counts as one question. Empty when there is nothing in it for a card. [modes] are the
+     * quiz modes the cards are for, or none for plain question and answer.
      */
     suspend fun makeCards(
         picture: ByteArray? = null, text: String? = null, files: List<ContextFile> = emptyList(),
-        pages: List<ByteArray> = emptyList(), avoid: List<String> = emptyList(),
+        pages: List<ByteArray> = emptyList(), avoid: List<String> = emptyList(), modes: List<QuizMode> = emptyList(),
     ): List<MadeCard> {
         val question = JSONObject().put("action", "cards").put("files", ready(files) {})
         picture?.let { question.put("image", image(it)) }
@@ -186,11 +194,16 @@ class Tutor(
         text?.let { question.put("context", it.take(60_000)) }
         if (pages.isNotEmpty()) question.put("pages", JSONArray(pages.map(::image)))
         if (avoid.isNotEmpty()) question.put("avoid", JSONArray(avoid))
+        if (modes.isNotEmpty()) question.put("modes", JSONArray(modes.map { it.name.lowercase() }))
         learner()?.let { question.put("learner", it) }
         val answer = StringBuilder()
         server.ask(question).collect { if (it is Piece.Words) answer.append(it.text) }
         return try {
-            JSONArray(answer.toString()).objects().map { MadeCard(it.getString("front").trim(), it.getString("back").trim(), CardKind.of(it.optString("kind"))) }
+            JSONArray(answer.toString()).objects().map {
+                val wrong = it.optJSONArray("wrong")?.let { all -> List(all.length()) { i -> all.getString(i).replace('\n', ' ').trim() } }
+                    ?.filter { line -> line.isNotEmpty() }?.joinToString("\n")?.ifEmpty { null }
+                MadeCard(it.getString("front").trim(), it.getString("back").trim(), CardKind.of(it.optString("kind")), wrong)
+            }
         } catch (e: JSONException) {
             throw TutorProblem(tr("The cards came back incomplete. Try again with less material."), cause = e)
         }.filter { it.front.isNotEmpty() && it.back.isNotEmpty() }

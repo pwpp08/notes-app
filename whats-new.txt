@@ -2,6 +2,7 @@ Tapping Back twice in a hurry no longer closes Notely.
 Drag the new bottom handle of selected handwriting to set the gap between its lines.
 A new standard toolbar: pens first, then undo, attach and more tools. If you arranged your own, it stays; Reset gives you the new one.
 Math: a kept answer is no longer offered again, and is written as heavy as your question.
+Make flashcards for each quiz mode: pick flashcards, multiple choice, true or false, typing, ordering or matching pairs when you write a card, or those and a mix when the tutor makes them.
 With the selection tool, tap a handwritten word twice to select it, or three times for its sentence.
 Narrowing handwriting keeps long accents, t's and last letters with their words, also in Hungarian.
 When the free quota is used up, Notely shows how to make a free Gemini key of your own and carry on.

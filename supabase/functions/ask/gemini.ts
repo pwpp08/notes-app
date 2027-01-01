@@ -34,6 +34,8 @@ export interface Ask {
   learner?: string;
   /** Questions the student already has cards for, or did not want. */
   avoid?: string[];
+  /** Cards only: the quiz modes to make them for. Without it, plain question and answer. */
+  modes?: CardMode[];
   /** What speech recognition heard, in lines of some words each. Required for transcript. */
   lines?: string[];
   /** What was said just before those lines. */
@@ -170,11 +172,30 @@ For videos link to https://www.youtube.com/results?search_query=WORDS and for pa
 /** What a card asks for. The app learns from these which cards somebody keeps. */
 export const KINDS = ["definition", "formula", "step", "example", "reason"];
 
+/** The quiz modes a card can be made for. The app sends these names. */
+export const CARD_MODES = ["flashcards", "choice", "truefalse", "typing", "ordering", "matching"] as const;
+export type CardMode = (typeof CARD_MODES)[number];
+
+/** What the app needs on a card to ask it that way. It checks each card again, so a slip only makes a flashcard. */
+const FOR_MODE: Record<CardMode, string> = {
+  flashcards: "flashcards: a question and a short answer. No wrong.",
+  choice: "multiple choice: a short answer on one line, and in wrong exactly three answers that are certainly wrong but believable, of the same kind and about as long as the right one. Never yes or no.",
+  truefalse: "true or false: a question, a short answer on one line, and in wrong exactly one believable wrong answer to it. The app shows the question with one of the two and asks whether it is true. Never yes or no.",
+  typing: "typing: an answer of one to five words on one line, without formulas, that the question does not contain. No wrong.",
+  ordering: "ordering: the front asks for the steps in order. The back is 3 to 8 short, different steps as a numbered list, 1. to the last, one on each line and nothing else. Only for what has a real order. No wrong.",
+  matching: "matching pairs: the front says what belongs together. The back is 3 to 6 lines, each exactly 'item = partner', under 90 characters a side, no formulas, no item or partner twice, and nothing else. No wrong.",
+};
+
+const forModes = (modes: CardMode[]) =>
+  "\n\nThe student quizzes themselves with these cards. " +
+  (modes.length === 1 ? "Make every card of this kind, and fewer cards when the material has no more that suit it:" : "Use a mix of these kinds, each where the material suits it. A list of steps or of pairs is one card:") +
+  modes.map((m) => `\n- ${FOR_MODE[m]}`).join("");
+
 const CARDS_SCHEMA = {
   type: "ARRAY",
   items: {
     type: "OBJECT",
-    properties: { front: { type: "STRING" }, back: { type: "STRING" }, kind: { type: "STRING", enum: KINDS } },
+    properties: { front: { type: "STRING" }, back: { type: "STRING" }, kind: { type: "STRING", enum: KINDS }, wrong: { type: "ARRAY", items: { type: "STRING" } } },
     required: ["front", "back", "kind"],
   },
 };
@@ -246,7 +267,7 @@ const isText = (v: unknown, max: number): v is string => typeof v === "string" &
 /** Returns the request if it is well formed, or a sentence saying what is wrong with it. */
 export function readAsk(body: unknown): Ask | string {
   if (typeof body !== "object" || body === null) return "Send a JSON object.";
-  const { action, image, text, context, files, tutor, history, pages, where, learner, avoid, lines, before, escalate } = body as Record<string, unknown>;
+  const { action, image, text, context, files, tutor, history, pages, where, learner, avoid, modes, lines, before, escalate } = body as Record<string, unknown>;
   if (!ACTIONS.includes(action as Action)) return `action must be one of ${ACTIONS.join(", ")}.`;
   if (escalate !== undefined && typeof escalate !== "boolean") return "escalate must be true or false.";
   if (text !== undefined && !isText(text, MAX_TEXT)) return "The question is too long.";
@@ -278,6 +299,9 @@ export function readAsk(body: unknown): Ask | string {
   if (where !== undefined && !isText(where, MAX_WHERE)) return "The document's place is too long.";
   if (learner !== undefined && !isText(learner, MAX_LEARNER)) return "The notes about the student are too long.";
   if (avoid !== undefined && !(Array.isArray(avoid) && avoid.length <= MAX_AVOID && avoid.every((a) => isText(a, 200)))) return "The list of cards is too long.";
+  if (modes !== undefined && !(Array.isArray(modes) && modes.length > 0 && modes.length <= CARD_MODES.length && modes.every((m) => CARD_MODES.includes(m as CardMode)))) {
+    return `modes must be some of ${CARD_MODES.join(", ")}.`;
+  }
   if (lines !== undefined) {
     if (!Array.isArray(lines) || lines.length > MAX_LINES || !lines.every((l) => isText(l, MAX_LINE))) return "The text of the recording is too long.";
     if (lines.reduce((n, l) => n + l.length, 0) > MAX_LINES_TEXT) return "The text of the recording is too long.";
@@ -295,7 +319,7 @@ export function readAsk(body: unknown): Ask | string {
   // The pages around a ring are no question by themselves, but cards can be made from them.
   const material = image || text || context || some(files) || (action === "cards" && some(pages));
   if (action === "chat" ? !text : action === "transcript" ? !some(lines) : action === "figure" || action === "scan" ? !image : !material) return "There is nothing to answer.";
-  return { action, image, text, context, files, tutor, history, pages, where, learner, avoid, lines, before, escalate } as Ask;
+  return { action, image, text, context, files, tutor, history, pages, where, learner, avoid, modes, lines, before, escalate } as Ask;
 }
 
 function wrongWith(image: unknown): string | undefined {
@@ -321,7 +345,7 @@ const picture = ({ mimeType, data }: Picture) => ({ inlineData: { mimeType, data
 /** The body for models/{model}:streamGenerateContent. */
 export function buildRequest(ask: Ask, search = ask.action === "find") {
   const recipe = RECIPES[ask.action];
-  const prompt = ask.action === "find" && !search ? FIND_WITHOUT_SEARCH : recipe.prompt;
+  const prompt = ask.action === "find" && !search ? FIND_WITHOUT_SEARCH : ask.action === "cards" && ask.modes ? recipe.prompt + forModes(ask.modes) : recipe.prompt;
   const parts: unknown[] = [];
   // Long material first and the question last, so repeated context can be reused by Gemini's cache.
   for (const f of ask.files ?? []) {

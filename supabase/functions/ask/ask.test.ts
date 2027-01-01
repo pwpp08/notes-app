@@ -184,6 +184,15 @@ test("cards can be made from pages, without repeating what there is", () => {
   assert.equal(typeof readAsk({ action: "cards", pages: [page], avoid: [3] }), "string");
 });
 
+test("cards can be asked for by quiz mode", () => {
+  const prompt = (more: object) => JSON.stringify(buildRequest({ action: "cards", context: "notes", ...more }).contents);
+  assert.doesNotMatch(prompt({}), /quizzes themselves/);
+  assert.match(prompt({ modes: ["truefalse"] }), /every card of this kind[^]*true or false/);
+  assert.match(prompt({ modes: ["choice", "ordering"] }), /mix of these kinds[^]*multiple choice[^]*ordering/);
+  assert.ok(typeof readAsk({ action: "cards", context: "notes", modes: ["matching"] }) !== "string");
+  for (const modes of ["choice", [], ["essay"], Array(7).fill("choice")]) assert.equal(typeof readAsk({ action: "cards", context: "notes", modes }), "string");
+});
+
 test("what is known about a student is passed on with any tutor", () => {
   const says = (more: object) => buildRequest({ action: "next", image, ...more }).systemInstruction.parts[0].text;
   assert.match(says({ learner: "Prefers short answers." }), /Prefers short answers/);
