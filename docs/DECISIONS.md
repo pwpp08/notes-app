@@ -134,6 +134,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | The server turns the question into NVIDIA's shape, instead of the app calling NVIDIA itself | Agent | The prompts stay in one place, and the app reads both answers alike |
 | Only the tutor's own questions; cards, scans, figures and transcribing stay with Gemini | Owner, agent | Recordings hold other people's voices, and those jobs need Gemini's fixed answer shapes |
 | A question sends the whole page and the one before, not only what was circled | Owner, agent | In a live check the tutor found a mistake that it missed without the page. Can be switched off beside the question |
+| With "Send whole page" off, only what is inside the ring goes: no surroundings in the picture, and no earlier conversation | Owner, agent | A check used a chart that was not circled. The picture was the box around the ring, and earlier questions and answers went along. The price is that such a question cannot refer to an earlier answer |
 | Automatic flashcards are off until turned on in a document | Agent | Two minutes after writing rests, once a day for a document, 30 times a month. They wait as suggestions; nothing enters a deck by itself |
 | What it learns about a person is sentences that can be read, changed and erased | Agent | Only those sentences go to the tutor |
 | Transcribing sends sound to Gemini, only when asked | Agent | Speech recognition on the tablet was looked at: Parakeet TDT 0.6B v3 knows Hungarian but takes about 615 MB. `Transcriber` is the one thing to replace |

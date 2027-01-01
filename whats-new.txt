@@ -10,6 +10,7 @@ Design covers with patterns, pictures and stickers, print planners, study and jo
 Reading mode: under More tools, puts the pens and everything else away, so a pen or a finger only moves through your notes.
 Attach from one menu: PDF, voice recording, image, camera, document scan, audio file, drawing, sticky note and table. Tap the paperclip, or More tools.
 Draw on a sheet of its own with pencil, pens, brush, watercolor, crayon and marker, then put it on the page. Tap the drawing and Edit drawing to go on.
+With Send whole page off, the tutor now gets only what is inside your ring: nothing beside it and nothing from earlier in the conversation.
 Smarter Make digital: smooth curve rendering, zero-baseline area fills, a Smooth/Straight toggle, and automatic detection of drawn diagrams/charts/tables right on the selection menu (with the old selection color dots removed).
 Pen hover tooltips now appear when hovering a stylus or mouse over toolbar buttons, selection actions, icon buttons, and tool-wheel icons.
 Handwriting fixes: To text reads the selected ink directly with improved line grouping, spellcheck adds everyday English and Hungarian words and checks alternative OCR guesses, and lasso/reflow keep dots and accents attached to their letters.

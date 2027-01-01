@@ -383,7 +383,10 @@ class Tutor(
         /** What went along with the last question, in case it is asked again. */
         private var along: Pair<String, Around>? = null
 
-        /** Asks about something that was circled. [around] is gathered while the question already shows. */
+        /**
+         * Asks about something that was circled. [around] is gathered while the question already shows.
+         * Without it the conversation stays behind too, since that can tell of what was not circled.
+         */
         fun ask(action: Action, picture: ByteArray, around: suspend () -> Around? = { null }) = start { say(action, action.ask, picture, around) }
 
         /** Asks a typed question. The tutor also sees the open page. */
@@ -482,7 +485,8 @@ class Tutor(
         private suspend fun question(before: List<ChatMessage>, message: ChatMessage, teacher: Teacher, files: JSONArray): JSONObject {
             val picture = message.picture ?: if (message.action == null) withContext(Dispatchers.Main) { see?.invoke() } else null
             // The last few are enough to follow the thread, and the last two pictures.
-            val recent = before.takeLast(12).dropWhile { !it.mine }
+            val alone = message.action != null && along?.first != message.id
+            val recent = if (alone) emptyList() else before.takeLast(12).dropWhile { !it.mine }
             val pictured = recent.filter { it.picture != null }.takeLast(2)
             val history = JSONArray(recent.map { m ->
                 val said = m.action?.let { "I circled this. ${m.text}" } ?: m.text

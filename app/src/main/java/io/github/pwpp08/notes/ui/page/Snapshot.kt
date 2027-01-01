@@ -4,8 +4,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Path
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.withSave
 import io.github.pwpp08.notes.R
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.ImageFiles
@@ -51,14 +53,18 @@ suspend fun snapshot(view: PageView, leaf: Leaf, area: Bounds, docId: String, pd
     return Copied(items = listOf(item))
 }
 
-/** What there is in [area] on [leaves], dark on white, no more than [most] pixels on a side. */
+/**
+ * What there is in [area] on [leaves], dark on white, no more than [most] pixels on a side. With
+ * [within], only what is inside that ring, and the rest of the picture is empty.
+ */
 suspend fun pictureOf(
     view: PageView, area: Bounds, most: Float = MOST, pdf: PdfPages? = view.pdf,
     leaves: List<Leaf> = view.editor.leaves.filter { !view.type.paged || it.bounds.touches(area) },
-): Bitmap = pictureOf(view.context, view.editor, view.type, area, most, pdf, leaves)
+    within: Loop? = null,
+): Bitmap = pictureOf(view.context, view.editor, view.type, area, most, pdf, leaves, within)
 
 /** The same for a document that is not on the screen. */
-suspend fun pictureOf(context: Context, editor: PageEditor, type: DocType, area: Bounds, most: Float, pdf: PdfPages?, leaves: List<Leaf>): Bitmap {
+suspend fun pictureOf(context: Context, editor: PageEditor, type: DocType, area: Bounds, most: Float, pdf: PdfPages?, leaves: List<Leaf>, within: Loop? = null): Bitmap {
     val wide = area.right - area.left
     val high = area.bottom - area.top
     val scale = minOf(DETAIL, most / maxOf(wide, high))
@@ -76,13 +82,39 @@ suspend fun pictureOf(context: Context, editor: PageEditor, type: DocType, area:
         canvas.drawColor(Color.WHITE)
         val painter = Painter(1f, ImagePainter(pictures) {}, ResourcesCompat.getFont(context, R.font.space_grotesk))
         val colors = paperOf(LightNotesColors, type)
-        for ((leaf, print) in leaves zip prints) {
-            // The tutor, flashcards and exports get what is under the tape.
-            if (type.paged) painter.page(canvas, leaf, items, marks, v, colors, faces, print, covers = false)
-            else painter.endlessly(canvas, leaf, items, marks, v, colors, faces, covers = false)
+        fun draw(items: List<PlacedItem>, marks: List<Mark>, printed: Boolean) {
+            for ((leaf, print) in leaves zip prints) {
+                // The tutor, flashcards and exports get what is under the tape.
+                if (type.paged) painter.page(canvas, leaf, items, marks, v, colors, faces, print.takeIf { printed }, covers = false)
+                else painter.endlessly(canvas, leaf, items, marks, v, colors, faces, covers = false)
+            }
+        }
+        if (within == null) draw(items, marks, printed = true) else {
+            // A sloppy ring cuts through letters, so what it holds is whole. Of all else only the part inside shows.
+            val held = items.filter { !editor.isAway(it) && within.holds(editor.boundsOf(it).spread(it.turn)) }
+            val ids = held.mapTo(HashSet()) { it.id }
+            val there = items.mapTo(HashSet()) { it.id }
+            // Ink on a note that is not drawn here would count as ink of the page, also when the note is folded over it.
+            val ink = marks.filter { m -> m.row.onItem.let { on -> if (on != null && on in there) on in ids else within.holds(m.path) } }
+            draw(held, ink, printed = false)
+            canvas.withSave {
+                clipPath(within.outline(v))
+                drawColor(Color.WHITE)
+                draw(items, marks, printed = true)
+            }
         }
         bitmap
     }
+}
+
+/** Filled also where the end of the ring crosses its beginning. */
+private fun Loop.outline(v: Viewport) = Path().apply {
+    for (i in points.indices step 2) {
+        val x = points[i] * v.scale + v.x
+        val y = points[i + 1] * v.scale + v.y
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
 }
 
 /** The color of what lies at a point of the document, as it is on white paper. */
