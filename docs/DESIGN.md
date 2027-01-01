@@ -25,6 +25,7 @@ The app follows the look of a reference app that the owner picked. Sizes and lig
 - **Icon button:** 44dp in the toolbar, 36dp in a panel's header, with a touch area of 48dp. Chosen means an `ink2` outline, never a filled square. The button of an open widget has that widget's color.
 - **Text button:** black for the one main action, otherwise `surface` with a `line` border. One or two words, starting with a verb.
 - **Toolbar:** four groups, namely widgets, tools, undo and redo, panel. The pen's icon shows its color; the highlighter's is `ink` like all others, and its color shows in its presets. It docks to any edge.
+- **Pen picker:** pens drawn in the app's own flat shapes, standing behind a hairline with the chosen one pulled out and a wave from its tip. Barrels are `key` gray and only tip and band have the pen's color.
 - **Side panel:** floats 12dp from the edge. Tutor, pages, files and the rest are tabs in the same frame.
 - **Widgets:** a 2dp border in one accent and the soft version of it for the header. Neighbours get different colors. Writing goes on while they are open.
 - **More tools:** Text, Sticky note, Tape, Table, Ruler and Image share one button with a tray, so that the toolbar fits a small tablet. A chosen one stays chosen until another tool is picked.

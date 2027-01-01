@@ -1,3 +1,5 @@
+Pick a pen from a drawing of it, set the thickness on a slider with minus and plus, and star your favorite pens and highlighters.
+Arrange the toolbar by dragging on the new Customize toolbar screen: tap the toolbar's handle and Customize.
 Smarter Make digital: smooth curve rendering, zero-baseline area fills, a Smooth/Straight toggle, and automatic detection of drawn diagrams/charts/tables right on the selection menu (with the old selection color dots removed).
 Pen hover tooltips now appear when hovering a stylus or mouse over toolbar buttons, selection actions, icon buttons, and tool-wheel icons.
 Handwriting fixes: To text reads the selected ink directly with improved line grouping, spellcheck adds everyday English and Hungarian words and checks alternative OCR guesses, and lasso/reflow keep dots and accents attached to their letters.

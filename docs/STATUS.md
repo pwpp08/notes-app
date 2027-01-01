@@ -84,6 +84,8 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Handwriting reflow on real notes:** word grouping, line spacing and side-handle feel with a real S Pen (`ui/page/Reflow.kt`).
 - **Quick record** from the New menu with a real microphone and permission prompt, and **precision partial erasing / auto-deselect / rectangular lasso** with a real S Pen.
 
+- **The drawn pen picker, thickness slider and "Customize toolbar"** were tried on a virtual tablet only: not with a real pen or finger, whose drag on the slider and on the list may feel different.
+
 ## Known gaps
 
 - "What is new", a few messages from the server and the name under the icon are in English in every language.

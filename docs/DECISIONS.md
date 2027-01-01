@@ -200,3 +200,13 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Only the first build of a number is called just that, later ones 1.0.312 and so on | Agent | Every green build goes out, and two of them need different names |
 | A separate public page with only the install files, no sign-in | Owner | |
 | Fetched on Wi-Fi by itself, offered on Home only | Agent | |
+
+## Pen picker and toolbar
+
+| Decision | By | Why |
+| --- | --- | --- |
+| The pen picker, the thickness slider and the arranging of the toolbar follow Samsung Notes | Owner | Sent as pictures |
+| Our own drawings, not Samsung's | Agent | The app has its own look, and the repository is public |
+| The three presets and the line styles stay beside the drawn pens | Agent | The pen's button and the tool wheel go by the presets |
+| A star on the pen in hand instead of "Save preset" with a name; a name can be given by holding a favorite | Agent | One tap, as in the pictures. Earlier saved presets show as favorites |
+| The toolbar is arranged on a screen of its own, also from the handle of the toolbar and from Paper | Agent | The small preview in Settings was hard to drag on, and a long list is not |

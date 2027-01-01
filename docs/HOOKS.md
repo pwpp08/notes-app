@@ -90,6 +90,10 @@ The app speaks five languages. Every text a person sees or hears read out is wri
 - To move the points of the pen, write a `Guide` (`Guides.kt`). It gets each point once and in order. Set `foresees` to false when guessed points would confuse it. `Rest` sees the points as the hand made them.
 - Whoever makes new strokes of old ones passes on `look`, `onItem`, the recording and its moment, as `StrokeInputBatch.part` in `Cutting.kt` and `PageEditor.rub` do.
 
+- The pen drawings, `PenRow`, `PenTip` and `ThicknessSlider` in `ui/page/PenPicker.kt` know nothing of `Tools` or a page, so other places that draw can use them. Thickness there is in millimeters; strokes are in page units, `MILLIMETER` of them to one. The dots of the slider are `penStops` and `highlighterStops` in `Thickness.kt`.
+- A favorite is a `SavedPenPreset`. A highlighter has `"highlighter"` where a pen has its look. Older versions list it among their saved pen presets and use it as a pen.
+- A new `ToolbarTool` shows on the "Customize toolbar" screen by itself; give it a label and an `icon()`.
+
 ## Text, notes, tape and links
 
 - `Extra` in `data/Extras.kt` is what an item of kind `Image` is when its `data` says so: `Words`, `Sticky`, `Tape` or `Link`. Ask with `item.extra`. `Digital.of` answers null for all of them. A new one is a class there, a `layer`, a branch in `Painter` and one in `PdfExport`.
