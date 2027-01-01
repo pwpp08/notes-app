@@ -41,7 +41,7 @@ Never tried: making an account without a code from the app against the live serv
 
 All of this passed on virtual devices or was never run at all. Nobody has reported back from a real tablet yet.
 
-- **The drawing suite with a real S Pen:** delay, how each of the eight tools feels (all sizes and strengths are guesses, and **may not change once people have them**), palm rejection, and a drawing with thousands of strokes.
+- **The drawing suite with a real S Pen:** whether the delay the owner felt in 1.0.471 is gone (the likely causes are fixed, but a virtual tablet cannot show it), how each of the eight tools feels (all sizes and strengths are guesses, and **may not change once people have them**), palm rejection, and a drawing with thousands of strokes.
 - **Camera, Document scan and Audio file** in the attach menu: the other apps' windows cannot be driven by the tests. Transcribing an imported M4A against the live server was not tried, and MP3 and the like cannot be transcribed.
 - **A real S Pen (or another Android stylus):** the feel and delay of writing, pressure levels, its button and the double press, whether shapes snap too early (`STILL` and `near` in `ui/page/Rest.kt`), whether ordinary shading sets off the scribble (`PASSES` in `reading/Scribble.kt`). Pen feel is the app's biggest risk.
 - **What users of a similar app complained about** (December 2026), with a real pen: write and close the app at once, small fast handwriting, a very full canvas zoomed far out, and curves drawn over axes. The code was read for all of them and three faults were corrected.

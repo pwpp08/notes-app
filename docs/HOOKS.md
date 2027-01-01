@@ -100,10 +100,11 @@ The app speaks five languages. Every text a person sees or hears read out is wri
 
 - A drawing is an ordinary picture item whose file ends in `.drawing.png` and holds the strokes in a PNG chunk of its own (`ui/draw/DrawingData.kt`). So sync, backup, duplicating and older versions need nothing. Anything that rewrites picture files or re-encodes them would lose the strokes.
 - A picture's file is never rewritten: editing makes a new file, and `redrawn` keeps the ink where it was on the page.
-- `DrawTool` in `ui/draw/DrawTools.kt` is saved by `key`. As for the pens, **never change what a tool draws** once people have it: a drawing is shaped anew when it is opened.
+- `DrawTool` in `ui/draw/DrawTools.kt` is saved by `key`. As for the pens, **never change what a key draws** once people have it: a drawing is shaped anew when it is opened. To change a brush, give the tool a new key (`brush2`) and leave the old drawing of it in `brushOf`.
 - The picture is rendered with `HardwareRenderer` (`pictureOfDrawing`): on a software canvas Ink draws no grain, and pencil and crayon would come out smooth.
 - Each line is written to a draft in `noBackupFilesDir` (`Draft`) until the picture is on the page or thrown away.
-- The suite is a dialog with its own window, so the activity does not see the pen in it; the pad calls `SPen.read` itself.
+- The suite is drawn in the app's own window, through `Tools.cover`, and hides the `PageView` meanwhile. **Do not draw ink in a dialog**: in a window of its own it trailed the pen on a real tablet.
+- The pad keeps older lines as a picture on the graphics chip (`RenderNode`), so that a full drawing does not hold up the next stroke.
 - What else should be attachable goes into `Attaching` and `AttachList` in `ui/page/Attach.kt`. Whatever goes through another app is launched in `rememberBringing`, which stays composed after the menu has closed.
 
 ## Pens and what moves them
