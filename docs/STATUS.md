@@ -41,6 +41,7 @@ Never tried: making an account without a code from the app against the live serv
 
 All of this passed on virtual devices or was never run at all. Nobody has reported back from a real tablet yet.
 
+- **The split screen with a real S Pen and hand:** resting the hand on one half while writing on the other, the pen's button and tool wheel on the second half, and how it does with a large book.
 - **The drawing suite with a real S Pen:** delay, how each of the eight tools feels (all sizes and strengths are guesses, and **may not change once people have them**), palm rejection, and a drawing with thousands of strokes.
 - **Camera, Document scan and Audio file** in the attach menu: the other apps' windows cannot be driven by the tests. Transcribing an imported M4A against the live server was not tried, and MP3 and the like cannot be transcribed.
 - **A real S Pen (or another Android stylus):** the feel and delay of writing, pressure levels, its button and the double press, whether shapes snap too early (`STILL` and `near` in `ui/page/Rest.kt`), whether ordinary shading sets off the scribble (`PASSES` in `reading/Scribble.kt`). Pen feel is the app's biggest risk.
@@ -98,6 +99,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 
 ## Known gaps
 
+- On a split screen, pictures, notes, tables and drawings added from the toolbar go to the half touched last, but sums, spelling, autocomplete, link rings and page search work on the notes only.
 - "What is new", a few messages from the server and the name under the icon are in English in every language.
 - Pencil strokes come out solid in a PDF, without their grain, and typed words as a picture that cannot be searched there.
 - Ink over a table does not belong to it: catch both with the lasso to move them. It does not follow its cell when a row is taken out.

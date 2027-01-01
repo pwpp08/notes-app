@@ -267,7 +267,7 @@ class AttachedTest : TabletTest() {
             val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; 20 -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
             val event = MotionEvent.obtain(
                 down, SystemClock.uptimeMillis(), action, 1,
-                arrayOf(MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_STYLUS }),
+                arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }),
                 arrayOf(MotionEvent.PointerCoords().apply { this.x = x + 6 * i; this.y = y + 2 * i; pressure = 0.5f; size = 1f }),
                 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0,
             )

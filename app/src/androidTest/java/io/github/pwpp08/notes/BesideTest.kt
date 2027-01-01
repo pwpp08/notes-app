@@ -63,7 +63,6 @@ class BesideTest : TabletTest() {
         compose.waitUntil("the notes", 30_000) { view(reader = false)?.let { it.width > 0 } == true }
         press("Side panel")
         press("Read beside")
-        tap("Energy")
         awaitReader()
     }
 

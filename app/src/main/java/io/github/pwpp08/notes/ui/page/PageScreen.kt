@@ -357,9 +357,9 @@ private fun Page(
     var otherView by remember(other) { mutableStateOf<PageView?>(null) }
     var onOther by remember(other) { mutableStateOf(false) }
     val second = onOther && other != null && otherView != null
-    val editor = if (second) other!! else main
+    val editor = if (second) other else main
     val view = if (second) otherView else mainView
-    val shownDoc = if (second) split!! else doc
+    val shownDoc = if (second) split else doc
     fun use(toOther: Boolean) {
         if (toOther == onOther) return
         tools.typing?.end()
