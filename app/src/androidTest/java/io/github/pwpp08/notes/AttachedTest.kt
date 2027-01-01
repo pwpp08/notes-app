@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -193,7 +194,7 @@ class AttachedTest : TabletTest() {
     @Test fun thePensButtonSwitchesThereAndBack() {
         val store = openWithTwo()
         press("Paper")
-        compose.onAllNodes(androidx.compose.ui.test.hasText("As in Settings") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())).onFirst().performClick()
+        compose.onAllNodes(androidx.compose.ui.test.hasText("As in Settings") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())).onFirst().performScrollTo().performClick()
         tap("Switch PDF")
         compose.waitUntil("the choice to be saved", 30_000) { store.ready().doc("a")!!.penButton == "Flip" }
         await("Hold it while the pen touches the page. This is for this notebook and its PDFs.")

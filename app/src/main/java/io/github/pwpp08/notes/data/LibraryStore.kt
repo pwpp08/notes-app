@@ -149,6 +149,12 @@ class LibraryStore(
     suspend fun setDesk(doc: Doc, desk: Desk) =
         dao.save(Rows(docs = listOf(doc.copy(desk = desk, changedAt = now()))))
 
+    suspend fun setCover(doc: Doc, cover: String?) =
+        dao.save(Rows(docs = listOf(doc.copy(cover = cover, changedAt = now()))))
+
+    suspend fun setLayout(doc: Doc, layout: String?) =
+        dao.save(Rows(docs = listOf(doc.copy(layout = layout, changedAt = now()))))
+
     suspend fun setLanguage(doc: Doc, language: String) =
         dao.save(Rows(docs = listOf(doc.copy(language = language, changedAt = now()))))
 

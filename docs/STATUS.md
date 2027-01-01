@@ -29,13 +29,15 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 11 (deployed 31 December 2026 with the updated `figure` prompt for hand-drawn curves/waves), `transcribe` version 4, `join` version 2, `delete-account` version 2, and the functions for writing together.
 
+Designed covers, paper templates and page settings bring database version 19.
+
 ## Put aside
 
 **A version for Windows and Mac.** The owner chose it on 25 December 2026 and called it off the same day, for now. It was nearly done: commit `3c02357` holds it in `desktop/`, with library, pages, pen, eraser, undo, flashcards and sync, sharing its rules with the tablet's code, and a workflow for the installers. Its tests passed on Linux; it never ran on a real Windows or Mac computer. To take it up again, bring back `desktop/`, `.github/workflows/desktop.yml` and the changes to the Gradle files from there, and the one in `ai/Account.kt`, without which Windows cannot save the sign-in.
 
 ## Database versions
 
-12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`, 15 the column `items.recording`. 16 brings the column `items.data` for digital tables (pull request 25). 17 brings `strokes.look`, `strokes.onItem`, `pages.bookmark` and `pages.bookmarkName` for the 17 tools (branch `claude/project-thread-xk43tw`). 18 brings `folders.colorArgb`, `folders.icon`, `docs.starred`, `docs.cover` and `pages.paperTint` (branch `fix/audit-bugs`). **The next free database version is 19.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.
+12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`, 15 the column `items.recording`. 16 brings the column `items.data` for digital tables (pull request 25). 17 brings `strokes.look`, `strokes.onItem`, `pages.bookmark` and `pages.bookmarkName` for the 17 tools (branch `claude/project-thread-xk43tw`). 18 brings `folders.colorArgb`, `folders.icon`, `docs.starred`, `docs.cover` and `pages.paperTint` (branch `fix/audit-bugs`). 19 brings `pages.template` and `docs.layout` (branch `claude/project-thread-q1kmbr`). **The next free database version is 20.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.
 
 ## Never tried
 
@@ -48,6 +50,8 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Whether written sums are read well.** Google's reader is made for words. Tests bring their own reading. Write thirty sums by hand on a real tablet and count: if fewer than nine in ten are right, switch `solvesSums` off by default and ask the owner. The answer comes about three seconds after writing, because the reader waits for the hand to rest.
 - **A page with thousands of pencil strokes:** how fast it scrolls.
 - **Sticky notes, text and links in version 1.0 to 1.0.362** that receives them through sync. By its code it shows notes and tape as gray boxes under the ink, and pictures of text.
+- **Pages that scroll sideways with a real finger and pen:** whether one swipe turns the page too easily or not enough, and whether pulling past the last page adds one by accident.
+- **Designed covers from a newer app in an older one** that receives them through sync or a backup: by the code it shows a blue cover. In a shared page, an older app turns down pages with one of the new paper colors.
 - **Speed at 90 Hz** on the Tab S9 FE, very large books and very large photos.
 - **Real handwriting:** the reader was tested on letters drawn by a computer.
 - **Scanning paper:** Google's document scanner (the virtual tablet has none, so tests bring their own photo), `scan` on real handwriting (the live server read typeset lines without a mistake), and how well real handwriting from a real S Pen is learned. Tracing was tried by hand on a few photos of real notes and learning on letters of the [UJI Pen Characters](https://archive.ics.uci.edu/dataset/177/uji+pen+characters+version+2) collection; neither is in this repository.
@@ -98,6 +102,8 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - Ink over a table does not belong to it: catch both with the lasso to move them. It does not follow its cell when a row is taken out.
 - A text box on a sticky note lies above all notes, also above another note that covers its own.
 - Typed text of imported Samsung notes is still a picture, not a text box.
+- Covers cannot be edited on a phone, and the dialog for a new notebook still offers plain colors only.
+- Templates are printed on notebook pages, not on a canvas or over a PDF page.
 - An exported PDF has no table of contents from the bookmarks, and links in it cannot be clicked.
 - Quizzes: wrong options are checked for kind, length, unit and way of asking, not for meaning. In a deck about several subjects one can come from another subject. Writing options on the card avoids it.
 - Quizzes: answers longer than 60 letters or of several lines are not typed. One that is under way is forgotten when Android closes the app; its grades are saved.

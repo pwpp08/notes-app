@@ -1,5 +1,7 @@
 package io.github.pwpp08.notes.ui
 
+import io.github.pwpp08.notes.style.NoteStyleDialog
+import io.github.pwpp08.notes.style.CoverDesign
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -176,6 +178,7 @@ sealed interface Ask {
     data class DeleteForever(val items: List<Item>) : Ask
     /** Writing on a document with others. */
     data class Share(val doc: Doc) : Ask
+    data class EditCover(val doc: Doc) : Ask
     data object Join : Ask
     data object Account : Ask
     data object OwnKey : Ask
@@ -217,6 +220,8 @@ interface Actions {
     fun ask(ask: Ask)
     fun togglePin(folder: Folder)
     fun toggleStar(doc: Doc)
+    fun setCover(doc: Doc, cover: String?)
+    fun setLayout(doc: Doc, layout: String?)
     fun choosePicture(space: Space)
     fun trash(item: Item)
     fun restore(item: Item)
@@ -584,6 +589,14 @@ private fun LoadedApp(
             scope.launch { store.togglePin(folder) }
         }
 
+        override fun setCover(doc: Doc, cover: String?) {
+            scope.launch { store.setCover(doc, cover) }
+        }
+
+        override fun setLayout(doc: Doc, layout: String?) {
+            scope.launch { store.setLayout(doc, layout) }
+        }
+
         override fun toggleStar(doc: Doc) {
             scope.launch { store.toggleStar(doc) }
         }
@@ -755,6 +768,10 @@ private fun LoadedApp(
                 close()
                 actions.open(Place.doc(id))
             }
+        }
+        is Ask.EditCover -> NoteStyleDialog(a.doc.name, a.doc.cover ?: CoverDesign().encode(), null, false, null, close) { cover, _ ->
+            close()
+            actions.setCover(a.doc, cover)
         }
         is Ask.Rename -> NameDialog(tr("Rename"), a.item.name, tr("Save"), close) { name ->
             close()

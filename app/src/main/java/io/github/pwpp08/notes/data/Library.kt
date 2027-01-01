@@ -88,6 +88,8 @@ data class Doc(
     val starred: Boolean = false,
     /** Cover key or color for a notebook, or null for the default look. */
     val cover: String? = null,
+    /** Which way its pages follow each other, by the key of a PageFlow. Null means one below the other. */
+    val layout: String? = null,
 ) : Item
 
 /**

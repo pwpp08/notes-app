@@ -1,5 +1,7 @@
 package io.github.pwpp08.notes.ui
 
+import io.github.pwpp08.notes.style.CoverPicture
+import io.github.pwpp08.notes.style.CoverDesign
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -454,7 +456,7 @@ private fun Thumbnail(doc: Doc, library: Library) {
         contentAlignment = if (phone && cover == null) Alignment.BottomCenter else Alignment.Center,
     ) {
         if (cover != null) {
-            CoverPreview(doc, cover)
+            CoverPicture(CoverDesign.of(cover), doc.name, Modifier.padding(vertical = 8.dp).fillMaxHeight())
         } else if (phone) {
             // A page lies on its desk, a canvas has no edges.
             DocPicture(doc, library, if (doc.type == DocType.Canvas) Modifier.fillMaxSize() else Modifier.padding(top = 20.dp).fillMaxWidth(.76f).fillMaxHeight())
@@ -474,20 +476,6 @@ private fun Thumbnail(doc: Doc, library: Library) {
             ) {
                 Icon(R.drawable.ic_star_filled, tr("Starred"), colors.yellow, 14.dp)
             }
-        }
-    }
-}
-
-@Composable
-private fun CoverPreview(doc: Doc, cover: String) {
-    val shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 10.dp, bottomEnd = 10.dp)
-    Row(
-        Modifier.padding(vertical = 12.dp).width(if (LocalRoom.current.phone) 124.dp else 108.dp).fillMaxHeight()
-            .clip(shape).background(coverColor(cover)),
-    ) {
-        Box(Modifier.width(12.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.16f)))
-        Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 10.dp, vertical = 12.dp), contentAlignment = Alignment.TopStart) {
-            Txt(doc.name, style = NotesType.caption, color = Color.White, maxLines = 3)
         }
     }
 }

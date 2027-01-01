@@ -64,7 +64,7 @@ suspend fun pictureOf(context: Context, editor: PageEditor, type: DocType, area:
     val scale = minOf(DETAIL, most / maxOf(wide, high))
     val v = Viewport(scale, -area.left * scale, -area.top * scale)
     val ids = leaves.mapTo(HashSet()) { it.page.id }
-    val marks = editor.marksIn(area).filter { it.row.pageId in ids }.map { Mark.of(it.row, Color.BLACK, it.left, it.top) }
+    val marks = editor.marksIn(area).filter { it.row.pageId in ids }.map { Mark.of(it.row, editor.inkFor(it.row.pageId, Color.BLACK), it.left, it.top) }
     val items = editor.itemsIn(area).filter { it.pageId in ids }
     val faces = editor.faces
     val pictures = Pictures.of(context)

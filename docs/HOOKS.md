@@ -88,6 +88,13 @@ The app speaks five languages. Every text a person sees or hears read out is wri
 - Over the page of a notebook with attached PDFs lie its tabs (`Switcher.kt`), `TABS` dp high below `tools.clearTop`. `tools.flip` goes from the notes to the PDF that was open last, or back; it is null when there is none. `Actions.flip` goes to a certain one.
 - A document on a page is drawn from its `Face`, in `ui/page/Cards.kt`. `rememberFaces` reads faces and reads them again after `InkStore.saved` or a change in the library; `editor.faces` holds them. A face inside a face has a name only, so nothing shows itself without end.
 
+## Covers, templates and where pages lie
+
+- `docs.cover` is a `CoverDesign` written as JSON (`style/Cover.kt`). Older values are plain color keys, and both are read by `CoverDesign.of`. A new layout or picture is a new enum entry; an app that does not know it falls back.
+- A printed page is `pages.template`, the key of a `Template`, over an ordinary `Paper`. **Add new prints to `Template`, never to `Paper`,** which Room reads by name. `prints()` describes a template as lines, shades and words, which the screen (`Painter.template`) and the PDF export both draw.
+- Paper colors are `PaperTint`. A tinted page decides the color of "auto" ink: ask `editor.inkFor(pageId)`, not the theme.
+- `docs.layout` is a `PageFlow`. Pages may lie side by side, so find them with `editor.leafNear(x, y)` and use `Leaf.left` or `across`, never the height alone.
+
 ## Pens and what moves them
 
 - `brush()` in `ui/page/Brushes.kt` makes every pen from `StrokeKind`, color, size and `Look`. **Never change a family there once people have it:** ink is shaped anew each time it is drawn, so old notes would change. Add a `Look` instead. A name that is not known reads as null, the ordinary pen.

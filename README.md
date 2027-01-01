@@ -12,7 +12,7 @@ Steps 1 and 2: Home (with New Folder), spaces with pictures, nested folders with
 
 Step 3: pages with pen, highlighter, eraser, lasso, undo and redo, and three presets each for pen and highlighter.
 
-Step 4: notebooks with many pages, upright or on their side, paper styles, paper tints (white, cream, dark), notebook covers and desk colors; a canvas without edges, with deep zoom and a small map; pictures, kept in `filesDir/images`; documents placed on a canvas that open full screen; a toolbar that docks to any edge; while the header of a document is hidden, a back arrow stays in the corner.
+Step 4: notebooks with many pages, upright or on their side, paper styles and templates, paper colors, designed covers and desk colors; a canvas without edges, with deep zoom and a small map; pictures, kept in `filesDir/images`; documents placed on a canvas that open full screen; a toolbar that docks to any edge; while the header of a document is hidden, a back arrow stays in the corner.
 
 Step 6: widgets that float over a page or dock in the side panel: timer, to-do, calculator, browser, YouTube, document, graph and flashcards. They live in `ui/widgets`; `data/Widgets.kt` saves them. Wolfram Alpha is left out because its terms forbid showing it inside another app, and the graph is our own because Desmos charges for apps with other users. On a tablet they behave like floating windows: dragged over a side they become a tab there, pulled below their least size they become a mini picture that a tap enlarges, and a thin handle at the side pulls out a strip with all of them (`WidgetEdges.kt`). A side with the toolbar has no tabs, since the toolbar has a button for every widget.
 
@@ -39,6 +39,8 @@ The library is a Room database. `data/Library.kt` holds the rules for what is wh
 Step 8: circle something and ask for the next step, videos, an explanation or a check; a chat beside the page; own tutors and course files; accounts with a monthly limit; a Gemini key of one's own in the settings; on trial, a key from NVIDIA that lets one of its free models answer the tutor instead.
 
 Step 9: backup to one file and restore, and sync between tablets. `sync/ChangeLog.kt` notes when every row and column last changed, with triggers, for every table that has a text `id`. `sync/RowState.kt` merges two versions of a row, `sync/Changes.kt` works them into the database, `sync/Repair.kt` puts right what clashes afterwards, and `sync/Sync.kt` decides when. `backup/Backup.kt` describes the backup file. It starts once somebody signs in.
+
+Covers, note styles and page settings, in `style/`: "Edit cover" in a document's menu gives it a layout, a pattern or picture, a color, a title and a sticker (`Cover.kt`). "Note style" in the Paper menu also offers printed paper for study, planning and journals (`Templates.kt`), and "Page settings" chooses the paper's color and whether pages scroll downwards, sideways one at a time or two beside each other. `StyleDialogs.kt` is the three dialogs. Covers and prints are drawn by the app; no picture files.
 
 Step 5, in `pdf/`: PDFs are documents of type `Pdf` whose pages point at the pages of one file (`Page.pdfPage`). The file is kept as it came; ink, margins and page order live in the database.
 

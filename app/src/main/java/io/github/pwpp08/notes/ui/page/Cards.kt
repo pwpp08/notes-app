@@ -1,5 +1,8 @@
 package io.github.pwpp08.notes.ui.page
 
+import io.github.pwpp08.notes.ui.theme.LightNotesColors
+import io.github.pwpp08.notes.ui.theme.DarkNotesColors
+import io.github.pwpp08.notes.style.PaperTint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -126,7 +129,7 @@ fun PageEditor.placeCard(doc: Doc, face: Face, view: PageView) {
     val high = CARD_TITLE / CARD_WIDTH + face.ratio
     val width = minOf(CARD_WIDTH * dp, 0.7f * view.width, 0.8f * view.freeHeight / high) / v.scale
     val height = width * high
-    val leaf = leafNear(v.toPageY(view.freeHeight / 2f))
+    val leaf = leafNear(v.toPageX(view.width / 2f), v.toPageY(view.freeHeight / 2f))
     var x = v.toPageX(view.width / 2f) - width / 2 - leaf.left
     var y = v.toPageY(view.freeHeight / 2f) - height / 2 - leaf.top
     val aside = 32 * dp / v.scale
@@ -174,7 +177,7 @@ class Faces(
         return withContext(Dispatchers.Default) {
             val leaves = Leaf.laidOut(seen.pages.ifEmpty { listOf(Page("", doc.id, position = 0, createdAt = 0)) })
             val leaf = leaves.find { it.page.id == tools.lastPage(doc.id) } ?: leaves.first()
-            val marks = seen.strokes.map { Mark.of(it, ink, leaf.left, leaf.top) }.sortedWith(Mark.drawingOrder)
+            val marks = seen.strokes.map { Mark.of(it, PaperTint.of(leaf.page.paperTint)?.let { tint -> (if (tint.night) DarkNotesColors else LightNotesColors).pageInk.toArgb() } ?: ink, leaf.left, leaf.top) }.sortedWith(Mark.drawingOrder)
             marks.parallelStream().forEach { it.shape(fine = false) }
             Face(
                 doc.name, doc.type, paperOf(colors.on(doc.desk ?: Desk.Plain), doc.type), ink, icon(doc), null, leaf,

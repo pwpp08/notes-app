@@ -168,7 +168,7 @@ class Carry(private val scope: CoroutineScope, private val tools: Tools, private
         // The view goes on below a panel that lies under the page.
         if (at.x < 0 || at.y < 0 || at.x > to.width || at.y > to.freeHeight) return null
         val v = to.viewport
-        val leaf = to.editor.leafNear(v.toPageY(at.y))
+        val leaf = to.editor.leafNear(v.toPageX(at.x), v.toPageY(at.y))
         // A canvas has no size of its own, so there a piece stays as large as it looks.
         val by = if (to.type.paged) 1f else held.from.viewport.scale / v.scale
         return leaf to landing(held.piece.area, v.toPageX(at.x), v.toPageY(at.y), held.holdX, held.holdY, by, leaf.bounds.takeIf { to.type.paged })

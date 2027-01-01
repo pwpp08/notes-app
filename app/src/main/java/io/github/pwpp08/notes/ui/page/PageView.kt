@@ -48,6 +48,7 @@ import io.github.pwpp08.notes.data.layer
 import io.github.pwpp08.notes.pdf.PdfPages
 import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.settings.TwoFingerTap
+import io.github.pwpp08.notes.style.PageFlow
 import io.github.pwpp08.notes.voice.Moment
 import io.github.pwpp08.notes.words.tr
 import java.util.concurrent.TimeUnit
@@ -280,6 +281,25 @@ class PageView(
     /** Whether [start] had the whole width of the paper in view, which may take another zoom on a turned screen. */
     var startWhole = false
 
+    /** Whether the pages lie side by side and are turned like those of a book. */
+    val sideways get() = type.paged && editor.flow != PageFlow.Down
+
+    /** The pages that are shown together: one, or the two of a spread. */
+    private fun spread(index: Int): Bounds {
+        if (editor.flow != PageFlow.Pairs) return editor.leaves[index].bounds
+        val first = index - index % 2
+        return editor.leaves.subList(first, minOf(first + 2, editor.leaves.size)).map { it.bounds }.reduce(Bounds::plus)
+    }
+
+    /** [spread] whole and in the middle, at this zoom. */
+    private fun framed(index: Int, scale: Float = fit()): Viewport {
+        val on = spread(index.coerceIn(0, editor.leaves.lastIndex))
+        val high = (on.bottom - on.top) * scale
+        val free = height - clearTop - clearBottom
+        val top = if (high <= free) clearTop + (free - high) / 2 else clearTop + 12 * dp
+        return Viewport(scale, width / 2f - on.centerX * scale, top - on.top * scale)
+    }
+
     /** Whether the whole width of the paper is in view, and no more. */
     val whole get() = type.paged && abs(viewport.scale / fit() - 1) < 0.01f
 
@@ -314,9 +334,10 @@ class PageView(
     fun keepClear(top: Float, bottom: Float) {
         if (top == clearTop && bottom == clearBottom) return
         val by = if (type.paged) top - clearTop else 0f
+        val turned = if (sideways && width > 0 && whole) current else null
         clearTop = top
         clearBottom = bottom
-        if (width > 0) look(viewport.copy(y = viewport.y + by))
+        if (width > 0) look(if (turned != null) framed(turned) else viewport.copy(y = viewport.y + by))
     }
 
     /** True while a selection is being dragged, when its menu would be in the way. */
@@ -361,7 +382,7 @@ class PageView(
         .let { it.copy(top = it.top - clearTop / viewport.scale, bottom = it.bottom + clearBottom / viewport.scale) } else null
 
     /** The page in the middle of the screen. */
-    val current get() = editor.leafNear(viewport.toPageY(freeHeight / 2f)).index
+    val current get() = editor.leafNear(viewport.toPageX(width / 2f), viewport.toPageY(freeHeight / 2f)).index
 
     private val images = ImagePainter(Pictures.of(context)) { arrived(it) }
     private val font = ResourcesCompat.getFont(context, R.font.space_grotesk)
@@ -462,11 +483,12 @@ class PageView(
         val paper = if (type == DocType.Canvas || dragged) null else editor.paperOf(item.pageId)?.let(v::toScreen)
         canvas.withSave {
             if (paper != null) clipRect(paper.left, paper.top, paper.right, paper.bottom)
-            if (item.layer == 0) painter.item(this, item, editor.boundsOf(item), v, colors, editor.faces)
+            val on = colors.tinted(editor.leaf(item.pageId)?.page?.paperTint)
+            if (item.layer == 0) painter.item(this, item, editor.boundsOf(item), v, on, editor.faces)
             else {
                 // Ink that is dragged off its note is drawn in the hand.
                 val gone = if (busy) editor.selection?.ids.orEmpty().takeIf { item.id !in it }.orEmpty() else emptySet()
-                painter.over(this, item, editor.boundsOf(item), editor.inkOn(item).filter { it.row.id !in gone }, v, colors, item.id in editor.open)
+                painter.over(this, item, editor.boundsOf(item), editor.inkOn(item).filter { it.row.id !in gone }, v, on, item.id in editor.open)
             }
         }
     }
@@ -512,11 +534,14 @@ class PageView(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (oldw == 0) {
-            paperWidth = stack?.run { right - left } ?: SHEET_WIDTH
-            viewport = opening(type, start, editor.leaves.find { it.page.id == startPage }, w.toFloat(), dp, clearTop, paperWidth)
+            measurePaper()
+            val page = editor.leaves.find { it.page.id == startPage }
+            viewport = if (sideways && start == null) framed(page?.index ?: 0) else opening(type, start, page, w.toFloat(), dp, clearTop, paperWidth)
             // A small screen shows but a corner of what was drawn on a tablet, so it begins with an overview.
             if (start == null && type == DocType.Canvas && tools.phone) overview()?.let { viewport = it }
             if (start != null && startWhole) viewport = viewport.moved(0f, 0f, fit() / viewport.scale, 0f, 0f, zoomLimits)
+        } else if (sideways && viewport.scale <= fit(oldw, oldh) * 1.01f) {
+            viewport = framed(current)
         } else if (w != oldw && type.paged && viewport.scale <= fit(oldw) * 1.01f) {
             // Beside an open panel, or on a tablet that was turned, a page seen whole stays whole.
             viewport = viewport.moved(0f, 0f, fit() / viewport.scale, w / 2f, clearTop, zoomLimits)
@@ -537,14 +562,39 @@ class PageView(
 
     /** Pages with margins added or taken away are shown whole again, if they were before. */
     private var paperWidth = SHEET_WIDTH
+    private var paperHeight = SHEET_HEIGHT
 
-    private fun fit(width: Int = this.width) = minOf(1.5f * dp, (width - besidePaper(width.toFloat(), dp)) / paperWidth).coerceIn(zoomLimits)
+    /** How large the widest and highest thing is that is shown whole: a page, or a spread. */
+    private fun measured(): Pair<Float, Float> {
+        if (!type.paged) return SHEET_WIDTH to SHEET_HEIGHT
+        if (!sideways) return editor.leaves.map { it.bounds }.reduce(Bounds::plus).run { right - left } to SHEET_HEIGHT
+        val shown = editor.leaves.indices.map(::spread)
+        // A last page on its own takes the room of two, so that turning to it does not zoom.
+        val wide = if (editor.flow == PageFlow.Pairs) 2 * editor.leaves.maxOf { it.bounds.right - it.bounds.left } + SPINE else shown.maxOf { it.right - it.left }
+        return wide to shown.maxOf { it.bottom - it.top } + SHEET_GAP
+    }
+
+    private fun measurePaper() = measured().let { (w, h) ->
+        paperWidth = w
+        paperHeight = h
+    }
+
+    private fun fit(width: Int = this.width, height: Int = this.height): Float {
+        var scale = minOf(1.5f * dp, (width - besidePaper(width.toFloat(), dp)) / paperWidth)
+        if (sideways) scale = minOf(scale, (height - clearTop - clearBottom) / paperHeight)
+        return scale.coerceIn(zoomLimits)
+    }
 
     private fun refit() {
-        val now = stack?.run { right - left } ?: return
-        if (now == paperWidth || width == 0) return
+        if (!type.paged || width == 0) return
+        val now = measured()
+        if (now == paperWidth to paperHeight) return
         val wasWhole = viewport.scale <= fit() * 1.01f
-        paperWidth = now
+        measurePaper()
+        if (sideways) {
+            if (wasWhole) look(framed(current))
+            return
+        }
         if (wasWhole || viewport.scale > fit()) {
             val x = width / 2f
             val y = height / 3f
@@ -552,8 +602,14 @@ class PageView(
         }
     }
 
-    private fun Viewport.kept(pages: Bounds) =
-        keeping(pages, width.toFloat(), height.toFloat(), 24 * dp, sides = minOf(24 * dp, besidePaper(width.toFloat(), dp) / 2), middle = tools.phone)
+    private fun Viewport.kept(pages: Bounds): Viewport {
+        val sides = minOf(24 * dp, besidePaper(width.toFloat(), dp) / 2)
+        if (!sideways) return keeping(pages, width.toFloat(), height.toFloat(), 24 * dp, sides, middle = tools.phone)
+        // Room before the first and after the last, so that they too can be in the middle.
+        fun beside(at: Bounds) = maxOf(0f, (width / scale - (at.right - at.left)) / 2 - sides / scale)
+        val around = pages.copy(left = pages.left - beside(spread(0)), right = pages.right + beside(spread(editor.leaves.lastIndex)))
+        return keeping(around, width.toFloat(), height.toFloat(), 0f, sides, middle = true)
+    }
 
     private fun look(next: Viewport) {
         val pages = stack
@@ -593,9 +649,24 @@ class PageView(
         postOnAnimation(glide)
     }
 
+    /** Where a page is looked at when it is asked for. */
+    private fun at(leaf: Leaf) = if (sideways) framed(leaf.index, viewport.scale) else viewport.copy(y = clearTop + 24 * dp - leaf.top * viewport.scale)
+
     fun goTo(index: Int) {
         val leaf = editor.leaves.getOrNull(index) ?: return
-        glideTo(viewport.copy(y = clearTop + 24 * dp - leaf.top * viewport.scale))
+        glideTo(at(leaf))
+    }
+
+    /** Lays the pages out another way and stays on the page that was in view. */
+    fun arrange(flow: PageFlow) {
+        if (flow == editor.flow) return
+        if (width == 0) return editor.arrange(flow)
+        finishWriting()
+        val page = current
+        scroller.forceFinished(true)
+        editor.arrange(flow)
+        measurePaper()
+        look(if (sideways) framed(page) else opening(type, null, editor.leaves[page], width.toFloat(), dp, clearTop, paperWidth))
     }
 
     /** Goes to a page, or to an area on it, which then lights up for a moment. */
@@ -603,7 +674,7 @@ class PageView(
         val leaf = editor.leaves.find { it.page.id == goal.pageId } ?: return
         val area = goal.area?.run { Bounds(left + leaf.left, top + leaf.top, right + leaf.left, bottom + leaf.top) }
         if (area == null) {
-            if (glide) goTo(leaf.index) else look(viewport.copy(y = clearTop + 24 * dp - leaf.top * viewport.scale))
+            if (glide) goTo(leaf.index) else look(at(leaf))
             return
         }
         lit = area
@@ -825,7 +896,7 @@ class PageView(
         if (!tools.out || !tools.fingerWrites && tools.tool != Tool.Snapshot) return false
         // Beside the paper there is nothing to write on, so a finger moves the page there.
         val writes = tools.tool == Tool.Pen || tools.tool == Tool.Highlighter
-        return !type.paged || !writes || viewport.toPageY(y).let { editor.leafNear(it).bounds.contains(viewport.toPageX(x), it) }
+        return !type.paged || !writes || editor.leafNear(viewport.toPageX(x), viewport.toPageY(y)).bounds.contains(viewport.toPageX(x), viewport.toPageY(y))
     }
 
     private fun startJob(event: MotionEvent, index: Int) {
@@ -851,7 +922,7 @@ class PageView(
         }
         val px = viewport.toPageX(x)
         val py = viewport.toPageY(y)
-        val leaf = editor.leafNear(py)
+        val leaf = editor.leafNear(px, py)
         button = if (!SPen.erases(event, index) && SPen.buttonHeld(event, index)) penButton ?: tools.choices.penButton else null
         // These leave the page and what is selected as they are.
         if (button == PenButton.Move || button == PenButton.Undo || button == PenButton.Flip) {
@@ -908,7 +979,7 @@ class PageView(
                     postTranslate((-viewport.x / zoom - leaf.left - left).toFloat(), (-viewport.y / zoom - leaf.top - top).toFloat())
                 }
                 guide = ruler?.guide(x, y, viewport, dp, preset.size * viewport.scale) ?: guideFor(kind, x, y)
-                strokeId = wet?.startStroke(event.pressed(tools.choices.pressure.share, guide, pointer), pointer, brush(kind, preset.color, preset.size, inkColor, look = preset.look), toPage)
+                strokeId = wet?.startStroke(event.pressed(tools.choices.pressure.share, guide, pointer), pointer, brush(kind, preset.color, preset.size, editor.inkFor(leaf.page.id, inkColor), look = preset.look), toPage)
                     ?.also { pending[it] = Pending(kind, preset, leaf.page.id, left, top, moment(), editor.noteAt(px, py)?.id, ruled = guide is OnEdge) }
                 // What is guided has nothing left to straighten.
                 if (tools.choices.holdShapes && guide.let { it == null || it is Steady }) rest.start(event, index)
@@ -1152,7 +1223,7 @@ class PageView(
                     val thick = (snapped.bottom - snapped.top).coerceIn(14f, 42f)
                     val inputs = wordHighlightInputs(leaf, snapped)
                     val stroke = androidx.ink.strokes.Stroke(
-                        brush(StrokeKind.Highlighter, p.preset.color, thick, inkColor, look = p.preset.look),
+                        brush(StrokeKind.Highlighter, p.preset.color, thick, editor.inkFor(p.pageId, inkColor), look = p.preset.look),
                         inputs,
                     )
                     editor.add(stroke, StrokeKind.Highlighter, p.preset.copy(size = thick), p.pageId, 0f, 0f, p.moment, p.note)
@@ -1185,7 +1256,7 @@ class PageView(
                         ring.bounds
                     }
                     // Print cannot be selected, but it can become a link.
-                    if (editor.selection == null) ringed = area?.takeIf { minOf(it.right - it.left, it.bottom - it.top) * viewport.scale > 12 * dp && editor.leafNear(it.centerY).page.pdfPage != null }
+                    if (editor.selection == null) ringed = area?.takeIf { minOf(it.right - it.left, it.bottom - it.top) * viewport.scale > 12 * dp && editor.leafNear(it.centerX, it.centerY).page.pdfPage != null }
                 }
                 loop.clear()
             }
@@ -1286,7 +1357,7 @@ class PageView(
 
     /** The area marked so far, cut off at the edge of the page it was started on. Null while it is too small. */
     private fun snapped(): Pair<Leaf, Bounds>? {
-        val leaf = editor.leafNear(viewport.toPageY(startY))
+        val leaf = editor.leafNear(viewport.toPageX(startX), viewport.toPageY(startY))
         val drawn = viewport.run {
             Bounds(toPageX(minOf(startX, lastX)), toPageY(minOf(startY, lastY)), toPageX(maxOf(startX, lastX)), toPageY(maxOf(startY, lastY)))
         }
@@ -1305,7 +1376,7 @@ class PageView(
         val y1 = viewport.toPageY(lastY)
         val high = tools.choices.tapeHeight
         val box = if (abs(y1 - y0) > 1.5f * high) Bounds(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1)) else Bounds(minOf(x0, x1), y0 - high / 2, maxOf(x0, x1), y0 + high / 2)
-        val part = if (!type.paged) box else editor.leafNear(y0).bounds.run { Bounds(maxOf(left, box.left), maxOf(top, box.top), minOf(right, box.right), minOf(bottom, box.bottom)) }
+        val part = if (!type.paged) box else editor.leafNear(x0, y0).bounds.run { Bounds(maxOf(left, box.left), maxOf(top, box.top), minOf(right, box.right), minOf(bottom, box.bottom)) }
         return part.takeIf { it.right - it.left > 8 && it.bottom - it.top > 4 }
     }
 
@@ -1495,6 +1566,8 @@ class PageView(
                 travelled = 0f
                 zoomed = 1f
                 since = event.eventTime
+                // Which page the turning starts from, and whether it was seen whole.
+                turning = if (sideways && whole) current else null
                 speed?.recycle()
                 speed = VelocityTracker.obtain()
                 finger = event.getPointerId(0)
@@ -1505,6 +1578,16 @@ class PageView(
             }
             most = maxOf(most, event.pointerCount)
             measure(event, except = -1)
+        }
+
+        private var turning: Int? = null
+
+        /** Settles on a whole page again after a swipe sideways: the next one after a flick, else the nearest. */
+        private fun settle(from: Int, vx: Float, vy: Float) {
+            val step = if (editor.flow == PageFlow.Pairs) 2 else 1
+            val flicked = abs(vx) > abs(vy) && abs(vx) > 4 * ViewConfiguration.get(context).scaledMinimumFlingVelocity
+            val to = if (!flicked) current else if (vx < 0) from + step else from - step
+            glideTo(framed(to.coerceIn(0, editor.leaves.lastIndex)))
         }
 
         /** Remembers the middle of the fingers and how far apart they are. */
@@ -1550,7 +1633,8 @@ class PageView(
             look(asked)
             // What the page would not follow counts as pulling. Require a deliberate pull and brief hold.
             if (canGrow) {
-                val next = (pull + (viewport.y - asked.y) / (380 * dp)).coerceIn(0f, 1f)
+                val further = if (sideways) viewport.x - asked.x else viewport.y - asked.y
+                val next = (pull + further / (380 * dp)).coerceIn(0f, 1f)
                 pull = next
                 if (next == 1f) {
                     if (pullFullSince == 0L) {
@@ -1583,7 +1667,10 @@ class PageView(
             // After a pinch the last finger's speed means nothing. Two fingers that only moved the page may let it glide,
             // since they are the way to scroll while one of them writes.
             val slides = (most == 1 && !tools.choices.twoFingerPanOnly) || most == 2 && (tools.fingerWrites || tools.choices.twoFingerPanOnly) && abs(zoomed - 1) < 0.08f
-            if (moved && slides && hypot(vx, vy) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) fling(vx, vy)
+            val from = turning
+            if (moved && from != null && viewport.scale <= fit() * 1.02f) {
+                if (slides) settle(from, vx, vy)
+            } else if (moved && slides && hypot(vx, vy) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) fling(vx, vy)
             if (moved || event.eventTime - since > 350) return
             if (most == 1 && grab == null && typing == null && writes && onOffer(viewport.toPageX(x), viewport.toPageY(y))) return
             when (most) {
@@ -1627,7 +1714,7 @@ class PageView(
     suspend fun picturesAround(ring: Loop): List<Bitmap> {
         val box = ring.bounds ?: return emptyList()
         val areas = if (type.paged) {
-            val leaf = editor.leafNear(box.centerY)
+            val leaf = editor.leafNear(box.centerX, box.centerY)
             val before = editor.leaves.getOrNull(leaf.index - 1)?.takeIf { b -> b.page.pdfPage != null || editor.marks.any { it.row.pageId == b.page.id } }
             listOfNotNull(before, leaf).map { it.bounds }
         } else listOf(box.grown(maxOf(500f, box.right - box.left, box.bottom - box.top)))
@@ -1720,8 +1807,8 @@ class PageView(
         private fun drawPull(canvas: Canvas) {
             val ready = pullReady
             if (pull == 1f && !ready) over.postInvalidateDelayed(50L)
-            val x = width / 2f
-            val y = height - clearBottom - 24 * dp - 40 * dp * pull
+            val x = if (sideways) width - 24 * dp - 40 * dp * pull else width / 2f
+            val y = if (sideways) (clearTop + freeHeight) / 2 else height - clearBottom - 24 * dp - 40 * dp * pull
             val r = 22 * dp
             fill.color = colors.handle
             canvas.drawCircle(x, y, r + 4 * dp, fill)

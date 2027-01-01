@@ -1,5 +1,9 @@
 package io.github.pwpp08.notes.pdf
 
+import android.graphics.Paint
+import io.github.pwpp08.notes.style.prints
+import io.github.pwpp08.notes.style.Print
+import io.github.pwpp08.notes.style.Template
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -144,7 +148,9 @@ class PdfExport(private val context: Context, private val images: File) {
                 out.addRect(leaf.width, 0f, margin, leaf.height)
                 out.fill()
             }
-            if (paper != null) print(out, paper, whole)
+            val template = Template.of(leaf.page.template)
+            if (paper != null && template != null) print(out, template, leaf.width, leaf.height)
+            else if (paper != null) print(out, paper, whole)
             for (item in items) if (item.layer == 0) picture(pdf, out, item)
             val marks = strokes.map { Mark.of(it, Color.BLACK) }.sortedWith(compareBy({ it.row.kind == StrokeKind.Pen }, { it.row.z }))
             val layers = Layers(items.sortedWith(stacking), marks)
@@ -161,6 +167,38 @@ class PdfExport(private val context: Context, private val images: File) {
                 }
                 is Words -> picture(pdf, out, item)
                 is Tape, null -> Unit
+            }
+        }
+    }
+
+    /** The same print as on the screen. Words go in as shapes, which every language survives. */
+    private fun print(out: PDPageContentStream, template: Template, width: Float, height: Float) {
+        val font = ResourcesCompat.getFont(context, R.font.space_grotesk)
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = font }
+        out.setLineWidth(1f)
+        for (p in prints(template, width, height)) when (p) {
+            is Print.Line -> {
+                out.setStrokingColor(if (p.strong || template != Template.Graph && template != Template.Fine) dots else squares)
+                out.moveTo(p.x0, p.y0)
+                out.lineTo(p.x1, p.y1)
+                out.stroke()
+            }
+            is Print.Shade -> {
+                out.setNonStrokingColor(squares)
+                out.addRect(p.left, p.top, p.right - p.left, p.bottom - p.top)
+                out.fill()
+            }
+            is Print.Words -> {
+                text.textSize = p.size
+                val shape = android.graphics.Path()
+                text.getTextPath(p.text, 0, p.text.length, p.x, p.y, shape)
+                // Triples of how far along, x and y. A contour ends where the pen jumps without getting further.
+                val points = shape.approximate(0.05f)
+                out.setNonStrokingColor(AWTColor(0x6E, 0x6E, 0x73))
+                for (i in points.indices step 3) {
+                    if (i == 0 || points[i] == points[i - 3]) out.moveTo(points[i + 1], points[i + 2]) else out.lineTo(points[i + 1], points[i + 2])
+                }
+                out.fillEvenOdd()
             }
         }
     }

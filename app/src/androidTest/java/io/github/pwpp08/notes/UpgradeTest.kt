@@ -148,4 +148,20 @@ class UpgradeTest : TabletTest() {
         assertEquals(true to "navy", updatedDoc.starred to updatedDoc.cover)
         assertEquals("cream", database.ink().pages("d").single().paperTint)
     }
+
+    @Test fun version18PagesAndDocumentsGetNoTemplateOrLayout() = runBlocking<Unit> {
+        made(18) { db ->
+            db.run("INSERT INTO spaces (id, name, createdAt, changedAt) VALUES ('s', 'Egyetem', 1, 1)")
+            db.run("INSERT INTO docs (id, spaceId, folderId, name, type, createdAt, editedAt, changedAt, starred, cover) VALUES ('d', 's', NULL, 'Notes', 'Notebook', 1, 1, 1, 0, 'rose')")
+            db.run("INSERT INTO pages (id, docId, position, createdAt, changedAt) VALUES ('p', 'd', 0, 1, 1)")
+        }
+        val doc = store().ready().doc("d")!!
+        assertEquals("rose" to null, doc.cover to doc.layout)
+        val page = database.ink().pages("d").single()
+        assertNull(page.template)
+        database.library().putDocs(listOf(doc.copy(layout = "pairs", changedAt = 2)))
+        database.ink().putPages(listOf(page.copy(template = "cornell", changedAt = 2)))
+        assertEquals("pairs", database.library().docs().first().single { it.id == "d" }.layout)
+        assertEquals("cornell", database.ink().pages("d").single().template)
+    }
 }

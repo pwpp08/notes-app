@@ -69,7 +69,7 @@ fun PageEditor.placePlayer(recording: Recording, view: PageView): PlacedItem {
         besides(word, written.bounds.takeIf { view.type.paged }, ::taken)
     }
     val v = view.viewport
-    val leaf = written?.takeIf { place != null } ?: leafNear(v.toPageY(view.freeHeight / 2f))
+    val leaf = written?.takeIf { place != null } ?: leafNear(v.toPageX(view.width / 2f), v.toPageY(view.freeHeight / 2f))
     val box = place ?: run {
         val x = v.toPageX(view.width / 2f) - PLAYER_WIDTH / 2
         val y = v.toPageY(view.freeHeight / 2f) - PLAYER_HEIGHT / 2

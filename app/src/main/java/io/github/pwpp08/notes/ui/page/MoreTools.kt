@@ -297,7 +297,7 @@ private fun PageView.room(width: Float, height: Float): Bounds {
     val w = width * unit
     val h = height * unit
     if (!type.paged) return Bounds(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
-    val paper = editor.leafNear(y).bounds
+    val paper = editor.leafNear(x, y).bounds
     val by = minOf(1f, 0.9f * (paper.right - paper.left) / w)
     val left = (x - w * by / 2).coerceIn(paper.left, paper.right - w * by)
     val top = (y - h * by / 2).coerceIn(paper.top, maxOf(paper.top, paper.bottom - h * by))
