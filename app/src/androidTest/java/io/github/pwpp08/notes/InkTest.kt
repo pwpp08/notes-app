@@ -164,13 +164,13 @@ class InkTest : TabletTest() {
     }
 
     @Test fun twoTapsSelectAWordAndThreeItsSentence() {
-        openDoc("Lecture 12: Sorting")
-        val before = strokes("sorting").size
+        openDoc("Mind map")
+        val before = strokes("b").size
         // Two words of three strokes with a full stop after them, and the start of another sentence.
         for (x in listOf(100f, 200f)) repeat(3) { pen(line(x + it * 17, 400f, x + it * 17 + 14, 430f)) }
         pen(line(256f, 428f, 258f, 430f, 2))
         repeat(3) { pen(line(300f + it * 17, 400f, 314f + it * 17, 430f)) }
-        awaitStrokes("sorting", before + 10)
+        awaitStrokes("b", before + 10)
         press("Lasso")
         val chosen = { page().editor.selection?.ids.orEmpty().size }
 
@@ -181,7 +181,7 @@ class InkTest : TabletTest() {
         penTaps(224f to 415f, 3)
         compose.waitUntil("the sentence to be selected", 30_000) { chosen() == 7 }
         shot("page-sentence-selected")
-        assertEquals(before + 10, strokes("sorting").size)
+        assertEquals(before + 10, strokes("b").size)
     }
 
     @Test fun inkLandsUnderThePenAndSurvivesARestart() {
