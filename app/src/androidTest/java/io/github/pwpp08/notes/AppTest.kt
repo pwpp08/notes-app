@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -103,6 +104,24 @@ class AppTest : TabletTest() {
         // The breadcrumb leads back up.
         compose.onAllNodesWithText("Year 1").onFirst().performClick()
         await("0 items")
+    }
+
+    /** A double tap on a busy tablet: the second Back comes before the screen is drawn again. */
+    @Test fun twoBacksAtOnceStopAtHome() {
+        show(sample())
+        tap("Trash")
+        await("Old sketches")
+        compose.runOnUiThread { repeat(2) { compose.activity.onBackPressedDispatcher.onBackPressed() } }
+        await("New Notebook")
+
+        tap("University")
+        tap("Year 1")
+        tap("Mind map")
+        compose.waitUntil("the page to open", 30_000) { count(hasContentDescription("Eraser")) > 0 }
+        val back = compose.onAllNodes(hasContentDescription("Back")).onFirst().fetchSemanticsNode()
+        compose.runOnUiThread { repeat(5) { back.config[SemanticsActions.OnClick].action!!() } }
+        compose.waitForIdle()
+        await("New Notebook")
     }
 
     private fun newFolder(name: String) {
