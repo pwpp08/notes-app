@@ -280,6 +280,12 @@ class PageView(
     /** Whether the whole width of the paper is in view, and no more. */
     val whole get() = type.paged && abs(viewport.scale / fit() - 1) < 0.01f
 
+    /**
+     * Takes a tap, of the pen or a finger, on something that is only offered on the page, such as
+     * an answer. Says whether it did. A stroke that moves is ink as anywhere else.
+     */
+    var onOffer: (Float, Float) -> Boolean = { _, _ -> false }
+
     /** A quick tap with one finger, in the measure of the document, when nothing is selected. */
     var onTap: (Float, Float) -> Unit = { _, _ -> }
 
@@ -1121,6 +1127,13 @@ class PageView(
         when (job) {
             Job.Shape -> if (keep) saveShape() else formed = null
             Job.Ink -> strokeId?.let {
+                if (keep && tapped && onOffer(viewport.toPageX(startX), viewport.toPageY(startY))) {
+                    wet?.cancelStroke(it, event)
+                    pending.remove(it)
+                    strokeId = null
+                    guide = null
+                    return@let
+                }
                 val p = pending[it]
                 val snapped = if (keep && still && !letGo && p != null && p.kind == StrokeKind.Highlighter) {
                     wordBoxAt(p.pageId, viewport.toPageX(startX), viewport.toPageY(startY), editor.marks, editor.items, editor::boundsOf)
@@ -1538,6 +1551,7 @@ class PageView(
             val slides = (most == 1 && !tools.choices.twoFingerPanOnly) || most == 2 && (tools.fingerWrites || tools.choices.twoFingerPanOnly) && abs(zoomed - 1) < 0.08f
             if (moved && slides && hypot(vx, vy) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) fling(vx, vy)
             if (moved || event.eventTime - since > 350) return
+            if (most == 1 && grab == null && typing == null && writes && onOffer(viewport.toPageX(x), viewport.toPageY(y))) return
             when (most) {
                 1 -> if (grab != null) mark(x, y) else if (typing != null) onLeaveText() else if (writes && tools.tool == Tool.Text) onText(viewport.toPageX(x), viewport.toPageY(y), null) else if (tools.out && tools.tool == Tool.Lasso) tap(x, y) else if (editor.selection != null) editor.deselect() else onTap(viewport.toPageX(x), viewport.toPageY(y))
                 2 -> if (writes) when (tools.choices.twoFingerTap) {

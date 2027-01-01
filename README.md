@@ -56,7 +56,7 @@ Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language
 
 - `Lines.kt` sorts strokes into lines and finds the place of each word; the recogniser returns only text. `Readings` reads a page once the pen has rested, only the lines that changed, and answers searches. `textOf` and `settled` are for whoever needs the text of notes.
 - What was read is in `reading.db`, apart from the notes: it can be made again and is neither synced nor backed up.
-- `ToText.kt` turns circled handwriting into a text box, after it was shown for checking. `Sums.kt` shows the answer behind a written sum that ends in `=`; it stays only when it is tapped. The switch is `Settings.solvesSums`. Both work offline.
+- `ToText.kt` turns circled handwriting into a text box, after it was shown for checking. `Sums.kt` shows, faintly and in the person's own handwriting, the answer of a written sum that ends in `=` and the steps to x of a written equation (`Equations.kt`); a tap writes it as ink, which the eraser takes away and which goes when what it answers is rubbed out. The switch is `Settings.solvesSums`. Both work offline.
 - `Scribble.kt` decides whether a stroke crosses out what lies under it. The switch is `Settings.scribbleDeletes`.
 - The recogniser cannot be trained. The handwriting test (`WritingTest.kt`) measures it, and teaches search which letters get mixed up.
 

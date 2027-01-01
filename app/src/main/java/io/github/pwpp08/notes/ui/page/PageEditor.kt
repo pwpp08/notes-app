@@ -37,6 +37,8 @@ import io.github.pwpp08.notes.data.stacking
 import io.github.pwpp08.notes.digital.Digital
 import io.github.pwpp08.notes.reading.Scrap
 import io.github.pwpp08.notes.reading.scribbledOut
+import io.github.pwpp08.notes.reading.shortId
+import io.github.pwpp08.notes.reading.sourcesOf
 import io.github.pwpp08.notes.voice.Moment
 import java.io.ByteArrayInputStream
 import java.util.stream.Collectors
@@ -355,9 +357,9 @@ class PageEditor(
     private fun add(mark: Mark) = commit(InkChange(added = listOf(mark.row)), mapOf(mark.row.id to mark))
 
     /** A stroke that is not in the document yet. [drawn] is its shape, if that is known. */
-    fun markOf(inputs: StrokeInputBatch, kind: StrokeKind, preset: Preset, pageId: String, x: Float, y: Float, moment: Moment?, drawn: Stroke? = null, note: String? = null): Mark {
+    fun markOf(inputs: StrokeInputBatch, kind: StrokeKind, preset: Preset, pageId: String, x: Float, y: Float, moment: Moment?, drawn: Stroke? = null, note: String? = null, id: String = newId()): Mark {
         val look = preset.look?.key?.takeIf { kind == StrokeKind.Pen }
-        val row = StrokeRow(newId(), pageId, ++topZ, kind, preset.color, preset.size, Affine.move(x, y), inputs.bytes(), now(), moment?.recording, moment?.at, look, note)
+        val row = StrokeRow(id, pageId, ++topZ, kind, preset.color, preset.size, Affine.move(x, y), inputs.bytes(), now(), moment?.recording, moment?.at, look, note)
         // The stroke just drawn is reused, so the first redraw costs nothing.
         return leafOf[pageId].let { Mark(row, Trace(inputs), ink, it?.left ?: 0f, it?.top ?: 0f, drawn) }
     }
@@ -637,8 +639,24 @@ class PageEditor(
             val removedItemIds = change.itemsRemoved.map { it.id }.toSet()
             for (i in change.itemsAdded) if (i.id !in removedItemIds) layers.assignItem(i.id, active)
         }
-        history.record(change)
-        show(change, ready)
+        val whole = withStaleAnswers(change)
+        history.record(whole)
+        show(whole, ready)
+    }
+
+    /**
+     * A written answer goes with what it answers: once a stroke it was worked out from is gone, so
+     * is the answer, in the same step, so that one undo brings both back.
+     */
+    private fun withStaleAnswers(change: InkChange): InkChange {
+        if (change.removed.isEmpty()) return change
+        val staying = change.added.mapTo(HashSet()) { it.id }
+        val gone = change.removed.mapNotNullTo(HashSet()) { row -> row.id.takeIf { it !in staying } }
+        if (gone.isEmpty()) return change
+        val short = gone.mapTo(HashSet(), ::shortId)
+        val stale = marks.map { it.row }.filter { row -> row.id !in gone && row.id !in staying && sourcesOf(row.id).any(short::contains) }
+        if (stale.isEmpty()) return change
+        return change.run { InkChange(removed + stale, added, pagesRemoved, pagesAdded, itemsRemoved, itemsAdded) }
     }
 
     /**

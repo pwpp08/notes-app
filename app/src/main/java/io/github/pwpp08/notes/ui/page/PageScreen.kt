@@ -562,15 +562,7 @@ private fun Page(
             view?.let { page ->
                 if (!viewer && typing == null) {
                     if (tools.choices.solvesSums) {
-                        SumLayer(
-                            doc, editor, page,
-                            onGraph = widgets?.let { host -> { _ -> host.open(WidgetKind.Graph) } },
-                            onAskAi = { eq ->
-                                talk.ask("Explain and solve: $eq")
-                                side.show("tutor")
-                            },
-                            onNotice = onNotice,
-                        )
+                        SumLayer(editor, page)
                     }
                     if (tools.choices.spellcheckInk) {
                         io.github.pwpp08.notes.reading.SpellcheckLayer(doc, editor, page)

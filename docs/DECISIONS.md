@@ -95,6 +95,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | What tape hides shows in PDFs, pictures and to the tutor | Agent | Tape is for studying in the app. **Ask the owner about PDFs** |
 | That tape is open is not saved. Everything is covered when the document is opened again | Agent | Looking makes no change, no step to undo and no sync |
 | Five tools share the button "More tools", and Image moved in with them | Agent | A longer toolbar pushes the side panel's button out of sight on a tablet that lies |
+| An answer is offered faintly in the person's handwriting and written on a tap; equations with x show their steps. The chip over the line and its menu (Insert graph, Ask AI, Copy LaTeX, Convert) are gone | Owner asked for own handwriting, no labels and a clever solution for x; agent chose the rest | The chip was one of the labels. Asking the tutor and turning ink to text stay on their own tools; Copy LaTeX is no longer anywhere |
 | Sums are worked out on the tablet. Anything that is not plainly a sum gets no answer | Agent | A wrong answer that looks right is worse than none. So `1,000`, `200 + 10 %` and signs that were misread give nothing, and what was read stands below the answer |
 | Only `http` and `https` can be linked to | Agent | Notes also come from backups and other tablets |
 

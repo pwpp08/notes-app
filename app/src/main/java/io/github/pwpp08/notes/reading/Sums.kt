@@ -1,39 +1,45 @@
 package io.github.pwpp08.notes.reading
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.github.pwpp08.notes.data.Doc
-import io.github.pwpp08.notes.data.Words
-import io.github.pwpp08.notes.ui.Txt
-import io.github.pwpp08.notes.ui.colors
+import androidx.ink.brush.InputToolType
+import androidx.ink.strokes.MutableStrokeInputBatch
+import io.github.pwpp08.notes.data.StrokeKind
+import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.ui.page.Bounds
+import io.github.pwpp08.notes.ui.page.Leaf
+import io.github.pwpp08.notes.ui.page.Mark
 import io.github.pwpp08.notes.ui.page.PageEditor
 import io.github.pwpp08.notes.ui.page.PageView
-import io.github.pwpp08.notes.ui.page.TEXT_EDGE
-import io.github.pwpp08.notes.ui.page.drawForOlder
-import io.github.pwpp08.notes.ui.theme.NotesShapes
-import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.ui.page.Preset
 import io.github.pwpp08.notes.ui.widgets.Calculator
 import io.github.pwpp08.notes.ui.widgets.Formula
 import io.github.pwpp08.notes.words.tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /** A sum that ends in an equals sign: what was [read], and what comes out. */
 data class Sum(val read: String, val answer: String)
@@ -69,157 +75,181 @@ fun sumOf(line: String): Sum? {
     return Sum("$shown =", answer)
 }
 
-private class Solved(val expr: MathExpr, val line: Bounds, val pageId: String, val strokes: Set<String>)
+/** How long the pen has to rest before a calculation is read, in milliseconds. */
+private const val REST = 450L
+
+/** An answer that is shown faintly where it would be written, until it is tapped. */
+private class Offer(
+    val said: String,
+    val leaf: Leaf,
+    /** The ink it answers. */
+    val sources: Set<String>,
+    val preset: Preset,
+    val note: String?,
+    /** In the measure of the document. */
+    val strokes: List<List<Pair<Float, Float>>>,
+) {
+    val box = strokes.flatten().let { all -> Bounds(all.minOf { it.first }, all.minOf { it.second }, all.maxOf { it.first }, all.maxOf { it.second }) }.grown(preset.size + 6)
+}
+
+private fun keep(editor: PageEditor, offer: Offer) {
+    val marks = offer.strokes.map { points ->
+        val batch = MutableStrokeInputBatch()
+        var t = 0L
+        var last: Pair<Float, Float>? = null
+        fun add(x: Float, y: Float) {
+            if (last == x to y) return
+            last = x to y
+            // Not the pen's: the app must never learn a handwriting from its own copies.
+            batch.add(InputToolType.UNKNOWN, x - offer.leaf.left, y - offer.leaf.top, t)
+            t += 4
+        }
+        add(points[0].first, points[0].second)
+        // Points close together, or Ink would round every corner off.
+        for ((a, b) in points.zipWithNext()) for (k in 1..4) add(a.first + (b.first - a.first) * k / 4, a.second + (b.second - a.second) * k / 4)
+        editor.markOf(batch.toImmutable(), StrokeKind.Pen, offer.preset, offer.leaf.page.id, 0f, 0f, null, note = offer.note, id = answerId(offer.sources, newId()))
+    }
+    editor.replaceStrokes(emptySet(), marks)
+}
+
+/** A line of the pen's ink that may be a calculation. */
+private class Written(val line: InkLine, val leaf: Leaf, val marks: List<Mark>) {
+    val key = marks.joinToString("|") { "${it.row.id}:${it.row.place}:${it.left}:${it.top}" }
+}
+
+/** The lines with ink that was written since [since] and that the app did not write itself. */
+private fun newLines(editor: PageEditor, since: Long): List<Written> {
+    val pen = editor.marks.filter { it.row.kind == StrokeKind.Pen }
+    val pages = pen.filter { it.row.changedAt >= since && sourcesOf(it.row.id).isEmpty() }.map { it.row.pageId }.toSet()
+    return pages.flatMap { pageId ->
+        val leaf = editor.leaf(pageId) ?: return@flatMap emptyList()
+        pen.filter { it.row.pageId == pageId }.groupBy { it.row.onItem }.values.flatMap { on ->
+            val byId = on.associateBy { it.row.id }
+            val scraps = on.mapNotNull { m -> m.path.takeIf { it.isNotEmpty() }?.let { Scrap(m.row.id, m.row.z, it) } }
+            linesOf(scraps).mapNotNull { line ->
+                val own = line.scraps.mapNotNull { byId[it.id] }
+                // Two signs at least before the equals sign, and an answer is not answered again.
+                if (own.size < 3 || own.any { sourcesOf(it.row.id).isNotEmpty() } || own.none { it.row.changedAt >= since }) null
+                else Written(line, leaf, own)
+            }
+        }
+    }.sortedByDescending { w -> w.marks.maxOf { it.row.changedAt } }.take(6)
+}
+
+/** What to show for a line that was read as [text], or null when it asks for nothing or there is no room for the answer. */
+private fun offerFor(editor: PageEditor, written: Written, text: String, hand: MathHand): Offer? {
+    val sum = sumOf(text)
+    val solution = if (sum == null) solutionOf(text) ?: return null else null
+    val (writing, signs) = learnFrom(text, written.line.scraps)
+    hand.learn(signs)
+    val high = writing.height
+    val box = written.line.box
+    val known = { c: Char -> signs[c] ?: hand.sign(c) }
+    fun placed(line: String, x: Float, base: Float) = layOut(line, known)?.first?.map { s -> s.map { x + it.first * high to base + it.second * high } }
+
+    val strokes = if (sum != null) {
+        placed(sum.answer, box.right + 0.4f * high, writing.base)
+    } else {
+        // Step under step, with the equals signs in one column, as it is done by hand.
+        val lines = solution!!.lines
+        val groups = signBoxes(written.line.scraps)
+        val chars = text.filterNot(Char::isWhitespace)
+        val equals = if (groups.size == chars.length) groups[chars.indexOf('=')].minOf { it.box.left } else null
+        val widest = lines.maxOf { beforeEquals(it, known) }
+        fun column(at: Float?, base: Float) = lines.mapIndexed { i, line ->
+            val x = if (at == null) box.left else maxOf(at - beforeEquals(line, known) * high, box.left - high)
+            placed(line, x, base + i * 1.8f * high)
+        }.takeIf { all -> all.none { it == null } }?.flatMap { it!! }
+
+        val below = column(equals, box.bottom + 1.7f * high)
+        val beside = box.right + 2f * high + widest * high
+        below?.takeIf { free(editor, written, it) } ?: column(beside, writing.base)
+    } ?: return null
+    if (!free(editor, written, strokes)) return null
+
+    val mark = written.marks.first()
+    val preset = Preset(mark.row.color, written.marks.map { it.width }.sorted()[written.marks.size / 2], mark.look)
+    val note = mark.row.onItem?.takeIf { id -> editor.items.any { it.id == id } }
+    val said = sum?.answer ?: solution!!.answer.joinToString(", ")
+    return Offer(said, written.leaf, written.marks.map { it.row.id }.toSet(), preset, note, strokes)
+}
+
+/** Whether nothing is where these strokes would go, and they stay on the paper. */
+private fun free(editor: PageEditor, written: Written, strokes: List<List<Pair<Float, Float>>>): Boolean {
+    val all = strokes.flatten()
+    val room = Bounds(all.minOf { it.first }, all.minOf { it.second }, all.maxOf { it.first }, all.maxOf { it.second })
+    val paper = written.leaf.bounds
+    if (editor.leaves.size > 1 || written.leaf.page.pdfPage != null) if (room.right > paper.right || room.bottom > paper.bottom) return false
+    val own = written.marks.map { it.row.id }.toSet()
+    return editor.marksIn(room).none { it.row.id !in own && it.bounds?.touches(room) == true } && editor.itemsIn(room).none { it.data != null }
+}
 
 /**
- * Shows inline answers behind written sums and a compact Math Assist menu for equations and
- * graphable functions (Solve in handwriting, Insert graph, Copy LaTeX, Convert, Ask AI).
+ * Shows the answer of a written sum, or the steps to x of an equation, faintly and in the person's
+ * own handwriting. A tap writes it, as ink that the eraser takes away like any other and that goes
+ * when what it answers is rubbed out.
  */
 @Composable
-fun SumLayer(
-    doc: Doc,
-    editor: PageEditor,
-    view: PageView,
-    onGraph: ((String) -> Unit)? = null,
-    onAskAi: ((String) -> Unit)? = null,
-    onNotice: ((String) -> Unit)? = null,
-) {
+fun SumLayer(editor: PageEditor, view: PageView) {
     val readings = LocalReadings.current ?: return
     val opened = remember(editor) { System.currentTimeMillis() }
-    val changes = readings.changes(doc.id)
-    val solved by produceState(emptyList<Solved>(), changes, editor) {
-        value = readings.textOf(doc.id).flatMap { page ->
-            val leaf = editor.leaf(page.pageId) ?: return@flatMap emptyList()
-            page.lines.mapNotNull { line ->
-                val expr = parseMathLine(line.text) ?: return@mapNotNull null
-                Solved(
-                    expr,
-                    line.box.run { Bounds(left + leaf.left, top + leaf.top, right + leaf.left, bottom + leaf.top) },
-                    page.pageId,
-                    line.clumps.flatMap { it.strokes }.toSet(),
-                )
+    val context = view.context
+    val hand = remember(context) {
+        MathHand(TypefaceStore(File(context.filesDir, "math_hand.json"))) { TypefaceStore(File(context.filesDir, "personal_typeface.json")).typeface.value }
+    }
+    val read = remember(editor) { HashMap<String, String>() }
+    var offers by remember(editor) { mutableStateOf(emptyList<Offer>()) }
+    val version = editor.version
+    LaunchedEffect(editor, version) {
+        // What no longer stands goes at once; what is new waits for the pen to rest.
+        offers = offers.filter { o -> o.sources.all { id -> editor.marks.any { it.row.id == id } } && o.strokes.flatten().none { (x, y) -> editor.marksIn(Bounds(x, y, x, y)).any { it.row.id !in o.sources && it.bounds?.contains(x, y) == true } } }
+        delay(REST)
+        offers = newLines(editor, opened).mapNotNull { written ->
+            val text = read[written.key] ?: readings.readMath(written.line)?.also { read[written.key] = it } ?: return@mapNotNull null
+            offerFor(editor, written, text, hand)
+        }
+    }
+    DisposableEffect(view, editor, offers) {
+        view.onOffer = { x, y ->
+            val hit = offers.firstOrNull { it.box.contains(x, y) }
+            if (hit != null) {
+                offers = offers - hit
+                keep(editor, hit)
+            }
+            hit != null
+        }
+        onDispose { view.onOffer = { _, _ -> false } }
+    }
+    if (offers.isEmpty() || view.busy) return
+    val v = view.viewport
+    Canvas(Modifier.fillMaxSize()) {
+        for (offer in offers) {
+            val mark = editor.marks.firstOrNull { it.row.id in offer.sources } ?: continue
+            for (points in offer.strokes) {
+                val path = Path()
+                points.forEachIndexed { i, (x, y) ->
+                    val at = Offset(x * v.scale + v.x, y * v.scale + v.y)
+                    if (i == 0) path.moveTo(at.x, at.y) else path.lineTo(at.x, at.y)
+                }
+                drawPath(path, Color(mark.color).copy(alpha = 0.35f), style = Stroke(offer.preset.size * v.scale, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
     }
-    if (solved.isEmpty() || view.busy) return
-    val ink = editor.marks.associateBy { it.row.id }
-    val v = view.viewport
-    val density = LocalDensity.current
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    var menuFor by remember(doc.id) { androidx.compose.runtime.mutableStateOf<String?>(null) }
-
-    for (one in solved) {
-        val own = one.strokes.mapNotNull(ink::get)
-        if (own.size != one.strokes.size || own.none { it.row.changedAt >= opened }) continue
-        val leaf = editor.leaf(one.pageId) ?: continue
-        val tall = one.line.tall.coerceAtLeast(12f)
-        val size = (0.8f * tall).coerceAtMost(120f)
-        val answer = one.expr.answer
-        val onItemId = own.first().row.onItem?.takeIf { id -> editor.items.any { it.id == id } }
-        val key = "${one.pageId}:${one.expr.raw}:${one.line.left.toInt()}:${one.line.top.toInt()}"
-
-        fun solveInHand() {
-            if (answer == null) return
-            val x = one.line.right + 0.25f * tall
-            writeInHandOrTyped(
-                view.context, editor, leaf, answer, x,
-                one.line.bottom - tall * 0.12f, size, ORANGE, onItem = onItemId,
-            )
-            menuFor = null
-        }
-
-        if (answer != null) {
-            val room = Bounds(one.line.right + 0.25f * tall, one.line.top, one.line.right + 0.25f * tall + size * 0.65f * answer.length + size, one.line.bottom)
-            if (editor.marksIn(room).none { it.row.id !in one.strokes && it.bounds?.touches(room) == true } &&
-                editor.itemsIn(room).none { it.data != null }
-            ) {
-                val s = v.toScreen(room)
-                Column(
-                    Modifier.layout { measurable, limits ->
-                        val placed = measurable.measure(limits.copy(minWidth = 0, minHeight = 0))
-                        layout(0, 0) { placed.place(s.left.toInt(), (s.centerY - placed.height / 2).toInt()) }
-                    }.clip(NotesShapes.button).clickable(role = Role.Button, onClick = ::solveInHand)
-                        .defaultMinSize(48.dp, 48.dp).padding(horizontal = 6.dp)
-                        .semantics(mergeDescendants = true) { contentDescription = tr("Keep the answer {0}", answer) },
-                    horizontalAlignment = Alignment.Start,
-                ) {
-                    Txt(answer, style = NotesType.body.copy(fontSize = with(density) { (size * v.scale).toSp() }, lineHeight = with(density) { (size * 1.2f * v.scale).toSp() }), color = androidx.compose.ui.graphics.Color(ORANGE))
-                    Txt(one.expr.raw, style = NotesType.caption, color = colors.ink3)
-                }
-            }
-        }
-
-        // Compact floating chip above the equation that opens the Math Assist menu.
-        val lineScreen = v.toScreen(one.line)
-        val open = menuFor == key
-        Column(
+    // Takes no touches, so the pen writes straight over an offer. This is for screen readers.
+    for (offer in offers) {
+        val s = v.toScreen(offer.box)
+        Box(
             Modifier.layout { measurable, limits ->
                 val placed = measurable.measure(limits.copy(minWidth = 0, minHeight = 0))
-                layout(0, 0) { placed.place(lineScreen.left.toInt(), (lineScreen.top - placed.height - 8f).coerceAtLeast(8f).toInt()) }
-            },
-        ) {
-            androidx.compose.animation.AnimatedVisibility(open) {
-                Column(
-                    Modifier.padding(bottom = 4.dp)
-                        .clip(NotesShapes.control)
-                        .background(colors.surface)
-                        .border(1.dp, colors.line, NotesShapes.control)
-                        .padding(4.dp),
-                ) {
-                    if (answer != null) {
-                        MathMenuRow(tr("Solve")) { solveInHand() }
-                    }
-                    if (one.expr.graphableFormula != null && onGraph != null) {
-                        MathMenuRow(tr("Insert graph")) {
-                            onGraph(one.expr.graphableFormula)
-                            menuFor = null
-                        }
-                    }
-                    if (onAskAi != null) {
-                        MathMenuRow(tr("Ask AI")) {
-                            onAskAi(one.expr.raw)
-                            menuFor = null
-                        }
-                    }
-                    MathMenuRow(tr("Copy LaTeX")) {
-                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(one.expr.latex))
-                        onNotice?.invoke(tr("Copied LaTeX."))
-                        menuFor = null
-                    }
-                    MathMenuRow(tr("Convert")) {
-                        val words = Words(one.expr.raw, size, color = own.first().row.color, on = onItemId)
-                        val high = size * 1.3f + 2 * TEXT_EDGE
-                        val w = size * 0.65f * one.expr.raw.length + size
-                        val left = one.line.left - TEXT_EDGE
-                        val top = one.line.centerY - high / 2
-                        editor.replaceStrokes(one.strokes, emptyList())
-                        drawForOlder(view.context, editor, editor.put(words, Bounds(left, top, left + w + 2 * TEXT_EDGE, top + high)))
-                        menuFor = null
-                    }
+                layout(0, 0) { placed.place((s.centerX - placed.width / 2).toInt(), (s.centerY - placed.height / 2).toInt()) }
+            }.size(48.dp).semantics {
+                contentDescription = tr("Keep the answer {0}", offer.said)
+                onClick {
+                    offers = offers - offer
+                    keep(editor, offer)
+                    true
                 }
-            }
-            androidx.compose.foundation.layout.Box(
-                Modifier.clip(NotesShapes.chip)
-                    .background(if (open) colors.panel else colors.surface)
-                    .border(if (open) 1.5.dp else 1.dp, if (open) colors.ink2 else colors.line, NotesShapes.chip)
-                    .clickable(role = Role.Button) { menuFor = if (open) null else key }
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-            ) {
-                Txt(one.expr.raw, style = NotesType.caption, color = colors.ink)
-            }
-        }
+            },
+        )
     }
 }
-
-@Composable
-private fun MathMenuRow(label: String, onClick: () -> Unit) = androidx.compose.foundation.layout.Box(
-    Modifier.defaultMinSize(minWidth = 148.dp, minHeight = 40.dp)
-        .clip(NotesShapes.button)
-        .clickable(role = Role.Button, onClick = onClick)
-        .padding(horizontal = 12.dp, vertical = 8.dp),
-    contentAlignment = Alignment.CenterStart,
-) {
-    Txt(label, style = NotesType.body, color = colors.ink)
-}
-
-private const val ORANGE = 0xFFFF8D28.toInt()

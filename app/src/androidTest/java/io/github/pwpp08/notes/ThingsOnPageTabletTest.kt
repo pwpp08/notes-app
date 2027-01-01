@@ -386,12 +386,30 @@ class ThingsOnPageTabletTest : PenTest() {
         for (i in 0 until 3) pen(line(200f + 50 * i, 200f, 230f + 50 * i, 230f))
         awaitStrokes("b", 3)
         compose.waitUntil("the answer", 30_000) { count(hasContentDescription("Keep the answer 100")) > 0 }
-        assertTrue("it is only shown", items("b").isEmpty())
+        assertEquals("it is only shown", 3, strokes("b").size)
         shot("sum")
         press("Keep the answer 100")
-        assertEquals("100", (awaitItem("b", "the answer on the page") { true }.extra as Words).text)
+        // Three digits in ink, not typed.
+        compose.waitUntil("the answer in ink", 30_000) { strokes("b").size > 3 }
+        assertTrue(items("b").isEmpty())
         assertEquals(0, count(hasContentDescription("Keep the answer 100")))
         shot("sum-kept")
+        press("Undo")
+        awaitStrokes("b", 3)
+    }
+
+    @Test fun anEquationIsSolvedAndTheAnswerGoesWithIt() {
+        recogniser.says = mapOf(7 to listOf("5x - 3 = 12"))
+        openDoc("Mind map")
+        for (i in 0 until 7) pen(line(150f + 50 * i, 200f, 180f + 50 * i, 240f))
+        awaitStrokes("b", 7)
+        compose.waitUntil("the steps", 30_000) { count(hasContentDescription("Keep the answer x = 3")) > 0 }
+        shot("equation")
+        press("Keep the answer x = 3")
+        compose.waitUntil("the steps in ink", 30_000) { strokes("b").size > 7 }
+        shot("equation-kept")
+        compose.runOnIdle { page().editor.let { e -> e.replaceStrokes(setOf(e.marks.minBy { it.row.z }.row.id), emptyList()) } }
+        awaitStrokes("b", 6)
     }
 
     // The ruler

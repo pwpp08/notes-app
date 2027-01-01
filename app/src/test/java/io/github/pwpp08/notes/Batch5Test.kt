@@ -2,11 +2,8 @@ package io.github.pwpp08.notes
 
 import io.github.pwpp08.notes.reading.InkAutocomplete
 import io.github.pwpp08.notes.reading.InkSpellcheck
-import io.github.pwpp08.notes.reading.parseMathLine
-import io.github.pwpp08.notes.reading.toLatex
 import io.github.pwpp08.notes.ui.page.refinePoints
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,22 +34,6 @@ class Batch5Test {
 
         val cap = InkSpellcheck.suggest("Equaton")
         assertTrue("Equation" in cap)
-    }
-
-    @Test fun mathAssistParsesSumsGraphableFunctionsAndLatex() {
-        val sum = parseMathLine("12 x 8 =")
-        assertNotNull(sum)
-        assertEquals("96", sum?.answer)
-        assertNull(sum?.graphableFormula)
-        assertTrue(sum?.latex?.contains("\\cdot") == true)
-
-        val fn = parseMathLine("f(x) = x^2 + 3*x + 2")
-        assertNotNull(fn)
-        assertNull(fn?.answer)
-        assertEquals("x^2 + 3*x + 2", fn?.graphableFormula)
-
-        assertEquals("a \\cdot b - \\sqrt{x}", toLatex("a × b − sqrt(x)"))
-        assertNull(parseMathLine("just a normal sentence"))
     }
 
     @Test fun autocompletePredictsFromPhrasesAndDocumentContext() {
