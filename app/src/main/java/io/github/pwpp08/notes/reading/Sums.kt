@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.ink.brush.InputToolType
 import androidx.ink.strokes.MutableStrokeInputBatch
+import androidx.ink.strokes.StrokeInput
 import io.github.pwpp08.notes.data.StrokeKind
 import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.ui.page.Bounds
@@ -88,6 +89,9 @@ private class Offer(
     val note: String?,
     /** In the measure of the document. */
     val strokes: List<List<Pair<Float, Float>>>,
+    /** How hard the line it answers was pressed and how far the pen leaned, so that it is drawn as heavy. */
+    val pressure: Float,
+    val tilt: Float,
     /** The signs of the line it answers, to learn once it is kept. */
     val signs: Map<Char, Sign>,
 ) {
@@ -104,7 +108,7 @@ private fun keep(editor: PageEditor, offer: Offer, hand: MathHand) {
             if (last == x to y) return
             last = x to y
             // Not the pen's: the app must never learn a handwriting from its own copies.
-            batch.add(InputToolType.UNKNOWN, x - offer.leaf.left, y - offer.leaf.top, t)
+            batch.add(InputToolType.UNKNOWN, x - offer.leaf.left, y - offer.leaf.top, t, StrokeInput.NO_STROKE_UNIT_LENGTH, offer.pressure, offer.tilt)
             t += 4
         }
         add(points[0].first, points[0].second)
@@ -126,13 +130,16 @@ private fun newLines(editor: PageEditor, since: Long): List<Written> {
     val pages = pen.filter { it.row.changedAt >= since && sourcesOf(it.row.id).isEmpty() }.map { it.row.pageId }.toSet()
     return pages.flatMap { pageId ->
         val leaf = editor.leaf(pageId) ?: return@flatMap emptyList()
+        // What each answer on the page was worked out from.
+        val answered = pen.filter { it.row.pageId == pageId }.map { sourcesOf(it.row.id).toSet() }.filter { it.isNotEmpty() }.toSet()
         pen.filter { it.row.pageId == pageId }.groupBy { it.row.onItem }.values.flatMap { on ->
             val byId = on.associateBy { it.row.id }
             val scraps = on.mapNotNull { m -> m.path.takeIf { it.isNotEmpty() }?.let { Scrap(m.row.id, m.row.z, it) } }
             linesOf(scraps).mapNotNull { line ->
                 val own = line.scraps.mapNotNull { byId[it.id] }
                 // Two signs at least before the equals sign, and an answer is not answered again.
-                if (own.size < 3 || own.any { sourcesOf(it.row.id).isNotEmpty() } || own.none { it.row.changedAt >= since }) null
+                val done = answered.any { from -> own.all { shortId(it.row.id) in from } }
+                if (done || own.size < 3 || own.any { sourcesOf(it.row.id).isNotEmpty() } || own.none { it.row.changedAt >= since }) null
                 else Written(line, leaf, own)
             }
         }
@@ -173,8 +180,16 @@ private fun offerFor(editor: PageEditor, written: Written, text: String, hand: M
     val preset = Preset(mark.row.color, written.marks.map { it.width }.sorted()[written.marks.size / 2], mark.look)
     val note = mark.row.onItem?.takeIf { id -> editor.items.any { it.id == id } }
     val said = sum?.answer ?: solution!!.answer.joinToString(", ")
-    return Offer(said, written.leaf, written.marks.map { it.row.id }.toSet(), preset, note, strokes, signs)
+    val at = StrokeInput()
+    val pressed = written.marks.flatMap { m -> m.trace.inputs.run { if (hasPressure()) List(size) { populate(it, at).pressure } else emptyList() } }
+    val leant = written.marks.flatMap { m -> m.trace.inputs.run { if (hasTilt()) List(size) { populate(it, at).tiltRadians } else emptyList() } }
+    return Offer(
+        said, written.leaf, written.marks.map { it.row.id }.toSet(), preset, note, strokes,
+        middle(pressed) ?: StrokeInput.NO_PRESSURE, middle(leant) ?: StrokeInput.NO_TILT, signs,
+    )
 }
+
+private fun middle(of: List<Float>) = of.sorted().getOrNull(of.size / 2)
 
 /** Whether nothing is where these strokes would go, and they stay on the paper. */
 private fun free(editor: PageEditor, written: Written, strokes: List<List<Pair<Float, Float>>>): Boolean {
