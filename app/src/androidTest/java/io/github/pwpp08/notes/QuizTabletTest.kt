@@ -85,7 +85,6 @@ class QuizTabletTest : TabletTest() {
         // Leaving loses nothing.
         press("Close quiz")
         await("Continue at 3 of 6")
-        compose.onNodeWithText("Continue at 3 of 6").performScrollTo()
         tap("Continue at 3 of 6")
         await("Right, but look at the spelling")
         tap("Continue")
@@ -140,7 +139,7 @@ class QuizTabletTest : TabletTest() {
         }
         await("Starred \u2022 4")
         shot("quiz-hub-dark")
-        compose.onNodeWithText("Start test").performScrollTo()
+        tap("Practice test")
         tap("Start test")
         for (i in 0 until 4) {
             compose.waitForIdle()
@@ -169,7 +168,6 @@ class QuizTabletTest : TabletTest() {
         tools.choices.quizTypes = QuizTypes(QuizMode.types.toSet() - QuizMode.TrueFalse)
         begin(new = many)
         openHub(312)
-        compose.onNodeWithText("Start quiz with 312 cards").performScrollTo()
         tap("Start quiz with 312 cards")
         await("1 of 312")
         val quiz = quiz()

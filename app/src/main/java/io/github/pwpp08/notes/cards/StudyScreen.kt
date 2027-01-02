@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -71,22 +74,28 @@ private val QuizMode.about get() = when (this) {
 }
 
 /** Begins a quiz with the settings as they are, or null when no card fits them. */
-internal fun CardStore.quiz(study: Study, settings: Settings, deckId: String?, test: Boolean): Quiz? {
+internal fun CardStore.quiz(study: Study, settings: Settings, deckId: String?, test: Boolean, without: Set<String> = emptySet()): Quiz? {
     val mode = settings.quizMode
-    val scoped = study.inScope(deckId, settings.quizScope, time()).filter { !mode.picky || maker.fits(mode, it, study.cardsIn(it.deckId)) }
+    val scoped = study.inScope(deckId, settings.quizScope, time(), without).filter { !mode.picky || maker.fits(mode, it, study.cardsIn(it.deckId)) }
     // What is due comes in the order of a review. Otherwise the same first cards would come up every time.
     val cards = if (test || settings.quizScope != Scope.Due) scoped.shuffled() else scoped
     val chosen = if (test && settings.testLength > 0) cards.take(settings.testLength) else cards
     if (chosen.isEmpty()) return null
-    return Quiz(this, settings, deckId, test, chosen, now = ::time).also { it.follow(study) }
+    return Quiz(this, settings, deckId, test, chosen, now = ::time, without = without).also { it.follow(study) }
 }
 
-/** Where studying begins: a quiz to learn with, or a test to see what is known. */
+/** Where studying begins: what to ask from, how, and then one button. */
 @Composable
 internal fun StudyScreen(store: CardStore, study: Study, deck: Deck?, onOpen: (String) -> Unit) {
     val settings = LocalSettings.current
     val now = remember(study) { System.currentTimeMillis() }
-    val scoped = remember(study, deck?.id, settings.quizScope) { study.inScope(deck?.id, settings.quizScope, now) }
+    val place = CardPlace.study(deck?.id)
+    val top = if (deck == null) study.roots else listOf(deck)
+    val decks = if (deck == null) study.decks.map { it.id } else study.subtree(deck.id)
+    val without = store.leftOut[place].orEmpty()
+    var test by rememberSaveable { mutableStateOf(false) }
+    var options by rememberSaveable { mutableStateOf(false) }
+    val scoped = remember(study, deck?.id, settings.quizScope, without) { study.inScope(deck?.id, settings.quizScope, now, without) }
     val ids = remember(scoped) { scoped.map { it.id }.toSet() }
     /** How many cards can be asked in each way. Counting thousands takes a moment. */
     val fits by produceState<Map<QuizMode, Int>?>(null, scoped) {
@@ -96,66 +105,78 @@ internal fun StudyScreen(store: CardStore, study: Study, deck: Deck?, onOpen: (S
     }
     val mode = settings.quizMode
     val usable = if (mode.picky) fits?.get(mode) ?: 0 else ids.size
-    fun begin(test: Boolean) {
-        val place = CardPlace.quiz(deck?.id, test)
-        store.quizzes[place] = store.quiz(study, settings, deck?.id, test) ?: return
-        onOpen(place)
+    val going = CardPlace.quiz(deck?.id, test)
+    fun begin() {
+        store.quizzes[going] = store.quiz(study, settings, deck?.id, test, without) ?: return
+        onOpen(going)
     }
+    val phone = LocalRoom.current.phone
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(store.scrolls.getOrPut(CardPlace.study(deck?.id)) { ScrollState(0) }).padding(horizontal = gutter),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(top = if (LocalRoom.current.phone) 16.dp else 30.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column {
-                Txt(tr("Quiz"), Modifier.semantics { heading() }, NotesType.pageTitle)
-                Txt(deck?.name ?: tr("All decks"), color = colors.ink3)
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(store.scrolls.getOrPut(place) { ScrollState(0) }).padding(horizontal = gutter),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(top = if (phone) 16.dp else 30.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column {
+                    Txt(tr("Quiz"), Modifier.semantics { heading() }, NotesType.pageTitle)
+                    Txt(deck?.let { study.path(it.id) } ?: tr("All decks"), color = colors.ink3)
+                }
+                Choices(listOf(false, true), test, { test = it }) { Txt(if (it) tr("Practice test") else tr("Quiz")) }
+                Label(
+                    if (test) tr("No answers until the end, then your score and what you missed. It never changes when cards come back.")
+                    else tr("Shows the answer after each card. Cards that are due get their grade, others are only practice."),
+                )
+                if (decks.size > 1) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Txt(tr("Decks to ask from"), Modifier.weight(1f).semantics { heading() }, NotesType.cardTitle)
+                        Button(tr("All"), { store.leftOut.remove(place) })
+                        Button(tr("None"), { store.leftOut[place] = decks.toSet() })
+                    }
+                    DeckChecks(study, top, without) { store.leftOut[place] = it }
+                }
+                Label(tr("Which cards"))
+                Choices(Scope.entries, settings.quizScope, { settings.quizScope = it }) { scope ->
+                    val count = remember(study, scope, without) { study.inScope(deck?.id, scope, now, without).size }
+                    Txt("${scope.label} \u2022 $count")
+                }
+                if (ids.isEmpty()) Txt(
+                    when {
+                        without.containsAll(decks) -> tr("Pick at least one deck.")
+                        settings.quizScope == Scope.Due -> tr("Nothing is due right now. Choose All to practise anyway.")
+                        settings.quizScope == Scope.Starred -> tr("No card has a star yet. Tap the star beside a card to collect it here.")
+                        else -> tr("There are no cards here yet.")
+                    },
+                    color = colors.ink3, maxLines = 3,
+                )
+                if (test) {
+                    Label(tr("Questions"))
+                    Choices(listOf(10, 20, 40, 0), settings.testLength, { settings.testLength = it }) { Txt(if (it == 0) tr("All") else "$it") }
+                }
+                Label(tr("How to ask"))
+                ModeTiles(mode, fits, ids.size) { settings.quizMode = it }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(NotesShapes.button).clickable(role = Role.Button) { options = !options }.padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Txt(tr("Quiz settings"), Modifier.weight(1f), NotesType.bodyStrong)
+                    Icon(if (options) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, tint = colors.ink3)
+                }
+                if (options) QuizSettings(settings)
             }
-            Label(tr("Which cards"))
-            Choices(Scope.entries, settings.quizScope, { settings.quizScope = it }) { scope ->
-                val count = remember(study, scope) { study.inScope(deck?.id, scope, now).size }
-                Txt("${scope.label} \u2022 $count")
-            }
-            if (ids.isEmpty()) Txt(
-                when (settings.quizScope) {
-                    Scope.Due -> tr("Nothing is due right now. Choose All to practise anyway.")
-                    Scope.All -> tr("There are no cards here yet.")
-                    Scope.Starred -> tr("No card has a star yet. Tap the star beside a card to collect it here.")
-                },
-                color = colors.ink3, maxLines = 3,
-            )
-            Label(tr("How to ask"))
-            ModeTiles(mode, fits, ids.size) { settings.quizMode = it }
-
-            Section(tr("Quick recall"), tr("Shows the answer after each card. Cards that are due get their grade, others are only practice.")) {
-                Going(store.quizzes[CardPlace.quiz(deck?.id, false)]) { onOpen(CardPlace.quiz(deck?.id, false)) }
-                WideButton(if (usable == 0) tr("Start quiz") else tr("Start quiz with {0}", counted(usable, "card")), { begin(false) }, usable > 0)
-            }
-            Section(tr("Practice test"), tr("No answers until the end, then your score and what you missed. It never changes when cards come back.")) {
-                Label(tr("Questions"))
-                Choices(listOf(10, 20, 40, 0), settings.testLength, { settings.testLength = it }) { Txt(if (it == 0) tr("All") else "$it") }
-                Going(store.quizzes[CardPlace.quiz(deck?.id, true)]) { onOpen(CardPlace.quiz(deck?.id, true)) }
-                WideButton(tr("Start test"), { begin(true) }, usable > 0)
-            }
-            Section(tr("Quiz settings"), null) { QuizSettings(settings) }
+        }
+        // Always in reach, however long the list of decks is.
+        Line()
+        Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = gutter, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Going(store.quizzes[going]) { onOpen(going) }
+            if (test) WideButton(tr("Start test"), ::begin, usable > 0)
+            else WideButton(if (usable == 0) tr("Start quiz") else tr("Start quiz with {0}", counted(usable, "card")), ::begin, usable > 0)
         }
     }
 }
 
 @Composable
-private fun Label(text: String) = Txt(text, style = NotesType.caption, color = colors.ink3, maxLines = 2)
-
-@Composable
-private fun Section(title: String, about: String?, content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxWidth().background(colors.surface, NotesShapes.card).border(1.dp, colors.line, NotesShapes.card).padding(if (LocalRoom.current.phone) 16.dp else 20.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
-) {
-    Column {
-        Txt(title, Modifier.semantics { heading() }, NotesType.cardTitle)
-        if (about != null) Txt(about, style = NotesType.caption, color = colors.ink3, maxLines = 4)
-    }
-    content()
-}
+private fun Label(text: String) = Txt(text, style = NotesType.caption, color = colors.ink3, maxLines = 4)
 
 /** The way back into one that was left. */
 @Composable

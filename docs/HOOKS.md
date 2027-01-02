@@ -28,6 +28,12 @@ The app speaks five languages. Every text a person sees or hears read out is wri
 
 What another app opens or shares arrives in `extractFiles` (`MainActivity.kt`) and goes through `importFiles`, which tells files apart by their content. A batch runs in `Imports` on the app's own scope, one file after another; a screen only shows `at` and takes `finished`.
 
+## Decks inside decks
+
+- `decks.parentId` names the deck around one. Never follow it by hand: `Study.parent`, `chain` and `subtree` treat a missing parent, and decks that two tablets put into each other, as decks of their own.
+- A `deckId` given to `Study.todo`, `next`, `waiting` or `inScope` means that deck with its subdecks. `cardsIn` is the deck alone, `cardsUnder` with subdecks.
+- It is not in `Synced.links`: a subdeck made on another tablet must not vanish because its deck was deleted here. It shows by itself instead.
+
 ## Backup and sync
 
 - A table with a single text key called `id` is backed up and synced without doing anything. `local_` tables are left out.

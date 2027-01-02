@@ -41,6 +41,8 @@ internal class Quiz(
     cards: List<Card>,
     private val seed: Long = Random.nextLong(),
     private val now: () -> Long = System::currentTimeMillis,
+    /** Subdecks of [deckId] that were not picked. */
+    val without: Set<String> = emptySet(),
 ) {
     var queue by mutableStateOf(cards.map { it.id })
         private set
@@ -92,7 +94,7 @@ internal class Quiz(
     /** Takes in what changed about the cards, the mode or the settings. Neither the place in the list nor an answer that is in changes. */
     fun follow(study: Study) {
         val answered = steps.flatMapTo(HashSet()) { it.known.keys }
-        val left = queue.filter { it in answered || study.card(it)?.let { card -> !card.paused && (deckId == null || card.deckId == deckId) } == true }
+        val left = queue.filter { it in answered || study.card(it)?.let { card -> !card.paused && study.covers(deckId, card.deckId, without) } == true }
         if (left != queue) queue = left
         if (outcome != null) return
         val ahead = cardsAhead(study)
@@ -129,7 +131,7 @@ internal class Quiz(
     val hidesOptions get() = !test && settings.hideOptions && !opened && (question is Question.Choice)
 
     /** Whether an answer to [card] now is a review. */
-    fun counts(card: Card) = !test && store.study.value?.waiting(null, now())?.contains(card.id) == true
+    fun counts(card: Card) = !test && store.study.value?.waiting(deckId, now(), without)?.contains(card.id) == true
 
     fun recall(knew: Boolean): Unit = answer(mapOf((question ?: return).card.id to knew), null) { if (it) Grade.Good else Grade.Again }
 

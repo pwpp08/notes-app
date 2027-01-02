@@ -170,7 +170,7 @@ class AnkiFile private constructor(private val zip: ZipFile, private val work: F
 
         /** Writes a deck in Anki's older layout, which every version of Anki can import. */
         fun write(to: File, work: File, driver: SQLiteDriver, study: Study, deck: Deck, pictures: File, days: StudyDays, now: Long) {
-            val cards = study.cardsIn(deck.id)
+            val cards = study.cardsUnder(deck.id)
             val file = File(work, "export.db").also { it.delete() }
             val db = driver.open(file.path)
             try {
@@ -237,10 +237,11 @@ private fun JSONObject.entries() = keys().asSequence().map { it to getJSONObject
 private fun JSONArray.objects() = (0 until length()).map(::getJSONObject)
 
 private class AnkiExport(private val db: SQLiteConnection, private val study: Study, private val deck: Deck, private val days: StudyDays, private val now: Long) {
-    private val deckId = 1_600_000_000_000 + (deck.id.hashCode().toLong() and 0x7fffffff)
+    private fun ankiId(deck: String) = 1_600_000_000_000 + (deck.hashCode().toLong() and 0x7fffffff)
+    private val deckId = ankiId(deck.id)
 
     /** Anki counts due days from the day the collection began. */
-    private val dayOne = study.cardsIn(deck.id).mapNotNull { study.reviewsOf(it.id).firstOrNull()?.reviewedAt }
+    private val dayOne = study.cardsUnder(deck.id).mapNotNull { study.reviewsOf(it.id).firstOrNull()?.reviewedAt }
         .plus(now).minOf(days::of)
 
     fun write(cards: List<Card>) {
@@ -248,7 +249,7 @@ private class AnkiExport(private val db: SQLiteConnection, private val study: St
         db.execSQL("BEGIN")
         collection()
         val notes = db.prepare("INSERT INTO notes VALUES (?, ?, $NOTE_TYPE, ?, -1, '', ?, ?, ?, 0, '')")
-        val rows = db.prepare("INSERT INTO cards VALUES (?, ?, $deckId, 0, ?, -1, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?)")
+        val rows = db.prepare("INSERT INTO cards VALUES (?, ?, ?, 0, ?, -1, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?)")
         val log = db.prepare("INSERT INTO revlog VALUES (?, ?, -1, ?, ?, ?, 2500, 0, ?)")
         val used = HashSet<Long>()
         cards.forEachIndexed { i, card ->
@@ -277,7 +278,7 @@ private class AnkiExport(private val db: SQLiteConnection, private val study: St
             else -> s.due / 1000
         }
         rows.run(
-            id, id, now / 1000, type,
+            id, id, ankiId(card.deckId), now / 1000, type,
             if (card.paused) -1 else minOf(type, if (type == 3) 1 else 2), due,
             s?.days?.coerceAtLeast(if (type == 3) 1 else 0) ?: 0,
             if (s == null) 0 else 2500, s?.reviews ?: 0,
@@ -331,7 +332,11 @@ private class AnkiExport(private val db: SQLiteConnection, private val study: St
                 "lrnToday" to JSONArray(listOf(0, 0)), "timeToday" to JSONArray(listOf(0, 0)),
             ),
         )
-        val decks = JSONObject(mapOf("1" to deck(1, "Default"), "$deckId" to deck(deckId, deck.name.replace(" / ", "::"))))
+        // By the whole way to each, so that it comes back into the same place.
+        val decks = JSONObject(
+            mapOf("1" to deck(1, "Default")) +
+                study.subtree(this.deck.id).associate { id -> "${ankiId(id)}" to deck(ankiId(id), study.path(id).replace(" / ", "::")) },
+        )
         val options = JSONObject(
             mapOf(
                 "1" to JSONObject(

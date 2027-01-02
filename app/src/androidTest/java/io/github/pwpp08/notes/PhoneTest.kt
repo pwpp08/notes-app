@@ -238,7 +238,6 @@ class PhoneTest : TabletTest() {
         tap("Quiz all decks")
         await("4 of 6, the rest as flashcards")
         shot("phone-quiz-hub")
-        compose.onNodeWithText("Start quiz with 6 cards").performScrollTo()
         tap("Start quiz with 6 cards")
         tap("Show options")
         await("The temporal lobe")

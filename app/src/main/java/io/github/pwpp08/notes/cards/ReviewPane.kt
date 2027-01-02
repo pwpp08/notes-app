@@ -71,7 +71,7 @@ internal class Sitting(val store: CardStore, val deckId: String?) {
     /** Keeps the card that is up, unless it was deleted, paused or moved away in the meantime. */
     fun follow(study: Study) {
         val now = card?.let { study.card(it.id) }
-        card = if (now == null || now.paused || (deckId != null && now.deckId != deckId)) study.next(deckId, time()) else now
+        card = if (now == null || now.paused || !study.covers(deckId, now.deckId)) study.next(deckId, time()) else now
         if (card?.id != now?.id) flipped = false
     }
 
@@ -104,7 +104,7 @@ internal class Sitting(val store: CardStore, val deckId: String?) {
 
 /** Review of one deck, or of all decks when [deckId] is null. [small] is for a widget. */
 @Composable
-fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier, small: Boolean = false, onCards: () -> Unit) {
+fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier, small: Boolean = false, onQuiz: (() -> Unit)? = null, onCards: () -> Unit) {
     val loaded by store.study.collectAsState()
     val study = loaded ?: return
     val sitting = remember(store, deckId) {
@@ -132,6 +132,8 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
             onPause = { scope.launch { store.changeCard(card.copy(paused = true)) } },
             onDelete = { deleting = card },
             onStar = { scope.launch { store.star(card, card.starredAt == null) } },
+            // Which subdeck it is from, where cards of several come by.
+            from = study.path(card.deckId).takeIf { card.deckId != deckId && !small },
         )
     }
 
@@ -197,7 +199,7 @@ fun ReviewPane(store: CardStore, deckId: String?, modifier: Modifier = Modifier,
         }
         val card = sitting.card
         if (card == null) {
-            Done(study, sitting.given.size, small, onCards)
+            Done(study, sitting.given.size, small, onCards, onQuiz)
         } else {
             Column(
                 Modifier.weight(1f).widthIn(max = 696.dp).fillMaxWidth().padding(if (small) 12.dp else 24.dp),
@@ -243,6 +245,7 @@ internal fun Face(
     onPause: () -> Unit,
     onDelete: () -> Unit,
     onStar: () -> Unit,
+    from: String? = null,
 ) {
     val turn by animateFloatAsState(if (flipped) 180f else 0f, tween(260), label = "flip")
     val back = turn > 90f
@@ -258,7 +261,7 @@ internal fun Face(
     ) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(R.drawable.ic_arrow_left_right, tr("Flip"), onFlip, tint = colors.green)
-            Txt(if (back) tr("Answer") else tr("Question"), Modifier.weight(1f), NotesType.caption.copy(textAlign = TextAlign.Center), colors.ink3)
+            Txt((if (back) tr("Answer") else tr("Question")) + (from?.let { " \u2022 $it" } ?: ""), Modifier.weight(1f), NotesType.caption.copy(textAlign = TextAlign.Center), colors.ink3)
             MenuButton(
                 { open -> IconButton(R.drawable.ic_ellipsis, tr("More"), open) },
                 listOf(
@@ -317,7 +320,7 @@ internal fun GradeButton(grade: Grade, wait: String, modifier: Modifier, onClick
 }
 
 @Composable
-private fun Done(study: Study, given: Int, small: Boolean, onCards: () -> Unit) = Column(
+private fun Done(study: Study, given: Int, small: Boolean, onCards: () -> Unit, onQuiz: (() -> Unit)? = null) = Column(
     Modifier.fillMaxSize().padding(if (small) 16.dp else 40.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -333,6 +336,8 @@ private fun Done(study: Study, given: Int, small: Boolean, onCards: () -> Unit) 
         style = NotesType.body.copy(textAlign = TextAlign.Center), color = colors.ink3, maxLines = 3,
     )
     Button(if (small) tr("Choose a deck") else tr("See all cards"), onCards)
+    // Nothing is due, but practising is always there.
+    if (onQuiz != null) Button(tr("Quiz"), onQuiz, icon = R.drawable.ic_graduation_cap)
 }
 
 internal fun counted(n: Int, what: String) = if (n == 1) tr("1 $what") else tr("{0} ${what}s", n)

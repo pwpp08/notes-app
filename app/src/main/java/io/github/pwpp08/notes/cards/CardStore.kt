@@ -55,6 +55,9 @@ class CardStore(
     internal val quizzes = mutableStateMapOf<String, Quiz>()
     internal val maker = QuestionMaker()
     internal val sittings = HashMap<String, Sitting>()
+    /** Decks whose subdecks are folded away, and by their place the decks left out of a quiz. */
+    internal val folded = mutableStateMapOf<String, Boolean>()
+    internal val leftOut = mutableStateMapOf<String, Set<String>>()
     internal val lists = HashMap<String, LazyListState>()
     internal val scrolls = HashMap<String, ScrollState>()
 
@@ -80,14 +83,16 @@ class CardStore(
                     ahead.update { all -> all.filter { (review, given) -> !given || review !in reviews } }
                     state.value = ahead.value.entries.fold(read) { s, (review, given) -> if (given) s.plus(review) else s.minus(review) }
                 }
+                val nested = nested(read.decks, now())
+                if (nested.isNotEmpty()) dao.putDecks(nested)
             }
         }
     }
 
     private suspend fun current() = state.filterNotNull().first()
 
-    suspend fun addDeck(name: String): Deck {
-        val deck = Deck(newId(), name, createdAt = now())
+    suspend fun addDeck(name: String, parentId: String? = null): Deck {
+        val deck = Deck(newId(), name, createdAt = now(), parentId = parentId)
         dao.putDecks(listOf(deck))
         state.first { it?.deck(deck.id) != null }
         return deck
@@ -95,10 +100,24 @@ class CardStore(
 
     suspend fun changeDeck(deck: Deck) = dao.putDecks(listOf(deck.copy(changedAt = now())))
 
+    /** Puts [deck] inside another one, or on its own when [parentId] is null. A deck cannot go inside itself. */
+    suspend fun moveDeck(deck: Deck, parentId: String?) {
+        if (parentId != null && parentId in current().subtree(deck.id)) return
+        changeDeck(deck.copy(parentId = parentId))
+    }
+
+    /** With its subdecks and all their cards. */
     suspend fun deleteDeck(deck: Deck) {
-        val files = current().cardsIn(deck.id).flatMap { listOfNotNull(it.frontPicture, it.backPicture) }
-        dao.deleteDeck(deck.id)
+        val study = current()
+        val files = study.cardsUnder(deck.id).flatMap { listOfNotNull(it.frontPicture, it.backPicture) }
+        // From the inside out, so that stopping half way leaves no subdeck without its deck.
+        for (id in study.subtree(deck.id).asReversed()) dao.deleteDeck(id)
         deleteUnused(files)
+    }
+
+    suspend fun moveCard(card: Card, deckId: String) {
+        val newest = current().card(card.id) ?: return
+        dao.putCards(listOf(newest.copy(deckId = deckId, changedAt = now())))
     }
 
     /** Adds [cards] to the end of the deck, in this order. */
