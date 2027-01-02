@@ -25,7 +25,9 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Nothing waits. Pull requests 57 to 59 went out as one release on 2 January 2027, with no database change (still 19) and no server change. The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13, `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
+Nothing waits. Pull request 60 (a PDF opens sooner the first time) was released on 2 January 2027, with no database change (still 19) and no server change. The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13, `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
+
+Two tablet tests fail now and then and pass when run again: `ThingsOnPageTabletTest#anEmptyBoxLeavesNothing` and `TutorTest#whatIsNotCircledStaysOut`. The causes are not known.
 
 Never tried:
 
