@@ -1,3 +1,4 @@
+Spelling underlines make far fewer false alarms: whole English and Hungarian dictionaries, no lines under numbers, and a line goes as soon as you erase the word.
 Tapping Back twice in a hurry no longer closes Notely.
 Drag the new bottom handle of selected handwriting to set the gap between its lines.
 A new standard toolbar: pens first, then undo, attach and more tools. If you arranged your own, it stays; Reset gives you the new one.

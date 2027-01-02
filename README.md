@@ -64,6 +64,7 @@ Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language
 - What was read is in `reading.db`, apart from the notes: it can be made again and is neither synced nor backed up.
 - `ToText.kt` turns circled handwriting into a text box, after it was shown for checking. `Sums.kt` shows, faintly and in the person's own handwriting, the answer of a written sum that ends in `=` and the steps to x of a written equation (`Equations.kt`); a tap writes it as ink, which the eraser takes away and which goes when what it answers is rubbed out. The switch is `Settings.solvesSums`. Both work offline.
 - `Scribble.kt` decides whether a stroke crosses out what lies under it. The switch is `Settings.scribbleDeletes`.
+- Spelling (`Spellcheck.kt`, switched in Settings) puts a dotted line under a misspelled handwritten word, with a fix and Ignore. The words are Hunspell dictionaries in `assets/dictionaries`, each with its licence beside it (Hungarian: Magyar Ispell, used under the MPL; English: from SCOWL), read by `Dictionary.kt`. Both languages are accepted everywhere, and numbers are left alone.
 - The recogniser cannot be trained. The handwriting test (`WritingTest.kt`) measures it, and teaches search which letters get mixed up.
 
 Paper notes, in `scan/`: "Scan paper" on Home, in the New menu and inside More tools of a notebook turns photos of sheets into pages of ordinary, editable ink.

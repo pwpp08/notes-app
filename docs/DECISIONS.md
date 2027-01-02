@@ -154,6 +154,8 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Google's ML Kit, on the tablet | Agent | Works offline and handwriting stays on the device. No maths, one language at a time, cannot be trained |
 | Hungarian and English, set for each notebook | Owner | |
 | What was read is kept apart in `reading.db`, not synced | Agent | It can be made again |
+| Spelling is checked against whole Hunspell dictionaries that come with the app, read by our own `reading/Dictionary.kt` | Agent | A list of a few thousand words underlined correct ones such as "maradt". Hungarian needs stems and endings. The app needs no connection, and gets about 1 MB bigger |
+| A word is not underlined when another reading of the line has a number there | Agent | Handwritten digits are read as letters. A real mistake in such a word goes unmarked |
 
 ## Scanned paper
 
