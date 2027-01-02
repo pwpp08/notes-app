@@ -110,6 +110,7 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
 
     override fun draw(canvas: Canvas, page: Int, on: Bounds, night: Boolean) {
         if (page !in 0 until pageCount) return
+        if (asked == 0) android.util.Log.i("NotesTiming", "step draw page $page")
         drawRough(canvas, page, on, night)
         val now = zoomOf(page, on.right - on.left)
         // Pages side by side differ by a rounding error, which must not count as zooming.

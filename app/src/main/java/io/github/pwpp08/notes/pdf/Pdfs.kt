@@ -139,6 +139,7 @@ class Pdfs(private val context: Context, private val folder: File, private val s
 
     /** Null while the file is not on this tablet, for example because it is still being synced. */
     suspend fun open(name: String): PdfPages? = withContext(Dispatchers.IO) {
+        Log.i("NotesTiming", "step renderer asked")
         file(name).takeIf { it.exists() }?.let {
             try {
                 val at = android.os.SystemClock.uptimeMillis()

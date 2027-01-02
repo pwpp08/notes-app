@@ -119,8 +119,8 @@ class PdfTabletTest : TabletTest() {
             Log.i("NotesTiming", "$name tapped ${SystemClock.uptimeMillis() - tap} ms")
             var laid = false
             var rough = false
-            var done = false
-            while (!done) {
+            compose.waitUntil("$name sharp", 60_000) {
+                var done = false
                 compose.runOnUiThread {
                     val view = find(compose.activity.window.decorView)
                     if (view != null && view.width > 0 && !laid) { laid = true; Log.i("NotesTiming", "$name view ${SystemClock.uptimeMillis() - tap} ms") }
@@ -128,8 +128,7 @@ class PdfTabletTest : TabletTest() {
                     if (pdf != null && pdf.version > 0 && !rough) { rough = true; Log.i("NotesTiming", "$name rough ${SystemClock.uptimeMillis() - tap} ms") }
                     if (pdf != null && pdf.idle) done = true
                 }
-                assertTrue(SystemClock.uptimeMillis() - tap < 90_000)
-                SystemClock.sleep(5)
+                done
             }
             Log.i("NotesTiming", "$name sharp ${SystemClock.uptimeMillis() - tap} ms")
             device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
