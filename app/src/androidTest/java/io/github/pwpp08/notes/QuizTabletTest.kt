@@ -192,4 +192,30 @@ class QuizTabletTest : TabletTest() {
         await("0 of 312 right")
         assertEquals(setOf("Recall", "Typed", "Choice", "Order", "Match"), kinds)
     }
+
+    @Test fun aQuizAsksFromTheTickedSubdecks() {
+        val biology = begin(new = brain.take(2))
+        runBlocking {
+            val cells = cards.addDeck("Cells", biology.id)
+            cards.addCards(cells.id, brain.subList(2, 4))
+            cards.addCards(cards.addDeck("Nucleus", cells.id).id, listOf(NewCard("What holds the DNA?", "The nucleus")))
+            cards.addCards(cards.addDeck("History").id, listOf(NewCard("When did Rome fall?", "476")))
+        }
+        await("Nucleus")
+        shot("decks-tree")
+        tap("Brain Anatomy")
+        await("Subdecks")
+        await("5 not seen yet")
+        shot("decks-deck")
+        press("Flashcards")
+        openHub(6)
+        await("Decks to ask from")
+        tap("History")
+        await("All \u2022 5")
+        tap("Nucleus")
+        await("All \u2022 4")
+        shot("decks-quiz-picker")
+        tap("Start quiz with 4 cards")
+        await("1 of 4")
+    }
 }
