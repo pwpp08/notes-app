@@ -147,7 +147,7 @@ What another app opens or shares arrives in `extractFiles` (`MainActivity.kt`) a
 
 ## Beside the page
 
-- An open PDF (`PdfPages`) is not closed when it leaves the screen. Take one with `pdfs.take(name) ?: pdfs.open(name)` and give it back with `pdfs.keep`, as `pdfOf` does. Only one view at a time has each, since it draws for one zoom and tells one view. `pdfs.warm` opens one ahead. Android short of memory, or the app out of sight, closes those kept.
+- An open PDF (`PdfPages`) is not closed when it leaves the screen. Take one with `pdfs.take(name) ?: pdfs.open(name)` and give it back with `pdfs.keep`, as `pdfOf` does. Only one view at a time has each, since it draws for one zoom and tells one view. `pdfs.warm` opens one ahead and draws it sharp at the size `PageView.opening` would give it, so keep the two in step. `pdfOf` has a kept one on the view in the first frame: a value that arrives a frame later means composing the whole page screen twice. Android short of memory, or the app out of sight, closes those kept.
 
 - `tools.readBeside(host, doc)` opens a document in the side panel; `BesidePane` shows it. The reader is a `PageView` with a `Grab`: it does not write, and its editor must not be changed.
 - `Carry` holds the piece on its way. `Carry.spotOf` says where on the page it would land, `putDown` saves it as an `Image` item with a `SnapshotSource`, in one step to undo. `CarryLayer` draws it above everything, so it is in the `Box` of `PageScreen`, not in the panel.

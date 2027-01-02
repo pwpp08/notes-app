@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -62,17 +64,38 @@ class PdfOf(val pages: PdfPages?, val missing: Boolean)
 fun pdfOf(doc: Doc): PdfOf {
     val pdfs = LocalPdfs.current
     val name = doc.pdf ?: return PdfOf(null, missing = false)
-    val state by produceState(PdfOf(null, missing = false), name) {
-        var open = pdfs.take(name) ?: pdfs.open(name)
-        while (open == null) {
-            value = PdfOf(null, missing = true)
-            delay(2_000)
-            open = pdfs.open(name)
+    val lease = remember(pdfs, name) { Lease(pdfs, name) }
+    LaunchedEffect(lease) { lease.open() }
+    return PdfOf(lease.pages, lease.missing)
+}
+
+/**
+ * One view's hold on an open PDF. A PDF that is kept open is there in the very frame that asks, so
+ * that the view never stands empty and the screen is not made twice.
+ */
+private class Lease(private val pdfs: Pdfs, private val name: String) : RememberObserver {
+    var pages by mutableStateOf(pdfs.take(name))
+        private set
+    var missing by mutableStateOf(false)
+        private set
+
+    /** Opens it if none was kept, waiting for a file that is still on its way. */
+    suspend fun open() {
+        while (pages == null) {
+            pages = pdfs.open(name)
+            missing = pages == null
+            if (missing) delay(2_000)
         }
-        value = PdfOf(open, missing = false)
-        awaitDispose { pdfs.keep(name, open) }
     }
-    return state
+
+    override fun onRemembered() = Unit
+    override fun onForgotten() = giveBack()
+    override fun onAbandoned() = giveBack()
+
+    private fun giveBack() {
+        pages?.let { pdfs.keep(name, it) }
+        pages = null
+    }
 }
 
 /** The first page on a card, or plain paper until it is there. */

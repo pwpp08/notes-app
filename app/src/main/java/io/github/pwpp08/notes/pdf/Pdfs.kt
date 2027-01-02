@@ -104,11 +104,12 @@ class Pdfs(private val context: Context, private val folder: File, private val s
         while (idle.size > KEPT) idle.removeAt(0).second.close()
     }
 
-    /** Opens a PDF before it is asked for and draws [page] of it roughly, to be there at once. */
+    /** Opens a PDF before it is asked for and draws [page] of it, to be there at once. */
     suspend fun warm(name: String, page: Int) {
         if (idle.any { it.first == name }) return
         val pages = open(name) ?: return
-        pages.warm(page)
+        val screen = context.resources.displayMetrics
+        pages.warm(page, screen.widthPixels.toFloat(), screen.density)
         keep(name, pages)
     }
 

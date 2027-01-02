@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import io.github.pwpp08.notes.ui.page.Backdrop
 import io.github.pwpp08.notes.ui.page.Bounds
+import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
+import io.github.pwpp08.notes.ui.page.besidePaper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -184,15 +186,17 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
         worker = scope.launch {
             while (true) {
                 val next = nextWish() ?: break
-                val made = withContext(lane) { make(next) }
-                wishes.remove(next)
-                later -= next
-                if (made == null) continue
-                if (next.zoom == 0) {
-                    rough.put(next, made)
-                    version++
-                } else {
-                    sharp.put(next, made)
+                val group = together(next)
+                val made = withContext(lane) { if (group.size == 1) listOf(make(next)) else makeTogether(group) }
+                for ((piece, bitmap) in group.zip(made)) {
+                    wishes.remove(piece)
+                    later -= piece
+                    if (piece.zoom == 0) {
+                        rough.put(piece, bitmap)
+                        version++
+                    } else {
+                        sharp.put(piece, bitmap)
+                    }
                 }
                 onReady()
             }
@@ -204,6 +208,44 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
         val latest = wishes.values.maxOrNull() ?: return null
         wishes.entries.removeAll { (piece, at) -> piece.zoom != 0 && latest - at > 500 }
         return wishes.keys.lastOrNull { it.zoom == 0 && it !in later } ?: wishes.keys.firstOrNull { it !in later } ?: wishes.keys.firstOrNull()
+    }
+
+    /**
+     * The tiles wanted around [first], to be drawn in one go: Android goes through all that is on
+     * a page for every drawing, however small the part, so one large one is far quicker than many.
+     */
+    private fun together(first: Piece): List<Piece> {
+        if (first.zoom == 0) return listOf(first)
+        val near = wishes.keys.filter {
+            it.page == first.page && it.zoom == first.zoom && abs(it.column - first.column) < ACROSS && abs(it.row - first.row) < DOWN
+        }
+        val left = near.minOf { it.column }.coerceAtLeast(first.column - ACROSS / 2)
+        val top = near.minOf { it.row }.coerceAtLeast(first.row - DOWN / 2)
+        return near.filter { it.column in left until left + ACROSS && it.row in top until top + DOWN }
+    }
+
+    /** Draws the box around [group] once and cuts the tiles out of it. */
+    private fun makeTogether(group: List<Piece>): List<Bitmap> = try {
+        val page = page(group[0].page)
+        val scale = group[0].zoom / UNIT
+        val x = group.minOf { it.column } * TILE
+        val y = group.minOf { it.row } * TILE
+        val wide = ceil(page.width * scale).toInt()
+        val high = ceil(page.height * scale).toInt()
+        val all = render(
+            page, scale, x.toFloat(), y.toFloat(),
+            minOf((group.maxOf { it.column } + 1) * TILE, wide) - x, minOf((group.maxOf { it.row } + 1) * TILE, high) - y,
+        )
+        group.map {
+            val left = it.column * TILE - x
+            val top = it.row * TILE - y
+            Bitmap.createBitmap(all, left, top, minOf(TILE, all.width - left).coerceAtLeast(1), minOf(TILE, all.height - top).coerceAtLeast(1))
+                .also { tile -> tile.prepareToDraw() }
+        }
+    } catch (e: Exception) {
+        group.map(::make)
+    } catch (e: OutOfMemoryError) {
+        group.map(::make)
     }
 
     private val bad = mutableSetOf<Int>()
@@ -223,7 +265,7 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
         }
     }
 
-    private fun make(piece: Piece): Bitmap? = try {
+    private fun make(piece: Piece): Bitmap = try {
         val page = page(piece.page)
         if (piece.zoom == 0) {
             val scale = ROUGH / maxOf(page.width, page.height)
@@ -268,10 +310,30 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
         )
     }
 
-    /** Draws a page roughly before it is looked at. */
-    fun warm(page: Int) {
-        val at = page.coerceIn(0, maxOf(0, pageCount - 1))
-        if (pageCount > 0 && rough[Piece(at)] == null) ask(Piece(at))
+    /**
+     * Draws a page before it is looked at: roughly, and sharp from its top at the size it opens
+     * with on a screen [screen] pixels wide, [dp] pixels to a dp.
+     */
+    fun warm(page: Int, screen: Float, dp: Float) {
+        if (pageCount == 0) return
+        val at = page.coerceIn(0, pageCount - 1)
+        if (rough[Piece(at)] == null) ask(Piece(at))
+        scope.launch {
+            val size = withContext(lane) {
+                page(at)
+                sizes[at]
+            } ?: return@launch
+            // As PageView.opening sizes a page.
+            val units = size.width * SHEET_HEIGHT / maxOf(size.width, size.height)
+            val pixels = minOf(1.5f * dp * units, screen - besidePaper(screen, dp))
+            // Someone has looked in the meantime and knows better, or the rough picture is as good.
+            if (asked != 0 || pixels <= ROUGH) return@launch
+            asked = (UNIT * pixels / size.width).roundToInt()
+            zoom = asked
+            val wide = ceil(size.width * (zoom / UNIT) / TILE).toInt()
+            val high = minOf(ceil(size.height * (zoom / UNIT) / TILE).toInt(), DOWN)
+            for (row in 0 until high) for (column in 0 until minOf(wide, ACROSS)) ask(Piece(at, zoom, column, row))
+        }
     }
 
     /** Off the screen: nobody is to be told any more, and less is held on to. */
@@ -294,6 +356,10 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
 
     companion object {
         private const val TILE = 512
+
+        /** The most tiles drawn in one go, which is about a screenful. */
+        private const val ACROSS = 6
+        private const val DOWN = 4
         private const val ROUGH = 900f
         private const val UNIT = 100_000f
 

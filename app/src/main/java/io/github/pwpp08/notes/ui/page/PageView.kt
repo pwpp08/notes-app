@@ -169,7 +169,7 @@ fun opening(type: DocType, left: Viewport?, leaf: Leaf?, width: Float, dp: Float
 }
 
 /** What is left free beside a sheet that is shown whole. Scales smoothly from compact 8" to large 14.6" tablets. */
-private fun besidePaper(width: Float, dp: Float) = if (width < 600 * dp) 32 * dp else minOf(200 * dp, width * 0.14f)
+internal fun besidePaper(width: Float, dp: Float) = if (width < 600 * dp) 32 * dp else minOf(200 * dp, width * 0.14f)
 
 /** The longest pause between two taps that still count together. A pen is slower at it than a finger. */
 private const val TAPS_APART = 400L
