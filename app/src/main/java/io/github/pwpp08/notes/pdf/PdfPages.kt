@@ -124,6 +124,8 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
         }
         if (zoomBefore != 0 && zoomBefore != zoom) tiles(canvas, page, on, night, zoomBefore, make = false)
         if (zoom != 0) tiles(canvas, page, on, night, zoom, make = zoom == asked)
+        SwitchClock.mark("first-draw")
+        if (idle) SwitchClock.mark("sharp-drawn")
         // The neighbors, so that scrolling on finds something there.
         for (next in listOf(page + 1, page - 1)) if (next in 0 until pageCount && rough[Piece(next)] == null) ask(Piece(next), ahead = true)
     }

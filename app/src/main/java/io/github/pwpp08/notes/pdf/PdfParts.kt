@@ -69,6 +69,7 @@ fun pdfOf(doc: Doc): PdfOf {
             delay(2_000)
             open = pdfs.open(name)
         }
+        SwitchClock.mark("pdf-open")
         value = PdfOf(open, missing = false)
         awaitDispose { pdfs.keep(name, open) }
     }

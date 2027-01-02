@@ -248,6 +248,7 @@ class PageView(
         set(value) {
             if (value === field) return
             field = value
+            if (value != null) io.github.pwpp08.notes.pdf.SwitchClock.mark("pdf-on-view")
             value?.onReady = dry::invalidate
             dry.invalidate()
         }
@@ -556,6 +557,7 @@ class PageView(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (oldw == 0) {
+            io.github.pwpp08.notes.pdf.SwitchClock.mark("view-sized")
             measurePaper()
             val page = editor.leaves.find { it.page.id == startPage }
             viewport = if (sideways && start == null) framed(page?.index ?: 0) else opening(type, start, page, w.toFloat(), dp, clearTop, paperWidth)

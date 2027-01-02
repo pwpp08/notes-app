@@ -587,6 +587,7 @@ private fun LoadedApp(
         }
 
         override fun flip(home: Doc, to: Doc) {
+            io.github.pwpp08.notes.pdf.SwitchClock.start()
             val at = trail.lastIndexOf(home.place())
             val back = if (at >= 0) trail.take(at + 1) else listOf(Place.HOME, home.place())
             go(if (to.id == home.id) back else back + to.place())

@@ -311,7 +311,9 @@ private fun OpenDoc(
     onAttach: (() -> Unit)?,
 ) {
     val ink = colors.pageInk.toArgb()
+    io.github.pwpp08.notes.pdf.SwitchClock.mark("screen-composing")
     val editor = rememberEditor(doc, kept, store, tools, ink)
+    if (editor != null) io.github.pwpp08.notes.pdf.SwitchClock.mark("editor-ready")
     val desk = if (doc.type.paged) doc.desk ?: Desk.Plain else Desk.Plain
     // The trays take on the desk's color.
     val phone = LocalRoom.current.phone
