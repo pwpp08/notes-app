@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import io.github.pwpp08.notes.ui.page.Backdrop
 import io.github.pwpp08.notes.ui.page.Bounds
+import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
+import io.github.pwpp08.notes.ui.page.besidePaper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -109,7 +111,6 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
     override fun draw(canvas: Canvas, page: Int, on: Bounds, night: Boolean) {
         if (page !in 0 until pageCount) return
         drawRough(canvas, page, on, night)
-        shown = on.right - on.left
         val now = zoomOf(page, on.right - on.left)
         // Pages side by side differ by a rounding error, which must not count as zooming.
         if (abs(now - asked) > asked * SAME) {
@@ -314,27 +315,24 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
         )
     }
 
-    /** How wide a page was last drawn, in pixels. */
-    var shown = 0f
-        private set
-
     /**
-     * Draws a page before it is looked at: roughly, and sharp from its top for a page [pixels]
-     * wide, which is what the next look most likely wants.
+     * Draws a page before it is looked at: roughly, and sharp from its top at the size it opens
+     * with on a screen [screen] pixels wide, [dp] pixels to a dp.
      */
-    fun warm(page: Int, pixels: Float) {
+    fun warm(page: Int, screen: Float, dp: Float) {
         if (pageCount == 0) return
         val at = page.coerceIn(0, pageCount - 1)
         if (rough[Piece(at)] == null) ask(Piece(at))
-        // The rough picture is as good already.
-        if (pixels <= ROUGH) return
         scope.launch {
             val size = withContext(lane) {
                 page(at)
                 sizes[at]
             } ?: return@launch
-            // Someone has looked in the meantime, and knows better.
-            if (asked != 0) return@launch
+            // As PageView.opening sizes a page.
+            val units = size.width * SHEET_HEIGHT / maxOf(size.width, size.height)
+            val pixels = minOf(1.5f * dp * units, screen - besidePaper(screen, dp))
+            // Someone has looked in the meantime and knows better, or the rough picture is as good.
+            if (asked != 0 || pixels <= ROUGH) return@launch
             asked = (UNIT * pixels / size.width).roundToInt()
             zoom = asked
             val wide = ceil(size.width * (zoom / UNIT) / TILE).toInt()
