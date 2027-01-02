@@ -194,6 +194,15 @@ fun PageScreen(
     // What is open in the tabs stays read, so that going from one to the other takes no time.
     val kept = remember(home?.id) { HashMap<String, PageEditor>() }
     DisposableEffect(tools) { onDispose { tools.pageAt = null } }
+    // The PDFs on the tabs are opened ahead, so that the first switch to one does not wait either.
+    val pdfs = LocalPdfs.current
+    LaunchedEffect(home?.id, tabbed.map { it.id }) {
+        val next = home?.let { tools.lastBeside(it.id) }
+        // The one read last comes last, and so stays the longest.
+        for (pdf in tabbed.filter { it.id != doc.id && it.id != split?.id }.sortedBy { it.id == next }.takeLast(Pdfs.KEPT)) {
+            pdf.pdf?.let { pdfs.warm(it, (tools.pageNumber(pdf.id) ?: 1) - 1) }
+        }
+    }
     // One document can lead straight to another, and nothing of the first may stay.
     key(doc.id) {
         OpenDoc(

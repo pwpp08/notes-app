@@ -68,6 +68,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Decision | By | Why |
 | --- | --- | --- |
 | Android's `PdfRenderer` draws, PdfBox reads words and exports. Not Jetpack PDF | Agent | Jetpack PDF only passes on to `PdfRenderer`, and its search needs Android 15 or a recent system update. PdfBox adds about 16 MB before shrinking |
+| Four PDFs stay open off the screen with part of their pictures, and a notebook opens those on its tabs ahead | Agent | The owner found every switch loading again. Costs up to about 180 MB of memory, given back when the app is out of sight |
 | PDFs with a password are refused with a message | Agent | Left for later |
 | Pieces of a PDF are dragged into the note from a reader beside it | Owner | |
 | The reader is a tab of the side panel, not a second full page | Agent | Left when the tablet lies, below when it stands, any size, with nothing new to learn. It only reads: to write in the PDF, switch tabs or split the screen |

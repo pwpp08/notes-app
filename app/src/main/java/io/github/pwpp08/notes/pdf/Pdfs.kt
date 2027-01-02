@@ -1,6 +1,8 @@
 package io.github.pwpp08.notes.pdf
 
+import android.content.ComponentCallbacks2
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -83,6 +85,51 @@ class Pdfs(private val context: Context, private val folder: File, private val s
                 ?.use { if (it.moveToFirst()) it.getString(0) else null }
         }
         return (shown ?: source.lastPathSegment ?: "").substringAfterLast('/').replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "").trim().ifEmpty { "PDF" }
+    }
+
+    /**
+     * The PDFs that were open last and are not on the screen, with their pictures, so that coming
+     * back to one draws nothing anew. Only one view at a time has each. Main thread only.
+     */
+    private val idle = ArrayList<Pair<String, PdfPages>>()
+
+    /** One that is kept open, or null. Whoever takes it gives it back with [keep]. */
+    fun take(name: String): PdfPages? = idle.indexOfLast { it.first == name }.takeIf { it >= 0 }?.let { idle.removeAt(it).second }
+
+    /** Takes back what is off the screen, with fewer of its pictures. */
+    fun keep(name: String, pages: PdfPages) {
+        if (!file(name).exists()) return pages.close()
+        pages.rest()
+        idle += name to pages
+        while (idle.size > KEPT) idle.removeAt(0).second.close()
+    }
+
+    /** Opens a PDF before it is asked for and draws [page] of it roughly, to be there at once. */
+    suspend fun warm(name: String, page: Int) {
+        if (idle.any { it.first == name }) return
+        val pages = open(name) ?: return
+        pages.warm(page)
+        keep(name, pages)
+    }
+
+    /** Closes all that are kept off the screen. */
+    private fun forget() {
+        idle.forEach { it.second.close() }
+        idle.clear()
+    }
+
+    init {
+        context.registerComponentCallbacks(object : ComponentCallbacks2 {
+            override fun onTrimMemory(level: Int) {
+                // Out of sight, or Android is short of memory. All of it can be drawn again.
+                if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) forget()
+            }
+
+            override fun onConfigurationChanged(newConfig: Configuration) = Unit
+
+            @Deprecated("Deprecated in Java")
+            override fun onLowMemory() = forget()
+        })
     }
 
     /** Null while the file is not on this tablet, for example because it is still being synced. */
@@ -218,6 +265,11 @@ class Pdfs(private val context: Context, private val folder: File, private val s
         File(pictures, "$name.png").delete()
         File(context.cacheDir, "pdf-text/$name").delete()
         Unit
+    }
+
+    companion object {
+        /** How many PDFs stay open off the screen: the tabs of a notebook, as a rule. */
+        const val KEPT = 4
     }
 
     private fun openRenderer(file: File): PdfRenderer {

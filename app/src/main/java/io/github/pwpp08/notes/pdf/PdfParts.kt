@@ -63,14 +63,14 @@ fun pdfOf(doc: Doc): PdfOf {
     val pdfs = LocalPdfs.current
     val name = doc.pdf ?: return PdfOf(null, missing = false)
     val state by produceState(PdfOf(null, missing = false), name) {
-        var open = pdfs.open(name)
+        var open = pdfs.take(name) ?: pdfs.open(name)
         while (open == null) {
             value = PdfOf(null, missing = true)
             delay(2_000)
             open = pdfs.open(name)
         }
         value = PdfOf(open, missing = false)
-        awaitDispose { open.close() }
+        awaitDispose { pdfs.keep(name, open) }
     }
     return state
 }
