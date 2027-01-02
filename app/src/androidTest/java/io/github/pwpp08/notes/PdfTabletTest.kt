@@ -44,7 +44,6 @@ import io.github.pwpp08.notes.data.ThemeChoice
 import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.pdf.PdfRefused
 import io.github.pwpp08.notes.pdf.PdfText
-import io.github.pwpp08.notes.pdf.Pdfs
 import io.github.pwpp08.notes.ui.page.Bounds
 import io.github.pwpp08.notes.ui.page.Goal
 import io.github.pwpp08.notes.ui.page.PageView
@@ -52,7 +51,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.sin
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -70,57 +68,6 @@ class PdfTabletTest : TabletTest() {
 
     private fun textbook(): File = File(files.root, "Linear algebra.pdf").also { to ->
         if (!to.exists()) tests.assets.open("linear-algebra.pdf").use { from -> to.outputStream().use { from.copyTo(it) } }
-    }
-
-    /** A page that takes long to draw: a scan under thousands of lines and words. */
-    private fun heavy(scan: Boolean): File = File(files.root, "heavy-$scan.pdf").also { to ->
-        val random = java.util.Random(1)
-        val document = android.graphics.pdf.PdfDocument()
-        val page = document.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, 1).create())
-        val paint = android.graphics.Paint()
-        if (scan) {
-            val picture = Bitmap.createBitmap(2480, 3508, Bitmap.Config.ARGB_8888)
-            picture.setPixels(IntArray(2480 * 3508) { Color.WHITE - random.nextInt(40) * 0x010101 }, 0, 2480, 0, 0, 2480, 3508)
-            page.canvas.drawBitmap(picture, null, android.graphics.Rect(0, 0, 595, 842), paint)
-            picture.recycle()
-        } else {
-            paint.textSize = 7f
-            repeat(6000) {
-                val x = random.nextInt(560).toFloat()
-                val y = random.nextInt(830).toFloat()
-                page.canvas.drawLine(x, y, x + random.nextInt(30), y + random.nextInt(10), paint)
-                page.canvas.drawText("szövegrész $it", x, y, paint)
-            }
-        }
-        document.finishPage(page)
-        to.outputStream().use(document::writeTo)
-        document.close()
-    }
-
-    /** Logs how long a page takes to be sharp on the whole screen, with its tiles drawn one by one and together. */
-    @Test fun howLongASharpPageTakes() {
-        show(sample())
-        val pdfs = Pdfs(compose.activity, files.root, CoroutineScope(Dispatchers.Main))
-        val screen = Bitmap.createBitmap(2560, 1600, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(screen)
-        val main = InstrumentationRegistry.getInstrumentation()
-        for (file in listOf(heavy(scan = false), heavy(scan = true), textbook())) for (together in listOf(false, true, false, true)) {
-            val pages = runBlocking { pdfs.open(file.name)!! }
-            pages.inOneGo = together
-            val on = Bounds(0f, 0f, 2000f, 2828f)
-            val start = SystemClock.uptimeMillis()
-            var done = false
-            while (!done) {
-                main.runOnMainSync {
-                    pages.draw(canvas, 0, on, false)
-                    done = pages.idle
-                }
-                assertTrue(SystemClock.uptimeMillis() - start < 90_000)
-                SystemClock.sleep(5)
-            }
-            Log.i("NotesTiming", "${file.name}, together $together: sharp after ${SystemClock.uptimeMillis() - start} ms")
-            main.runOnMainSync { pages.close() }
-        }
     }
 
     private fun LibraryStore.take(file: File): Doc = runBlocking {

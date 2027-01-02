@@ -125,8 +125,6 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
         }
         if (zoomBefore != 0 && zoomBefore != zoom) tiles(canvas, page, on, night, zoomBefore, make = false)
         if (zoom != 0) tiles(canvas, page, on, night, zoom, make = zoom == asked)
-        SwitchClock.mark("first-draw")
-        if (idle) SwitchClock.mark("sharp-drawn")
         // The neighbors, so that scrolling on finds something there.
         for (next in listOf(page + 1, page - 1)) if (next in 0 until pageCount && rough[Piece(next)] == null) ask(Piece(next), ahead = true)
     }
@@ -217,7 +215,7 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
      * a page for every drawing, however small the part, so one large one is far quicker than many.
      */
     private fun together(first: Piece): List<Piece> {
-        if (first.zoom == 0 || !inOneGo) return listOf(first)
+        if (first.zoom == 0) return listOf(first)
         val near = wishes.keys.filter {
             it.page == first.page && it.zoom == first.zoom && abs(it.column - first.column) < ACROSS && abs(it.row - first.row) < DOWN
         }
@@ -225,9 +223,6 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
         val top = near.minOf { it.row }.coerceAtLeast(first.row - DOWN / 2)
         return near.filter { it.column in left until left + ACROSS && it.row in top until top + DOWN }
     }
-
-    /** Off only to measure what drawing together saves. */
-    var inOneGo = true
 
     /** Draws the box around [group] once and cuts the tiles out of it. */
     private fun makeTogether(group: List<Piece>): List<Bitmap> = try {
