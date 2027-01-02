@@ -27,6 +27,8 @@ import io.github.pwpp08.notes.imports.MadeUpOneNote
 import io.github.pwpp08.notes.imports.Proto
 import io.github.pwpp08.notes.imports.importFiles
 import io.github.pwpp08.notes.imports.zipOf
+import io.github.pwpp08.notes.style.CoverDesign
+import io.github.pwpp08.notes.style.CoverLayout
 import io.github.pwpp08.notes.ui.theme.NotesTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -58,6 +60,9 @@ class ImportTest : TabletTest() {
         assertNull(done.summary())
         val doc = done.docs.single()
         assertEquals("ThisIsTheTitle" to DocType.Notebook, doc.name to doc.type)
+        // The file holds no cover, so the note is given one with its name on it.
+        val cover = CoverDesign.of(doc.cover!!)
+        assertEquals(CoverLayout.Band to null, cover.layout to cover.title)
         val saved = runBlocking { ink.read(doc.id) }
         assertEquals(1 to 3, saved.pages.size to saved.strokes.size)
         tap("ThisIsTheTitle")

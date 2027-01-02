@@ -32,6 +32,9 @@ import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.pdf.ImportedPdf
 import io.github.pwpp08.notes.pdf.PdfRefused
+import io.github.pwpp08.notes.style.CoverColor
+import io.github.pwpp08.notes.style.CoverDesign
+import io.github.pwpp08.notes.style.CoverLayout
 import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
 import io.github.pwpp08.notes.ui.page.SHEET_WIDTH
 import io.github.pwpp08.notes.words.english
@@ -118,9 +121,10 @@ private class NoteImport(private val context: Context, private val store: Librar
                 }
             }
             val last = pdf?.pages?.lastIndex ?: -1
+            val called = note.title.ifEmpty { name }.take(200).replace('\n', ' ')
             val doc = Doc(
-                newId(), spaceId, folderId, note.title.ifEmpty { name }.take(200).replace('\n', ' '),
-                if (pdf == null) DocType.Notebook else DocType.Pdf, createdAt = now, pdf = pdf?.file,
+                newId(), spaceId, folderId, called,
+                if (pdf == null) DocType.Notebook else DocType.Pdf, createdAt = now, pdf = pdf?.file, cover = coverFor(called),
             )
             // Some apps keep an empty page at the end, ready to write on.
             for (page in note.pages.dropLastWhile { it.isEmpty }.ifEmpty { note.pages.take(1) }) {
@@ -322,3 +326,9 @@ private class NoteImport(private val context: Context, private val store: Librar
 
 /** How large text is that nobody chose a size for, on a page as wide as 1. */
 internal const val TEXT_OF_WIDTH = 0.034f
+
+/**
+ * The cover an imported note is given, as the files of other apps do not hold theirs. The color
+ * goes by the name, so that a batch is not all alike and the same note gets the same one again.
+ */
+private fun coverFor(name: String) = CoverDesign(CoverColor.entries[name.hashCode().mod(CoverColor.entries.size)], CoverLayout.Band).encode()
