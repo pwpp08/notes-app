@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -98,6 +99,10 @@ class Writing(
 private const val DETAIL = 2f
 private const val MOST = 1600f
 
+/** The most the card and its paper take: room for a few lines, not the whole tablet. */
+private val WIDE = 680.dp
+private val HIGH = 340.dp
+
 private const val PEN = 3.5f
 private const val ERASER = 28f
 
@@ -124,7 +129,7 @@ private fun pictureOf(lines: List<PadLine>, part: android.graphics.RectF): Bitma
 }
 
 /**
- * The paper for one side of a card, over the whole screen. Not a dialog: in a window of its own
+ * The paper for one side of a card, laid over the app. Not a dialog: in a window of its own
  * ink trails the pen. So it belongs at the root of the app, and dialogs step aside for it.
  */
 @Composable
@@ -184,56 +189,62 @@ fun HandwritingSheet(store: CardStore, writing: Writing, tools: Tools) {
 
     // Android's back button keeps what was written.
     BackHandler(onBack = ::done)
-    Column(Modifier.fillMaxSize().background(colors.page).stopTaps().safeDrawingPadding().padding(12.dp).testTag(HANDWRITING_SHEET)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconButton(R.drawable.ic_x, tr("Discard handwriting"), ::cancel)
-            Txt(writing.title, Modifier.weight(1f).semantics { heading() }, NotesType.cardTitle)
-            Button(if (saving) tr("Saving\u2026") else tr("Done"), ::done, primary = true)
-        }
-        if (trouble) Txt(tr("The handwriting could not be saved. It is still here."), Modifier.padding(top = 8.dp), color = colors.ink2, maxLines = 2)
-        Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp).clip(NotesShapes.panel).background(ComposeColor.White).border(1.dp, colors.line, NotesShapes.panel)) {
-            start?.let { begin ->
-                AndroidView(
-                    factory = {
-                        DrawingPad(it, begin.data) {
-                            version++
-                            pad?.data()?.let { now -> writing.onDraft(now.bytes()) }
-                        }.also { made -> pad = made }
-                    },
-                    // Android would take a line that starts at the edge of the screen for going back.
-                    modifier = Modifier.fillMaxSize().then(if (tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
-                    update = {
-                        it.tool = if (rubbing) DrawTool.Eraser else DrawTool.Pen
-                        it.color = color
-                        it.size = if (rubbing) ERASER else PEN
-                        it.fingerDraws = tools.fingerWrites
-                        it.pressureShare = tools.choices.pressure.share
-                    },
-                )
+    // A card in the middle, with the app dimmed behind it.
+    Box(Modifier.fillMaxSize().background(ComposeColor.Black.copy(alpha = 0.4f)).stopTaps().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = WIDE).fillMaxWidth().background(colors.page, NotesShapes.panel).border(1.dp, colors.line, NotesShapes.panel).padding(16.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconButton(R.drawable.ic_x, tr("Discard handwriting"), ::cancel)
+                Txt(writing.title, Modifier.weight(1f).semantics { heading() }, NotesType.cardTitle)
+                Button(if (saving) tr("Saving\u2026") else tr("Done"), ::done, primary = true)
             }
-        }
-        Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            val names = listOf(tr("Black"), tr("Blue"), tr("Red"))
-            for ((i, ink) in inks.withIndex()) {
-                val on = !rubbing && color == ink
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.RadioButton) {
-                        color = ink
-                        rubbing = false
-                    }.semantics {
-                        contentDescription = names[i]
-                        selected = on
-                    },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.size(34.dp).border(2.dp, if (on) colors.ink else ComposeColor.Transparent, CircleShape).padding(5.dp).background(ComposeColor(ink), CircleShape).border(1.dp, colors.line, CircleShape))
+            if (trouble) Txt(tr("The handwriting could not be saved. It is still here."), Modifier.padding(top = 8.dp), color = colors.ink2, maxLines = 2)
+            Box(
+                Modifier.weight(1f, fill = false).padding(vertical = 12.dp).heightIn(max = HIGH).fillMaxSize()
+                    .clip(NotesShapes.panel).background(ComposeColor.White).border(1.dp, colors.line, NotesShapes.panel).testTag(HANDWRITING_SHEET),
+            ) {
+                start?.let { begin ->
+                    AndroidView(
+                        factory = {
+                            DrawingPad(it, begin.data) {
+                                version++
+                                pad?.data()?.let { now -> writing.onDraft(now.bytes()) }
+                            }.also { made -> pad = made }
+                        },
+                        // Android would take a line that starts at the edge of the screen for going back.
+                        modifier = Modifier.fillMaxSize().then(if (tools.fingerWrites) Modifier.systemGestureExclusion() else Modifier),
+                        update = {
+                            it.tool = if (rubbing) DrawTool.Eraser else DrawTool.Pen
+                            it.color = color
+                            it.size = if (rubbing) ERASER else PEN
+                            it.fingerDraws = tools.fingerWrites
+                            it.pressureShare = tools.choices.pressure.share
+                        },
+                    )
                 }
             }
-            // A version is read, so that the buttons follow what can be taken back.
-            Tile(R.drawable.ic_eraser, tr("Eraser"), { rubbing = !rubbing }, on = rubbing)
-            Tile(R.drawable.ic_undo_2, tr("Undo"), { pad?.undo() }, enabled = version >= 0 && pad?.canUndo == true)
-            Tile(R.drawable.ic_redo_2, tr("Redo"), { pad?.redo() }, enabled = version >= 0 && pad?.canRedo == true)
-            Tile(R.drawable.ic_hand, tr("Write with a finger"), { tools.letFingerWrite(!tools.fingerWrites) }, on = tools.fingerWrites)
+            Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                val names = listOf(tr("Black"), tr("Blue"), tr("Red"))
+                for ((i, ink) in inks.withIndex()) {
+                    val on = !rubbing && color == ink
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.RadioButton) {
+                            color = ink
+                            rubbing = false
+                        }.semantics {
+                            contentDescription = names[i]
+                            selected = on
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(34.dp).border(2.dp, if (on) colors.ink else ComposeColor.Transparent, CircleShape).padding(5.dp).background(ComposeColor(ink), CircleShape).border(1.dp, colors.line, CircleShape))
+                    }
+                }
+                // A version is read, so that the buttons follow what can be taken back.
+                Tile(R.drawable.ic_eraser, tr("Eraser"), { rubbing = !rubbing }, on = rubbing)
+                Tile(R.drawable.ic_undo_2, tr("Undo"), { pad?.undo() }, enabled = version >= 0 && pad?.canUndo == true)
+                Tile(R.drawable.ic_redo_2, tr("Redo"), { pad?.redo() }, enabled = version >= 0 && pad?.canRedo == true)
+                Tile(R.drawable.ic_hand, tr("Write with a finger"), { tools.letFingerWrite(!tools.fingerWrites) }, on = tools.fingerWrites)
+            }
         }
     }
     if (asking) NotesDialog(tr("Discard changes?"), { asking = false }) {
