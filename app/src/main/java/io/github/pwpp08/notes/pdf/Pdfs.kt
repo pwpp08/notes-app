@@ -59,10 +59,14 @@ class Pdfs(private val context: Context, private val folder: File, private val s
         val file = file("${newId()}.pdf")
         try {
             val input = context.contentResolver.openInputStream(source) ?: throw IOException("No content")
+            var at = android.os.SystemClock.uptimeMillis()
             input.use { from -> file.outputStream().use { from.copyTo(it) } }
+            Log.i("NotesTiming", "import copy ${file.length() shr 10} KB ${android.os.SystemClock.uptimeMillis() - at} ms")
+            at = android.os.SystemClock.uptimeMillis()
             val sizes = openRenderer(file).use { pdf ->
                 List(pdf.pageCount) { i -> pdf.openPage(i).use { PageSize(it.width, it.height) } }
             }
+            Log.i("NotesTiming", "import sizes ${sizes.size} pages ${android.os.SystemClock.uptimeMillis() - at} ms")
             if (sizes.isEmpty()) throw PdfRefused(tr("That PDF has no pages."))
             ImportedPdf(file.name, nameOf(source), sizes)
         } catch (e: Exception) {
@@ -137,7 +141,8 @@ class Pdfs(private val context: Context, private val folder: File, private val s
     suspend fun open(name: String): PdfPages? = withContext(Dispatchers.IO) {
         file(name).takeIf { it.exists() }?.let {
             try {
-                PdfPages(openRenderer(it))
+                val at = android.os.SystemClock.uptimeMillis()
+                PdfPages(openRenderer(it)).also { Log.i("NotesTiming", "renderer open ${android.os.SystemClock.uptimeMillis() - at} ms") }
             } catch (e: IOException) {
                 Log.w("Pdfs", "Not readable (yet)", e)
                 null

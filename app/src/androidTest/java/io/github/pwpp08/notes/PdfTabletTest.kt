@@ -70,6 +70,74 @@ class PdfTabletTest : TabletTest() {
         if (!to.exists()) tests.assets.open("linear-algebra.pdf").use { from -> to.outputStream().use { from.copyTo(it) } }
     }
 
+    /** A page that takes long to draw: a scan under thousands of lines and words. */
+    private fun heavy(scan: Boolean, count: Int = 1): File = File(files.root, "heavy-$scan-$count.pdf").also { to ->
+        val random = java.util.Random(1)
+        val document = android.graphics.pdf.PdfDocument()
+        val paint = android.graphics.Paint()
+        repeat(count) { n ->
+            val page = document.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, n + 1).create())
+            if (scan) {
+                val picture = Bitmap.createBitmap(1654, 2339, Bitmap.Config.ARGB_8888)
+                picture.setPixels(IntArray(1654 * 2339) { Color.WHITE - random.nextInt(40) * 0x010101 }, 0, 1654, 0, 0, 1654, 2339)
+                page.canvas.drawBitmap(picture, null, android.graphics.Rect(0, 0, 595, 842), paint)
+                picture.recycle()
+            } else {
+                paint.textSize = 7f
+                repeat(6000) {
+                    val x = random.nextInt(560).toFloat()
+                    val y = random.nextInt(830).toFloat()
+                    page.canvas.drawLine(x, y, x + random.nextInt(30), y + random.nextInt(10), paint)
+                    page.canvas.drawText("word $it", x, y, paint)
+                }
+            }
+            document.finishPage(page)
+        }
+        to.outputStream().use(document::writeTo)
+        document.close()
+    }
+
+    @Test fun howLongAFirstOpenTakes() {
+        PDFBoxResourceLoader.init(context)
+        val big = File(files.root, "Textbook.pdf")
+        PDDocument.load(textbook()).use { pdf ->
+            val four = pdf.pages.toList()
+            repeat(149) { for (page in four) pdf.addPage(PDPage(COSDictionary(page.cosObject))) }
+            pdf.save(big)
+        }
+        val made = listOf(textbook(), big, heavy(scan = false), heavy(scan = true), heavy(scan = true, count = 40))
+        val store = show(sample())
+        for (file in made) {
+            val name = file.nameWithoutExtension
+            val start = SystemClock.uptimeMillis()
+            store.take(file)
+            Log.i("NotesTiming", "$name imported ${SystemClock.uptimeMillis() - start} ms")
+            compose.waitForIdle()
+            SystemClock.sleep(1500)
+            val tap = SystemClock.uptimeMillis()
+            tap(name)
+            Log.i("NotesTiming", "$name tapped ${SystemClock.uptimeMillis() - tap} ms")
+            var laid = false
+            var rough = false
+            var done = false
+            while (!done) {
+                compose.runOnUiThread {
+                    val view = find(compose.activity.window.decorView)
+                    if (view != null && view.width > 0 && !laid) { laid = true; Log.i("NotesTiming", "$name view ${SystemClock.uptimeMillis() - tap} ms") }
+                    val pdf = view?.pdf
+                    if (pdf != null && pdf.version > 0 && !rough) { rough = true; Log.i("NotesTiming", "$name rough ${SystemClock.uptimeMillis() - tap} ms") }
+                    if (pdf != null && pdf.idle) done = true
+                }
+                assertTrue(SystemClock.uptimeMillis() - tap < 90_000)
+                SystemClock.sleep(5)
+            }
+            Log.i("NotesTiming", "$name sharp ${SystemClock.uptimeMillis() - tap} ms")
+            device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            compose.waitForIdle()
+            SystemClock.sleep(1500)
+        }
+    }
+
     private fun LibraryStore.take(file: File): Doc = runBlocking {
         val library = ready()
         val sample = library.space("uni") != null
