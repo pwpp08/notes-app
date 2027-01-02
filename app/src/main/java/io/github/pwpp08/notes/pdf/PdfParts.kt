@@ -82,7 +82,8 @@ private class Lease(private val pdfs: Pdfs, private val name: String) : Remember
     /** Opens it if none was kept, waiting for a file that is still on its way. */
     suspend fun open() {
         while (pages == null) {
-            pages = pdfs.open(name)
+            pdfs.awaitWarm(name)
+            pages = pdfs.take(name) ?: pdfs.open(name)
             missing = pages == null
             if (missing) delay(2_000)
         }

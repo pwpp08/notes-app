@@ -27,6 +27,7 @@ import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
 import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -116,16 +117,30 @@ class Pdfs(private val context: Context, private val folder: File, private val s
         while (idle.size > KEPT) idle.removeAt(0).second.close()
     }
 
+    /** PDFs that [warm] is opening right now. Main thread only. */
+    private val warming = HashMap<String, Job>()
+
+    /** Waits for one that is being opened ahead, so that it is not opened and drawn twice. */
+    suspend fun awaitWarm(name: String) {
+        warming[name]?.join()
+    }
+
     /** Opens a PDF before it is asked for and draws [page] of it, to be there at once. */
     suspend fun warm(name: String, page: Int) {
-        if (idle.any { it.first == name }) return
-        val pages = open(name) ?: return
-        val screen = context.resources.displayMetrics
-        // Someone else got there while the file was being opened.
-        if (idle.any { it.first == name }) return pages.close()
-        pages.warm(page, screen.widthPixels.toFloat(), screen.density)
-        // Kept while it is still drawing, so that a view which asks now gets this one.
-        keep(name, pages)
+        if (name in warming || idle.any { it.first == name }) return
+        val opening = Job()
+        warming[name] = opening
+        val pages = try {
+            open(name)?.also {
+                val screen = context.resources.displayMetrics
+                it.warm(page, screen.widthPixels.toFloat(), screen.density)
+                // Kept while it is still drawing, so that a view which asks now gets this one.
+                keep(name, it)
+            }
+        } finally {
+            warming -= name
+            opening.complete()
+        } ?: return
         still(name, pages, page.coerceIn(0, pages.pageCount - 1))
     }
 

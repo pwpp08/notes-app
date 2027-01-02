@@ -88,7 +88,17 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
 
     /** Takes a picture of [page] that was drawn before, in place of the rough one. */
     fun stand(page: Int, picture: Bitmap) {
-        if (page in 0 until pageCount) rough.put(Piece(page), picture)
+        if (page !in 0 until pageCount) return
+        rough.put(Piece(page), picture)
+        // Sharp pieces need the size of the page, which drawing a rough one would have told.
+        scope.launch {
+            try {
+                withContext(lane) { page(page) }
+                onReady()
+            } catch (e: Exception) {
+                Log.w("PdfPages", "Page $page cannot be opened", e)
+            }
+        }
     }
 
     /** The rough pictures alone, for thumbnails. */
