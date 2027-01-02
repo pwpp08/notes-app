@@ -25,9 +25,7 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Pull requests 61 to 64 are joined on `claude/project-thread-t6q0pz` and go out as one release. Database version 20 (`decks.parentId`). No server change.
-
-The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13, `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
+Nothing waits. Pull requests 61 to 64 went out as one release on 2 January 2027, with database version 20 (`decks.parentId`) and no server change. The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13, `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
 
 Two tablet tests fail now and then and pass when run again: `ThingsOnPageTabletTest#anEmptyBoxLeavesNothing` and `TutorTest#whatIsNotCircledStaysOut`. The causes are not known.
 
