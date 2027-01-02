@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.triStateToggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -34,6 +35,9 @@ import io.github.pwpp08.notes.words.tr
 
 /** How far to the right a deck inside others begins. */
 internal val STEP = 24.dp
+
+/** Square, so that a tick is not taken for a choice of only one. */
+private val BOX = RoundedCornerShape(6.dp)
 
 /** The decks of [top] and inside them, each with how deep it is. Those inside a folded one are left out. */
 private fun shown(study: Study, top: List<Deck>, folded: Map<String, Boolean>): List<Pair<Deck, Int>> {
@@ -112,9 +116,9 @@ internal fun DeckChecks(study: Study, top: List<Deck>, without: Set<String>, onC
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(22.dp).clip(NotesShapes.control)
+                Modifier.size(22.dp).clip(BOX)
                     .background(if (state == ToggleableState.Off) colors.surface else colors.action)
-                    .border(1.5.dp, if (state == ToggleableState.Off) colors.ink3 else colors.action, NotesShapes.control),
+                    .border(1.5.dp, if (state == ToggleableState.Off) colors.ink3 else colors.action, BOX),
                 contentAlignment = Alignment.Center,
             ) {
                 if (state != ToggleableState.Off) Icon(if (state == ToggleableState.On) R.drawable.ic_check else R.drawable.ic_minus, tint = colors.onAction, size = 14.dp)
