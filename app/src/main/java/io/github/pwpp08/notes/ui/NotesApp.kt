@@ -159,6 +159,19 @@ object Place {
     fun doc(id: String) = "doc:$id"
 }
 
+/**
+ * Where the app starts when [chosen] is the page asked for. Home lies under it, so Back leads there and then out, as
+ * from the sidebar. A space that is gone, and the tutors on a phone, which has no way to them, leave Home alone.
+ */
+fun startTrail(chosen: String, library: Library, viewer: Boolean): List<String> {
+    val there = when (chosen) {
+        Place.TUTORS -> !viewer
+        Place.FLASHCARDS -> true
+        else -> chosen.startsWith("space:") && library.space(chosen.removePrefix("space:")) != null
+    }
+    return if (there) listOf(Place.HOME, chosen) else listOf(Place.HOME)
+}
+
 fun Item.place() = when (this) {
     is Space -> Place.space(id)
     is Folder -> Place.folder(id)
@@ -325,7 +338,9 @@ private fun LoadedApp(
 ) {
     val scope = rememberCoroutineScope()
     val readings = LocalReadings.current
-    var trail by rememberSaveable { mutableStateOf(arrayListOf(Place.HOME)) }
+    // Only for a fresh start: Android brings back the page a person was on when it had closed the app by itself.
+    val viewer = LocalRoom.current.viewer
+    var trail by rememberSaveable { mutableStateOf(ArrayList(startTrail(tools.choices.openOn, library, viewer))) }
     var openTabs by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val dragState = remember { LibraryDragState() }
     var ask by remember { mutableStateOf<Ask?>(null) }

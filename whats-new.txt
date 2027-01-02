@@ -1,3 +1,4 @@
+Choose which page Notely opens on: Home, AI Tutors, Flashcards or one of your spaces. It is in Settings.
 Tapping Back twice in a hurry no longer closes Notely.
 Drag the new bottom handle of selected handwriting to set the gap between its lines.
 A new standard toolbar: pens first, then undo, attach and more tools. If you arranged your own, it stays; Reset gives you the new one.

@@ -3,6 +3,11 @@ package io.github.pwpp08.notes
 import android.content.SharedPreferences
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import io.github.pwpp08.notes.data.Library
+import io.github.pwpp08.notes.data.Rows
+import io.github.pwpp08.notes.data.Space
+import io.github.pwpp08.notes.ui.Place
+import io.github.pwpp08.notes.ui.startTrail
 import io.github.pwpp08.notes.settings.PenButton
 import io.github.pwpp08.notes.settings.Settings
 import io.github.pwpp08.notes.settings.VideoApp
@@ -180,6 +185,18 @@ class SettingsTest {
 
         val closed = listOf(0f, 0f, 10f, 0f, 10f, 10f, 0f, 0f)
         assertEquals(null, io.github.pwpp08.notes.ui.page.ringClosureOf(closed))
+    }
+
+    @Test fun theAppStartsOnTheChosenPageAndOnHomeWhenItIsGone() {
+        val library = Library(Rows(listOf(Space("s1", "School", createdAt = 1), Space("s2", "Old", createdAt = 2, trashedAt = 3))))
+        assertEquals(listOf(Place.HOME), startTrail(Settings(fakePrefs()).openOn, library, viewer = false))
+        for (chosen in listOf(Place.TUTORS, Place.FLASHCARDS, Place.space("s1"))) {
+            assertEquals(listOf(Place.HOME, chosen), startTrail(chosen, library, viewer = false))
+        }
+        for (gone in listOf(Place.space("s2"), Place.space("never"), "a page of a newer version")) {
+            assertEquals(listOf(Place.HOME), startTrail(gone, library, viewer = false))
+        }
+        assertEquals("a phone has no tutors", listOf(Place.HOME), startTrail(Place.TUTORS, library, viewer = true))
     }
 
     private fun fakePrefs(): SharedPreferences {
