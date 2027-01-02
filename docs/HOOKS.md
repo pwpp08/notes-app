@@ -170,6 +170,12 @@ What another app opens or shares arrives in `extractFiles` (`MainActivity.kt`) a
 - A stretch is saved as it was heard first, then `Corrector` goes over it and it is saved again. `Word.heard` is what stood there before, the fourth value in the row's JSON, which older versions pass over. A `Word` can hold several words once it was corrected.
 - `corrected` takes a correction only when the words it quotes stand in that line, once. Keep it that strict: the AI miscounts and misquotes.
 
+## Handwritten cards
+
+- A side written with the pen is `frontPicture` or `backPicture`, named `<id>.ink.png`, with the strokes in the PNG as in a drawing. No column of its own. Anything that lists or shows a card has to show its pictures, since its text may be empty.
+- Circled ink is `.ink.png` too but holds no strokes, so it cannot be written on again (`writtenIn`).
+- The paper (`HandwritingSheet`) is drawn at the root in `NotesApp`, asked for through `CardStore.writing`, and the dialog steps aside meanwhile: in a dialog's window ink trails the pen.
+
 ## Quizzes
 
 - `ReviewPane`, `Study` and `Fsrs` know nothing of quizzes. A `Quiz` goes through a fixed list of cards and calls `store.grade` for those that are due today; everything else is practice and leaves no trace.

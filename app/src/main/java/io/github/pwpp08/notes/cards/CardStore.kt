@@ -48,6 +48,8 @@ class CardStore(
     /** The card being made from circled ink, if any, and the deck the last one went to. */
     var lassoCard by mutableStateOf<LassoCard?>(null)
     var lastDeck: String? = null
+    /** The side of a card being written with the pen, shown over the whole app. */
+    var writing by mutableStateOf<Writing?>(null)
     /** The kind of card the tutor was last asked for. */
     var lastKind = QuizMode.Flashcards
 

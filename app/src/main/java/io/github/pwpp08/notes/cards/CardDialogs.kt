@@ -21,10 +21,12 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,6 +37,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -55,6 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 
 @Composable
@@ -102,21 +106,53 @@ fun CardDialog(store: CardStore, deckId: String, card: Card?, onClose: () -> Uni
             if (name != null) if (forFront) frontPicture = name else backPicture = name
         }
     }
+    /** The side being written with the pen, true for the front, and its strokes so far. */
+    var writingFront by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var draft by rememberSaveable { mutableStateOf<ByteArray?>(null) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun write(front: Boolean) {
+        keyboard?.hide()
+        draft = null
+        writingFront = front
+    }
+    writingFront?.let { onFront ->
+        val title = if (onFront) tr("Front#card") else tr("Back#card")
+        DisposableEffect(onFront) {
+            fun close() {
+                writingFront = null
+                draft = null
+            }
+            store.writing = Writing(title, if (onFront) frontPicture else backPicture, draft, { draft = it }, { name ->
+                val old = if (onFront) frontPicture.also { frontPicture = name } else backPicture.also { backPicture = name }
+                old?.let { store.work { dropPicture(it) } }
+                close()
+            }, ::close)
+            onDispose { store.writing = null }
+        }
+    }
+    /** A picture that no saved card shows goes when the editor is closed without saving. */
+    fun leave() {
+        val unsaved = listOfNotNull(frontPicture, backPicture)
+        store.work { unsaved.forEach { dropPicture(it) } }
+        onClose()
+    }
     fun choose(front: Boolean) {
         forFront = front
         pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
-    NotesDialog(if (card == null) tr("Add cards") else tr("Edit card"), onClose) {
-        if (card == null) LaunchedEffect(Unit) { focus.requestFocus() }
+    // The dialog is a window of its own and would cover the paper, so it steps aside meanwhile.
+    if (writingFront == null) NotesDialog(if (card == null) tr("Add cards") else tr("Edit card"), ::leave) {
+        // Not for a card that is being written by hand: the keyboard would only be in the way.
+        if (card == null) LaunchedEffect(Unit) { if (frontPicture == null && backPicture == null) focus.requestFocus() }
         KindPicker(QuizMode.types, kind, wrap = false) { picked ->
             // What was typed stays, written the way the new kind is typed.
             val typed = typedBack(picked, backOf(kind, back.text.toString()))
             kind = picked
             back.setTextAndPlaceCursorAtEnd(typed)
         }
-        Side(tr("Front#card"), front, frontPicture, Modifier.focusRequester(focus), { choose(true) }) { frontPicture = null }
-        Side(tr("Back#card"), back, backPicture, Modifier, { choose(false) }, backHint(kind)) { backPicture = null }
+        Side(tr("Front#card"), front, frontPicture, Modifier.focusRequester(focus), { choose(true) }, onWrite = { write(true) }) { frontPicture = null }
+        Side(tr("Back#card"), back, backPicture, Modifier, { choose(false) }, backHint(kind), { write(false) }) { backPicture = null }
         if (kind == QuizMode.Choice) Side(tr("Wrong options"), wrong, null, Modifier, null, tr("Three of them, one on each line")) {}
         if (kind == QuizMode.TrueFalse) Side(tr("Wrong answer"), wrong, null, Modifier, null, tr("One that could be believed")) {}
         problem?.let { Txt(it, style = NotesType.caption, color = colors.ink2) }
@@ -134,13 +170,15 @@ fun CardDialog(store: CardStore, deckId: String, card: Card?, onClose: () -> Uni
             if (card == null) {
                 val new = NewCard(f, b, frontPicture, backPicture, w)
                 scope.launch { store.addCards(deckId, listOf(new)) }
+                // Back to typing only for somebody who typed this one.
+                val typed = f.isNotEmpty()
                 front.clearText()
                 back.clearText()
                 wrong.clearText()
                 frontPicture = null
                 backPicture = null
                 added++
-                focus.requestFocus()
+                if (typed) focus.requestFocus()
             } else {
                 scope.launch {
                     store.changeCard(card.copy(front = f, back = b, frontPicture = frontPicture, backPicture = backPicture, wrong = w))
@@ -183,6 +221,8 @@ internal fun Side(
     modifier: Modifier,
     onPick: (() -> Unit)?,
     hint: String = if (name == tr("Front#card")) tr("Question") else tr("Answer"),
+    /** Opens the paper for this side, where that is offered. */
+    onWrite: (() -> Unit)? = null,
     onDrop: () -> Unit,
 ) {
     Txt(name, style = NotesType.caption, color = colors.ink3)
@@ -201,6 +241,9 @@ internal fun Side(
                     if (text.text.isEmpty()) Txt(hint, color = colors.ink3)
                     input()
                 }
+                if (onWrite != null && picture == null) {
+                    IconButton(R.drawable.ic_pencil, tr("Write {0} by hand", name.inSentence()), onWrite, tint = colors.ink3)
+                }
                 if (onPick != null && picture == null) {
                     IconButton(R.drawable.ic_image_plus, tr("Add picture to {0}", name.inSentence()), onPick, tint = colors.ink3)
                 }
@@ -208,7 +251,13 @@ internal fun Side(
         },
     )
     if (picture != null) Row(verticalAlignment = Alignment.CenterVertically) {
+        // Only what was written here can be written on again: a photo or circled ink holds no strokes.
+        val folder = LocalCards.current.pictures
+        val written by produceState(false, picture) {
+            value = onWrite != null && withContext(Dispatchers.IO) { writtenIn(File(folder, picture)) != null }
+        }
         CardPicture(picture, Modifier.weight(1f, fill = false).heightIn(max = 140.dp))
+        if (written && onWrite != null) IconButton(R.drawable.ic_pencil, tr("Change handwriting on {0}", name.inSentence()), onWrite)
         IconButton(R.drawable.ic_x, tr("Remove picture from {0}", name.inSentence()), onDrop)
     }
 }

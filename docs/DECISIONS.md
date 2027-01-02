@@ -253,6 +253,14 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | The kind is not saved on the card, it is read from what is on it | Agent | No database or sync change, and older versions show the same card |
 | Flashcards made by themselves stay plain question and answer | Agent | A waiting suggestion has nowhere to keep wrong options; that needs a database version |
 
+## Handwritten flashcards (2 January 2027)
+
+| Decision | By | Why |
+| --- | --- | --- |
+| The sides of a card can be written with the pen | Owner | |
+| They stay handwriting, on a paper of their own, and are not turned into typed text | Agent | Formulas and sketches survive, and a misread word cannot make a card wrong |
+| Saved as the side's picture with the strokes inside | Agent | No database or sync change, Anki export works, and older versions show the card |
+
 ## Pen picker and toolbar
 
 | Decision | By | Why |

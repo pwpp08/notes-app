@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.R
+import io.github.pwpp08.notes.cards.CardPicture
 import io.github.pwpp08.notes.cards.LocalCards
 import io.github.pwpp08.notes.data.Sticky
 import io.github.pwpp08.notes.data.Tape
@@ -143,6 +144,7 @@ fun LinkTapeCardDialog(editor: PageEditor, tapeId: String, onClose: () -> Unit) 
                 ) {
                     Column(Modifier.weight(1f)) {
                         Txt(card.front.ifBlank { tr("Flashcard") }, color = if (active) colors.ink else colors.ink2, maxLines = 2)
+                        card.frontPicture?.let { CardPicture(it, Modifier.heightIn(max = 48.dp)) }
                         if (card.back.isNotBlank()) {
                             Txt(card.back, style = NotesType.caption, color = colors.ink3, maxLines = 1)
                         }
@@ -174,10 +176,12 @@ fun RecallMaskDialog(cardId: String, onReveal: () -> Unit, onClose: () -> Unit) 
     }
 
     NotesDialog(tr("Recall"), onClose) {
-        Txt(card.front, style = NotesType.body, color = colors.ink)
+        if (card.front.isNotBlank()) Txt(card.front, style = NotesType.body, color = colors.ink)
+        card.frontPicture?.let { CardPicture(it, Modifier.heightIn(max = 200.dp)) }
         Field(tr("Your answer"), answer, tr("Recall before revealing")) { answer = it }
         if (shown) {
-            Txt(card.back, style = NotesType.body, color = colors.green)
+            if (card.back.isNotBlank()) Txt(card.back, style = NotesType.body, color = colors.green)
+            card.backPicture?.let { CardPicture(it, Modifier.heightIn(max = 200.dp)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!shown) {
