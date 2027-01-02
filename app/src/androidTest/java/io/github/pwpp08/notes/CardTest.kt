@@ -5,6 +5,7 @@ import io.github.pwpp08.notes.cards.writtenIn
 import io.github.pwpp08.notes.cards.HANDWRITING_SHEET
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
 import android.view.MotionEvent
 import android.view.InputDevice
 import android.os.SystemClock
@@ -207,7 +208,11 @@ class CardTest : TabletTest() {
         tap("Add card")
         press("Write front by hand")
         penLine(0.4f)
+        // The line can be taken back, and drawn again.
+        compose.waitUntil("Undo to wake", 10_000) { count(hasContentDescription("Undo") and isEnabled()) > 0 }
         shot("cards-writing")
+        press("Undo")
+        press("Redo")
         tap("Done")
         press("Write back by hand")
         penLine(0.6f)
