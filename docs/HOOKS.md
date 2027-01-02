@@ -71,6 +71,8 @@ What another app opens or shares arrives in `extractFiles` (`MainActivity.kt`) a
 
 - `reading/MathHand.kt` writes an answer in the person's own signs: from the line itself, then the typeface studio, then `math_hand.json` (lines whose answer was kept), then numbers in their notes, then plain drawn lines.
 - A stroke of an answer names the ink it answers in its id (`answerId`, `sourcesOf`), so no column was needed. `PageEditor.commit` takes it away with any of those strokes, in the same step to undo. Copies get ordinary ids and stay.
+- `Readings.readMath` cuts a line at its powers (`atPowers`) and reads the stretches by themselves. A reading with fewer signs than the ink is thrown away (`saysAll`): it left something out.
+- `SumLayer` remembers what was answered while the document is open, and writes the answer anew when that line changes.
 - `PageView.onOffer` gets a still tap of the pen or a finger first. A faint offer takes no touches otherwise, so writing over it works.
 
 ## Things on a page

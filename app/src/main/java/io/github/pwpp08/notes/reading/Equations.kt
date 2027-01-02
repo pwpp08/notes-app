@@ -185,7 +185,8 @@ private class Equation(private val left: Side, private val right: Side, private 
             if (below.at(root).sign == 0) return null
             listOf(root.text(comma))
         } else roots(all.plain(), below) ?: return null
-        val answer = if (answers.size == 1) listOf("$unknown = ${answers[0]}")
+        val answer = if (answers.isEmpty()) listOf("$unknown \u2208 \u2205")
+        else if (answers.size == 1) listOf("$unknown = ${answers[0]}")
         else answers.mapIndexed { i, a -> "$unknown${'\u2081' + i} = $a" }
         // A number that long was misread, or is no help.
         if (answer.any { it.length > 24 }) return null
@@ -196,8 +197,8 @@ private class Equation(private val left: Side, private val right: Side, private 
         val (a, b, c) = Triple(all[2], all[1], all[0])
         if (all.degree == 2 && b.sign == 0) {
             val square = -c / a
-            if (square.sign < 0) return null
             step("$unknown\u00B2 = ${square.text(comma)}")
+            if (square.sign < 0) return none()
         } else step("${all.text()} = 0")
         val found = ArrayList<Ratio>()
         var rest = all
@@ -210,13 +211,20 @@ private class Equation(private val left: Side, private val right: Side, private 
         if (rest.degree == 2) {
             val odd = rest.plain()
             val under = odd[1] * odd[1] - Ratio(4) * odd[2] * odd[0]
-            if (under.sign > 0) return if (found.isEmpty()) listOf(surd(odd, under.above)) else null
+            if (under.sign > 0) return if (found.isEmpty()) surds(odd, under.above) else null
+            if (under.sign < 0 && found.isEmpty()) {
+                step("D = ${under.text(null)} < 0")
+                return none()
+            }
         }
         if (found.isEmpty()) return null
         // The product is the clever way, and shows why there are two answers.
         if (rest.degree == 0 && b.sign != 0 && all.degree == 2) step(product(found))
         return found.distinct().filter { below.at(it).sign != 0 }.sortedWith { x, y -> (x - y).sign }.map { it.text(comma) }.ifEmpty { null }
     }
+
+    /** No number that is on the line of numbers. */
+    private fun none() = emptyList<String>()
 
     private fun product(roots: List<Ratio>): String {
         val factors = roots.sortedBy { if (it.sign == 0) 0 else 1 }.map { root -> if (root.sign == 0) "$unknown" else "(${Powers(listOf(-root, Ratio.ONE)).plain().text()})" }
@@ -246,8 +254,8 @@ private class Equation(private val left: Side, private val right: Side, private 
         return null
     }
 
-    /** Both roots of a square that does not come out even, such as 1 ± √2. */
-    private fun surd(p: Powers, under: BigInteger): String {
+    /** Both roots of a square that does not come out even, such as 1 - √2 and 1 + √2, the smaller first. */
+    private fun surds(p: Powers, under: BigInteger): List<String> {
         if (under > BIG) throw ArithmeticException("Too large")
         var inside = under.toLong()
         var outside = 1L
@@ -258,12 +266,13 @@ private class Equation(private val left: Side, private val right: Side, private 
         val shared = middle.gcd(BigInteger.valueOf(outside)).gcd(below)
         val before = Ratio(middle / shared)
         val many = BigInteger.valueOf(outside) / shared
-        val root = "\u00B1" + (if (many == BigInteger.ONE) "" else "$many") + "\u221A$inside"
-        val line = if (before.sign == 0) root else "${before.text(null)} ${root[0]} ${root.drop(1)}"
+        val root = (if (many == BigInteger.ONE) "" else "$many") + "\u221A$inside"
         val under2 = below / shared
-        return if (under2 == BigInteger.ONE) line else if (before.sign == 0) "$line/$under2" else "($line)/$under2"
+        return listOf(MINUS, '+').map { sign ->
+            val line = if (before.sign == 0) (if (sign == MINUS) "$MINUS$root" else root) else "${before.text(null)} $sign $root"
+            if (under2 == BigInteger.ONE) line else if (before.sign == 0) "$line/$under2" else "($line)/$under2"
+        }
     }
-
 
     /** Reads one side. Anything unexpected ends it with an [IllegalArgumentException]. */
     private class Reader(private val text: String, private val unknown: Char) {
@@ -318,6 +327,8 @@ private class Equation(private val left: Side, private val right: Side, private 
             // Two numbers with a gap between them may be one number, or a sign that was missed.
             if (Regex("[\\d.,]\\s+[\\d.,]").containsMatchIn(line)) return null
             val plain = signed(line.filterNot(Char::isWhitespace).lowercase())
+                // "15x2" where x is also the unknown is a power that was not seen as one, not a product.
+                .also { if (Regex("\\d[x\u00D7]\\d").containsMatchIn(it) && Regex("(?<!\\d)[x\u00D7]|[x\u00D7](?!\\d)").containsMatchIn(it)) return null }
                 .replace(Regex("(?<=\\d)[x\u00D7](?=\\d)"), "*")
                 // Before a sign or at the end nothing can be multiplied, so it was the letter.
                 .replace(Regex("\u00D7(?=[-+=)*/^]|$)"), "x").replace('\u00D7', '*')

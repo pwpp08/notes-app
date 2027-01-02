@@ -2,6 +2,8 @@ package io.github.pwpp08.notes
 
 import io.github.pwpp08.notes.reading.Scrap
 import io.github.pwpp08.notes.reading.answerId
+import io.github.pwpp08.notes.reading.atPowers
+import io.github.pwpp08.notes.reading.saysAll
 import io.github.pwpp08.notes.reading.layOut
 import io.github.pwpp08.notes.reading.learnFrom
 import io.github.pwpp08.notes.reading.shortId
@@ -25,6 +27,24 @@ class MathHandTest {
     )
 
     @Test fun strokesThatOverlapAreOneSign() = assertEquals(listOf(1, 2, 1, 2), signBoxes(sum).map { it.size })
+
+    // 5 x² - 1: a figure 40 high, a smaller x, its power, a minus and a one.
+    private val square = listOf(
+        stroke(1, 0f, 60f, 20f, 100f), stroke(2, 40f, 76f, 60f, 100f), stroke(3, 60f, 76f, 40f, 100f),
+        stroke(4, 58f, 50f, 70f, 74f), stroke(5, 90f, 82f, 110f, 82f), stroke(6, 130f, 60f, 132f, 100f),
+    )
+
+    @Test fun aRaisedFigureIsAPower() {
+        val parts = atPowers(square)
+        assertEquals(listOf(false, true, false), parts.map { it.raised })
+        assertEquals(listOf("s4"), parts[1].scraps.map { it.id })
+        assertEquals(listOf(false), atPowers(sum).map { it.raised })
+    }
+
+    @Test fun aReadingThatLeftASignOutIsNotBelieved() {
+        assertTrue(saysAll("1 + 1 =", sum))
+        assertTrue(!saysAll("11 =", sum))
+    }
 
     @Test fun theAnswerIsWrittenWithTheirOwnSigns() {
         val (writing, signs) = learnFrom("1 + 1 =", sum)
