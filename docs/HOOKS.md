@@ -147,6 +147,8 @@ What another app opens or shares arrives in `extractFiles` (`MainActivity.kt`) a
 
 ## Beside the page
 
+- An open PDF (`PdfPages`) is not closed when it leaves the screen. Take one with `pdfs.take(name) ?: pdfs.open(name)` and give it back with `pdfs.keep`, as `pdfOf` does. Only one view at a time has each, since it draws for one zoom and tells one view. `pdfs.warm` opens one ahead. Android short of memory, or the app out of sight, closes those kept.
+
 - `tools.readBeside(host, doc)` opens a document in the side panel; `BesidePane` shows it. The reader is a `PageView` with a `Grab`: it does not write, and its editor must not be changed.
 - `Carry` holds the piece on its way. `Carry.spotOf` says where on the page it would land, `putDown` saves it as an `Image` item with a `SnapshotSource`, in one step to undo. `CarryLayer` draws it above everything, so it is in the `Box` of `PageScreen`, not in the panel.
 - `Stencil` finds pieces and knows nothing of Android. It joins what is close, then the rows between ruled lines, then single words beside those. Its limits (`ASIDE`, `BELOW`, `ROW`, `NAMES`) were set by looking at two scientific papers and `charts.pdf`; the caption of a figure is left out, which the box can put right. `PieceTest` holds the cases.

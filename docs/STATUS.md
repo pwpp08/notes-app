@@ -50,6 +50,7 @@ Never tried:
 
 All of this passed on virtual devices or was never run at all. Nobody has reported back from a real tablet yet.
 
+- **Switching PDFs with large real books and scans:** timed on a virtual tablet with small PDFs only. How much memory four open books take on the Tab, and whether the first opening of a heavy scan is quick enough, is not known.
 - **The split screen with a real S Pen and hand:** resting the hand on one half while writing on the other, the pen's button and tool wheel on the second half, and how it does with a large book.
 - **The drawing suite with a real S Pen:** delay, how each of the eight tools feels (all sizes and strengths are guesses, and **may not change once people have them**), palm rejection, and a drawing with thousands of strokes.
 - **The drawing suite with a real S Pen:** whether the delay the owner felt in 1.0.471 is gone (the likely causes are fixed, but a virtual tablet cannot show it), how each of the eight tools feels (all sizes and strengths are guesses, and **may not change once people have them**), palm rejection, and a drawing with thousands of strokes.

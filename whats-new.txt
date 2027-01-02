@@ -1,6 +1,7 @@
 Math: a kept answer is written anew when you change its equation, powers are read as powers, and both solutions are shown, or that there is none.
 Choose which page Notely opens on: Home, AI Tutors, Flashcards or one of your spaces. It is in Settings.
 Spelling underlines make far fewer false alarms: whole English and Hungarian dictionaries, no lines under numbers, and a line goes as soon as you erase the word.
+PDFs come up faster: switching between your notes and attached PDFs no longer loads the PDF again.
 Tapping Back twice in a hurry no longer closes Notely.
 Drag the new bottom handle of selected handwriting to set the gap between its lines.
 A new standard toolbar: pens first, then undo, attach and more tools. If you arranged your own, it stays; Reset gives you the new one.
