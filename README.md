@@ -8,7 +8,7 @@ This page says what the app does and which part of the code does it. The code is
 
 ## What there is
 
-Steps 1 and 2: Home (with New Folder), spaces with pictures, nested folders with custom colors and icons, pins, starred documents, Quick note and Quick record shortcuts, search, rename, move, trash and restore, light and dark.
+Steps 1 and 2: Home (with New Folder), spaces with pictures, nested folders with custom colors and icons, pins, starred documents, Quick note and Quick record shortcuts, search, rename, move, trash and restore, light and dark. Holding a document chooses it: several can be moved, starred or thrown away together from a bar at the bottom, and one has everything else under More (`Selecting.kt`).
 
 Step 3: pages with pen, highlighter, eraser, lasso, undo and redo, and three presets each for pen and highlighter.
 
@@ -44,7 +44,7 @@ Step 8: circle something and ask for the next step, videos, an explanation or a 
 
 Step 9: backup to one file and restore, and sync between tablets. `sync/ChangeLog.kt` notes when every row and column last changed, with triggers, for every table that has a text `id`. `sync/RowState.kt` merges two versions of a row, `sync/Changes.kt` works them into the database, `sync/Repair.kt` puts right what clashes afterwards, and `sync/Sync.kt` decides when. `backup/Backup.kt` describes the backup file. It starts once somebody signs in.
 
-Covers, note styles and page settings, in `style/`: "Edit cover" in a document's menu gives it a layout, a pattern or picture, a color, a title and a sticker (`Cover.kt`). "Note style" in the Paper menu also offers printed paper for study, planning and journals (`Templates.kt`), and "Page settings" chooses the paper's color and whether pages scroll downwards, sideways one at a time or two beside each other. `StyleDialogs.kt` is the three dialogs. Covers and prints are drawn by the app; no picture files.
+Covers, note styles and page settings, in `style/`: "Edit cover" in a document's menu gives it a layout, a pattern or picture, a color, a title and a sticker (`Cover.kt`). "Note style", in the Paper menu and the document's menu, also offers printed paper for study, planning and journals (`Templates.kt`) and, below under Page settings, the paper's color and whether pages scroll downwards, sideways one at a time or two beside each other. `StyleDialogs.kt` is the dialog. In the library documents stand upright, and a cover is 0.78 as wide as it is high (`COVER_RATIO`). Covers and prints are drawn by the app; no picture files.
 
 Step 5, in `pdf/`: PDFs are documents of type `Pdf` whose pages point at the pages of one file (`Page.pdfPage`). The file is kept as it came; ink, margins and page order live in the database.
 

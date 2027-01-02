@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import io.github.pwpp08.notes.style.COVER_RATIO
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -305,9 +307,9 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
     else {
         Row(
             Modifier.padding(top = 20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = gutter),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            for (doc in shown.take(12)) DocCard(doc, library, actions, 280.dp)
+            for (doc in shown.take(12)) DocCard(doc, library, actions)
         }
     }
     val topFolders = library.folders.filter { it.parentId == null }.sortedBy { it.name.lowercase() }
@@ -383,89 +385,82 @@ private fun NewCard(name: String, icon: Int, tint: Color, modifier: Modifier, ta
 }
 
 @Composable
-private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = cardWidth()) {
+private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = docWidth()) {
     val drag = LocalLibraryDrag.current
+    val selecting = LocalSelecting.current
     val haptic = LocalHapticFeedback.current
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val lifted = drag?.dragging?.id == doc.id
-    MenuButton(
-        { openMenu ->
-            Column(
-                Modifier.width(width)
-                    .alpha(if (lifted) 0.45f else 1f)
-                    .clip(NotesShapes.doc)
-                    .background(colors.card)
-                    .border(1.dp, colors.line, NotesShapes.doc)
-                    .onGloballyPositioned { coords = it }
-                    .clickable(role = Role.Button) { actions.open(Place.doc(doc.id)) }
-                    .pointerInput(doc.id, library, drag) {
-                        if (drag == null) return@pointerInput
-                        var moved = Offset.Zero
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { start ->
-                                val root = coords?.localToRoot(start) ?: start
-                                moved = Offset.Zero
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                drag.start(doc, root)
-                            },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                moved += amount
-                                drag.move(amount, library.blockedFor(doc))
-                            },
-                            onDragEnd = {
-                                val target = drag.finish(library.blockedFor(doc))
-                                if (target != null) actions.move(doc, target.spaceId, target.folderId)
-                                else if (moved.getDistance() < 12f) openMenu()
-                            },
-                            onDragCancel = { drag.cancel() },
-                        )
+    val chosen = selecting != null && doc.id in selecting.ids
+    Column(
+        Modifier.width(width)
+            .alpha(if (lifted) 0.45f else 1f)
+            .clip(NotesShapes.control)
+            .onGloballyPositioned { coords = it }
+            .clickable(role = Role.Button) { if (selecting?.on == true) selecting.toggle(doc.id) else actions.open(Place.doc(doc.id)) }
+            .semantics { selected = chosen }
+            .pointerInput(doc.id, library, drag, selecting) {
+                if (drag == null) return@pointerInput
+                var moved = Offset.Zero
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { start ->
+                        val root = coords?.localToRoot(start) ?: start
+                        moved = Offset.Zero
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        drag.start(doc, root)
                     },
-            ) {
-                Thumbnail(doc, library)
-                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
-                Row(
-                    Modifier.padding(start = if (LocalRoom.current.phone) 20.dp else 14.dp, top = 8.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(doc.type.icon(), tint = doc.type.tint())
-                    Column(Modifier.weight(1f)) {
-                        Txt(doc.name)
-                        Txt(
-                            tr("Edited {0}", ago(System.currentTimeMillis() - doc.editedAt)),
-                            style = NotesType.caption, color = colors.ink3,
-                        )
-                    }
-                    IconButton(R.drawable.ic_ellipsis, tr("More about {0}", doc.name), openMenu, tint = colors.ink3, iconSize = 16.dp)
-                }
-            }
-        },
-        menuFor(doc, library, actions),
-    )
+                    onDrag = { change, amount ->
+                        change.consume()
+                        moved += amount
+                        drag.move(amount, library.blockedFor(doc))
+                    },
+                    onDragEnd = {
+                        // Held and let go chooses it; carried somewhere moves it.
+                        val target = drag.finish(library.blockedFor(doc))
+                        if (target != null) actions.move(doc, target.spaceId, target.folderId)
+                        else if (moved.getDistance() < 12f) selecting?.toggle(doc.id)
+                    },
+                    onDragCancel = { drag.cancel() },
+                )
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box {
+            Thumbnail(doc, library)
+            if (selecting?.on == true) ChoiceMark(chosen, Modifier.align(Alignment.TopStart).padding(8.dp))
+        }
+        Txt(doc.name, Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp))
+        // Under the name, so that a short name keeps the whole width for itself.
+        Row(
+            Modifier.padding(bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(doc.type.icon(), tint = doc.type.tint(), size = 12.dp)
+            Txt(
+                tr("Edited {0}", ago(System.currentTimeMillis() - doc.editedAt)),
+                style = NotesType.caption, color = colors.ink3,
+            )
+        }
+    }
 }
 
+/** A document as it would stand on a shelf: its cover, or else a sheet of what is in it. */
 @Composable
 private fun Thumbnail(doc: Doc, library: Library) {
-    val phone = LocalRoom.current.phone
-    val height = if (phone) 168.dp else 140.dp
     val cover = doc.cover
-    Box(
-        Modifier.fillMaxWidth().height(height)
-            .background(if (doc.type == DocType.Canvas && cover == null) colors.canvas else colors.thumb),
-        contentAlignment = if (phone && cover == null) Alignment.BottomCenter else Alignment.Center,
-    ) {
+    Box(Modifier.fillMaxWidth().aspectRatio(COVER_RATIO)) {
         if (cover != null) {
-            CoverPicture(CoverDesign.of(cover), doc.name, Modifier.padding(vertical = 8.dp).fillMaxHeight())
-        } else if (phone) {
-            // A page lies on its desk, a canvas has no edges.
-            DocPicture(doc, library, if (doc.type == DocType.Canvas) Modifier.fillMaxSize() else Modifier.padding(top = 20.dp).fillMaxWidth(.76f).fillMaxHeight())
+            CoverPicture(CoverDesign.of(cover), doc.name, Modifier.fillMaxWidth())
         } else {
-            when (doc.type) {
-                DocType.Canvas -> Box(Modifier.fillMaxSize().dots(colors.dot))
-                DocType.Notebook -> Box(Modifier.width(168.dp).fillMaxHeight().background(colors.paper).squares(colors.grid))
-                DocType.Pdf -> FirstPage(doc.pdf, Modifier.width(168.dp).fillMaxHeight().clipToBounds())
+            val sheet = Modifier.fillMaxSize().clip(NotesShapes.control)
+                .background(if (doc.type == DocType.Canvas) colors.canvas else colors.paper)
+            if (LocalRoom.current.phone) DocPicture(doc, library, sheet)
+            else when (doc.type) {
+                DocType.Canvas -> Box(sheet.dots(colors.dot))
+                DocType.Notebook -> Box(sheet.squares(colors.grid))
+                DocType.Pdf -> FirstPage(doc.pdf, sheet)
             }
+            Box(Modifier.fillMaxSize().border(1.dp, colors.line, NotesShapes.control))
         }
         if (doc.starred) {
             Box(
@@ -534,7 +529,11 @@ internal fun DocType.tint(colors: NotesColors) = when (this) {
     DocType.Pdf -> colors.orange
 }
 
-/** Documents below each other on an upright phone, and side by side where there is room. */
+/** As wide as a notebook on a shelf. Two side by side on a phone. */
+@Composable
+private fun docWidth(): Dp = LocalRoom.current.let { if (it.phone) sharing(it.width - gutter * 2, 140.dp) else 152.dp }
+
+/** Documents side by side, as many as fit. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Cards(docs: List<Doc>, library: Library, actions: Actions, modifier: Modifier) = FlowRow(
@@ -548,8 +547,8 @@ private fun Recents(library: Library, actions: Actions) =
         PageTitle(tr("Recents"))
         FlowRow(
             Modifier.padding(bottom = 40.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             for (doc in library.recents) DocCard(doc, library, actions)
         }
@@ -775,8 +774,8 @@ private fun Contents(
     if (shownDocs.isNotEmpty()) {
         FlowRow(
             Modifier.padding(vertical = if (LocalRoom.current.phone) 20.dp else 40.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             for (doc in shownDocs) DocCard(doc, library, actions)
         }

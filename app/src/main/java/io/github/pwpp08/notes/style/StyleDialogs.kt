@@ -177,9 +177,12 @@ private fun CoverEditor(design: CoverDesign, name: String, onChange: (CoverDesig
 /** What is chosen for the paper of a notebook's pages. */
 data class PaperChoice(val paper: Paper, val template: Template?)
 
+/** How the pages follow each other, [flow] null where there are none to lay out, and the color of the plain ones. */
+data class PageSetup(val flow: PageFlow?, val tint: String?, val colored: Boolean)
+
 /**
- * A document's cover and the paper of its pages. [page] is null where there is no paper to choose,
- * as in the library or for a PDF; [canApply] then is about the cover alone.
+ * A document's cover, the paper of its pages and how they are laid out. [page] is null where there is no paper to choose,
+ * as in the library or for a PDF; [setup] is null in the library, which leaves the cover alone.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -189,16 +192,18 @@ fun NoteStyleDialog(
     page: PaperChoice?,
     /** A canvas has no edges, so nothing is laid out on it but the plain papers. */
     templates: Boolean,
-    tint: String?,
+    setup: PageSetup?,
     onClose: () -> Unit,
-    onApply: (cover: String?, page: PaperChoice?) -> Unit,
+    onApply: (cover: String?, page: PaperChoice?, setup: PageSetup?) -> Unit,
 ) {
     var chosen by rememberSaveable { mutableStateOf(cover) }
     var paper by remember { mutableStateOf(page) }
     var onPage by rememberSaveable { mutableStateOf(page != null) }
     var group by rememberSaveable { mutableStateOf(page?.template?.group ?: PaperGroup.Basic) }
+    var set by remember { mutableStateOf(setup) }
+    val tint = set?.tint
     val design = chosen?.let(CoverDesign::of)
-    NotesDialog(if (page == null) tr("Edit cover") else tr("Note style"), onClose, wide = 520.dp) {
+    NotesDialog(if (page == null && setup == null) tr("Edit cover") else tr("Note style"), onClose, wide = 520.dp) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box {
@@ -240,29 +245,26 @@ fun NoteStyleDialog(
         } else if (design != null) {
             CoverEditor(design, name) { chosen = it.encode() }
         }
-        WideButton(tr("Apply"), { onApply(chosen, paper.takeIf { it != page }) })
+        set?.let { now -> PageSettings(now) { set = it } }
+        WideButton(tr("Apply"), { onApply(chosen, paper.takeIf { it != page }, set) })
     }
 }
 
-/** Which way the pages follow each other, and the color of their paper. Both are changed at once. */
+/** Which way the pages follow each other, and the color of their paper, under the note's style. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PageSettingsDialog(
-    /** Null where there are no pages to lay out. */
-    flow: PageFlow?,
-    onFlow: (PageFlow) -> Unit,
-    /** The tint of the pages of plain paper. [colored] is false when there are none. */
-    tint: String?,
-    colored: Boolean,
-    onTint: (String?) -> Unit,
-    onClose: () -> Unit,
-) = NotesDialog(tr("Page settings"), onClose) {
+private fun PageSettings(setup: PageSetup, onChange: (PageSetup) -> Unit) {
+    val flow = setup.flow
+    val tint = setup.tint
+    if (flow == null && !setup.colored) return
+    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+    Txt(tr("Page settings"), style = NotesType.cardTitle)
     if (flow != null) {
         Txt(tr("Scrolling direction"), style = NotesType.caption, color = colors.ink3)
         Column {
             for (way in PageFlow.entries) Row(
                 Modifier.fillMaxWidth().height(52.dp).clip(NotesShapes.button)
-                    .clickable(role = Role.RadioButton) { onFlow(way) }.semantics { selected = way == flow }.padding(horizontal = 8.dp),
+                    .clickable(role = Role.RadioButton) { onChange(setup.copy(flow = way)) }.semantics { selected = way == flow }.padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -274,7 +276,7 @@ fun PageSettingsDialog(
             }
         }
     }
-    if (colored) {
+    if (setup.colored) {
         Txt(tr("Background color"), style = NotesType.caption, color = colors.ink3)
         FlowRow(Modifier.fillMaxWidth()) {
             val own = colors.paper
@@ -282,7 +284,7 @@ fun PageSettingsDialog(
                 val label = option?.label ?: tr("Auto")
                 val on = option?.key == tint
                 Column(
-                    Modifier.width(64.dp).clip(NotesShapes.button).clickable(role = Role.RadioButton) { onTint(option?.key) }
+                    Modifier.width(64.dp).clip(NotesShapes.button).clickable(role = Role.RadioButton) { onChange(setup.copy(tint = option?.key)) }
                         .semantics {
                             contentDescription = label
                             selected = on
