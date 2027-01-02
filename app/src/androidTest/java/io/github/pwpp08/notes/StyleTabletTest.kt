@@ -48,6 +48,9 @@ class StyleTabletTest : TabletTest() {
         val names = listOf("Francia", "Irodalom és nyelvtan", "Kémia", "Biosz prep", "Matematika érettségi feladatgyűjtemény")
         val sample = sample()
         show(Rows(sample.spaces, sample.folders, sample.docs.mapIndexed { i, d -> d.copy(name = names[i], cover = covers[i].encode(), trashedAt = null) }))
+        await("Biosz prep")
+        compose.waitForIdle()
+        SystemClock.sleep(1500)
         shot("covers-titles")
     }
 
