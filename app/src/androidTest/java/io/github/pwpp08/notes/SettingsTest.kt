@@ -83,7 +83,7 @@ class SettingsTest : TabletTest() {
         shot("settings-light")
 
         choose("Dark")
-        compose.onNodeWithContentDescription("How dark the dark theme is").performTouchInput { swipe(center, centerRight, 300) }
+        compose.onNodeWithContentDescription("How dark the dark theme is").performScrollTo().performTouchInput { swipe(center, centerRight, 300) }
         compose.waitForIdle()
         assertEquals("dragged to the end", 1f, tools.choices.darkness)
         shot("settings-black")
