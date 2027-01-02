@@ -25,12 +25,9 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Waiting on branch `claude/project-thread-gp2gsm`: names with accents are sorted by the alphabet of the app's language, imported names are stored composed, and flashcard tables in an old code page are read with their accents. No database or server change. Not tried: on a tablet, and with a file really saved by Excel on Windows. Where the owner saw accents go wrong in PDF names is not known; ask for an example if it still happens.
+Pull requests 61 to 64 are joined on `claude/project-thread-t6q0pz` and go out as one release. Database version 20 (`decks.parentId`). No server change.
 
-Nothing waits. Pull request 60 (a PDF opens sooner the first time) was released on 2 January 2027, with no database change (still 19) and no server change. The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13, `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
-Waiting: subdecks and the tidier flashcard screens (branch `claude/project-thread-n7euat`, database 20, no server change). Writing cards by hand and accents in file names are on branches of their own.
-
-Pull request 60 (a PDF opens sooner the first time) was released on 2 January 2027, with no database change (still 19) and no server change. The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13, `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
+The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13, `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
 
 Two tablet tests fail now and then and pass when run again: `ThingsOnPageTabletTest#anEmptyBoxLeavesNothing` and `TutorTest#whatIsNotCircledStaysOut`. The causes are not known.
 
