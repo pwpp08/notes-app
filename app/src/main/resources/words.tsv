@@ -723,11 +723,8 @@ Create Deck	Pakli létrehozása	Stapel erstellen	Crear mazo	Créer un paquet
 New from your notes	Új a jegyzeteidből	Neu aus deinen Notizen	Nuevas de tus notas	Nouveau, tiré de tes notes
 {0} to keep or drop	{0} vár döntésre	{0} zum Behalten oder Verwerfen	{0} por conservar o descartar	{0} à garder ou écarter
 Daily review	Napi ismétlés	Tägliche Wiederholung	Repaso diario	Révision du jour
-Get your revision in today	Ismételj ma is	Wiederhole heute noch	Haz tu repaso de hoy	Fais ta révision aujourd'hui
 Make a deck or import one to begin	Kezdésnek készíts vagy importálj egy paklit	Erstelle oder importiere einen Stapel, um zu beginnen	Crea o importa un mazo para empezar	Crée ou importe un paquet pour commencer
 All done for today	Mára kész	Für heute alles erledigt	Todo listo por hoy	Tout est fait pour aujourd'hui
- due	 esedékes	 fällig	 pendientes	 à revoir
-{0} due	{0} esedékes	{0} fällig	{0} pendientes	{0} à revoir
 Streak	Sorozat	Serie	Racha	Série
 Safe for today	Mára megvan	Für heute sicher	A salvo por hoy	Assurée pour aujourd'hui
 Keep today alive	Tartsd életben ma is	Halte sie heute am Leben	Mantenla viva hoy	Garde-la en vie aujourd'hui
@@ -860,7 +857,6 @@ Nothing is due right now. Choose All to practise anyway.	Most semmi sem esedéke
 There are no cards here yet.	Itt még nincsenek kártyák.	Hier sind noch keine Karten.	Aquí aún no hay tarjetas.	Il n'y a pas encore de cartes ici.
 No card has a star yet. Tap the star beside a card to collect it here.	Még egyik kártyán sincs csillag. Koppints a kártya melletti csillagra, hogy ide gyűjtsd.	Noch hat keine Karte einen Stern. Tippe auf den Stern neben einer Karte, um sie hier zu sammeln.	Ninguna tarjeta tiene estrella todavía. Toca la estrella junto a una tarjeta para reunirla aquí.	Aucune carte n'a encore d'étoile. Touche l'étoile à côté d'une carte pour la mettre ici.
 How to ask	Hogyan kérdezzen	Wie gefragt wird	Cómo preguntar	Comment interroger
-Quick recall	Gyors felidézés	Schnelles Abrufen	Recuerdo rápido	Rappel rapide
 Shows the answer after each card. Cards that are due get their grade, others are only practice.	Minden kártya után mutatja a választ. Az esedékes kártyák értékelést kapnak, a többi csak gyakorlás.	Zeigt die Antwort nach jeder Karte. Fällige Karten werden bewertet, andere sind nur Übung.	Muestra la respuesta después de cada tarjeta. Las pendientes reciben su nota, las demás son solo práctica.	Montre la réponse après chaque carte. Les cartes à revoir sont notées, les autres ne sont que de l'exercice.
 Start quiz	Kvíz indítása	Quiz starten	Empezar test	Lancer le quiz
 Start quiz with {0}	Kvíz indítása: {0}	Quiz starten mit {0}	Empezar test con {0}	Lancer le quiz avec {0}
@@ -1120,7 +1116,6 @@ Others can open “{0}” with a code and write on it with you. They see all of 
 Write with me on “{0}” in Notely. The code is {1}	Írj velem a Notelyben: „{0}”. A kód {1}	Schreibe mit mir auf „{0}“ in Notely. Der Code ist {1}	Escribe conmigo en «{0}» en Notely. El código es {1}	Écris avec moi sur « {0} » dans Notely. Le code est {1}
  in “{0}”.	 itt: „{0}”.	 in „{0}“.	 en «{0}».	 dans « {0} ».
 {0} to study • {1} new	{0} tanulnivaló • {1} új	{0} zu lernen • {1} neu	{0} por estudiar • {1} nuevas	{0} à étudier • {1} nouvelles
- • {0} to study	 • {0} tanulnivaló	 • {0} zu lernen	 • {0} por estudiar	 • {0} à étudier
 {0} • {1} due • {2} new today	{0} • {1} esedékes • {2} új ma	{0} • {1} fällig • {2} neu heute	{0} • {1} pendientes • {2} nuevas hoy	{0} • {1} à revoir • {2} nouvelles aujourd'hui
 No card has “{0}” on it.	Egyik kártyán sincs rajta: „{0}”.	Auf keiner Karte steht „{0}“.	Ninguna tarjeta contiene «{0}».	Aucune carte ne contient « {0} ».
 This deletes “{0}” and its {1}. It cannot be undone. Your streak stays.	Ez törli a paklit: „{0}”, és vele {1}. Nem vonható vissza. A sorozatod megmarad.	Das löscht „{0}“ mit {1}. Es lässt sich nicht rückgängig machen. Deine Serie bleibt.	Esto elimina «{0}» y {1}. No se puede deshacer. Tu racha se queda.	Cela supprime « {0} » et {1}. C'est définitif. Ta série reste.
@@ -1529,3 +1524,18 @@ Lettering	Betűtípus	Schrift	Letra	Lettrage
 Title size	Cím mérete	Titelgröße	Tamaño del título	Taille du titre
 Title position	Cím helye	Titelposition	Posición del título	Position du titre
 Behind the title	A cím mögött	Hinter dem Titel	Detrás del título	Derrière le titre
+{0} known	{0} ismert	{0} gekonnt	{0} sabidas	{0} sues
+{0} learning	{0} tanulás alatt	{0} im Lernen	{0} en aprendizaje	{0} en cours
+{0} not seen yet	{0} még nem látott	{0} noch nicht gesehen	{0} sin ver	{0} pas encore vues
+Add subdeck	Alpakli hozzáadása	Unterstapel hinzufügen	Añadir submazo	Ajouter un sous-paquet
+Move deck	Pakli áthelyezése	Stapel verschieben	Mover mazo	Déplacer le paquet
+Subdecks	Alpaklik	Unterstapel	Submazos	Sous-paquets
+Cards in this deck	A pakli kártyái	Karten in diesem Stapel	Tarjetas de este mazo	Cartes de ce paquet
+Move card	Kártya áthelyezése	Karte verschieben	Mover tarjeta	Déplacer la carte
+Not inside another deck	Ne legyen másik pakliban	In keinem anderen Stapel	Fuera de otros mazos	Dans aucun autre paquet
+This deletes “{0}” with its subdecks, {1} in all. It cannot be undone. Your streak stays.	Ez törli a paklit: „{0}”, az alpaklijaival együtt, összesen {1}. Nem vonható vissza. A sorozatod megmarad.	Das löscht „{0}“ mit Unterstapeln, insgesamt {1}. Es lässt sich nicht rückgängig machen. Deine Serie bleibt.	Esto elimina «{0}» con sus submazos, {1} en total. No se puede deshacer. Tu racha se queda.	Cela supprime « {0} » et ses sous-paquets, {1} en tout. C'est définitif. Ta série reste.
+Decks to ask from	Melyik paklikból kérdezzen	Aus welchen Stapeln gefragt wird	Mazos de los que preguntar	Paquets à interroger
+Pick at least one deck.	Válassz legalább egy paklit.	Wähle mindestens einen Stapel.	Elige al menos un mazo.	Choisis au moins un paquet.
+Show the subdecks of {0}	Alpaklik megjelenítése: {0}	Unterstapel zeigen: {0}	Mostrar submazos de {0}	Afficher les sous-paquets de {0}
+Hide the subdecks of {0}	Alpaklik elrejtése: {0}	Unterstapel ausblenden: {0}	Ocultar submazos de {0}	Masquer les sous-paquets de {0}
+Review {0}	Ismétlés: {0}	Wiederholen: {0}	Repasar: {0}	Réviser : {0}

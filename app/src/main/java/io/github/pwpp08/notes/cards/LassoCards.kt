@@ -171,11 +171,14 @@ internal fun DeckPicker(decks: List<Deck>, title: String, deckId: String?, onPic
             .clickable(onClickLabel = tr("Choose a deck"), role = Role.Button) { choosing = !choosing }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Txt(decks.find { it.id == deckId }?.name ?: tr("New deck: {0}", title), Modifier.weight(1f))
+        val byId = decks.associateBy { it.id }
+        // With the decks around it, so that two of the same name can be told apart.
+        fun path(deck: Deck) = generateSequence(deck) { d -> d.parentId?.let(byId::get) }.take(decks.size).toList().asReversed()
+        Txt(byId[deckId]?.let { d -> path(d).joinToString(" / ") { it.name } } ?: tr("New deck: {0}", title), Modifier.weight(1f))
         Icon(R.drawable.ic_chevron_down, tint = colors.ink3)
     }
     if (choosing) Column(Modifier.fillMaxWidth().heightIn(max = 192.dp).verticalScroll(rememberScrollState())) {
-        for (deck in decks) DeckLine(deck.name, deck.id == deckId) {
+        for (deck in decks) DeckLine(deck.name, deck.id == deckId, depthOf(deck, decks)) {
             onPick(deck.id)
             choosing = false
         }
@@ -186,10 +189,16 @@ internal fun DeckPicker(decks: List<Deck>, title: String, deckId: String?, onPic
     }
 }
 
+/** How many decks are around this one. [decks] are in the order of [Study], which has no circles. */
+internal fun depthOf(deck: Deck, decks: List<Deck>): Int {
+    val byId = decks.associateBy { it.id }
+    return generateSequence(deck) { d -> d.parentId?.let(byId::get) }.take(decks.size).count() - 1
+}
+
 @Composable
-internal fun DeckLine(name: String, on: Boolean, onClick: () -> Unit) = Row(
+internal fun DeckLine(name: String, on: Boolean, depth: Int = 0, onClick: () -> Unit) = Row(
     Modifier.fillMaxWidth().height(48.dp).clip(NotesShapes.button).background(if (on) colors.panel else colors.surface)
-        .clickable(role = Role.RadioButton, onClick = onClick).semantics { selected = on }.padding(horizontal = 12.dp),
+        .clickable(role = Role.RadioButton, onClick = onClick).semantics { selected = on }.padding(start = 12.dp + STEP * depth, end = 12.dp),
     horizontalArrangement = Arrangement.spacedBy(10.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {

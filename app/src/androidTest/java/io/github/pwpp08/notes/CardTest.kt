@@ -123,11 +123,11 @@ class CardTest : TabletTest() {
         val first = cards.importAnki(context, file)
         assertEquals(7, first.new)
         assertEquals(4, first.reviews)
-        cards.study.first { it?.decks?.size == 2 }
+        cards.study.first { s -> s?.decks?.any { s.path(it.id) == "Medicine / Anatomy" } == true }
         val again = cards.importAnki(context, file)
         assertEquals("There was nothing new in this file.", again.summary())
 
-        val anatomy = study().decks.single { it.name == "Medicine / Anatomy" }
+        val anatomy = study().run { decks.single { path(it.id) == "Medicine / Anatomy" } }
         val heart = study().cardsIn(anatomy.id).single { it.front == "heart" }
         assertTrue(File(cards.pictures, heart.frontPicture!!).exists())
 

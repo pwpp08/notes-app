@@ -19,6 +19,8 @@ data class Deck(
     val newPerDay: Int = 20,
     val createdAt: Long,
     val changedAt: Long = createdAt,
+    /** The deck this one is a subdeck of, or null. [Study] takes one whose parent is gone for a deck of its own. */
+    val parentId: String? = null,
 )
 
 /** Both sides are Markdown with LaTeX between dollar signs, and can have a picture under the text. */

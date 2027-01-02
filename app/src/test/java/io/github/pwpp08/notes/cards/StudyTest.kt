@@ -108,4 +108,58 @@ class StudyTest {
         assertEquals(1, s.streak(start))
         assertEquals(Todo(0, 1), s.todo("d", start))
     }
+
+    private fun tree(limit: Int = 20) = Study.of(
+        listOf(Deck("a", "Biology", limit, 0), Deck("b", "Cells", 20, 0, parentId = "a"), Deck("c", "Nucleus", 20, 0, parentId = "b"), Deck("d", "Art", 20, 0)),
+        listOf("a", "b", "c", "d").flatMap { deck -> List(3) { Card("$deck$it", deck, "front", "back", createdAt = it.toLong()) } },
+        emptyList(), StudyDays(ZoneOffset.UTC),
+    )
+
+    @Test fun aDeckIsStudiedWithItsSubdecks() {
+        val s = tree()
+        assertEquals(listOf("d", "a", "b", "c"), s.decks.map { it.id })
+        assertEquals(listOf("d", "a"), s.roots.map { it.id })
+        assertEquals("Biology / Cells / Nucleus", s.path("c"))
+        assertEquals(9, s.todo("a", start).new)
+        assertEquals(6, s.todo("b", start).new)
+        assertEquals(12, s.todo(null, start).new)
+        assertEquals(6, s.inScope("a", Scope.All, start, without = setOf("b")).size)
+        assertEquals(setOf("a0", "a1", "a2", "c0", "c1", "c2"), s.waiting("a", start, without = setOf("b")))
+        assertTrue(s.covers("a", "c"))
+        assertTrue(!s.covers("b", "a"))
+    }
+
+    @Test fun aDeckHoldsItsSubdecksToItsOwnNewCards() {
+        val s = tree(limit = 4)
+        assertEquals(4, s.todo("a", start).new)
+        assertEquals(6, s.todo("b", start).new)
+        // The subdeck that was picked is not crowded out by one that was left out.
+        assertEquals(setOf("c0", "c1", "c2"), s.waiting("a", start, without = setOf("a", "b")))
+        val met = s.plus(review("c0", Grade.Easy, start))
+        assertEquals(3, met.todo("a", start).new)
+    }
+
+    @Test fun decksThatGoRoundInACircleStandByThemselves() {
+        val s = Study.of(
+            listOf(Deck("a", "A", createdAt = 0, parentId = "b"), Deck("b", "B", createdAt = 0, parentId = "a"), Deck("c", "C", createdAt = 0, parentId = "gone")),
+            emptyList(), emptyList(), StudyDays(ZoneOffset.UTC),
+        )
+        assertEquals(listOf("a", "b", "c"), s.roots.map { it.id })
+        assertEquals("C", s.path("c"))
+    }
+
+    @Test fun anImportedDeckNamedByItsWayBecomesASubdeck() {
+        fun anki(path: String) = java.util.UUID.nameUUIDFromBytes("anki:$path".encodeToByteArray()).toString()
+        val flat = listOf(
+            Deck(anki("Medicine / Anatomy / Heart"), "Medicine / Anatomy / Heart", createdAt = 1),
+            Deck(anki("Medicine / Anatomy"), "Medicine / Anatomy", createdAt = 1),
+            Deck("mine", "Either / Or", createdAt = 1),
+        )
+        val changed = nested(flat, 2)
+        val after = Study.of(flat.filter { old -> changed.none { it.id == old.id } } + changed, emptyList(), emptyList(), StudyDays(ZoneOffset.UTC))
+        assertEquals("Medicine / Anatomy / Heart", after.path(anki("Medicine / Anatomy / Heart")))
+        assertEquals(listOf("Either / Or", "Medicine"), after.roots.map { it.name })
+        assertEquals("Anatomy", after.deck(anki("Medicine / Anatomy"))!!.name)
+        assertEquals(emptyList<Deck>(), nested(after.decks, 3))
+    }
 }

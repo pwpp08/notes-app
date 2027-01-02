@@ -28,6 +28,9 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 Waiting on branch `claude/project-thread-gp2gsm`: names with accents are sorted by the alphabet of the app's language, imported names are stored composed, and flashcard tables in an old code page are read with their accents. No database or server change. Not tried: on a tablet, and with a file really saved by Excel on Windows. Where the owner saw accents go wrong in PDF names is not known; ask for an example if it still happens.
 
 Nothing waits. Pull request 60 (a PDF opens sooner the first time) was released on 2 January 2027, with no database change (still 19) and no server change. The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13, `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
+Waiting: subdecks and the tidier flashcard screens (branch `claude/project-thread-n7euat`, database 20, no server change). Writing cards by hand and accents in file names are on branches of their own.
+
+Pull request 60 (a PDF opens sooner the first time) was released on 2 January 2027, with no database change (still 19) and no server change. The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13, `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
 
 Two tablet tests fail now and then and pass when run again: `ThingsOnPageTabletTest#anEmptyBoxLeavesNothing` and `TutorTest#whatIsNotCircledStaysOut`. The causes are not known.
 
@@ -44,12 +47,13 @@ Never tried:
 
 ## Database versions
 
-12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`, 15 the column `items.recording`. 16 brings the column `items.data` for digital tables (pull request 25). 17 brings `strokes.look`, `strokes.onItem`, `pages.bookmark` and `pages.bookmarkName` for the 17 tools (branch `claude/project-thread-xk43tw`). 18 brings `folders.colorArgb`, `folders.icon`, `docs.starred`, `docs.cover` and `pages.paperTint` (branch `fix/audit-bugs`). 19 brings `pages.template` and `docs.layout` (branch `claude/project-thread-q1kmbr`). **The next free database version is 20.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.
+12 brought the table `attachments`, 13 the column `docs.penButton`, 14 the columns `cards.starredAt` and `cards.wrong`, 15 the column `items.recording`. 16 brings the column `items.data` for digital tables (pull request 25). 17 brings `strokes.look`, `strokes.onItem`, `pages.bookmark` and `pages.bookmarkName` for the 17 tools (branch `claude/project-thread-xk43tw`). 18 brings `folders.colorArgb`, `folders.icon`, `docs.starred`, `docs.cover` and `pages.paperTint` (branch `fix/audit-bugs`). 19 brings `pages.template` and `docs.layout` (branch `claude/project-thread-q1kmbr`). 20 brings `decks.parentId` for subdecks (branch `claude/project-thread-n7euat`). **The next free database version is 21.** Whoever takes it writes here which branch has it. Whoever joins out of this order swaps numbers, since `main` may not skip one.
 
 ## Never tried
 
 All of this passed on virtual devices or was never run at all. Nobody has reported back from a real tablet yet.
 
+- **Subdecks and the new flashcard screens** with the owner's own decks: how a large tree of decks reads, and the change of database on a tablet with years of reviews. Two tablets of which only one is updated were not tried with subdecks; by its code the older one shows every deck side by side.
 - **Opening and switching PDFs with large real books and scans:** timed on a virtual tablet with made-up files only, in a test build. A page with thousands of lines and words went from 3.1 s to under 1 s on its first open after import, because it is drawn ahead; other PDFs gained less, since most of their time is making the screen. After a restart the kept picture of the page shows first and the sharp one follows. Not tried: the owner's books, a real Tab, a PDF that arrived by sync (it has no picture until it was opened once), and importing many large files at once.
 - **The split screen with a real S Pen and hand:** resting the hand on one half while writing on the other, the pen's button and tool wheel on the second half, and how it does with a large book.
 - **The drawing suite with a real S Pen:** delay, how each of the eight tools feels (all sizes and strengths are guesses, and **may not change once people have them**), palm rejection, and a drawing with thousands of strokes.

@@ -175,7 +175,7 @@ private fun TopBar(
             add(Crumb(tr("Flashcards"), Place.FLASHCARDS) { Icon(R.drawable.ic_gallery_vertical_end) })
             val study by LocalCards.current.study.collectAsState()
             val deck = CardPlace.deckId(place)?.let { study?.deck(it) }
-            if (deck != null) add(Crumb(deck.name, CardPlace.deck(deck.id)) { Icon(R.drawable.ic_square_stack, tint = colors.green) })
+            for (d in deck?.let { study?.chain(it.id) }.orEmpty()) add(Crumb(d.name, CardPlace.deck(d.id)) { Icon(R.drawable.ic_square_stack, tint = colors.green) })
             if (place.startsWith("review:")) add(Crumb(tr("Review"), place) { Icon(R.drawable.ic_play, size = 16.dp) })
             else if (place.startsWith("study:") || CardPlace.whole(place)) add(Crumb(tr("Quiz"), CardPlace.study(deck?.id)) { Icon(R.drawable.ic_graduation_cap, size = 16.dp) })
         }

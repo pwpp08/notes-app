@@ -42,6 +42,6 @@ fun FlashcardWidget(store: CardStore, deckId: String?, onDeck: (String?) -> Unit
             choosing = false
         }
         DeckLine(tr("All decks"), deck == null) { choose(null) }
-        for (d in decks) DeckLine(d.name, d.id == deck) { choose(d.id) }
+        for (d in decks) DeckLine(d.name, d.id == deck, depthOf(d, decks)) { choose(d.id) }
     }
 }

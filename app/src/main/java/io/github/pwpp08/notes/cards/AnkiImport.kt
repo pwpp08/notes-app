@@ -52,10 +52,20 @@ private suspend fun CardStore.take(anki: AnkiFile, found: List<AnkiCard>): Impor
     val study = read()
     val start = time()
     var missing = 0
-    val decks = found.map { it.deck.replace("::", " / ") }.distinct().associateWith { name ->
-        study.decks.find { it.name == name }
-            ?: Deck(UUID.nameUUIDFromBytes("anki:$name".encodeToByteArray()).toString(), name, createdAt = start)
+    // Anki writes a subdeck as "Deck::Subdeck". Each part of that way is a deck here, found again by the whole of it.
+    val byPath = study.decks.associateBy { study.path(it.id) }
+    val made = LinkedHashMap<String, Deck>()
+    fun deck(parts: List<String>): Deck {
+        val path = parts.joinToString(" / ")
+        byPath[path]?.let { return it }
+        return made[path] ?: run {
+            val parent = if (parts.size > 1) deck(parts.dropLast(1)).id else null
+            val id = ankiDeckId(path)
+            // One that was moved or renamed here is still the same deck.
+            (study.deck(id) ?: Deck(id, parts.last(), createdAt = start, parentId = parent)).also { made[path] = it }
+        }
     }
+    val decks = found.map { it.deck }.distinct().associateWith { deck(it.split("::")) }
     // Many cards can show the same picture; it is read and saved once.
     val saved = HashMap<List<String>, String?>()
     suspend fun picture(names: List<String>): String? = if (names.isEmpty()) null else saved.getOrPut(names) {
@@ -70,7 +80,7 @@ private suspend fun CardStore.take(anki: AnkiFile, found: List<AnkiCard>): Impor
         val front = picture(c.front.pictures)
         val back = picture(c.back.pictures)
         old?.copy(front = c.front.text, back = c.back.text, frontPicture = front, backPicture = back)
-            ?: Card(id, decks.getValue(c.deck.replace("::", " / ")).id, c.front.text, c.back.text, front, back, c.paused, createdAt = start + i)
+            ?: Card(id, decks.getValue(c.deck).id, c.front.text, c.back.text, front, back, c.paused, createdAt = start + i)
     }
     val changed = rows.filter { it != study.card(it.id) }
     val updated = changed.count { study.card(it.id) != null }
@@ -81,14 +91,42 @@ private suspend fun CardStore.take(anki: AnkiFile, found: List<AnkiCard>): Impor
         c.reviews.filter { it.id !in ids && it.at !in times }.map { Review(it.id, row.id, it.grade, it.at) }
     }
     val used = rows.map { it.deckId }.toSet()
+    // A deck with cards brings the decks around it.
+    val needed = HashSet(used)
+    for (d in made.values.toList().asReversed()) if (d.id in needed) d.parentId?.let(needed::add)
     put(
-        decks.values.filter { it.id in used && study.deck(it.id) == null },
+        made.values.filter { it.id in needed && study.deck(it.id) == null },
         changed.map { if (study.card(it.id) == null) it else it.copy(changedAt = start) }, reviews,
     )
     return Imported(
-        decks.keys.toList(), changed.size - updated, updated, reviews.size, missing,
+        decks.keys.map { it.replace("::", " / ") }, changed.size - updated, updated, reviews.size, missing,
         found.sumOf { it.front.sounds + it.back.sounds },
     )
+}
+
+/** The same for the same deck on every tablet. */
+private fun ankiDeckId(path: String) = UUID.nameUUIDFromBytes("anki:$path".encodeToByteArray()).toString()
+
+/**
+ * Anki decks that came in before there were subdecks carry their whole way in their name, as
+ * "Medicine / Anatomy". Those are put inside each other. Only an imported deck whose name still
+ * is what it came in as is touched, and any tablet that does it arrives at the same rows.
+ */
+internal fun nested(decks: List<Deck>, now: Long): List<Deck> {
+    val flat = decks.filter { it.parentId == null && " / " in it.name && it.id == ankiDeckId(it.name) }
+    if (flat.isEmpty()) return emptyList()
+    val have = decks.mapTo(HashSet()) { it.id }
+    return buildList {
+        for (deck in flat) {
+            val parts = deck.name.split(" / ")
+            for (i in 1 until parts.size) {
+                val path = parts.take(i).joinToString(" / ")
+                val id = ankiDeckId(path)
+                if (have.add(id)) add(Deck(id, parts[i - 1], createdAt = deck.createdAt, changedAt = now, parentId = if (i == 1) null else ankiDeckId(parts.take(i - 1).joinToString(" / "))))
+            }
+            add(deck.copy(name = parts.last(), parentId = ankiDeckId(parts.dropLast(1).joinToString(" / ")), changedAt = now))
+        }
+    }
 }
 
 /** Keeps a picture under a name made from what is in it. Null when Android cannot show it. */

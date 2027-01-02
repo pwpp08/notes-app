@@ -362,7 +362,7 @@ private fun Results(store: CardStore, study: Study, quiz: Quiz, onClose: () -> U
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (missed.isNotEmpty()) Button(tr("Repeat what I missed"), {
                 val cards = missed.flatMap { step -> step.known.filterValues { !it }.keys }.mapNotNull(study::card).filter { !it.paused }
-                if (cards.isNotEmpty()) onAgain(Quiz(store, settings, quiz.deckId, quiz.test, cards, now = store::time).also { it.follow(study) })
+                if (cards.isNotEmpty()) onAgain(Quiz(store, settings, quiz.deckId, quiz.test, cards, now = store::time, without = quiz.without).also { it.follow(study) })
             }, icon = R.drawable.ic_rotate_ccw, primary = true)
             Button(tr("Done"), onClose, primary = missed.isEmpty())
         }

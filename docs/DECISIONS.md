@@ -277,3 +277,13 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | A table is made wider or narrower with a handle on each side, and its words go on in new lines, as handwriting does | Owner asked for the effect, agent chose the handles | The same gesture as for handwriting |
 | A new table is picked on the grid, previewed, and placed with Add | Owner | A tap on the grid placed it at once |
 | A resized table keeps its column widths in `widths`, and no database change | Agent | It is part of the table's JSON already. An app older than this draws such a table squeezed into its new box until it updates |
+
+## Flashcards and quizzes (2 January 2027)
+
+| Decision | By | Why |
+| --- | --- | --- |
+| Decks can hold subdecks, and a quiz asks from whichever decks and subdecks are ticked | Owner | |
+| Subdecks are a column `decks.parentId`, not names like "A / B" | Agent | A renamed deck changes one row, which two tablets merge well |
+| Anki decks that came in earlier as "A / B" are put inside each other | Agent | They were subdecks in Anki |
+| As in Anki: a deck is studied with its subdecks, and its new cards a day cap them all | Agent | What people coming from Anki expect |
+| One button starts a quiz or a test, fixed at the bottom; its settings are folded away | Agent | The owner asked for it straightforward and clean |
