@@ -74,6 +74,9 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
 
     val pageCount = pdf.pageCount
 
+    /** Whether it was drawn, and everything that drawing asked for has arrived. For tests. */
+    val idle get() = zoom != 0 && zoom == asked && wishes.isEmpty()
+
     /** The rough pictures alone, for thumbnails. */
     val small = object : Backdrop {
         override fun draw(canvas: Canvas, page: Int, on: Bounds, night: Boolean) {

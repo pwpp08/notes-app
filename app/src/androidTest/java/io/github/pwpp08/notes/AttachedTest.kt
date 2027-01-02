@@ -116,6 +116,20 @@ class AttachedTest : TabletTest() {
         listed()
     }
 
+    /** Logs how long it takes from a tap on a tab until the page is sharp. */
+    @Test fun howLongASwitchTakes() {
+        openWithTwo()
+        settle()
+        for (round in 1..4) for (name in listOf("Linear algebra", "Solutions")) {
+            val start = SystemClock.uptimeMillis()
+            tab(name).performClick()
+            compose.waitUntil("$name sharp", 60_000) { page()?.let { it.type == DocType.Pdf && it.pdf?.let { pdf -> compose.runOnUiThread { pdf.idle } } == true } == true }
+            Log.i("NotesTiming", "Round $round, $name sharp after ${SystemClock.uptimeMillis() - start} ms")
+            tab("Notes").performClick()
+            awaitPage(DocType.Notebook)
+        }
+    }
+
     @Test fun switchesAndKeepsEachPlace() {
         val store = openWithTwo()
         settle()
