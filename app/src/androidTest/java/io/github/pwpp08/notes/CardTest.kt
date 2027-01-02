@@ -1,6 +1,14 @@
 package io.github.pwpp08.notes
 
 import android.net.Uri
+import io.github.pwpp08.notes.cards.writtenIn
+import io.github.pwpp08.notes.cards.HANDWRITING_SHEET
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
+import android.view.MotionEvent
+import android.view.InputDevice
+import android.os.SystemClock
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -163,4 +171,68 @@ class CardTest : TabletTest() {
         await("Daily review")
         shot("cards-portrait")
     }
+
+    /** A line with the pen on the open paper, [down] of the way down it. */
+    private fun penLine(down: Float) {
+        compose.waitUntil("the paper", 30_000) { compose.onAllNodes(hasTestTag(HANDWRITING_SHEET)).fetchSemanticsNodes().isNotEmpty() }
+        SystemClock.sleep(500)
+        val sheet = compose.onNodeWithTag(HANDWRITING_SHEET).fetchSemanticsNode()
+        val at = sheet.positionOnScreen
+        val from = SystemClock.uptimeMillis()
+        for (i in 0..20) {
+            val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; 20 -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+            val event = MotionEvent.obtain(
+                from, SystemClock.uptimeMillis(), action, 1,
+                arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }),
+                arrayOf(MotionEvent.PointerCoords().apply {
+                    x = at.x + sheet.size.width * (0.3f + 0.02f * i)
+                    y = at.y + sheet.size.height * down + if (i % 4 < 2) 0f else 40f
+                    pressure = 0.5f
+                    size = 1f
+                }),
+                0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0,
+            )
+            assertTrue(InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true))
+            event.recycle()
+            SystemClock.sleep(8)
+        }
+        compose.waitForIdle()
+    }
+
+    @Test fun aCardIsWrittenWithThePen() {
+        show(sample())
+        tap("Flashcards")
+        tap("New deck")
+        compose.onNode(hasSetTextAction() and hasContentDescription("Name")).performTextInput("Biology")
+        tap("Create")
+        tap("Add card")
+        press("Write front by hand")
+        penLine(0.4f)
+        // The line can be taken back, and drawn again.
+        compose.waitUntil("Undo to wake", 10_000) { count(hasContentDescription("Undo") and isEnabled()) > 0 }
+        shot("cards-writing")
+        press("Undo")
+        press("Redo")
+        tap("Done")
+        press("Write back by hand")
+        penLine(0.6f)
+        tap("Done")
+        compose.waitUntil("the editor again", 30_000) { compose.onAllNodes(hasContentDescription("Change handwriting on front")).fetchSemanticsNodes().isNotEmpty() }
+        shot("cards-written-editor")
+        compose.onAllNodes(hasText("Add card")).let { it[it.fetchSemanticsNodes().lastIndex] }.performScrollTo().performClick()
+        await("1 card added")
+        val made = study().run { cardsIn(decks.single().id) }.single()
+        assertEquals("", made.front)
+        val front = File(cards.pictures, made.frontPicture!!)
+        assertTrue(front.name.endsWith(".ink.png"))
+        assertTrue(File(cards.pictures, made.backPicture!!).exists())
+        assertEquals(1, writtenIn(front)!!.lines.size)
+        press("Close")
+        tap("Review")
+        await("Show answer")
+        shot("cards-written-question")
+        tap("Show answer")
+        shot("cards-written-answer")
+    }
 }
+

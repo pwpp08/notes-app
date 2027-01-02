@@ -48,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,6 +83,7 @@ import io.github.pwpp08.notes.crash.CrashDialog
 import io.github.pwpp08.notes.crash.CrashReports
 import io.github.pwpp08.notes.cards.CardPlace
 import io.github.pwpp08.notes.cards.CardStore
+import io.github.pwpp08.notes.cards.HandwritingSheet
 import io.github.pwpp08.notes.cards.LocalCards
 import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.DocType
@@ -316,6 +318,8 @@ fun NotesApp(
                         onNew = { type -> store.addDoc(library.untitled(type), type, doc.spaceId, doc.folderId, paper = choices.paperFor(type)) },
                     )
                 }
+                // Over everything, whichever screen asked for it.
+                cards.writing?.let { writing -> key(writing.title) { HandwritingSheet(cards, writing, tools) } }
             }
         }
     }

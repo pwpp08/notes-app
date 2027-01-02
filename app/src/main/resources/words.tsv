@@ -1539,3 +1539,7 @@ Pick at least one deck.	Válassz legalább egy paklit.	Wähle mindestens einen S
 Show the subdecks of {0}	Alpaklik megjelenítése: {0}	Unterstapel zeigen: {0}	Mostrar submazos de {0}	Afficher les sous-paquets de {0}
 Hide the subdecks of {0}	Alpaklik elrejtése: {0}	Unterstapel ausblenden: {0}	Ocultar submazos de {0}	Masquer les sous-paquets de {0}
 Review {0}	Ismétlés: {0}	Wiederholen: {0}	Repasar: {0}	Réviser : {0}
+Write {0} by hand	{0}: írás kézzel	{0} von Hand schreiben	Escribir {0} a mano	Écrire à la main : {0}
+Change handwriting on {0}	{0}: kézírás módosítása	Handschrift ändern: {0}	Cambiar la escritura: {0}	Modifier l'écriture : {0}
+Discard handwriting	Kézírás elvetése	Handschrift verwerfen	Descartar la escritura	Abandonner l'écriture
+The handwriting could not be saved. It is still here.	A kézírást nem sikerült menteni. Még itt van.	Die Handschrift konnte nicht gespeichert werden. Sie ist noch da.	No se pudo guardar la escritura. Sigue aquí.	L'écriture n'a pas pu être enregistrée. Elle est toujours là.
