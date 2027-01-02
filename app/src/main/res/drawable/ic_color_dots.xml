@@ -1,0 +1,6 @@
+<!-- Our own: three dots for the colors on the toolbar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp" android:height="20dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FF000000" android:pathData="M1.5 12a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0 -5.5 0zM9.25 12a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0 -5.5 0zM17 12a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0 -5.5 0z" />
+</vector>

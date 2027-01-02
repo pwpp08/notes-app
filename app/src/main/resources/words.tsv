@@ -1529,3 +1529,6 @@ Lettering	Betűtípus	Schrift	Letra	Lettrage
 Title size	Cím mérete	Titelgröße	Tamaño del título	Taille du titre
 Title position	Cím helye	Titelposition	Posición del título	Position du titre
 Behind the title	A cím mögött	Hinter dem Titel	Detrás del título	Derrière le titre
+Color dots	Színpöttyök	Farbpunkte	Puntos de color	Pastilles de couleur
+Color dot {0}: {1}	{0}. színpötty: {1}	Farbpunkt {0}: {1}	Punto de color {0}: {1}	Pastille {0} : {1}
+Color of this dot	A pötty színe	Farbe dieses Punkts	Color de este punto	Couleur de cette pastille

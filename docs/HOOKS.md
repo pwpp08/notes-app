@@ -128,6 +128,7 @@ What another app opens or shares arrives in `extractFiles` (`MainActivity.kt`) a
 
 - The pen drawings, `PenRow`, `PenTip` and `ThicknessSlider` in `ui/page/PenPicker.kt` know nothing of `Tools` or a page, so other places that draw can use them. Thickness there is in millimeters; strokes are in page units, `MILLIMETER` of them to one. The dots of the slider are `penStops` and `highlighterStops` in `Thickness.kt`.
 - A favorite is a `SavedPenPreset`. A highlighter has `"highlighter"` where a pen has its look. Older versions list it among their saved pen presets and use it as a pen.
+- A tool added after people arranged their toolbar does not reach them by itself; the color dots are put in once by `Settings.offerColorDots`.
 - A new `ToolbarTool` shows on the "Customize toolbar" screen by itself; give it a label and an `icon()`.
 
 ## Text, notes, tape and links

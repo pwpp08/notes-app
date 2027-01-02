@@ -207,6 +207,7 @@ private val ToolbarTool.kind
         ToolbarTool.Widgets -> null
         ToolbarTool.Pen, ToolbarTool.Highlighter, ToolbarTool.Eraser, ToolbarTool.Lasso, ToolbarTool.Snapshot -> 1
         ToolbarTool.Undo, ToolbarTool.Redo -> 2
+        ToolbarTool.Colors -> 4
         else -> 3
     }
 
@@ -231,6 +232,7 @@ private fun Groups(editor: PageEditor, tools: Tools, slots: ToolbarSlots, canPas
         ToolbarTool.Highlighter -> PenTool(tr("Highlighter"), R.drawable.ic_highlighter, Tool.Highlighter, StrokeKind.Highlighter, tools, ::pick)
         ToolbarTool.Eraser -> EraserTool(tools, ::pick, onClearPage)
         ToolbarTool.Lasso -> LassoTool(tools, ::pick)
+        ToolbarTool.Colors -> ColorDots(tools, ::pick)
         ToolbarTool.Snapshot -> ToolButton(tr("Snapshot"), R.drawable.ic_snapshot, tools.tool == Tool.Snapshot) { pick(Tool.Snapshot) }
         ToolbarTool.Undo -> ToolButton(tr("Undo"), R.drawable.ic_undo_2, false, enabled = tools.typing?.canUndo ?: editor.history.canUndo) { tools.undo(editor) }
         ToolbarTool.Redo -> ToolButton(tr("Redo"), R.drawable.ic_redo_2, false, enabled = tools.typing?.canRedo ?: editor.history.canRedo) { tools.redo(editor) }

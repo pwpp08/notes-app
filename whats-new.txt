@@ -1,3 +1,4 @@
+Three color dots on the toolbar: one tap recolors your pen or highlighter. Tap the chosen dot again to pick its color.
 Notes imported from Samsung Notes and other apps get a cover with their name by themselves. Change or remove it with Edit cover.
 Covers with titles that are easy to read: choose the lettering, size, place and what lies behind them, and more colors and patterns.
 PDFs open faster, most of all large ones and the first time after you import them.
