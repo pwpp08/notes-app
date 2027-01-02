@@ -1,5 +1,6 @@
 Notes imported from Samsung Notes and other apps get a cover with their name by themselves. Change or remove it with Edit cover.
 Covers with titles that are easy to read: choose the lettering, size, place and what lies behind them, and more colors and patterns.
+PDFs open faster, most of all large ones and the first time after you import them.
 Attached PDFs now appear at once when you switch to them.
 Math: a kept answer is written anew when you change its equation, powers are read as powers, and both solutions are shown, or that there is none.
 Choose which page Notely opens on: Home, AI Tutors, Flashcards or one of your spaces. It is in Settings.

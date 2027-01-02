@@ -247,16 +247,13 @@ private fun rememberEditor(doc: Doc, kept: MutableMap<String, PageEditor>?, stor
             } while (!ready.takeOver(now.pages, now.strokes, now.items, seen))
             return@produceState
         }
-        android.util.Log.i("NotesTiming", "step editor asked")
         val open = store.open(doc.id)
-        android.util.Log.i("NotesTiming", "step rows read")
         val history = tools.histories.remove(doc.id) ?: History()
         value = withContext(Dispatchers.Default) {
             // Pages open at their top. The rest is shaped when it comes into view.
             val flow = if (doc.type.paged) PageFlow.of(doc.layout) else PageFlow.Down
             PageEditor(open.pages, open.strokes, open.items, ink, history, flow = flow) { store.save(doc.id, it) }.also { it.prepare(Bounds(0f, 0f, 1400f, 900f)) }
         }
-        android.util.Log.i("NotesTiming", "step editor ready")
         tools.arriving = null
         // The side panel shows all pages of a notebook, and shaping their ink while scrolling would hold it up.
         if (doc.type.paged) withContext(Dispatchers.Default) { value?.marks?.forEach { it.shape(fine = false) } }

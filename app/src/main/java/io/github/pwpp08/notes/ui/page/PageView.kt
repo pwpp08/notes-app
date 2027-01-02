@@ -249,7 +249,6 @@ class PageView(
             if (value === field) return
             field = value
             value?.onReady = dry::invalidate
-            android.util.Log.i("NotesTiming", "step pdf on view, width $width")
             dry.invalidate()
         }
 

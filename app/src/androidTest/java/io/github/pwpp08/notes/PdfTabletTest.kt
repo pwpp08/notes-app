@@ -1,7 +1,6 @@
 package io.github.pwpp08.notes
 
 import android.accessibilityservice.AccessibilityService
-import android.content.ComponentCallbacks2
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -69,68 +68,6 @@ class PdfTabletTest : TabletTest() {
 
     private fun textbook(): File = File(files.root, "Linear algebra.pdf").also { to ->
         if (!to.exists()) tests.assets.open("linear-algebra.pdf").use { from -> to.outputStream().use { from.copyTo(it) } }
-    }
-
-    /** A page that takes long to draw: a scan under thousands of lines and words. */
-    private fun heavy(scan: Boolean, count: Int = 1): File = File(files.root, "heavy-$scan-$count.pdf").also { to ->
-        val random = java.util.Random(1)
-        val document = android.graphics.pdf.PdfDocument()
-        val paint = android.graphics.Paint()
-        repeat(count) { n ->
-            val page = document.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, n + 1).create())
-            if (scan) {
-                val picture = Bitmap.createBitmap(1654, 2339, Bitmap.Config.ARGB_8888)
-                picture.setPixels(IntArray(1654 * 2339) { Color.WHITE - random.nextInt(40) * 0x010101 }, 0, 1654, 0, 0, 1654, 2339)
-                page.canvas.drawBitmap(picture, null, android.graphics.Rect(0, 0, 595, 842), paint)
-                picture.recycle()
-            } else {
-                paint.textSize = 7f
-                repeat(6000) {
-                    val x = random.nextInt(560).toFloat()
-                    val y = random.nextInt(830).toFloat()
-                    page.canvas.drawLine(x, y, x + random.nextInt(30), y + random.nextInt(10), paint)
-                    page.canvas.drawText("word $it", x, y, paint)
-                }
-            }
-            document.finishPage(page)
-        }
-        to.outputStream().use(document::writeTo)
-        document.close()
-    }
-
-    @Test fun howLongAFirstOpenTakes() {
-        PDFBoxResourceLoader.init(context)
-        val big = File(files.root, "Textbook.pdf")
-        PDDocument.load(textbook()).use { pdf ->
-            val four = pdf.pages.toList()
-            repeat(149) { for (page in four) pdf.addPage(PDPage(COSDictionary(page.cosObject))) }
-            pdf.save(big)
-        }
-        val made = listOf(textbook(), big, heavy(scan = false), heavy(scan = true), heavy(scan = true, count = 40))
-        val store = show(sample())
-        for (file in made) {
-            val name = file.nameWithoutExtension
-            val start = SystemClock.uptimeMillis()
-            store.take(file)
-            Log.i("NotesTiming", "$name imported ${SystemClock.uptimeMillis() - start} ms")
-            for (round in listOf("after import", "another day")) {
-                compose.waitForIdle()
-                SystemClock.sleep(4000)
-                // As after a restart: nothing is held open, only what is on disk.
-                if (round == "another day") compose.runOnUiThread { compose.activity.application.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) }
-                val tap = SystemClock.uptimeMillis()
-                Log.i("NotesTiming", "$name $round tap")
-                tap(name)
-                compose.waitUntil("$name sharp", 60_000) {
-                    var done = false
-                    compose.runOnUiThread { done = find(compose.activity.window.decorView)?.pdf?.idle == true }
-                    done
-                }
-                Log.i("NotesTiming", "$name $round sharp ${SystemClock.uptimeMillis() - tap} ms")
-                shot("pdf-first-$name-$round".replace(' ', '-'))
-                device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-            }
-        }
     }
 
     private fun LibraryStore.take(file: File): Doc = runBlocking {

@@ -52,6 +52,7 @@ class PdfRefused(message: String) : Exception(message)
 /** The PDF files in the app. Each is kept as it came, under a name of its own; what is written on it is ink like any other. */
 class Pdfs(private val context: Context, private val folder: File, private val scope: CoroutineScope) {
     private val pictures = File(context.cacheDir, "pdf-first-pages")
+
     /** A picture of the page each PDF was left at, to show before the PDF itself has drawn anything. */
     private val stills = File(context.cacheDir, "pdf-pages")
     private var lastText: Pair<String, PdfText>? = null
@@ -64,14 +65,10 @@ class Pdfs(private val context: Context, private val folder: File, private val s
         val file = file("${newId()}.pdf")
         try {
             val input = context.contentResolver.openInputStream(source) ?: throw IOException("No content")
-            var at = android.os.SystemClock.uptimeMillis()
             input.use { from -> file.outputStream().use { from.copyTo(it) } }
-            Log.i("NotesTiming", "import copy ${file.length() shr 10} KB ${android.os.SystemClock.uptimeMillis() - at} ms")
-            at = android.os.SystemClock.uptimeMillis()
             val sizes = openRenderer(file).use { pdf ->
                 List(pdf.pageCount) { i -> pdf.openPage(i).use { PageSize(it.width, it.height) } }
             }
-            Log.i("NotesTiming", "import sizes ${sizes.size} pages ${android.os.SystemClock.uptimeMillis() - at} ms")
             if (sizes.isEmpty()) throw PdfRefused(tr("That PDF has no pages."))
             val taken = ImportedPdf(file.name, nameOf(source), sizes)
             // Got ready while the person finds it in the list, so that it opens at once.
@@ -194,16 +191,13 @@ class Pdfs(private val context: Context, private val folder: File, private val s
 
     /** Null while the file is not on this tablet, for example because it is still being synced. */
     suspend fun open(name: String): PdfPages? = withContext(Dispatchers.IO) {
-        Log.i("NotesTiming", "step renderer asked")
         file(name).takeIf { it.exists() }?.let {
             try {
-                val at = android.os.SystemClock.uptimeMillis()
                 PdfPages(openRenderer(it)).also { pages ->
                     stillsOf(name).firstOrNull()?.let { still ->
                         val page = still.name.substringAfterLast('.').toIntOrNull()
                         BitmapFactory.decodeFile(still.path)?.let { if (page != null) pages.stand(page, it) }
                     }
-                    Log.i("NotesTiming", "renderer open ${android.os.SystemClock.uptimeMillis() - at} ms")
                 }
             } catch (e: IOException) {
                 Log.w("Pdfs", "Not readable (yet)", e)

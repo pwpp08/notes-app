@@ -132,8 +132,7 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
 
     override fun draw(canvas: Canvas, page: Int, on: Bounds, night: Boolean) {
         if (page !in 0 until pageCount) return
-        if (asked == 0) android.util.Log.i("NotesTiming", "step draw page $page")
-        if (drawRough(canvas, page, on, night) && asked == 0) android.util.Log.i("NotesTiming", "step drawn with picture $page")
+        drawRough(canvas, page, on, night)
         if (2 * on.top <= canvas.height && 2 * on.bottom >= canvas.height) seen = page
         val now = zoomOf(page, on.right - on.left)
         // Pages side by side differ by a rounding error, which must not count as zooming.
@@ -211,9 +210,7 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
             while (true) {
                 val next = nextWish() ?: break
                 val group = together(next)
-                val at = SystemClock.uptimeMillis()
                 val made = withContext(lane) { if (group.size == 1) listOf(make(next)) else makeTogether(group) }
-                Log.i("NotesTiming", "made page ${next.page} zoom ${next.zoom} x${group.size} in ${SystemClock.uptimeMillis() - at} ms")
                 for ((piece, bitmap) in group.zip(made)) {
                     wishes.remove(piece)
                     later -= piece
@@ -285,9 +282,7 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
             open = null
             page.close()
         }
-        val at = SystemClock.uptimeMillis()
         return pdf.openPage(index).also {
-            Log.i("NotesTiming", "openPage $index ${SystemClock.uptimeMillis() - at} ms")
             open = index to it
             sizes[index] = PageSize(it.width.coerceAtLeast(1), it.height.coerceAtLeast(1))
         }
