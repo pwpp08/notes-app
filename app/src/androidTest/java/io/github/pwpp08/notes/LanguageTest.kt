@@ -66,7 +66,8 @@ class LanguageTest : TabletTest() {
             await(tr("Drag tools to reorder or remove them."))
             shot("language-toolbar-$to")
             press(tr("Close"))
-            tap(tr("Flashcards"))
+            // The sidebar comes first. Settings offers the same word as the page to open on.
+            compose.onAllNodes(hasText(tr("Flashcards"))).onFirst().performClick()
             await(tr("Daily review"))
             shot("language-cards-$to")
             compose.onNodeWithText(tr("Quiz all decks")).performScrollTo().performClick()

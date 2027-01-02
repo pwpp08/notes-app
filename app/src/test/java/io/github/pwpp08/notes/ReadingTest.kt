@@ -253,6 +253,7 @@ class ReadingTest {
     }
 
     @Test fun spellcheckAcceptsCommonEnglishAndHungarianWords() {
+        io.github.pwpp08.notes.reading.InkSpellcheck.load { java.io.File("src/main/assets/$it").inputStream() }
         for (word in listOf("apple", "recognize", "recognise", "alma", "almafa", "minden", "évben", "almát", "termel")) {
             assertTrue("should accept $word", io.github.pwpp08.notes.reading.InkSpellcheck.suggest(word).isEmpty())
         }

@@ -7,6 +7,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Decision | By | Why |
 | --- | --- | --- |
 | For friends, not for the Play Store | Owner | |
+| Settings chooses the page the app opens on | Owner | 2 January 2027. The choices are Home, AI Tutors (not on a phone), Flashcards and each space; Home if nobody chose, or if the space is gone. Agent: Home stays behind the page, so Back leads there, and an update or a crash report is still offered only on Home |
 | The app is called Notely and its icon is the owner's picture of two pages and a spark | Owner | 25 December 2026. The application id, repository, package and `notes.apk` keep the old name: an installed app only takes an update with the same id, and finds it by that file name |
 | Built for the Galaxy Tab S9 FE with its S Pen | Owner | The tablet it is tested on: 10.9 inches, 2304 x 1440, 90 Hz |
 | The look of a reference app that the owner picked, without its name, logo or AI symbol | Owner, agent | See [DESIGN.md](DESIGN.md) |
@@ -49,6 +50,9 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Covers that can be designed, paper grouped by what it is for, and page settings, as Samsung Notes has them | Owner | Chosen from pictures of that app |
 | All covers and templates are drawn by the app, with its own art | Agent | The repository is public and Samsung's artwork is not ours |
 | Printed templates are a new column, not new values of `Paper` | Agent | An older app crashes on a paper name it does not know |
+| Note style and page settings are one button and one screen, one above the other, saved together with Apply | Owner, agent | Two entries for one thing was one too many. Saving together is the agent's choice |
+| Holding a document chooses it, with round marks, the count on top and a bar of actions at the bottom; the "…" on documents is gone | Owner, agent | The owner likes how Samsung Notes does it. Only what the app can do is offered, so no lock and no secure folder. Folders keep their menu |
+| Documents in the library stand upright with no card around them, name and date below, notebooks and canvases alike | Owner, agent | The owner doubted that notebooks should lie on their side. One shape keeps the rows even |
 | "2-page horizontal" puts two pages beside each other and one swipe turns the pair | Agent | As an open book |
 
 ## Attaching and drawing
@@ -68,6 +72,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Decision | By | Why |
 | --- | --- | --- |
 | Android's `PdfRenderer` draws, PdfBox reads words and exports. Not Jetpack PDF | Agent | Jetpack PDF only passes on to `PdfRenderer`, and its search needs Android 15 or a recent system update. PdfBox adds about 16 MB before shrinking |
+| Four PDFs stay open off the screen with part of their pictures, and a notebook opens those on its tabs ahead | Agent | The owner found every switch loading again. Costs up to about 180 MB of memory, given back when the app is out of sight |
 | PDFs with a password are refused with a message | Agent | Left for later |
 | Pieces of a PDF are dragged into the note from a reader beside it | Owner | |
 | The reader is a tab of the side panel, not a second full page | Agent | Left when the tablet lies, below when it stands, any size, with nothing new to learn. It only reads: to write in the PDF, switch tabs or split the screen |
@@ -154,6 +159,8 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Google's ML Kit, on the tablet | Agent | Works offline and handwriting stays on the device. No maths, one language at a time, cannot be trained |
 | Hungarian and English, set for each notebook | Owner | |
 | What was read is kept apart in `reading.db`, not synced | Agent | It can be made again |
+| Spelling is checked against whole Hunspell dictionaries that come with the app, read by our own `reading/Dictionary.kt` | Agent | A list of a few thousand words underlined correct ones such as "maradt". Hungarian needs stems and endings. The app needs no connection, and gets about 1 MB bigger |
+| A word is not underlined when another reading of the line has a number there | Agent | Handwritten digits are read as letters. A real mistake in such a word goes unmarked |
 
 ## Scanned paper
 

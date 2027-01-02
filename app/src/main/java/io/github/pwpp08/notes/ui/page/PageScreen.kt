@@ -2,7 +2,7 @@ package io.github.pwpp08.notes.ui.page
 
 import android.view.View
 import io.github.pwpp08.notes.data.Paper
-import io.github.pwpp08.notes.style.PageSettingsDialog
+import io.github.pwpp08.notes.style.PageSetup
 import io.github.pwpp08.notes.style.NoteStyleDialog
 import io.github.pwpp08.notes.style.PaperChoice
 import io.github.pwpp08.notes.style.Template
@@ -194,6 +194,15 @@ fun PageScreen(
     // What is open in the tabs stays read, so that going from one to the other takes no time.
     val kept = remember(home?.id) { HashMap<String, PageEditor>() }
     DisposableEffect(tools) { onDispose { tools.pageAt = null } }
+    // The PDFs on the tabs are opened ahead, so that the first switch to one does not wait either.
+    val pdfs = LocalPdfs.current
+    LaunchedEffect(home?.id, tabbed.map { it.id }) {
+        val next = home?.let { tools.lastBeside(it.id) }
+        // The one read last comes last, and so stays the longest.
+        for (pdf in tabbed.filter { it.id != doc.id && it.id != split?.id }.sortedBy { it.id == next }.takeLast(Pdfs.KEPT)) {
+            pdf.pdf?.let { pdfs.warm(it, (tools.pageNumber(pdf.id) ?: 1) - 1) }
+        }
+    }
     // One document can lead straight to another, and nothing of the first may stay.
     key(doc.id) {
         OpenDoc(
@@ -377,10 +386,8 @@ private fun Page(
     val readMode = !viewer && tools.readingMode(doc.id)
     var searching by rememberSaveable { mutableStateOf(false) }
     var styling by rememberSaveable { mutableStateOf(false) }
-    var settingPages by rememberSaveable { mutableStateOf(false) }
     val styleItems = if (viewer) emptyList() else listOf(
         MenuItem(tr("Note style"), R.drawable.ic_notebook_pen, colors.ink) { styling = true },
-        MenuItem(tr("Page settings"), R.drawable.ic_columns_2, colors.ink) { settingPages = true },
     )
     // Inside a document the cover is part of its note style.
     val cover = tr("Edit cover")
@@ -835,7 +842,6 @@ private fun Page(
                         showDocHeader = chrome?.showHeader == true,
                         onToggleDocHeader = chrome?.onToggleHeader,
                         onNoteStyle = { styling = true },
-                        onPageSettings = { settingPages = true },
                         onPdfCards = if (doc.type == DocType.Pdf) { { pickingPdfCards = true } } else null,
                         visualStyle = visualStyle,
                         onVisualStyle = {
@@ -906,26 +912,16 @@ private fun Page(
                     val template = Template.of(page.template)
                     PaperChoice(template?.base ?: page.paper ?: if (doc.type.paged) Paper.Grid else Paper.Dots, template)
                 }
-                NoteStyleDialog(doc.name, doc.cover, paperNow, doc.type.paged, plain?.paperTint, { styling = false }) { made, paper ->
+                val setup = PageSetup(if (doc.type.paged) PageFlow.of(doc.layout) else null, plain?.paperTint, plain != null && doc.type.paged)
+                NoteStyleDialog(doc.name, doc.cover, paperNow, doc.type.paged, setup, { styling = false }) { made, paper, set ->
                     styling = false
-                    if (made != doc.cover) actions.setCover(doc, made)
-                    if (paper != null) {
-                        tools.finishWriting()
-                        main.setPaper(paper.paper, paper.template)
-                    }
+                    val layout = set?.flow?.takeIf { it != setup.flow }?.key ?: doc.layout.takeIf { set?.flow == setup.flow }
+                    if (made != doc.cover || layout != doc.layout) actions.setStyle(doc, made, layout)
+                    if (paper != null || set?.tint != setup.tint) tools.finishWriting()
+                    if (paper != null) main.setPaper(paper.paper, paper.template)
+                    if (set != null && set.tint != setup.tint) main.setPaperTint(set.tint)
                 }
             }
-            if (settingPages) PageSettingsDialog(
-                flow = if (doc.type.paged) PageFlow.of(doc.layout) else null,
-                onFlow = { actions.setLayout(doc, it.key) },
-                tint = plain?.paperTint,
-                colored = plain != null && doc.type.paged,
-                onTint = {
-                    tools.finishWriting()
-                    main.setPaperTint(it)
-                },
-                onClose = { settingPages = false },
-            )
             var ringedCardsArea by remember { mutableStateOf<Pair<String?, ByteArray>?>(null) }
             var restylePicture by remember { mutableStateOf<ByteArray?>(null) }
             val ringedTutor = LocalTutor.current

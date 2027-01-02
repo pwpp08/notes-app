@@ -8,7 +8,7 @@ This page says what the app does and which part of the code does it. The code is
 
 ## What there is
 
-Steps 1 and 2: Home (with New Folder), spaces with pictures, nested folders with custom colors and icons, pins, starred documents, Quick note and Quick record shortcuts, search, rename, move, trash and restore, light and dark.
+Steps 1 and 2: Home (with New Folder), spaces with pictures, nested folders with custom colors and icons, pins, starred documents, Quick note and Quick record shortcuts, search, rename, move, trash and restore, light and dark. Holding a document chooses it: several can be moved, starred or thrown away together from a bar at the bottom, and one has everything else under More (`Selecting.kt`).
 
 Step 3: pages with pen, highlighter, eraser, lasso, undo and redo, and three presets each for pen and highlighter.
 
@@ -22,7 +22,7 @@ Several people can write on one canvas or notebook at once: whoever shares it ge
 
 On top of the review lie quizzes: flashcards, multiple choice, true or false, typing, ordering, matching pairs, or a mix, over the cards that are due, all or starred, and a practice test that tells nothing until its end. A card can be written for one of these kinds by hand, and the tutor can be asked for one kind or a mix (`Kinds.kt`). `Answers.kt` finds what a card asks for and judges what was typed, `Questions.kt` turns cards into questions or leaves them flashcards, `Quiz` is one that is under way, and `StudyScreen.kt` and `QuizPane.kt` show them. All of it works offline.
 
-Settings, in `settings/`: how dark the dark theme is, white paper, gestures, customizable default toolbar and flick-up tool wheel (with per-folder and per-document overrides), the stylus button (working with any Android stylus as well as S Pen, and any document can have its own choice for it in its Paper menu) and pressure, and the app that plays YouTube videos. Notes hands a video to Morphe or YouTube when one is installed; it brings neither along.
+Settings, in `settings/`: which page the app starts on (Home, AI Tutors, Flashcards or a space), how dark the dark theme is, white paper, gestures, customizable default toolbar and flick-up tool wheel (with per-folder and per-document overrides), the stylus button (working with any Android stylus as well as S Pen, and any document can have its own choice for it in its Paper menu) and pressure, and the app that plays YouTube videos. Notes hands a video to Morphe or YouTube when one is installed; it brings neither along.
 
 The app speaks English, Hungarian, German, Spanish and French: as the device does, or as chosen in Settings. The English stands in the code inside `tr(…)`, the others in `app/src/main/resources/words.tsv`; `words/Words.kt` puts them together.
 
@@ -44,7 +44,7 @@ Step 8: circle something and ask for the next step, videos, an explanation or a 
 
 Step 9: backup to one file and restore, and sync between tablets. `sync/ChangeLog.kt` notes when every row and column last changed, with triggers, for every table that has a text `id`. `sync/RowState.kt` merges two versions of a row, `sync/Changes.kt` works them into the database, `sync/Repair.kt` puts right what clashes afterwards, and `sync/Sync.kt` decides when. `backup/Backup.kt` describes the backup file. It starts once somebody signs in.
 
-Covers, note styles and page settings, in `style/`: "Edit cover" in a document's menu gives it a layout, a pattern or picture, a color, a title and a sticker (`Cover.kt`). "Note style" in the Paper menu also offers printed paper for study, planning and journals (`Templates.kt`), and "Page settings" chooses the paper's color and whether pages scroll downwards, sideways one at a time or two beside each other. `StyleDialogs.kt` is the three dialogs. Covers and prints are drawn by the app; no picture files.
+Covers, note styles and page settings, in `style/`: "Edit cover" in a document's menu gives it a layout, a pattern or picture, a color, a title and a sticker (`Cover.kt`). "Note style", in the Paper menu and the document's menu, also offers printed paper for study, planning and journals (`Templates.kt`) and, below under Page settings, the paper's color and whether pages scroll downwards, sideways one at a time or two beside each other. `StyleDialogs.kt` is the dialog. In the library documents stand upright, and a cover is 0.78 as wide as it is high (`COVER_RATIO`). Covers and prints are drawn by the app; no picture files.
 
 Step 5, in `pdf/`: PDFs are documents of type `Pdf` whose pages point at the pages of one file (`Page.pdfPage`). The file is kept as it came; ink, margins and page order live in the database.
 
@@ -52,7 +52,7 @@ Step 5, in `pdf/`: PDFs are documents of type `Pdf` whose pages point at the pag
 - `PdfText` reads the words with PdfBox and keeps them in the cache folder. Android's own text search needs a newer system than some tablets have, and so does Jetpack PDF, which passes on to it.
 - `PdfExport` adds ink to the original pages as shapes, so text and links stay. `toPdf` holds the arithmetic for turned and cropped pages.
 
-PDFs can be attached to notebooks and canvases (`Attachment`, a row for each pair, so one book can be in several). `ui/page/Switcher.kt` shows them as tabs over the page; `Library.homeOf` says whether a PDF was opened from the notebook it is attached to, and only then does it have tabs. The editors of open tabs are kept, so switching reads nothing anew. Holding a PDF's tab hides it (on this device; the list behind the plus shows it again) or detaches it; holding the Notes tab from a PDF is a quick look at the notes. On a tablet, the two columns beside the tabs split the screen: the notes and a PDF, both written on, one above the other on an upright tablet, with a line between them to drag. The toolbar works on the half touched last.
+PDFs can be attached to notebooks and canvases (`Attachment`, a row for each pair, so one book can be in several). `ui/page/Switcher.kt` shows them as tabs over the page; `Library.homeOf` says whether a PDF was opened from the notebook it is attached to, and only then does it have tabs. The editors of open tabs are kept, so switching reads nothing anew. The PDFs themselves stay open too, up to four with their pictures, and those on a notebook's tabs are opened ahead. Holding a PDF's tab hides it (on this device; the list behind the plus shows it again) or detaches it; holding the Notes tab from a PDF is a quick look at the notes. On a tablet, the two columns beside the tabs split the screen: the notes and a PDF, both written on, one above the other on an upright tablet, with a line between them to drag. The toolbar works on the half touched last.
 
 A PDF or another document can also be read beside the note, in the side panel (`ui/page/Beside.kt`). Holding a picture, chart, table or paragraph there picks it up (`Piece.kt` finds its edges), a pen or finger can mark any other piece, and dragging it over leaves a copy on the page that knows its source.
 
@@ -64,6 +64,7 @@ Handwriting, in `reading/`: Google's ML Kit reads it on the tablet, one language
 - What was read is in `reading.db`, apart from the notes: it can be made again and is neither synced nor backed up.
 - `ToText.kt` turns circled handwriting into a text box, after it was shown for checking. `Sums.kt` shows, faintly and in the person's own handwriting, the answer of a written sum that ends in `=` and the steps to x of a written equation (`Equations.kt`); a tap writes it as ink, which the eraser takes away and which goes when what it answers is rubbed out. The switch is `Settings.solvesSums`. Both work offline.
 - `Scribble.kt` decides whether a stroke crosses out what lies under it. The switch is `Settings.scribbleDeletes`.
+- Spelling (`Spellcheck.kt`, switched in Settings) puts a dotted line under a misspelled handwritten word, with a fix and Ignore. The words are Hunspell dictionaries in `assets/dictionaries`, each with its licence beside it (Hungarian: Magyar Ispell, used under the MPL; English: from SCOWL), read by `Dictionary.kt`. Both languages are accepted everywhere, and numbers are left alone.
 - The recogniser cannot be trained. The handwriting test (`WritingTest.kt`) measures it, and teaches search which letters get mixed up.
 
 Paper notes, in `scan/`: "Scan paper" on Home, in the New menu and inside More tools of a notebook turns photos of sheets into pages of ordinary, editable ink.

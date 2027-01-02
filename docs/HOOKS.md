@@ -71,6 +71,8 @@ What another app opens or shares arrives in `extractFiles` (`MainActivity.kt`) a
 
 - `reading/MathHand.kt` writes an answer in the person's own signs: from the line itself, then the typeface studio, then `math_hand.json` (lines whose answer was kept), then numbers in their notes, then plain drawn lines.
 - A stroke of an answer names the ink it answers in its id (`answerId`, `sourcesOf`), so no column was needed. `PageEditor.commit` takes it away with any of those strokes, in the same step to undo. Copies get ordinary ids and stay.
+- `Readings.readMath` cuts a line at its powers (`atPowers`) and reads the stretches by themselves. A reading with fewer signs than the ink is thrown away (`saysAll`): it left something out.
+- `SumLayer` remembers what was answered while the document is open, and writes the answer anew when that line changes.
 - `PageView.onOffer` gets a still tap of the pen or a finger first. A faint offer takes no touches otherwise, so writing over it works.
 
 ## Things on a page
@@ -144,6 +146,8 @@ What another app opens or shares arrives in `extractFiles` (`MainActivity.kt`) a
 - `Digital.blank` marks a table made by hand, whose empty rows and columns stay.
 
 ## Beside the page
+
+- An open PDF (`PdfPages`) is not closed when it leaves the screen. Take one with `pdfs.take(name) ?: pdfs.open(name)` and give it back with `pdfs.keep`, as `pdfOf` does. Only one view at a time has each, since it draws for one zoom and tells one view. `pdfs.warm` opens one ahead. Android short of memory, or the app out of sight, closes those kept.
 
 - `tools.readBeside(host, doc)` opens a document in the side panel; `BesidePane` shows it. The reader is a `PageView` with a `Grab`: it does not write, and its editor must not be changed.
 - `Carry` holds the piece on its way. `Carry.spotOf` says where on the page it would land, `putDown` saves it as an `Image` item with a `SnapshotSource`, in one step to undo. `CarryLayer` draws it above everything, so it is in the `Box` of `PageScreen`, not in the panel.

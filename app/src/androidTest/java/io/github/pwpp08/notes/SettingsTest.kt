@@ -83,7 +83,7 @@ class SettingsTest : TabletTest() {
         shot("settings-light")
 
         choose("Dark")
-        compose.onNodeWithContentDescription("How dark the dark theme is").performTouchInput { swipe(center, centerRight, 300) }
+        compose.onNodeWithContentDescription("How dark the dark theme is").performScrollTo().performTouchInput { swipe(center, centerRight, 300) }
         compose.waitForIdle()
         assertEquals("dragged to the end", 1f, tools.choices.darkness)
         shot("settings-black")
@@ -145,6 +145,26 @@ class SettingsTest : TabletTest() {
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = own.shouldOverrideUrlLoading(view, request)
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = own.doUpdateVisitedHistory(view, url, isReload)
+    }
+
+    @Test fun theSpaceToOpenOnIsChosenInSettings() {
+        show(sample())
+        tap("Settings")
+        await("Open the app on")
+        compose.onNode(hasText("University") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).performScrollTo().performClick()
+        compose.waitForIdle()
+        shot("settings-open-on")
+        assertEquals("space:uni", Settings(context.getSharedPreferences("test-tools", Context.MODE_PRIVATE)).openOn)
+    }
+
+    @Test fun theAppStartsInTheChosenSpaceWithHomeBehindIt() {
+        tools.choices.openOn = "space:uni"
+        // A folder at the top of the space, which Home does not list.
+        show(sample(), opensOn = "Year 1")
+        assertEquals(0, count(hasText("Recents")))
+        shot("opened-on-a-space")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        await("Recents")
     }
 
     @Test fun aTappedVideoOpensInMorpheBesideTheNotes() {

@@ -94,6 +94,10 @@ private class Offer(
     val tilt: Float,
     /** The signs of the line it answers, to learn once it is kept. */
     val signs: Map<Char, Sign>,
+    /** Strokes of an answer to the same line as it was before, which this one takes the place of. */
+    val old: Set<String>,
+    /** Whether an answer to this line was kept before it was changed, so that this one is written at once. */
+    val again: Boolean,
 ) {
     val box = strokes.flatten().let { all -> Bounds(all.minOf { it.first }, all.minOf { it.second }, all.maxOf { it.first }, all.maxOf { it.second }) }.grown(preset.size + 6)
 }
@@ -116,18 +120,25 @@ private fun keep(editor: PageEditor, offer: Offer, hand: MathHand) {
         for ((a, b) in points.zipWithNext()) for (k in 1..4) add(a.first + (b.first - a.first) * k / 4, a.second + (b.second - a.second) * k / 4)
         editor.markOf(batch.toImmutable(), StrokeKind.Pen, offer.preset, offer.leaf.page.id, 0f, 0f, null, note = offer.note, id = answerId(offer.sources, newId()))
     }
-    editor.replaceStrokes(emptySet(), marks)
+    editor.replaceStrokes(offer.old, marks)
 }
 
 /** A line of the pen's ink that may be a calculation. */
-private class Written(val line: InkLine, val leaf: Leaf, val marks: List<Mark>) {
+private class Written(val line: InkLine, val leaf: Leaf, val marks: List<Mark>, val before: Set<String>?) {
+    val ids = marks.mapTo(HashSet()) { shortId(it.row.id) }
     val key = marks.joinToString("|") { "${it.row.id}:${it.row.place}:${it.left}:${it.top}" }
 }
 
-/** The lines with ink that was written since [since] and that the app did not write itself. */
-private fun newLines(editor: PageEditor, since: Long): List<Written> {
+/** What a kept answer was worked out from, and on which page. */
+private data class Kept(val sources: Set<String>, val pageId: String)
+
+/**
+ * The lines with ink that was written since [since] and that the app did not write itself, and those
+ * that were changed after an answer to them was kept.
+ */
+private fun newLines(editor: PageEditor, since: Long, kept: Set<Kept>): List<Written> {
     val pen = editor.marks.filter { it.row.kind == StrokeKind.Pen }
-    val pages = pen.filter { it.row.changedAt >= since && sourcesOf(it.row.id).isEmpty() }.map { it.row.pageId }.toSet()
+    val pages = pen.filter { it.row.changedAt >= since && sourcesOf(it.row.id).isEmpty() }.map { it.row.pageId }.toSet() + kept.map { it.pageId }
     return pages.flatMap { pageId ->
         val leaf = editor.leaf(pageId) ?: return@flatMap emptyList()
         // What each answer on the page was worked out from.
@@ -139,18 +150,24 @@ private fun newLines(editor: PageEditor, since: Long): List<Written> {
                 val own = line.scraps.mapNotNull { byId[it.id] }
                 // Two signs at least before the equals sign, and an answer is not answered again.
                 val done = answered.any { from -> own.all { shortId(it.row.id) in from } }
-                if (done || own.size < 3 || own.any { sourcesOf(it.row.id).isNotEmpty() } || own.none { it.row.changedAt >= since }) null
-                else Written(line, leaf, own)
+                val ids = own.map { shortId(it.row.id) }.toSet()
+                // Most of what was answered is still in this line, and it is not as it was.
+                val before = kept.firstOrNull { k -> k.pageId == pageId && k.sources != ids && 2 * k.sources.count(ids::contains) >= k.sources.size }?.sources
+                if (done || own.size < 3 || own.any { sourcesOf(it.row.id).isNotEmpty() } || before == null && own.none { it.row.changedAt >= since }) null
+                else Written(line, leaf, own, before)
             }
         }
     }.sortedByDescending { w -> w.marks.maxOf { it.row.changedAt } }.take(6)
 }
 
 /** What to show for a line that was read as [text], or null when it asks for nothing or there is no room for the answer. */
-private fun offerFor(editor: PageEditor, written: Written, text: String, hand: MathHand): Offer? {
+private fun offerFor(editor: PageEditor, written: Written, text: String, hand: MathHand, written2: Boolean): Offer? {
     val sum = sumOf(text)
     val solution = if (sum == null) solutionOf(text) ?: return null else null
-    val (writing, signs) = learnFrom(text, written.line.scraps)
+    // The mark of a power is not in the ink.
+    val said0 = text.replace("^", "")
+    val (writing, signs) = learnFrom(said0, written.line.scraps)
+    val old = written.before?.let { from -> editor.marks.filter { sourcesOf(it.row.id).toSet() == from }.map { it.row.id }.toSet() }.orEmpty()
     val high = writing.height
     val box = written.line.box
     val known = { c: Char -> signs[c] ?: hand.sign(c) }
@@ -162,7 +179,7 @@ private fun offerFor(editor: PageEditor, written: Written, text: String, hand: M
         // Step under step, with the equals signs in one column, as it is done by hand.
         val lines = solution!!.lines
         val groups = signBoxes(written.line.scraps)
-        val chars = text.filterNot(Char::isWhitespace)
+        val chars = said0.filterNot(Char::isWhitespace)
         val equals = if (groups.size == chars.length) groups[chars.indexOf('=')].minOf { it.box.left } else null
         val widest = lines.maxOf { beforeEquals(it, known) }
         fun column(at: Float?, base: Float) = lines.mapIndexed { i, line ->
@@ -172,9 +189,9 @@ private fun offerFor(editor: PageEditor, written: Written, text: String, hand: M
 
         val below = column(equals, box.bottom + 1.7f * high)
         val beside = box.right + 2f * high + widest * high
-        below?.takeIf { free(editor, written, it) } ?: column(beside, writing.base)
+        below?.takeIf { free(editor, written, it, old) } ?: column(beside, writing.base)
     } ?: return null
-    if (!free(editor, written, strokes)) return null
+    if (!free(editor, written, strokes, old)) return null
 
     val mark = written.marks.first()
     val preset = Preset(mark.row.color, written.marks.map { it.width }.sorted()[written.marks.size / 2], mark.look)
@@ -185,19 +202,19 @@ private fun offerFor(editor: PageEditor, written: Written, text: String, hand: M
     val leant = written.marks.flatMap { m -> m.trace.inputs.run { if (hasTilt()) List(size) { populate(it, at).tiltRadians } else emptyList() } }
     return Offer(
         said, written.leaf, written.marks.map { it.row.id }.toSet(), preset, note, strokes,
-        middle(pressed) ?: StrokeInput.NO_PRESSURE, middle(leant) ?: StrokeInput.NO_TILT, signs,
+        middle(pressed) ?: StrokeInput.NO_PRESSURE, middle(leant) ?: StrokeInput.NO_TILT, signs, old, written.before != null && !written2,
     )
 }
 
 private fun middle(of: List<Float>) = of.sorted().getOrNull(of.size / 2)
 
 /** Whether nothing is where these strokes would go, and they stay on the paper. */
-private fun free(editor: PageEditor, written: Written, strokes: List<List<Pair<Float, Float>>>): Boolean {
+private fun free(editor: PageEditor, written: Written, strokes: List<List<Pair<Float, Float>>>, old: Set<String>): Boolean {
     val all = strokes.flatten()
     val room = Bounds(all.minOf { it.first }, all.minOf { it.second }, all.maxOf { it.first }, all.maxOf { it.second })
     val paper = written.leaf.bounds
     if (editor.leaves.size > 1 || written.leaf.page.pdfPage != null) if (room.right > paper.right || room.bottom > paper.bottom) return false
-    val own = written.marks.map { it.row.id }.toSet()
+    val own = written.marks.map { it.row.id }.toSet() + old
     return editor.marksIn(room).none { it.row.id !in own && it.bounds?.touches(room) == true } && editor.itemsIn(room).none { it.data != null }
 }
 
@@ -216,6 +233,10 @@ fun SumLayer(editor: PageEditor, view: PageView) {
     }
     val read = remember(editor) { HashMap<String, String>() }
     var offers by remember(editor) { mutableStateOf(emptyList<Offer>()) }
+    // The answers seen on the pages, also those that went when their line was changed.
+    val kept = remember(editor) { HashSet<Kept>() }
+    // Lines that were answered anew by themselves: once, or undoing it would only write it again.
+    val rewritten = remember(editor) { HashSet<Set<String>>() }
     LaunchedEffect(hand) {
         // Beside the reading, so that the first answer does not wait for all the notes.
         withContext(Dispatchers.Default) {
@@ -228,13 +249,22 @@ fun SumLayer(editor: PageEditor, view: PageView) {
     }
     val version = editor.version
     LaunchedEffect(editor, version) {
+        for (mark in editor.marks) sourcesOf(mark.row.id).let { if (it.isNotEmpty()) kept += Kept(it.toSet(), mark.row.pageId) }
         // What no longer stands goes at once; what is new waits for the pen to rest.
         offers = offers.filter { o -> o.sources.all { id -> editor.marks.any { it.row.id == id } } && o.strokes.flatten().none { (x, y) -> editor.marksIn(Bounds(x, y, x, y)).any { it.row.id !in o.sources && it.bounds?.contains(x, y) == true } } }
         delay(REST)
-        offers = newLines(editor, opened).mapNotNull { written ->
+        val found = newLines(editor, opened, kept).mapNotNull { written ->
             val text = read[written.key] ?: readings.readMath(written.line)?.also { read[written.key] = it } ?: return@mapNotNull null
-            offerFor(editor, written, text, hand)
+            offerFor(editor, written, text, hand, written.ids in rewritten)?.also { offer ->
+                if (offer.again) {
+                    rewritten += written.ids
+                    kept.removeAll { it.sources == written.before }
+                }
+            }
         }
+        offers = found.filterNot { it.again }
+        // The pen may have gone on while the line was read.
+        found.firstOrNull { it.again }?.takeIf { editor.version == version }?.let { keep(editor, it, hand) }
     }
     DisposableEffect(view, editor, offers) {
         view.onOffer = { x, y ->

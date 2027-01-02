@@ -134,13 +134,16 @@ class AppTest : TabletTest() {
 
     @Test fun renameMoveTrashAndUndo() {
         val store = show(sample())
+        // Holding a document chooses it; what can be done is in the bar at the bottom.
         compose.onNodeWithText("Mind map").performTouchInput { longClick() }
+        await("1 selected")
+        tap("More")
         tap("Rename")
         compose.onNode(hasSetTextAction()).performTextReplacement("Revision map")
         tap("Save")
         await("Revision map")
 
-        compose.onNodeWithContentDescription("More about Revision map").performClick()
+        compose.onNodeWithText("Revision map").performTouchInput { longClick() }
         tap("Move")
         await("Move here")
         shot("move-dialog")

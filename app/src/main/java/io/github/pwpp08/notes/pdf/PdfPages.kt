@@ -74,6 +74,9 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
 
     val pageCount = pdf.pageCount
 
+    /** Whether it was drawn, and everything that drawing asked for has arrived. For tests. */
+    val idle get() = zoom != 0 && zoom == asked && wishes.isEmpty()
+
     /** The rough pictures alone, for thumbnails. */
     val small = object : Backdrop {
         override fun draw(canvas: Canvas, page: Int, on: Bounds, night: Boolean) {
@@ -121,7 +124,7 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
         if (zoomBefore != 0 && zoomBefore != zoom) tiles(canvas, page, on, night, zoomBefore, make = false)
         if (zoom != 0) tiles(canvas, page, on, night, zoom, make = zoom == asked)
         // The neighbors, so that scrolling on finds something there.
-        for (next in listOf(page + 1, page - 1)) if (next in 0 until pageCount && rough[Piece(next)] == null) ask(Piece(next))
+        for (next in listOf(page + 1, page - 1)) if (next in 0 until pageCount && rough[Piece(next)] == null) ask(Piece(next), ahead = true)
     }
 
     private val sizes = arrayOfNulls<PageSize>(pageCount)
@@ -169,7 +172,11 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
     private val wishes = LinkedHashMap<Piece, Long>()
     private var worker: Job? = null
 
-    private fun ask(piece: Piece) {
+    /** Rough pictures of pages that are not on the screen yet, which wait for all that is. */
+    private val later = mutableSetOf<Piece>()
+
+    private fun ask(piece: Piece, ahead: Boolean = false) {
+        if (!ahead) later -= piece else if (piece !in wishes) later += piece
         wishes.remove(piece)
         wishes[piece] = SystemClock.uptimeMillis()
         if (wishes.size > 200) wishes.remove(wishes.keys.first())
@@ -179,6 +186,7 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
                 val next = nextWish() ?: break
                 val made = withContext(lane) { make(next) }
                 wishes.remove(next)
+                later -= next
                 if (made == null) continue
                 if (next.zoom == 0) {
                     rough.put(next, made)
@@ -195,7 +203,7 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
         // Every piece that arrives leads to another drawing, which asks again for what is still missing.
         val latest = wishes.values.maxOrNull() ?: return null
         wishes.entries.removeAll { (piece, at) -> piece.zoom != 0 && latest - at > 500 }
-        return wishes.keys.lastOrNull { it.zoom == 0 } ?: wishes.keys.firstOrNull()
+        return wishes.keys.lastOrNull { it.zoom == 0 && it !in later } ?: wishes.keys.firstOrNull { it !in later } ?: wishes.keys.firstOrNull()
     }
 
     private val bad = mutableSetOf<Int>()
@@ -258,6 +266,19 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
             page, scale, area.left * page.width * scale, area.top * page.height * scale,
             pixels, ((area.bottom - area.top) * page.height * scale).roundToInt(),
         )
+    }
+
+    /** Draws a page roughly before it is looked at. */
+    fun warm(page: Int) {
+        val at = page.coerceIn(0, maxOf(0, pageCount - 1))
+        if (pageCount > 0 && rough[Piece(at)] == null) ask(Piece(at))
+    }
+
+    /** Off the screen: nobody is to be told any more, and less is held on to. */
+    fun rest() {
+        onReady = {}
+        rough.trimToSize(12 shl 20)
+        sharp.trimToSize(32 shl 20)
     }
 
     fun close() {

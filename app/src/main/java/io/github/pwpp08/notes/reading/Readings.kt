@@ -246,7 +246,13 @@ class Readings(
             fetch(Language.preferred)
             return null
         }
-        return recogniser.read(line, language, "").firstOrNull()
+        // Powers are told by where they stand, so each stretch between them is read by itself.
+        val out = StringBuilder()
+        for (part in atPowers(line.scraps)) {
+            val guesses = recogniser.read(InkLine(part.scraps), language, "")
+            out.append(if (part.raised) "^" + (guesses.firstNotNullOfOrNull(::powerOf) ?: return "") else guesses.firstOrNull { saysAll(it, part.scraps) } ?: return "")
+        }
+        return out.toString()
     }
 
     /** Where [typed] was typed on a page or in a table there. */

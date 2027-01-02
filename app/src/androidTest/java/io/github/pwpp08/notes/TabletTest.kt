@@ -241,7 +241,7 @@ abstract class TabletTest {
     }
 
     /** [first] opens the app as somebody who never did before. */
-    protected fun show(rows: Rows? = null, theme: ThemeChoice = ThemeChoice.Light, first: Boolean = false): LibraryStore {
+    protected fun show(rows: Rows? = null, theme: ThemeChoice = ThemeChoice.Light, first: Boolean = false, opensOn: String = if (first) "Start" else "Recents"): LibraryStore {
         if (rows != null) seed(rows)
         if (first) context.getSharedPreferences("test", Context.MODE_PRIVATE).edit().clear().commit()
         val store = store()
@@ -261,7 +261,7 @@ abstract class TabletTest {
                 if (upright) DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 1200.dp)), app) else app()
             }
         }
-        await(if (first) "Start" else "Recents")
+        await(opensOn)
         return store
     }
 

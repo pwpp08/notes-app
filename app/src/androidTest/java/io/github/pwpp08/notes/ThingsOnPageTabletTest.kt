@@ -456,8 +456,16 @@ class ThingsOnPageTabletTest : PenTest() {
         val heavy = strokes("b").map { row -> Trace.of(row).inputs.let { it.populate(it.size / 2, StrokeInput()).pressure } }
         assertTrue("as heavy as what was written: $heavy", heavy.all { abs(it - heavy.first()) < 0.01f })
         shot("equation-kept")
+        // The equation is changed: its answer goes, and the new one is written without being asked for.
+        val first = strokes("b").minBy { it.z }.id
+        recogniser.says = mapOf(7 to listOf("5x - 3 = 12"), 8 to listOf("15x - 3 = 22"))
         compose.runOnIdle { page().editor.let { e -> e.replaceStrokes(setOf(e.marks.minBy { it.row.z }.row.id), emptyList()) } }
         awaitStrokes("b", 6)
+        pen(line(150f, 200f, 180f, 240f))
+        pen(line(500f, 200f, 530f, 240f))
+        compose.waitUntil("the new answer", 30_000) { strokes("b").size > 8 }
+        assertTrue(strokes("b").none { it.id == first })
+        shot("equation-changed")
     }
 
     // The ruler

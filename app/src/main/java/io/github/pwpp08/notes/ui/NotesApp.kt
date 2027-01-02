@@ -159,6 +159,19 @@ object Place {
     fun doc(id: String) = "doc:$id"
 }
 
+/**
+ * Where the app starts when [chosen] is the page asked for. Home lies under it, so Back leads there and then out, as
+ * from the sidebar. A space that is gone, and the tutors on a phone, which has no way to them, leave Home alone.
+ */
+fun startTrail(chosen: String, library: Library, viewer: Boolean): List<String> {
+    val there = when (chosen) {
+        Place.TUTORS -> !viewer
+        Place.FLASHCARDS -> true
+        else -> chosen.startsWith("space:") && library.space(chosen.removePrefix("space:")) != null
+    }
+    return if (there) listOf(Place.HOME, chosen) else listOf(Place.HOME)
+}
+
 fun Item.place() = when (this) {
     is Space -> Place.space(id)
     is Folder -> Place.folder(id)
@@ -173,6 +186,7 @@ sealed interface Ask {
     data object NewSpace : Ask
     data class Rename(val item: Item) : Ask
     data class Move(val item: Item) : Ask
+    data class MoveMany(val docs: List<Doc>) : Ask
     data class OpenUrl(val url: String, val title: String?) : Ask
     /** [page] is the one on the screen, when there are others too. */
     data class Export(val doc: Doc, val page: String? = null) : Ask
@@ -222,10 +236,11 @@ interface Actions {
     fun ask(ask: Ask)
     fun togglePin(folder: Folder)
     fun toggleStar(doc: Doc)
-    fun setCover(doc: Doc, cover: String?)
-    fun setLayout(doc: Doc, layout: String?)
+    fun setStyle(doc: Doc, cover: String?, layout: String? = doc.layout)
     fun choosePicture(space: Space)
     fun trash(item: Item)
+    /** As [trash], with one notice and one Undo for all. */
+    fun trashAll(docs: List<Doc>)
     fun restore(item: Item)
 }
 
@@ -325,9 +340,12 @@ private fun LoadedApp(
 ) {
     val scope = rememberCoroutineScope()
     val readings = LocalReadings.current
-    var trail by rememberSaveable { mutableStateOf(arrayListOf(Place.HOME)) }
+    // Only for a fresh start: Android brings back the page a person was on when it had closed the app by itself.
+    val viewer = LocalRoom.current.viewer
+    var trail by rememberSaveable { mutableStateOf(ArrayList(startTrail(tools.choices.openOn, library, viewer))) }
     var openTabs by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val dragState = remember { LibraryDragState() }
+    val selecting = remember { Selecting() }
     var ask by remember { mutableStateOf<Ask?>(null) }
     // A notebook or canvas shows only its toolbar, until this is asked for from its More tools.
     var showDocHeader by rememberSaveable { mutableStateOf(false) }
@@ -603,12 +621,8 @@ private fun LoadedApp(
             scope.launch { store.togglePin(folder) }
         }
 
-        override fun setCover(doc: Doc, cover: String?) {
-            scope.launch { store.setCover(doc, cover) }
-        }
-
-        override fun setLayout(doc: Doc, layout: String?) {
-            scope.launch { store.setLayout(doc, layout) }
+        override fun setStyle(doc: Doc, cover: String?, layout: String?) {
+            scope.launch { store.setStyle(doc, cover, layout) }
         }
 
         override fun toggleStar(doc: Doc) {
@@ -627,6 +641,15 @@ private fun LoadedApp(
             scope.launch {
                 store.trash(item)
                 notice = Notice(tr("\u201C{0}\u201D is in the trash.", item.name)) { restore(item) }
+            }
+        }
+
+        override fun trashAll(docs: List<Doc>) {
+            scope.launch {
+                for (doc in docs) store.trash(doc)
+                notice = Notice(tr("{0} items are in the trash.", docs.size)) {
+                    scope.launch { for (doc in docs) store.restore(doc.id) }
+                }
             }
         }
 
@@ -684,7 +707,7 @@ private fun LoadedApp(
         )
         val bare = !phone && hereDoc != null && !showDocHeader
         // The sidebar's color runs under the status bar; its content does not.
-        CompositionLocalProvider(LocalLibraryDrag provides dragState) {
+        CompositionLocalProvider(LocalLibraryDrag provides dragState, LocalSelecting provides selecting) {
             Row(Modifier.fillMaxSize()) {
                 if (!phone && !bare) {
                     Side(expanded, { expanded = !expanded }) {}
@@ -732,7 +755,16 @@ private fun LoadedApp(
                             }
                         }
                     }
-                    notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter).then(if (whole) Modifier.safeDrawingPadding() else Modifier)) { notice = null } }
+                    // What was chosen is forgotten on another screen, and what is gone is no longer chosen.
+                    LaunchedEffect(place) { selecting.clear() }
+                    val chosen = selecting.ids.mapNotNull { library.doc(it) }.filter { it.trashedAt == null }
+                    if (chosen.isNotEmpty()) {
+                        BackHandler { selecting.clear() }
+                        SelectionTop(chosen.size, selecting::clear, Modifier.align(Alignment.TopCenter))
+                        SelectionBar(chosen, library, actions, selecting::clear, Modifier.align(Alignment.BottomCenter))
+                    }
+                    // Above the bar of a choice, where both are there.
+                    notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter).then(if (whole) Modifier.safeDrawingPadding() else Modifier).padding(bottom = if (chosen.isEmpty()) 0.dp else 88.dp)) { notice = null } }
                 }
             }
             if (phone) Drawer(drawer, { drawer = false }) { Side(true, { drawer = false }) { drawer = false } }
@@ -825,9 +857,9 @@ private fun LoadedApp(
                 actions.open(Place.doc(id))
             }
         }
-        is Ask.EditCover -> NoteStyleDialog(a.doc.name, a.doc.cover ?: CoverDesign().encode(), null, false, null, close) { cover, _ ->
+        is Ask.EditCover -> NoteStyleDialog(a.doc.name, a.doc.cover ?: CoverDesign().encode(), null, false, null, close) { cover, _, _ ->
             close()
-            actions.setCover(a.doc, cover)
+            actions.setStyle(a.doc, cover)
         }
         is Ask.Rename -> NameDialog(tr("Rename"), a.item.name, tr("Save"), close) { name ->
             close()
@@ -836,6 +868,10 @@ private fun LoadedApp(
         is Ask.Move -> MoveDialog(library, a.item, close) { spaceId, folderId ->
             close()
             scope.launch { store.move(a.item, spaceId, folderId) }
+        }
+        is Ask.MoveMany -> MoveDialog(library, a.docs.first(), close, tr("Move {0} items", a.docs.size), anywhere = true) { spaceId, folderId ->
+            close()
+            scope.launch { for (doc in a.docs) store.move(doc, spaceId, folderId) }
         }
         is Ask.OpenUrl -> {
             val openDoc = place.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }

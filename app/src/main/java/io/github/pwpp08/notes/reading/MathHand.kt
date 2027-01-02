@@ -31,7 +31,7 @@ fun signBoxes(scraps: List<Scrap>): List<List<Scrap>> {
     for (s in scraps.sortedBy { it.box.left }) {
         // Its middle lies within the sign, or much of it does. A digit that only touches the next one is not.
         val shared = min(right, s.box.right) - s.box.left
-        if (out.isNotEmpty() && ((s.box.left + s.box.right) / 2 < right || shared > 0.3f * min(right - left, s.box.right - s.box.left))) {
+        if (out.isNotEmpty() && !raisedBeside(s.box, out.last().map { it.box }.reduce(Bounds::plus)) && ((s.box.left + s.box.right) / 2 < right || shared > 0.3f * min(right - left, s.box.right - s.box.left))) {
             out.last() += s
             right = max(right, s.box.right)
         } else {
@@ -43,10 +43,55 @@ fun signBoxes(scraps: List<Scrap>): List<List<Scrap>> {
     return out
 }
 
+/** Whether [box] stands to the upper right of [of], as a power does, and is no flat bar such as the top of a 5. */
+private fun raisedBeside(box: Bounds, of: Bounds): Boolean {
+    val tall = of.bottom - of.top
+    return box.top < of.top - 0.1f * tall && box.bottom < of.top + 0.65f * tall && box.bottom - box.top > 0.3f * tall && (box.left + box.right) / 2 > (of.left + of.right) / 2
+}
+
+/** A stretch of a line that is read by itself: a power, or what stands between powers. */
+class Stretched(val scraps: List<Scrap>, val raised: Boolean)
+
+/**
+ * Cuts a line at its powers. The reader of handwriting takes a small raised 2 for part of the line
+ * or leaves it out, but where it stands says plainly what it is.
+ */
+fun atPowers(scraps: List<Scrap>): List<Stretched> {
+    val boxes = signBoxes(scraps).map { group -> group to group.map { it.box }.reduce(Bounds::plus) }
+    if (boxes.isEmpty()) return emptyList()
+    val full = boxes.map { it.second.bottom - it.second.top }.sorted().let { it[it.size * 3 / 4] }
+    val out = ArrayList<Stretched>()
+    var under: Bounds? = null
+    for ((group, box) in boxes) {
+        val base = under
+        // Lower than a figure of the line, or it is a bracket or a figure that only stands high.
+        val raised = base != null && box.bottom - box.top < 0.85f * full && raisedBeside(box, base)
+        if (!raised) under = box
+        val last = out.lastOrNull()
+        if (last != null && last.raised == raised) out[out.lastIndex] = Stretched(last.scraps + group, raised) else out += Stretched(group, raised)
+    }
+    return out
+}
+
+/** The figure of a power, from what the reader made of it. */
+fun powerOf(guess: String) = when (guess.trim()) {
+    "2", "\u00B2", "z", "Z" -> "2"
+    "3", "\u00B3" -> "3"
+    "4" -> "4"
+    else -> null
+}
+
+/**
+ * Whether [text] can be all of what [scraps] say. A reading with fewer signs than the ink has left
+ * one out, such as a minus, and would be answered wrongly. Signs that touch make the ink have fewer.
+ */
+fun saysAll(text: String, scraps: List<Scrap>) = text.count { !it.isWhitespace() && it != '^' } >= signBoxes(scraps).size
+
 /** Where the signs of a line stand and how high its digits are. */
 class Writing(val base: Float, val height: Float)
 
 private fun plain(c: Char) = when (c) {
+    'D' -> c
     '\u2212', '\u2013' -> '-'
     ',' -> ','
     else -> c.lowercaseChar()
@@ -84,6 +129,10 @@ private val DRAWN = mapOf(
     '7' to sign(".02,.94 .54,1 .2,0"),
     '8' to sign(".3,.52 .1,.68 .12,.9 .3,1 .48,.9 .48,.7 .3,.52 .06,.34 .08,.1 .3,0 .5,.1 .52,.34 .3,.52"),
     '9' to sign(".5,.72 .34,.52 .12,.54 .06,.76 .22,.98 .44,.96 .5,.72 .44,.3 .34,0"),
+    'D' to sign(".06,1 .04,0", ".04,1 .36,.94 .56,.7 .56,.34 .38,.08 .04,0"),
+    '<' to sign(".46,.76 0,.48 .46,.2"),
+    '\u2208' to sign(".46,.72 .18,.68 .04,.46 .18,.24 .46,.2", ".04,.46 .4,.46"),
+    '\u2205' to sign(".3,.86 .1,.74 .04,.48 .12,.22 .3,.12 .48,.22 .56,.48 .5,.74 .3,.86", "0,0 .6,.98"),
     'x' to sign("0,.66 .5,0", ".5,.66 0,0"),
     '=' to sign("0,.62 .56,.64", "0,.34 .56,.36"),
     '-' to sign("0,.47 .46,.49"),

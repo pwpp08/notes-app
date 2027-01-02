@@ -25,9 +25,7 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Nothing waits. Pull requests 42 to 51 went out as one release on 2 January 2027, with no database change (still 19). The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13 (deployed with that release), `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
-
-In that release's full run, `ThingsOnPageTabletTest#anEmptyBoxLeavesNothing` failed once and passed when the class ran again. The cause is not known.
+Nothing waits. Pull requests 52 to 56 went out as one release on 2 January 2027, with no database change (still 19) and no server change. The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13, `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
 
 Never tried:
 
@@ -48,6 +46,7 @@ Never tried:
 
 All of this passed on virtual devices or was never run at all. Nobody has reported back from a real tablet yet.
 
+- **Switching PDFs with large real books and scans:** timed on a virtual tablet with small PDFs only. How much memory four open books take on the Tab, and whether the first opening of a heavy scan is quick enough, is not known.
 - **The split screen with a real S Pen and hand:** resting the hand on one half while writing on the other, the pen's button and tool wheel on the second half, and how it does with a large book.
 - **The drawing suite with a real S Pen:** delay, how each of the eight tools feels (all sizes and strengths are guesses, and **may not change once people have them**), palm rejection, and a drawing with thousands of strokes.
 - **The drawing suite with a real S Pen:** whether the delay the owner felt in 1.0.471 is gone (the likely causes are fixed, but a virtual tablet cannot show it), how each of the eight tools feels (all sizes and strengths are guesses, and **may not change once people have them**), palm rejection, and a drawing with thousands of strokes.
@@ -83,6 +82,7 @@ All of this passed on virtual devices or was never run at all. Nobody has report
 - **Community features batch** (per-folder sort order, zoom lock, two-finger-only pan, configurable two-finger tap, thinner pens / mm input / saved presets, `.txt`/`.md`/`.png` export, connected sticky notes, active-recall masks, local layers in `filesDir/layers/`, and Reference lookup) have unit/compile checks only and have not been tested on a real tablet or pen yet. Layers are stored locally per document (not synced in Room DB).
 - **Discord bug audit & multi-tablet/stylus hardening** (`SPen` multi-pointer scan + button unstick, `Pressure` non-finite guard, `SelectionBox` small-object dragging, `MiniMap` zero-span guard, `PageView` non-finite zoom guard + detach flush, atomic `LayerStore` writes, zoomed-out page number min height, and manifest `supports-screens` / `resizeableActivity` / optional touchscreen features) have unit/compile checks only. Non-Samsung tablets and styluses (Pixel Tablet / USI 2.0, Lenovo, Xiaomi, OnePlus, Huawei, Boox, foldables, ChromeOS) have not been tested on physical hardware yet.
 - **PDF page/area flashcards** and **Personal Typeface Studio** have unit/compile checks only and have not been tried on a real tablet yet.
+- **Spelling with the bundled dictionaries** has unit tests only: how long they take to load and how much memory they hold on a real tablet, and whether a real handwritten number still gets a line, were not looked at. Compounds and endings are checked more loosely than Hunspell does, so some slips go unmarked.
 - **Auto-refine handwriting**, **handwriting spellcheck popover**, **Math Assist floating menu**, and **sentence autocomplete** have unit/compile checks only and have not been tried with a real pen yet.
 - **Infographic restyler** (per-notebook style presets in the Paper menu) and **anatomy-style interactive SVG / 3D Three.js diagram studio** have unit/compile checks only and have not been tested against the live tutor server or on a real tablet yet.
 - **Spec model routing** (`gemini-4-hydrogen`, `gemini-3.6-flash` fallback, `nvidia/nemotron-3.5-lightning-30b-a3b`, 60s NVIDIA timeout, `Think deeper` escalation, 2-step 3D fallback, midnight-PT quota counter) and **Phase 2 helpers/dialogs** (Logic Radar, Patch Gap, Feynman check, What-if sliders, Concept Graph & Exam Synthesizer, PDF anchors, Memory Heatmap) have unit/compile checks only and need live server deployment for `ask` and real-device testing.
