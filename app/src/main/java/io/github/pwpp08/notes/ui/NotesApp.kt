@@ -173,6 +173,7 @@ sealed interface Ask {
     data object NewSpace : Ask
     data class Rename(val item: Item) : Ask
     data class Move(val item: Item) : Ask
+    data class MoveMany(val docs: List<Doc>) : Ask
     data class OpenUrl(val url: String, val title: String?) : Ask
     /** [page] is the one on the screen, when there are others too. */
     data class Export(val doc: Doc, val page: String? = null) : Ask
@@ -225,6 +226,8 @@ interface Actions {
     fun setStyle(doc: Doc, cover: String?, layout: String? = doc.layout)
     fun choosePicture(space: Space)
     fun trash(item: Item)
+    /** As [trash], with one notice and one Undo for all. */
+    fun trashAll(docs: List<Doc>)
     fun restore(item: Item)
 }
 
@@ -327,6 +330,7 @@ private fun LoadedApp(
     var trail by rememberSaveable { mutableStateOf(arrayListOf(Place.HOME)) }
     var openTabs by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val dragState = remember { LibraryDragState() }
+    val selecting = remember { Selecting() }
     var ask by remember { mutableStateOf<Ask?>(null) }
     // A notebook or canvas shows only its toolbar, until this is asked for from its More tools.
     var showDocHeader by rememberSaveable { mutableStateOf(false) }
@@ -625,6 +629,15 @@ private fun LoadedApp(
             }
         }
 
+        override fun trashAll(docs: List<Doc>) {
+            scope.launch {
+                for (doc in docs) store.trash(doc)
+                notice = Notice(tr("{0} items are in the trash.", docs.size)) {
+                    scope.launch { for (doc in docs) store.restore(doc.id) }
+                }
+            }
+        }
+
         override fun restore(item: Item) {
             scope.launch {
                 store.restore(item.id)
@@ -679,7 +692,7 @@ private fun LoadedApp(
         )
         val bare = !phone && hereDoc != null && !showDocHeader
         // The sidebar's color runs under the status bar; its content does not.
-        CompositionLocalProvider(LocalLibraryDrag provides dragState) {
+        CompositionLocalProvider(LocalLibraryDrag provides dragState, LocalSelecting provides selecting) {
             Row(Modifier.fillMaxSize()) {
                 if (!phone && !bare) {
                     Side(expanded, { expanded = !expanded }) {}
@@ -727,7 +740,16 @@ private fun LoadedApp(
                             }
                         }
                     }
-                    notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter).then(if (whole) Modifier.safeDrawingPadding() else Modifier)) { notice = null } }
+                    // What was chosen is forgotten on another screen, and what is gone is no longer chosen.
+                    LaunchedEffect(place) { selecting.clear() }
+                    val chosen = selecting.ids.mapNotNull { library.doc(it) }.filter { it.trashedAt == null }
+                    if (chosen.isNotEmpty()) {
+                        BackHandler { selecting.clear() }
+                        SelectionTop(chosen.size, selecting::clear, Modifier.align(Alignment.TopCenter))
+                        SelectionBar(chosen, library, actions, selecting::clear, Modifier.align(Alignment.BottomCenter))
+                    }
+                    // Above the bar of a choice, where both are there.
+                    notice?.let { NoticeBar(it, Modifier.align(Alignment.BottomCenter).then(if (whole) Modifier.safeDrawingPadding() else Modifier).padding(bottom = if (chosen.isEmpty()) 0.dp else 88.dp)) { notice = null } }
                 }
             }
             if (phone) Drawer(drawer, { drawer = false }) { Side(true, { drawer = false }) { drawer = false } }
@@ -831,6 +853,10 @@ private fun LoadedApp(
         is Ask.Move -> MoveDialog(library, a.item, close) { spaceId, folderId ->
             close()
             scope.launch { store.move(a.item, spaceId, folderId) }
+        }
+        is Ask.MoveMany -> MoveDialog(library, a.docs.first(), close, tr("Move {0} items", a.docs.size), anywhere = true) { spaceId, folderId ->
+            close()
+            scope.launch { for (doc in a.docs) store.move(doc, spaceId, folderId) }
         }
         is Ask.OpenUrl -> {
             val openDoc = place.takeIf { it.startsWith("doc:") }?.let { library.doc(it.removePrefix("doc:")) }

@@ -1,4 +1,4 @@
-Note style and Page settings are now one screen, and notebooks stand upright in the library.
+Hold a document in the library to choose it, and more of them with a tap, then move, star or delete them together. Documents stand upright with their name below, and Note style and Page settings are one screen.
 Tapping Back twice in a hurry no longer closes Notely.
 Drag the new bottom handle of selected handwriting to set the gap between its lines.
 A new standard toolbar: pens first, then undo, attach and more tools. If you arranged your own, it stays; Reset gives you the new one.

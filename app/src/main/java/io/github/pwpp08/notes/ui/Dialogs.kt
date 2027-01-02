@@ -371,7 +371,13 @@ fun AddToCanvasDialog(library: Library, canvas: Doc, onClose: () -> Unit, onNew:
 }
 
 @Composable
-fun MoveDialog(library: Library, item: Item, onClose: () -> Unit, onMove: (String, String?) -> Unit) {
+fun MoveDialog(
+    library: Library, item: Item, onClose: () -> Unit,
+    title: String = tr("Move \u201C{0}\u201D", item.name),
+    /** Several documents may come from several places, so their own is a place to move to like any other. */
+    anywhere: Boolean = false,
+    onMove: (String, String?) -> Unit,
+) {
     val from = when (item) {
         is Folder -> item.spaceId to item.parentId
         is Doc -> item.spaceId to item.folderId
@@ -379,12 +385,12 @@ fun MoveDialog(library: Library, item: Item, onClose: () -> Unit, onMove: (Strin
     }
     var spaceId by rememberSaveable { mutableStateOf(from.first) }
     var folderId by rememberSaveable { mutableStateOf(from.second) }
-    NotesDialog(tr("Move \u201C{0}\u201D", item.name), onClose) {
+    NotesDialog(title, onClose) {
         PlaceList(library, spaceId, folderId, library.blockedFor(item)) { space, folder ->
             spaceId = space
             folderId = folder
         }
-        WideButton(tr("Move here"), { onMove(spaceId, folderId) }, spaceId to folderId != from)
+        WideButton(tr("Move here"), { onMove(spaceId, folderId) }, anywhere || spaceId to folderId != from)
     }
 }
 

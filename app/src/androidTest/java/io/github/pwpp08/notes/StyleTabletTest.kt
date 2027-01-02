@@ -2,6 +2,9 @@ package io.github.pwpp08.notes
 
 import android.os.SystemClock
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import io.github.pwpp08.notes.style.CoverArt
 import io.github.pwpp08.notes.style.CoverColor
 import io.github.pwpp08.notes.style.CoverDesign
@@ -28,6 +31,19 @@ class StyleTabletTest : TabletTest() {
         val sample = sample()
         show(Rows(sample.spaces, sample.folders, sample.docs.mapIndexed { i, d -> d.copy(cover = covers[i].encode()) }))
         shot("covers-home")
+    }
+
+    @Test fun documentsAreChosenAndThrownAwayTogether() {
+        show(sample())
+        compose.onNodeWithText("Mind map").performTouchInput { longClick() }
+        await("1 selected")
+        tap("Power series")
+        await("2 selected")
+        shot("library-selected")
+        tap("Delete")
+        compose.waitUntil("both to be in the trash", 30_000) { doc("a").trashedAt != null && doc("b").trashedAt != null }
+        tap("Undo")
+        compose.waitUntil("both to be back", 30_000) { doc("a").trashedAt == null && doc("b").trashedAt == null }
     }
 
     @Test fun coverPaperAndPageSettingsAreChosenInOneDialog() {

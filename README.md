@@ -8,7 +8,7 @@ This page says what the app does and which part of the code does it. The code is
 
 ## What there is
 
-Steps 1 and 2: Home (with New Folder), spaces with pictures, nested folders with custom colors and icons, pins, starred documents, Quick note and Quick record shortcuts, search, rename, move, trash and restore, light and dark.
+Steps 1 and 2: Home (with New Folder), spaces with pictures, nested folders with custom colors and icons, pins, starred documents, Quick note and Quick record shortcuts, search, rename, move, trash and restore, light and dark. Holding a document chooses it: several can be moved, starred or thrown away together from a bar at the bottom, and one has everything else under More (`Selecting.kt`).
 
 Step 3: pages with pen, highlighter, eraser, lasso, undo and redo, and three presets each for pen and highlighter.
 
