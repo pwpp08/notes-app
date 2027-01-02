@@ -25,11 +25,9 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Pull request 53 waits: Settings chooses the page the app opens on. No database change.
+Pull requests 52 to 56 are joined on `claude/project-thread-t6q0pz` and go out as one release. No database change (still 19) and no server change.
 
-Pull requests 42 to 51 went out as one release on 2 January 2027, with no database change (still 19). The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13 (deployed with that release), `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
-
-In that release's full run, `ThingsOnPageTabletTest#anEmptyBoxLeavesNothing` failed once and passed when the class ran again. The cause is not known.
+The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13, `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
 
 Never tried:
 
