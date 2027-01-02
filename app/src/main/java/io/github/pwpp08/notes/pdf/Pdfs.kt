@@ -93,6 +93,9 @@ class Pdfs(private val context: Context, private val folder: File, private val s
      */
     private val idle = ArrayList<Pair<String, PdfPages>>()
 
+    /** How wide the last PDF page was on the screen, in pixels, for those drawn ahead. */
+    private var width = context.resources.displayMetrics.widthPixels * 0.8f
+
     /** One that is kept open, or null. Whoever takes it gives it back with [keep]. */
     fun take(name: String): PdfPages? = idle.indexOfLast { it.first == name }.takeIf { it >= 0 }?.let { idle.removeAt(it).second }
 
@@ -100,15 +103,16 @@ class Pdfs(private val context: Context, private val folder: File, private val s
     fun keep(name: String, pages: PdfPages) {
         if (!file(name).exists()) return pages.close()
         pages.rest()
+        if (pages.shown > 0f) width = pages.shown
         idle += name to pages
         while (idle.size > KEPT) idle.removeAt(0).second.close()
     }
 
-    /** Opens a PDF before it is asked for and draws [page] of it roughly, to be there at once. */
+    /** Opens a PDF before it is asked for and draws [page] of it, to be there at once. */
     suspend fun warm(name: String, page: Int) {
         if (idle.any { it.first == name }) return
         val pages = open(name) ?: return
-        pages.warm(page)
+        pages.warm(page, width)
         keep(name, pages)
     }
 
