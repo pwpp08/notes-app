@@ -1,10 +1,13 @@
 package io.github.pwpp08.notes.style
 
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
+import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.core.graphics.withClip
@@ -13,6 +16,7 @@ import io.github.pwpp08.notes.words.tr
 import org.json.JSONException
 import org.json.JSONObject
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 
 /** The two colors a cover is made of: a strong one and a pale one that goes with it. */
@@ -26,7 +30,13 @@ enum class CoverColor(val key: String, private val said: String, val strong: Int
     Yellow("yellow", english("Yellow"), 0xFFB98A00.toInt(), 0xFFFBEDB8.toInt()),
     Green("green", english("Green"), 0xFF248A3D.toInt(), 0xFFDDEFD9.toInt()),
     Teal("teal", english("Teal"), 0xFF0E9C8A.toInt(), 0xFFD3F0EA.toInt()),
-    Slate("slate", english("Slate"), 0xFF475569.toInt(), 0xFFE2E6EC.toInt());
+    Slate("slate", english("Slate"), 0xFF475569.toInt(), 0xFFE2E6EC.toInt()),
+    Navy("navy", english("Navy"), 0xFF14285A.toInt(), 0xFFDCE1F0.toInt()),
+    Pink("pink", english("Pink"), 0xFFE0569B.toInt(), 0xFFFBE0EE.toInt()),
+    Coral("coral", english("Coral"), 0xFFE5674B.toInt(), 0xFFFCE3DA.toInt()),
+    Olive("olive", english("Olive"), 0xFF7C8A1E.toInt(), 0xFFEFF0CF.toInt()),
+    Sand("sand", english("Sand"), 0xFF8A6A48.toInt(), 0xFFF3E9D8.toInt()),
+    Black("black", english("Black"), 0xFF1F1F23.toInt(), 0xFFE7E5E1.toInt());
 
     val label get() = tr(said)
 
@@ -39,7 +49,7 @@ enum class CoverColor(val key: String, private val said: String, val strong: Int
 enum class CoverLayout(val key: String, private val said: String) {
     Bound("bound", english("Bound")), Plain("plain", english("Plain cover")), Stitched("stitched", english("Stitched")),
     Band("band", english("Band")), Swoosh("swoosh", english("Swoosh")), Block("block", english("Block")),
-    Rule("rule", english("Rule")), Split("split", english("Split"));
+    Rule("rule", english("Rule")), Split("split", english("Split")), Fade("fade", english("Fade"));
 
     val label get() = tr(said)
 }
@@ -49,8 +59,38 @@ enum class CoverArt(val key: String, private val said: String, val repeats: Bool
     Blossom("blossom", english("Blossom"), true), Loops("loops", english("Loops"), true), Dots("dots", english("Polka dots"), true),
     Stripes("stripes", english("Stripes"), true), Checks("checks", english("Checks"), true), Waves("waves", english("Waves"), true),
     Arches("arches", english("Arches"), true), Confetti("confetti", english("Confetti"), true),
+    Shapes("shapes", english("Big shapes"), true), Terrazzo("terrazzo", english("Terrazzo"), true),
     Hills("hills", english("Hills"), false), Sunrise("sunrise", english("Sunrise"), false), Night("night", english("Night"), false),
     Sea("sea", english("Sea"), false), Plant("plant", english("Plant"), false), Books("books", english("Books"), false);
+
+    val label get() = tr(said)
+}
+
+/** The letters a title is written in, as the device has them. */
+enum class CoverLettering(val key: String, private val said: String) {
+    Clean("clean", english("Clean")), Book("book", english("Book")),
+    Typed("typed", english("Typewriter")), Casual("casual", english("Casual"));
+
+    val label get() = tr(said)
+}
+
+enum class TitleSize(val key: String, private val said: String, val share: Float) {
+    Small("small", english("Small"), 0.11f), Medium("medium", english("Medium"), 0.14f), Large("large", english("Large"), 0.18f);
+
+    val label get() = tr(said)
+}
+
+/** Where the title stands. Auto is where the layout has its room. */
+enum class TitlePlace(val key: String, private val said: String, val at: Float?) {
+    Auto("auto", english("Auto"), null), Top("top", english("Top"), 0.2f),
+    Middle("middle", english("Middle"), 0.52f), Bottom("bottom", english("Bottom"), 0.8f);
+
+    val label get() = tr(said)
+}
+
+/** What lies under the title. Auto is a label over a pattern or picture, and nothing on a plain cover. */
+enum class TitleBacking(val key: String, private val said: String) {
+    Auto("auto", english("Auto")), Label("label", english("Label")), Strip("strip", english("Strip")), None("none", english("Nothing"));
 
     val label get() = tr(said)
 }
@@ -68,11 +108,19 @@ data class CoverDesign(
     val art: CoverArt? = null,
     val title: String? = null,
     val sticker: String? = null,
+    val lettering: CoverLettering = CoverLettering.Clean,
+    val size: TitleSize = TitleSize.Medium,
+    val place: TitlePlace = TitlePlace.Auto,
+    val backing: TitleBacking = TitleBacking.Auto,
 ) {
     fun encode(): String = JSONObject().put("color", color.key).put("layout", layout.key).apply {
         art?.let { put("art", it.key) }
         title?.let { put("title", it) }
         sticker?.let { put("sticker", it) }
+        if (lettering != CoverLettering.Clean) put("lettering", lettering.key)
+        if (size != TitleSize.Medium) put("size", size.key)
+        if (place != TitlePlace.Auto) put("place", place.key)
+        if (backing != TitleBacking.Auto) put("backing", backing.key)
     }.toString()
 
     companion object {
@@ -87,6 +135,10 @@ data class CoverDesign(
                     CoverArt.entries.find { it.key == o.optString("art") },
                     if (o.has("title")) o.optString("title") else null,
                     o.optString("sticker").ifEmpty { null },
+                    CoverLettering.entries.find { it.key == o.optString("lettering") } ?: CoverLettering.Clean,
+                    TitleSize.entries.find { it.key == o.optString("size") } ?: TitleSize.Medium,
+                    TitlePlace.entries.find { it.key == o.optString("place") } ?: TitlePlace.Auto,
+                    TitleBacking.entries.find { it.key == o.optString("backing") } ?: TitleBacking.Auto,
                 )
             } catch (_: JSONException) {
                 CoverDesign()
@@ -109,14 +161,14 @@ fun drawCover(canvas: Canvas, w: Float, h: Float, design: CoverDesign, name: Str
     }
     canvas.withClip(0f, 0f, w, h) {
         val art = design.art
-        // Where the title goes and in which color.
-        var at = 0.68f
-        var ink = strong
+        // Where the title goes, and whether what is under it there is dark.
+        var at = 0.66f
+        var onDark = false
         if (art != null) art(canvas, w, h, art, strong, soft) else when (design.layout) {
             CoverLayout.Bound -> {
-                box(0f, 0f, 1f, 1f, strong)
-                ink = WHITE
-                at = 0.16f
+                box(0f, 0f, 1f, 1f, readable(strong))
+                onDark = true
+                at = 0.24f
             }
             CoverLayout.Plain -> {
                 box(0f, 0f, 1f, 1f, soft)
@@ -152,40 +204,100 @@ fun drawCover(canvas: Canvas, w: Float, h: Float, design: CoverDesign, name: Str
             CoverLayout.Split -> {
                 box(0f, 0f, 1f, 1f, soft)
                 box(0f, 0f, 0.09f, 1f, strong)
-                ink = strong
                 at = 0.5f
+            }
+            CoverLayout.Fade -> {
+                fill.shader = LinearGradient(0f, 0f, w, h, blend(strong, WHITE, 0.18f), readable(strong), Shader.TileMode.CLAMP)
+                canvas.drawRect(0f, 0f, w, h, fill)
+                fill.shader = null
+                onDark = true
+                at = 0.52f
             }
         }
         // The spine every cover has.
         box(0f, 0f, 0.055f, 1f, 0x22000000)
-        title(canvas, w, h, design.title ?: name, at, ink, if (art != null) soft else null, font)
+        // A title moved off the layout's own room may land on anything, so it gets a label there.
+        val moved = design.place.at
+        val backing = when {
+            design.backing != TitleBacking.Auto -> design.backing
+            art != null || moved != null && design.layout != CoverLayout.Plain && design.layout != CoverLayout.Fade -> TitleBacking.Label
+            else -> TitleBacking.None
+        }
+        // With nothing behind it, a title over a picture is white with a shadow.
+        val bare = backing == TitleBacking.None && art != null
+        title(canvas, w, h, design, design.title ?: name, moved ?: at, backing, if (onDark || bare) WHITE else readable(strong), bare, font)
         design.sticker?.let { sticker(canvas, w, h, it, fill) }
     }
 }
 
-private fun title(canvas: Canvas, w: Float, h: Float, words: String, at: Float, color: Int, chip: Int?, font: Typeface?) {
+private fun blend(color: Int, with: Int, part: Float): Int {
+    fun mix(shift: Int) = (((color shr shift and 0xFF) * (1 - part) + (with shr shift and 0xFF) * part).toInt()) shl shift
+    return (0xFF shl 24) or mix(16) or mix(8) or mix(0)
+}
+
+/** [color], darkened until white reads well on it and it reads well on white. */
+internal fun readable(color: Int): Int {
+    fun light(c: Int): Double {
+        fun channel(shift: Int): Double {
+            val v = (c shr shift and 0xFF) / 255.0
+            return if (v <= 0.04045) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)
+        }
+        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    }
+    var made = color
+    // 7 to 1 against white.
+    while (1.05 / (light(made) + 0.05) < 7.0) made = blend(made, 0xFF000000.toInt(), 0.08f)
+    return made
+}
+
+/** The title, large and bold, on up to three lines. Smaller letters are taken only where a word would not fit. */
+private fun title(
+    canvas: Canvas, w: Float, h: Float, design: CoverDesign, words: String, at: Float,
+    backing: TitleBacking, ink: Int, shadow: Boolean, font: Typeface?,
+) {
     if (words.isBlank()) return
+    val shown = words.trim()
     val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = font
-        textSize = w * 0.105f
-        this.color = color
+        typeface = Typeface.create(
+            when (design.lettering) {
+                CoverLettering.Clean -> font
+                CoverLettering.Book -> Typeface.SERIF
+                CoverLettering.Typed -> Typeface.MONOSPACE
+                CoverLettering.Casual -> Typeface.create("casual", Typeface.NORMAL)
+            },
+            Typeface.BOLD,
+        )
+        textSize = w * design.size.share
+        // On a label or a strip the ground is known, whatever the cover does under it.
+        color = when (backing) {
+            TitleBacking.Label -> readable(design.color.strong)
+            TitleBacking.Strip -> WHITE
+            else -> ink
+        }
+        if (shadow) setShadowLayer(w * 0.03f, 0f, w * 0.008f, 0xB0000000.toInt())
     }
-    val room = w * 0.78f
-    var shown = words.trim().uppercase()
-    text.letterSpacing = 0.18f
-    if (text.measureText(shown) > room) {
-        // A long name is read better as written, and closer together.
-        shown = words.trim()
-        text.letterSpacing = 0f
-        shown = TextUtils.ellipsize(shown, text, room, TextUtils.TruncateAt.END).toString()
+    val room = (w * 0.74f).toInt()
+    val longest = shown.split(Regex("\\s+")).maxOf { text.measureText(it) }
+    if (longest > room) text.textSize = maxOf(w * 0.085f, text.textSize * room / longest)
+    val lines = StaticLayout.Builder.obtain(shown, 0, shown.length, text, room)
+        .setMaxLines(3).setEllipsize(TextUtils.TruncateAt.END).setIncludePad(false).build()
+    val wide = (0 until lines.lineCount).maxOf { lines.getLineWidth(it) }
+    val pad = w * 0.06f
+    val left = 0.15f * w
+    val top = (at * h - lines.height / 2f).coerceIn(pad * 1.5f, h - lines.height - pad * 1.5f)
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    if (backing == TitleBacking.Label) {
+        fill.color = WHITE
+        fill.setShadowLayer(w * 0.04f, 0f, w * 0.012f, 0x40000000)
+        canvas.drawRoundRect(left - pad, top - pad, left + wide + pad, top + lines.height + pad, w * 0.045f, w * 0.045f, fill)
+    } else if (backing == TitleBacking.Strip) {
+        fill.color = readable(design.color.strong)
+        canvas.drawRect(0f, top - pad, w, top + lines.height + pad, fill)
     }
-    val y = at * h
-    if (chip != null) {
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = chip }
-        canvas.drawRoundRect(0.1f * w, y - text.textSize * 1.3f, 0.18f * w + text.measureText(shown), y + text.textSize * 0.6f, w * 0.04f, w * 0.04f, fill)
-        if (color == WHITE) text.color = DARK_WORDS
-    }
-    canvas.drawText(shown, 0.14f * w, y, text)
+    canvas.save()
+    canvas.translate(left, top)
+    lines.draw(canvas)
+    canvas.restore()
 }
 
 private fun sticker(canvas: Canvas, w: Float, h: Float, sticker: String, fill: Paint) {
@@ -343,6 +455,44 @@ private fun art(canvas: Canvas, w: Float, h: Float, art: CoverArt, strong: Int, 
                 val a = scattered(i, 5) * 6.28f
                 line.color = colors[i % colors.size]
                 canvas.drawLine(x, y, x + 0.06f * w * cos(a), y + 0.06f * w * sin(a), line)
+            }
+        }
+        CoverArt.Shapes -> {
+            // Broad ribbons and drops in the strong color, as if cut from paper.
+            ground(soft)
+            line.color = strong
+            line.strokeWidth = 0.17f * w
+            canvas.drawPath(Path().apply {
+                moveTo(-0.1f * w, 0.3f * h)
+                cubicTo(0.35f * w, 0.02f * h, 0.45f * w, 0.42f * h, 0.74f * w, 0.14f * h)
+                lineTo(1.1f * w, -0.05f * h)
+            }, line)
+            canvas.drawPath(Path().apply {
+                moveTo(-0.1f * w, 0.78f * h)
+                cubicTo(0.3f * w, 0.48f * h, 0.52f * w, 1.02f * h, 0.62f * w, 0.62f * h)
+                cubicTo(0.7f * w, 0.36f * h, 0.96f * w, 0.5f * h, 1.1f * w, 0.4f * h)
+            }, line)
+            canvas.drawPath(Path().apply {
+                moveTo(0.48f * w, 1.08f * h)
+                cubicTo(0.6f * w, 0.76f * h, 0.9f * w, 0.72f * h, 1.1f * w, 0.84f * h)
+            }, line)
+            dot(0.18f, 0.5f, 0.07f, strong)
+            dot(0.9f, 0.28f, 0.05f, strong)
+        }
+        CoverArt.Terrazzo -> {
+            ground(soft)
+            val colors = intArrayOf(strong, blend(strong, WHITE, 0.45f), 0xFFE5A000.toInt(), DARK_WORDS)
+            for (i in 0..69) {
+                val x = scattered(i, 12)
+                val y = scattered(i, 13)
+                val r = 0.018f + 0.04f * scattered(i, 14)
+                val turn = scattered(i, 15) * 6.28f
+                val points = FloatArray(8) { k ->
+                    val a = turn + (k / 2) * 1.5708f
+                    val reach = r * (0.6f + 0.8f * scattered(i * 4 + k / 2, 16))
+                    if (k % 2 == 0) x + reach * cos(a) else y + reach * sin(a) * w / h
+                }
+                shape(colors[i % colors.size], *points)
             }
         }
         CoverArt.Hills -> {

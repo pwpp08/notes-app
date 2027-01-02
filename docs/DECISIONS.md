@@ -49,6 +49,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | --- | --- | --- |
 | Covers that can be designed, paper grouped by what it is for, and page settings, as Samsung Notes has them | Owner | Chosen from pictures of that app |
 | All covers and templates are drawn by the app, with its own art | Agent | The repository is public and Samsung's artwork is not ours |
+| Cover titles are large, bold, on up to three lines, in a color at least 7 to 1 against white, on a label over pictures | Owner, agent | The owner could not read the first ones. The numbers are the agent's |
 | Printed templates are a new column, not new values of `Paper` | Agent | An older app crashes on a paper name it does not know |
 | Note style and page settings are one button and one screen, one above the other, saved together with Apply | Owner, agent | Two entries for one thing was one too many. Saving together is the agent's choice |
 | Holding a document chooses it, with round marks, the count on top and a bar of actions at the bottom; the "…" on documents is gone | Owner, agent | The owner likes how Samsung Notes does it. Only what the app can do is offered, so no lock and no secure folder. Folders keep their menu |

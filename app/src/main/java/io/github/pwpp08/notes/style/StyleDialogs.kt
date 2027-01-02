@@ -99,6 +99,16 @@ private fun Chip(name: String, on: Boolean, onClick: () -> Unit) = Box(
     contentAlignment = Alignment.Center,
 ) { Txt(name, color = if (on) colors.ink else colors.ink3) }
 
+/** One of a few words, under what they are about. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> Choices(title: String, all: List<T>, chosen: T, said: @Composable (T) -> String, onChoose: (T) -> Unit) {
+    Txt(title, style = NotesType.caption, color = colors.ink3)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (one in all) Chip(said(one), one == chosen) { onChoose(one) }
+    }
+}
+
 /** One thing to pick, with an outline when it is the one, and its name under it when [named]. */
 @Composable
 private fun Pick(name: String, on: Boolean, onClick: () -> Unit, named: Boolean = false, picture: @Composable () -> Unit) = Column(
@@ -159,6 +169,12 @@ private fun CoverEditor(design: CoverDesign, name: String, onChange: (CoverDesig
         }
     }
     Field(tr("Title on the cover"), design.title ?: name, tr("No title")) { onChange(design.copy(title = it.take(60))) }
+    if ((design.title ?: name).isNotBlank()) {
+        Choices(tr("Lettering"), CoverLettering.entries, design.lettering, { it.label }) { onChange(design.copy(lettering = it)) }
+        Choices(tr("Title size"), TitleSize.entries, design.size, { it.label }) { onChange(design.copy(size = it)) }
+        Choices(tr("Title position"), TitlePlace.entries, design.place, { it.label }) { onChange(design.copy(place = it)) }
+        Choices(tr("Behind the title"), TitleBacking.entries, design.backing, { it.label }) { onChange(design.copy(backing = it)) }
+    }
     Txt(tr("Stickers"), style = NotesType.caption, color = colors.ink3)
     FlowRow(Modifier.fillMaxWidth()) {
         for (sticker in listOf(null) + coverStickers) Box(
@@ -207,7 +223,7 @@ fun NoteStyleDialog(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box {
-                    val open = Modifier.width(108.dp).clickable(role = Role.Button) {
+                    val open = Modifier.width(132.dp).clickable(role = Role.Button) {
                         onPage = false
                         if (chosen == null) chosen = CoverDesign().encode()
                     }

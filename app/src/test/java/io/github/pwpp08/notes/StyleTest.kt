@@ -11,7 +11,12 @@ import io.github.pwpp08.notes.style.CoverLayout
 import io.github.pwpp08.notes.style.PageFlow
 import io.github.pwpp08.notes.style.Print
 import io.github.pwpp08.notes.style.Template
+import io.github.pwpp08.notes.style.TitleBacking
+import io.github.pwpp08.notes.style.TitlePlace
+import io.github.pwpp08.notes.style.TitleSize
+import io.github.pwpp08.notes.style.CoverLettering
 import io.github.pwpp08.notes.style.prints
+import io.github.pwpp08.notes.style.readable
 import io.github.pwpp08.notes.ui.page.Leaf
 import io.github.pwpp08.notes.ui.page.PageEditor
 import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
@@ -27,10 +32,27 @@ class StyleTest {
     @Test fun coversAreReadBackAsSaved() {
         val design = CoverDesign(CoverColor.Teal, CoverLayout.Split, CoverArt.Night, "Kémia; \"2\"", "🧪")
         assertEquals(design, CoverDesign.of(design.encode()))
+        val lettered = design.copy(lettering = CoverLettering.Book, size = TitleSize.Large, place = TitlePlace.Bottom, backing = TitleBacking.Strip)
+        assertEquals(lettered, CoverDesign.of(lettered.encode()))
         assertEquals(CoverDesign(title = ""), CoverDesign.of(CoverDesign(title = "").encode()))
         // Covers made before there were designs, and what cannot be read.
         assertEquals(CoverDesign(CoverColor.Rose), CoverDesign.of("rose"))
         assertEquals(CoverDesign(), CoverDesign.of("{nonsense"))
+    }
+
+    @Test fun titlesReadOnEveryColor() {
+        fun light(c: Int): Double {
+            fun channel(shift: Int): Double {
+                val v = (c shr shift and 0xFF) / 255.0
+                return if (v <= 0.04045) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+        }
+        for (color in CoverColor.entries) {
+            val made = light(readable(color.strong))
+            assertTrue("$color on white", 1.05 / (made + 0.05) >= 7)
+            assertTrue("$color on its pale", (light(color.soft) + 0.05) / (made + 0.05) >= 4.5)
+        }
     }
 
     @Test fun pagesLieSideBySide() {
