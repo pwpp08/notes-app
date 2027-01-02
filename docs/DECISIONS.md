@@ -7,6 +7,7 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Decision | By | Why |
 | --- | --- | --- |
 | For friends, not for the Play Store | Owner | |
+| Settings chooses the page the app opens on | Owner | 2 January 2027. The choices are Home, AI Tutors (not on a phone), Flashcards and each space; Home if nobody chose, or if the space is gone. Agent: Home stays behind the page, so Back leads there, and an update or a crash report is still offered only on Home |
 | The app is called Notely and its icon is the owner's picture of two pages and a spark | Owner | 25 December 2026. The application id, repository, package and `notes.apk` keep the old name: an installed app only takes an update with the same id, and finds it by that file name |
 | Built for the Galaxy Tab S9 FE with its S Pen | Owner | The tablet it is tested on: 10.9 inches, 2304 x 1440, 90 Hz |
 | The look of a reference app that the owner picked, without its name, logo or AI symbol | Owner, agent | See [DESIGN.md](DESIGN.md) |

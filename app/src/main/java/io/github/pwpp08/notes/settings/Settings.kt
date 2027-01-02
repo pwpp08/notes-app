@@ -338,6 +338,9 @@ class Settings(private val saved: SharedPreferences) {
     var language by choice("language", "") { it }
     val speech get() = Speech.of(language) ?: Speech.ofDevice()
 
+    /** The page the app starts on, as `ui.Place` writes it. `startTrail` says what happens when it is gone. */
+    var openOn by choice("openOn", "home") { it }
+
     var scribbleDeletes by switch("scribbleDeletes", true)
 
     /** Whether a drawing becomes a clean shape when the pen rests at its end. */

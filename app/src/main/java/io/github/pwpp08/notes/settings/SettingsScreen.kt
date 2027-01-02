@@ -49,12 +49,14 @@ import io.github.pwpp08.notes.ui.Field
 import io.github.pwpp08.notes.ui.Gap
 import io.github.pwpp08.notes.ui.Icon
 import io.github.pwpp08.notes.ui.LocalRoom
+import io.github.pwpp08.notes.ui.Place
 import io.github.pwpp08.notes.ui.Slider
 import io.github.pwpp08.notes.ui.Toggle
 import io.github.pwpp08.notes.ui.Txt
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.page.PenButtonList
 import io.github.pwpp08.notes.ui.page.Tools
+import io.github.pwpp08.notes.ui.startTrail
 import io.github.pwpp08.notes.ui.theme.LocalNotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
@@ -96,6 +98,19 @@ fun SettingsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(tr("Account"), onAccount)
                 if (onBackup != null) Button(tr("Backup and sync"), onBackup)
+            }
+        }
+        Group(tr("Open the app on")) {
+            val viewer = LocalRoom.current.viewer
+            // What will really open, so that a space that is gone does not leave nothing chosen.
+            val chosen = startTrail(settings.openOn, library, viewer).last()
+            val choose = { place: String -> settings.openOn = place }
+            Choices(listOfNotNull(Place.HOME, Place.TUTORS.takeUnless { viewer }, Place.FLASHCARDS), chosen, choose) {
+                Txt(when (it) { Place.TUTORS -> tr("AI Tutors"); Place.FLASHCARDS -> tr("Flashcards"); else -> tr("Home") })
+            }
+            Label(tr("Spaces"))
+            for (some in library.spaces.chunked(if (LocalRoom.current.phone) 2 else 3)) {
+                Choices(some.map { Place.space(it.id) }, chosen, choose) { Txt(library.space(it.removePrefix("space:"))?.name.orEmpty()) }
             }
         }
         Group(tr("Look#section")) {
