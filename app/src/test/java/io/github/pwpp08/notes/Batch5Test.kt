@@ -3,6 +3,7 @@ package io.github.pwpp08.notes
 import io.github.pwpp08.notes.reading.InkAutocomplete
 import io.github.pwpp08.notes.reading.InkSpellcheck
 import io.github.pwpp08.notes.ui.page.refinePoints
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -24,6 +25,7 @@ class Batch5Test {
     }
 
     @Test fun spellcheckFlagsMisspellingsAndSkipsValidOrIgnoredWords() {
+        InkSpellcheck.load { File("src/main/assets/$it").inputStream() }
         assertTrue(InkSpellcheck.suggest("electrons").isEmpty())
         assertTrue(InkSpellcheck.suggest("a").isEmpty())
         assertTrue(InkSpellcheck.suggest("DNA").isEmpty())
