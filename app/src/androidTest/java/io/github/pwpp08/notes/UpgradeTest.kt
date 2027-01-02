@@ -170,6 +170,7 @@ class UpgradeTest : TabletTest() {
             db.run("INSERT INTO decks (id, name, newPerDay, createdAt, changedAt) VALUES ('a', 'Biology', 20, 1, 1)")
             db.run("INSERT INTO decks (id, name, newPerDay, createdAt, changedAt) VALUES ('b', 'Cells', 20, 1, 1)")
         }
+        store().ready()
         val decks = database.cards().decks().first()
         assertEquals(listOf(null, null), decks.map { it.parentId })
         database.cards().putDecks(listOf(decks.single { it.id == "b" }.copy(parentId = "a", changedAt = 2)))

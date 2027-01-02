@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -180,10 +181,11 @@ private fun Overview(store: CardStore, study: Study, onOpen: (String) -> Unit) {
                 DeckTree(store, study, study.roots, now, onOpen)
             }
             Gap(height = 24.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 16.dp)) {
-                Streak(study, now, Modifier.weight(1f))
-                Today(study, now, Modifier.weight(1f))
-                if (!phone) Retention(study, now, Modifier.weight(1f))
+            // As high as the one with the most to say.
+            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 16.dp)) {
+                Streak(study, now, Modifier.weight(1f).fillMaxHeight())
+                Today(study, now, Modifier.weight(1f).fillMaxHeight())
+                if (!phone) Retention(study, now, Modifier.weight(1f).fillMaxHeight())
             }
             if (phone) {
                 Gap(height = 8.dp)

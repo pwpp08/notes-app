@@ -207,7 +207,7 @@ class QuizTabletTest : TabletTest() {
         await("Subdecks")
         await("5 not seen yet")
         shot("decks-deck")
-        press("Flashcards")
+        tap("Flashcards")
         openHub(6)
         await("Decks to ask from")
         tap("History")
