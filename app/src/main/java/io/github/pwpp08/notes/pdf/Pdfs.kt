@@ -27,6 +27,8 @@ import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
 import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -49,6 +51,8 @@ class PdfRefused(message: String) : Exception(message)
 /** The PDF files in the app. Each is kept as it came, under a name of its own; what is written on it is ink like any other. */
 class Pdfs(private val context: Context, private val folder: File, private val scope: CoroutineScope) {
     private val pictures = File(context.cacheDir, "pdf-first-pages")
+    /** A picture of the page each PDF was left at, to show before the PDF itself has drawn anything. */
+    private val stills = File(context.cacheDir, "pdf-pages")
     private var lastText: Pair<String, PdfText>? = null
 
     fun file(name: String) = File(folder, name)
@@ -68,7 +72,10 @@ class Pdfs(private val context: Context, private val folder: File, private val s
             }
             Log.i("NotesTiming", "import sizes ${sizes.size} pages ${android.os.SystemClock.uptimeMillis() - at} ms")
             if (sizes.isEmpty()) throw PdfRefused(tr("That PDF has no pages."))
-            ImportedPdf(file.name, nameOf(source), sizes)
+            val taken = ImportedPdf(file.name, nameOf(source), sizes)
+            // Got ready while the person finds it in the list, so that it opens at once.
+            scope.launch(Dispatchers.Main) { warm(file.name, 0) }
+            taken
         } catch (e: Exception) {
             file.delete()
             when (e) {
@@ -104,6 +111,7 @@ class Pdfs(private val context: Context, private val folder: File, private val s
     fun keep(name: String, pages: PdfPages) {
         if (!file(name).exists()) return pages.close()
         pages.rest()
+        if (pages.seen >= 0) scope.launch { still(name, pages, pages.seen) }
         idle += name to pages
         while (idle.size > KEPT) idle.removeAt(0).second.close()
     }
@@ -113,8 +121,40 @@ class Pdfs(private val context: Context, private val folder: File, private val s
         if (idle.any { it.first == name }) return
         val pages = open(name) ?: return
         val screen = context.resources.displayMetrics
+        // Someone else got there while the file was being opened.
+        if (idle.any { it.first == name }) return pages.close()
         pages.warm(page, screen.widthPixels.toFloat(), screen.density)
+        // Kept while it is still drawing, so that a view which asks now gets this one.
         keep(name, pages)
+        still(name, pages, page.coerceIn(0, pages.pageCount - 1))
+    }
+
+    private fun stillsOf(name: String) = stills.listFiles { _, it -> it.startsWith("$name.") }.orEmpty()
+
+    /** Writes the picture of [page] for the next time, unless it is there already. */
+    private suspend fun still(name: String, pages: PdfPages, page: Int) {
+        val kept = File(stills, "$name.$page")
+        if (kept.exists()) return
+        // Only once what is to be seen now has been drawn: Android draws one thing at a time.
+        var waits = 0
+        do delay(300) while (pages.busy && ++waits < 30)
+        write(name, pages, page, kept)
+    }
+
+    private suspend fun write(name: String, pages: PdfPages, page: Int, kept: File) = withContext(Dispatchers.IO) {
+        try {
+            val picture = pages.part(page, Bounds(0f, 0f, 1f, 1f), STILL)
+            stills.mkdirs()
+            val aside = File(stills, "${newId()}.part")
+            aside.outputStream().use { picture.compress(Bitmap.CompressFormat.WEBP_LOSSY, 90, it) }
+            stillsOf(name).forEach { it.delete() }
+            aside.renameTo(kept)
+        } catch (e: Exception) {
+            // It was closed meanwhile, or the tablet is full. The next time draws it as before.
+            Log.w("Pdfs", "No picture kept of page $page", e)
+        } catch (e: OutOfMemoryError) {
+            Log.w("Pdfs", "No picture kept of page $page", e)
+        }
     }
 
     /** Closes all that are kept off the screen. */
@@ -143,7 +183,13 @@ class Pdfs(private val context: Context, private val folder: File, private val s
         file(name).takeIf { it.exists() }?.let {
             try {
                 val at = android.os.SystemClock.uptimeMillis()
-                PdfPages(openRenderer(it)).also { Log.i("NotesTiming", "renderer open ${android.os.SystemClock.uptimeMillis() - at} ms") }
+                PdfPages(openRenderer(it)).also { pages ->
+                    stillsOf(name).firstOrNull()?.let { still ->
+                        val page = still.name.substringAfterLast('.').toIntOrNull()
+                        BitmapFactory.decodeFile(still.path)?.let { if (page != null) pages.stand(page, it) }
+                    }
+                    Log.i("NotesTiming", "renderer open ${android.os.SystemClock.uptimeMillis() - at} ms")
+                }
             } catch (e: IOException) {
                 Log.w("Pdfs", "Not readable (yet)", e)
                 null
@@ -270,6 +316,7 @@ class Pdfs(private val context: Context, private val folder: File, private val s
     suspend fun delete(name: String) = withContext(Dispatchers.IO) {
         file(name).delete()
         File(pictures, "$name.png").delete()
+        stillsOf(name).forEach { it.delete() }
         File(context.cacheDir, "pdf-text/$name").delete()
         Unit
     }
@@ -277,6 +324,9 @@ class Pdfs(private val context: Context, private val folder: File, private val s
     companion object {
         /** How many PDFs stay open off the screen: the tabs of a notebook, as a rule. */
         const val KEPT = 4
+
+        /** How wide the picture of a page is that is kept for the next time. */
+        private const val STILL = 1400
     }
 
     private fun openRenderer(file: File): PdfRenderer {

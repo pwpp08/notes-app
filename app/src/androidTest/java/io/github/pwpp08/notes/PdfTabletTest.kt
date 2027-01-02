@@ -1,6 +1,7 @@
 package io.github.pwpp08.notes
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ComponentCallbacks2
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -112,28 +113,23 @@ class PdfTabletTest : TabletTest() {
             val start = SystemClock.uptimeMillis()
             store.take(file)
             Log.i("NotesTiming", "$name imported ${SystemClock.uptimeMillis() - start} ms")
-            compose.waitForIdle()
-            SystemClock.sleep(1500)
-            val tap = SystemClock.uptimeMillis()
-            tap(name)
-            Log.i("NotesTiming", "$name tapped ${SystemClock.uptimeMillis() - tap} ms")
-            var laid = false
-            var rough = false
-            compose.waitUntil("$name sharp", 60_000) {
-                var done = false
-                compose.runOnUiThread {
-                    val view = find(compose.activity.window.decorView)
-                    if (view != null && view.width > 0 && !laid) { laid = true; Log.i("NotesTiming", "$name view ${SystemClock.uptimeMillis() - tap} ms") }
-                    val pdf = view?.pdf
-                    if (pdf != null && pdf.version > 0 && !rough) { rough = true; Log.i("NotesTiming", "$name rough ${SystemClock.uptimeMillis() - tap} ms") }
-                    if (pdf != null && pdf.idle) done = true
+            for (round in listOf("after import", "another day")) {
+                compose.waitForIdle()
+                SystemClock.sleep(4000)
+                // As after a restart: nothing is held open, only what is on disk.
+                if (round == "another day") compose.runOnUiThread { compose.activity.application.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) }
+                val tap = SystemClock.uptimeMillis()
+                Log.i("NotesTiming", "$name $round tap")
+                tap(name)
+                compose.waitUntil("$name sharp", 60_000) {
+                    var done = false
+                    compose.runOnUiThread { done = find(compose.activity.window.decorView)?.pdf?.idle == true }
+                    done
                 }
-                done
+                Log.i("NotesTiming", "$name $round sharp ${SystemClock.uptimeMillis() - tap} ms")
+                shot("pdf-first-$name-$round".replace(' ', '-'))
+                device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             }
-            Log.i("NotesTiming", "$name sharp ${SystemClock.uptimeMillis() - tap} ms")
-            device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-            compose.waitForIdle()
-            SystemClock.sleep(1500)
         }
     }
 

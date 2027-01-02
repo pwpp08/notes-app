@@ -79,6 +79,18 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
     /** Whether it was drawn, and everything that drawing asked for has arrived. For tests. */
     val idle get() = zoom != 0 && zoom == asked && wishes.isEmpty()
 
+    /** Whether pieces are still waiting to be drawn. */
+    val busy get() = wishes.isNotEmpty()
+
+    /** The page that was last in the middle of a view, or -1. */
+    var seen = -1
+        private set
+
+    /** Takes a picture of [page] that was drawn before, in place of the rough one. */
+    fun stand(page: Int, picture: Bitmap) {
+        if (page in 0 until pageCount) rough.put(Piece(page), picture)
+    }
+
     /** The rough pictures alone, for thumbnails. */
     val small = object : Backdrop {
         override fun draw(canvas: Canvas, page: Int, on: Bounds, night: Boolean) {
@@ -111,7 +123,8 @@ class PdfPages(private val pdf: PdfRenderer) : Backdrop {
     override fun draw(canvas: Canvas, page: Int, on: Bounds, night: Boolean) {
         if (page !in 0 until pageCount) return
         if (asked == 0) android.util.Log.i("NotesTiming", "step draw page $page")
-        drawRough(canvas, page, on, night)
+        if (drawRough(canvas, page, on, night) && asked == 0) android.util.Log.i("NotesTiming", "step drawn with picture $page")
+        if (2 * on.top <= canvas.height && 2 * on.bottom >= canvas.height) seen = page
         val now = zoomOf(page, on.right - on.left)
         // Pages side by side differ by a rounding error, which must not count as zooming.
         if (abs(now - asked) > asked * SAME) {

@@ -379,6 +379,10 @@ private fun LoadedApp(
     /** Every way of moving through the app comes past here, so fresh ink is safe before its page goes. */
     fun go(to: List<String>) {
         tools.finishWriting()
+        // A PDF starts to be read as it is asked for, not only once its screen is made.
+        to.lastOrNull()?.takeIf { it.startsWith("doc:") && it != trail.lastOrNull() }?.let { library.doc(it.removePrefix("doc:")) }?.let { doc ->
+            doc.pdf?.let { pdf -> scope.launch { store.pdfs.warm(pdf, (tools.pageNumber(doc.id) ?: 1) - 1) } }
+        }
         trail = ArrayList(to)
     }
 
