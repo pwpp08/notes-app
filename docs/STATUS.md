@@ -25,7 +25,9 @@ The first release is 1.0: build 300, made from commit `1965dd7`, database versio
 
 ## The next release
 
-Nothing waits. Pull requests 42 to 51 went out as one release on 2 January 2027, with no database change (still 19). The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13 (deployed with that release), `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
+Pull request 53 waits: Settings chooses the page the app opens on. No database change.
+
+Pull requests 42 to 51 went out as one release on 2 January 2027, with no database change (still 19). The live server (`fugpqrwsdqsvjrsskbpu`) has `ask` version 13 (deployed with that release), `transcribe` version 5, `join` version 3 and `delete-account` version 2, and the functions for writing together.
 
 In that release's full run, `ThingsOnPageTabletTest#anEmptyBoxLeavesNothing` failed once and passed when the class ran again. The cause is not known.
 
