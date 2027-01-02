@@ -69,7 +69,7 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
     private val edgeKey = if (phone) "phoneToolbar" else "toolbar"
 
     /** What was chosen on the Settings screen. */
-    val choices = Settings(settings)
+    val choices = Settings(settings).also { it.offerColorDots() }
 
     val panel = PanelSize(settings)
 
@@ -109,9 +109,16 @@ class Tools(private val settings: SharedPreferences, val phone: Boolean = false)
     /** Pre-selected tutor action name chosen from the tool wheel before circling. */
     var pendingAskAction by mutableStateOf<String?>(null)
 
+    /** The pen or highlighter that was in hand last, which the color dots go back to. */
+    private var lastWriting = Tool.Pen
+
+    /** What a color dot recolors: the pen or highlighter in hand, or the one that was last. */
+    val dotted get() = if ((if (tool == Tool.Pen || tool == Tool.Highlighter) tool else lastWriting) == Tool.Highlighter) StrokeKind.Highlighter else StrokeKind.Pen
+
     var tool: Tool
         get() = activeTool
         set(value) {
+            if (value == Tool.Pen || value == Tool.Highlighter) lastWriting = value
             if (value != Tool.Eraser) previousTool = value
             activeTool = value
         }

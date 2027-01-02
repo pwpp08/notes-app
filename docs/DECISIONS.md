@@ -265,7 +265,9 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 
 | Decision | By | Why |
 | --- | --- | --- |
-| A toolbar nobody arranged is: pen, highlighter, eraser, lasso; undo, redo; Attach, More tools; Snapshot; side panel, Paper, More. One that was arranged stays | Owner | Sent as a picture. That an arranged one stays is the agent's choice |
+| Three color dots on the toolbar recolor the pen or highlighter in hand, one tap | Owner | Sent as a picture |
+| Each of the two keeps three colors of its own, changed by tapping the dot in use or holding one. With another tool in hand, a dot goes back to writing. A toolbar arranged before gets the dots once | Agent | One tap has to be enough, and nobody should have to find the dots in a list |
+| A toolbar nobody arranged is: pen, highlighter, eraser, lasso; color dots; Attach, More tools; Snapshot; side panel, Paper, More. One that was arranged stays | Owner | Sent as a picture. That an arranged one stays is the agent's choice |
 | The pen picker, the thickness slider and the arranging of the toolbar follow Samsung Notes | Owner | Sent as pictures |
 | Our own drawings, not Samsung's | Agent | The app has its own look, and the repository is public |
 | The three presets and the line styles stay beside the drawn pens | Agent | The pen's button and the tool wheel go by the presets |

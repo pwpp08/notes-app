@@ -91,6 +91,7 @@ fun ToolbarTool.icon(): Int = when (this) {
     ToolbarTool.DocMore -> R.drawable.ic_ellipsis
     ToolbarTool.Home -> R.drawable.ic_house
     ToolbarTool.Back -> R.drawable.ic_arrow_left
+    ToolbarTool.Colors -> R.drawable.ic_color_dots
 }
 
 /** Human-readable description of where an effective toolbar or wheel layout came from. */

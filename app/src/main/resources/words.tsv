@@ -1543,3 +1543,6 @@ Write {0} by hand	{0}: írás kézzel	{0} von Hand schreiben	Escribir {0} a mano
 Change handwriting on {0}	{0}: kézírás módosítása	Handschrift ändern: {0}	Cambiar la escritura: {0}	Modifier l'écriture : {0}
 Discard handwriting	Kézírás elvetése	Handschrift verwerfen	Descartar la escritura	Abandonner l'écriture
 The handwriting could not be saved. It is still here.	A kézírást nem sikerült menteni. Még itt van.	Die Handschrift konnte nicht gespeichert werden. Sie ist noch da.	No se pudo guardar la escritura. Sigue aquí.	L'écriture n'a pas pu être enregistrée. Elle est toujours là.
+Color dots	Színpöttyök	Farbpunkte	Puntos de color	Pastilles de couleur
+Color dot {0}: {1}	{0}. színpötty: {1}	Farbpunkt {0}: {1}	Punto de color {0}: {1}	Pastille {0} : {1}
+Color of this dot	A pötty színe	Farbe dieses Punkts	Color de este punto	Couleur de cette pastille

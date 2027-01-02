@@ -10,6 +10,7 @@ import io.github.pwpp08.notes.cards.QuizMode
 import io.github.pwpp08.notes.cards.Scope
 import io.github.pwpp08.notes.data.NoteColor
 import io.github.pwpp08.notes.data.Paper
+import io.github.pwpp08.notes.data.StrokeRow
 import io.github.pwpp08.notes.words.Speech
 import io.github.pwpp08.notes.words.english
 import io.github.pwpp08.notes.words.tr
@@ -73,7 +74,10 @@ enum class ToolbarTool(private val said: String) {
     SidePanel(english("Side panel")),
     DocMore(english("More")),
     Home(english("Home")),
-    Back(english("Back"));
+    Back(english("Back")),
+
+    /** Three dots that recolor the pen or highlighter in hand. Last, so that it joins a full toolbar at the end. */
+    Colors(english("Color dots"));
     val label get() = tr(said)
 }
 
@@ -119,6 +123,13 @@ data class ToolbarSlots(val slots: List<ToolbarTool>) {
         return ToolbarSlots(rest.take(next) + tool + rest.drop(next))
     }
 
+    /** With the color dots beside the pens they belong to, or at the end where there are none. */
+    fun withColorDots(): ToolbarSlots {
+        val pens = setOf(ToolbarTool.Pen, ToolbarTool.Highlighter, ToolbarTool.Eraser, ToolbarTool.Lasso)
+        val at = slots.indexOfLast { it in pens }.let { if (it < 0) slots.size else it + 1 }
+        return ToolbarSlots(slots.take(at) + ToolbarTool.Colors + slots.drop(at))
+    }
+
     companion object {
         const val MIN = 3
         val MAX = ToolbarTool.entries.size
@@ -129,6 +140,7 @@ data class ToolbarSlots(val slots: List<ToolbarTool>) {
                 ToolbarTool.Highlighter,
                 ToolbarTool.Eraser,
                 ToolbarTool.Lasso,
+                ToolbarTool.Colors,
                 ToolbarTool.Undo,
                 ToolbarTool.Redo,
                 ToolbarTool.Attach,
@@ -227,6 +239,19 @@ data class QuizTypes(val all: Set<QuizMode>) {
     companion object {
         /** Null when none is left that this version knows. */
         fun of(text: String) = text.split(',').mapNotNull { name -> QuizMode.types.find { it.name == name } }.toSet().takeIf { it.isNotEmpty() }?.let(::QuizTypes)
+    }
+}
+
+/** What the three color dots on the toolbar hold. */
+data class QuickColors(val colors: List<Int>) {
+    fun with(at: Int, color: Int) = QuickColors(colors.mapIndexed { i, old -> if (i == at) color else old })
+    override fun toString() = colors.joinToString(",")
+
+    companion object {
+        const val COUNT = 3
+
+        /** Null for anything but three colors. */
+        fun of(text: String) = text.split(',').mapNotNull { it.trim().toIntOrNull() }.takeIf { it.size == COUNT }?.let(::QuickColors)
     }
 }
 
@@ -404,6 +429,17 @@ class Settings(private val saved: SharedPreferences) {
     var toolbarTools by choice("toolbarTools", ToolbarSlots.DEFAULT, ToolbarSlots::of)
     var wheelTools by choice("wheelTools", ToolWheelSlots.DEFAULT, ToolWheelSlots::of)
 
+    /**
+     * The color dots came later. A toolbar that was arranged before gets them once; taken off
+     * again, they stay off. Asked for when the app starts.
+     */
+    fun offerColorDots() {
+        if (saved.getBoolean("offeredColorDots", false)) return
+        val arranged = saved.getString("toolbarTools", null)?.let(ToolbarSlots::of)
+        if (arranged != null && ToolbarTool.Colors !in arranged.slots) toolbarTools = arranged.withColorDots()
+        saved.edit { putBoolean("offeredColorDots", true) }
+    }
+
     /** Local per-folder and per-document overrides for toolbar and flick-up toolwheel slots. */
     private var toolOverrideTick by mutableStateOf(0)
 
@@ -480,6 +516,10 @@ class Settings(private val saved: SharedPreferences) {
     /** Their own colors, beside those that every pen and highlighter offers. */
     var penColors by choice("penColors", Palette(), Palette::of)
     var highlighterColors by choice("highlighterColors", Palette(), Palette::of)
+
+    /** The dots on the toolbar: black or white, blue and red for the pen, yellow, green and pink for the highlighter. */
+    var quickPenColors by choice("quickPenColors", QuickColors(listOf(StrokeRow.AUTO, 0xFF0088FF.toInt(), 0xFFFF383C.toInt())), QuickColors::of)
+    var quickHighlighterColors by choice("quickHighlighterColors", QuickColors(listOf(0x66FFD60A, 0x6634C759, 0x66FF2D55)), QuickColors::of)
 
     /** Keeps highlighter at the height where it came down. */
     var keepLevel by switch("keepLevel", false)

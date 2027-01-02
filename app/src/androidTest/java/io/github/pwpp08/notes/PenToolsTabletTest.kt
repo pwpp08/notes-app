@@ -153,6 +153,37 @@ class PenToolsTabletTest : PenTest() {
         shot("pen-menu-dark")
     }
 
+    @Test fun anArrangedToolbarGetsTheDotsOnce() {
+        val prefs = context.getSharedPreferences("test-dots", 0)
+        prefs.edit().clear().putString("toolbarTools", "Pen,Lasso,Undo,Paper,MoreTools").commit()
+        assertEquals("Pen,Lasso,Colors,Undo,Paper,MoreTools", Tools(prefs).choices.toolbarTools.toString())
+        Tools(prefs).choices.toolbarTools = ToolbarSlots.of("Pen,Lasso,Undo,Paper,MoreTools")!!
+        assertTrue("taken off, they stay off", ToolbarTool.Colors !in Tools(prefs).choices.toolbarTools.slots)
+    }
+
+    @Test fun aColorDotRecolorsWhatIsInHand() {
+        tools.choices.toolbarTools = ToolbarSlots.DEFAULT
+        openDoc("Mind map")
+        press("Color dot 2: Blue")
+        assertEquals(0xFF0088FF.toInt(), tools.current(StrokeKind.Pen).color)
+        press("Highlighter")
+        press("Color dot 2: Green")
+        assertEquals(0x6634C759, tools.current(StrokeKind.Highlighter).color)
+        assertEquals("the pen keeps its own", 0xFF0088FF.toInt(), tools.current(StrokeKind.Pen).color)
+        press("Eraser")
+        press("Color dot 3: Pink")
+        assertEquals("back to writing", Tool.Highlighter, tools.tool)
+        shot("color-dots")
+        // A tap on the dot in use chooses what it holds.
+        press("Color dot 3: Pink")
+        await("Color of this dot")
+        shot("color-dot-choice")
+        press("Orange")
+        assertEquals(0x66FF8D28, tools.current(StrokeKind.Highlighter).color)
+        press("Color dot 3: Orange")
+        back("Blue")
+    }
+
     @Test fun theToolbarIsArrangedByDragging() {
         tools.choices.toolbarTools = ToolbarSlots.DEFAULT
         openDoc("Mind map")

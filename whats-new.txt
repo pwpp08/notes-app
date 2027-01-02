@@ -1,6 +1,7 @@
 Accented names such as Élettan stand in their place in the alphabet, not after Z, and tables saved by Excel keep their accents when imported as flashcards.
 Flashcard decks can have subdecks. Tap Quiz and tick which decks and subdecks to be asked from. Flashcards and quizzes have a cleaner look, with a bar showing how much of a deck you know.
 Write the front or back of a flashcard with the pen: tap the pencil beside the side when you add or edit a card.
+Three color dots on the toolbar: one tap recolors your pen or highlighter. Tap the chosen dot again to pick its color.
 Notes imported from Samsung Notes and other apps get a cover with their name by themselves. Change or remove it with Edit cover.
 Covers with titles that are easy to read: choose the lettering, size, place and what lies behind them, and more colors and patterns.
 PDFs open faster, most of all large ones and the first time after you import them.

@@ -101,7 +101,7 @@ class SettingsTest {
 
     @Test fun toolbarSlotsKeepRequiredToolsAndRoundTrip() {
         val default = io.github.pwpp08.notes.settings.ToolbarSlots.DEFAULT
-        assertEquals("as the owner showed it", "Pen,Highlighter,Eraser,Lasso,Undo,Redo,Attach,MoreTools,Snapshot,SidePanel,Paper,DocMore", default.toString())
+        assertEquals("as the owner showed it", "Pen,Highlighter,Eraser,Lasso,Colors,Undo,Redo,Attach,MoreTools,Snapshot,SidePanel,Paper,DocMore", default.toString())
         val withoutPaper = default.toggle(io.github.pwpp08.notes.settings.ToolbarTool.Paper)
         assertTrue(io.github.pwpp08.notes.settings.ToolbarTool.Paper in withoutPaper.slots)
         val withoutMore = default.toggle(io.github.pwpp08.notes.settings.ToolbarTool.MoreTools)
