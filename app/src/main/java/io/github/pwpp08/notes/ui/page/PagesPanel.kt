@@ -378,7 +378,6 @@ fun PaperTool(
     onToggleDocHeader: (() -> Unit)? = null,
     onPdfCards: (() -> Unit)? = null,
     onNoteStyle: (() -> Unit)? = null,
-    onPageSettings: (() -> Unit)? = null,
     visualStyle: io.github.pwpp08.notes.ai.VisualStyle = io.github.pwpp08.notes.ai.VisualStyle.Minimal,
     onVisualStyle: ((io.github.pwpp08.notes.ai.VisualStyle) -> Unit)? = null,
     buttonSize: androidx.compose.ui.unit.Dp = 48.dp,
@@ -407,20 +406,17 @@ fun PaperTool(
                     return@Column
                 }
             }
-            if (!LocalRoom.current.viewer) for ((label, icon, go) in listOf(
-                Triple(tr("Note style"), R.drawable.ic_notebook_pen, onNoteStyle),
-                Triple(tr("Page settings"), R.drawable.ic_columns_2, onPageSettings),
-            )) if (go != null) Row(
+            if (!LocalRoom.current.viewer && onNoteStyle != null) Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(NotesShapes.button)
                     .clickable(role = Role.Button) {
                         open = false
-                        go()
+                        onNoteStyle()
                     }.padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(icon, tint = colors.ink2)
-                Txt(label, Modifier.weight(1f))
+                Icon(R.drawable.ic_notebook_pen, tint = colors.ink2)
+                Txt(tr("Note style"), Modifier.weight(1f))
             }
             if (type == DocType.Pdf) {
                 val margin = editor.leaves[0].page.margin ?: 0f

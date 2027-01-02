@@ -1,6 +1,5 @@
 package io.github.pwpp08.notes
 
-import android.accessibilityservice.AccessibilityService
 import android.os.SystemClock
 import androidx.compose.ui.test.hasContentDescription
 import io.github.pwpp08.notes.style.CoverArt
@@ -11,16 +10,12 @@ import io.github.pwpp08.notes.data.Page
 import io.github.pwpp08.notes.data.Rows
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class StyleTabletTest : TabletTest() {
     private fun doc(id: String) = runBlocking { database.library().docs().first().single { it.id == id } }
     private fun pages() = runBlocking { ink.open("a").pages }
-
-    private fun back() {
-        device.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-        SystemClock.sleep(700)
-    }
 
     @Test fun designedCoversShowInTheLibrary() {
         val covers = listOf(
@@ -35,7 +30,7 @@ class StyleTabletTest : TabletTest() {
         shot("covers-home")
     }
 
-    @Test fun coverPaperAndPageSettingsAreChosenInADocument() {
+    @Test fun coverPaperAndPageSettingsAreChosenInOneDialog() {
         openDoc()
         press("Paper")
         tap("Note style")
@@ -62,22 +57,21 @@ class StyleTabletTest : TabletTest() {
         tap("Apply")
         compose.waitUntil("the week plan", 30_000) { pages().all { it.template == "weekly" } }
         press("Paper")
-        tap("Page settings")
+        tap("Note style")
         await("Scrolling direction")
         tap("Cream")
-        compose.waitUntil("cream paper", 30_000) { pages().all { it.paperTint == "cream" } }
         tap("2-page horizontal")
+        shot("style-settings")
+        tap("Apply")
+        compose.waitUntil("cream paper", 30_000) { pages().all { it.paperTint == "cream" } }
         compose.waitUntil("pages side by side", 30_000) { doc("a").layout == "pairs" }
-        shot("settings-pairs-dialog")
-        back()
-        awaitGone("Scrolling direction")
+        assertEquals("the cover stays", CoverArt.Hills, doc("a").cover?.let(CoverDesign::of)?.art)
         shot("style-spread")
         press("Paper")
-        tap("Page settings")
+        tap("Note style")
         tap("Horizontal")
+        tap("Apply")
         compose.waitUntil("one at a time", 30_000) { doc("a").layout == "across" }
-        back()
-        awaitGone("Scrolling direction")
         shot("style-across")
     }
 

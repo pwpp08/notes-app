@@ -222,8 +222,7 @@ interface Actions {
     fun ask(ask: Ask)
     fun togglePin(folder: Folder)
     fun toggleStar(doc: Doc)
-    fun setCover(doc: Doc, cover: String?)
-    fun setLayout(doc: Doc, layout: String?)
+    fun setStyle(doc: Doc, cover: String?, layout: String? = doc.layout)
     fun choosePicture(space: Space)
     fun trash(item: Item)
     fun restore(item: Item)
@@ -603,12 +602,8 @@ private fun LoadedApp(
             scope.launch { store.togglePin(folder) }
         }
 
-        override fun setCover(doc: Doc, cover: String?) {
-            scope.launch { store.setCover(doc, cover) }
-        }
-
-        override fun setLayout(doc: Doc, layout: String?) {
-            scope.launch { store.setLayout(doc, layout) }
+        override fun setStyle(doc: Doc, cover: String?, layout: String?) {
+            scope.launch { store.setStyle(doc, cover, layout) }
         }
 
         override fun toggleStar(doc: Doc) {
@@ -825,9 +820,9 @@ private fun LoadedApp(
                 actions.open(Place.doc(id))
             }
         }
-        is Ask.EditCover -> NoteStyleDialog(a.doc.name, a.doc.cover ?: CoverDesign().encode(), null, false, null, close) { cover, _ ->
+        is Ask.EditCover -> NoteStyleDialog(a.doc.name, a.doc.cover ?: CoverDesign().encode(), null, false, null, close) { cover, _, _ ->
             close()
-            actions.setCover(a.doc, cover)
+            actions.setStyle(a.doc, cover)
         }
         is Ask.Rename -> NameDialog(tr("Rename"), a.item.name, tr("Save"), close) { name ->
             close()

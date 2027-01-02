@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import io.github.pwpp08.notes.style.COVER_RATIO
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -307,7 +309,7 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
             Modifier.padding(top = 20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = gutter),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            for (doc in shown.take(12)) DocCard(doc, library, actions, 280.dp)
+            for (doc in shown.take(12)) DocCard(doc, library, actions)
         }
     }
     val topFolders = library.folders.filter { it.parentId == null }.sortedBy { it.name.lowercase() }
@@ -383,7 +385,7 @@ private fun NewCard(name: String, icon: Int, tint: Color, modifier: Modifier, ta
 }
 
 @Composable
-private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = cardWidth()) {
+private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = docWidth()) {
     val drag = LocalLibraryDrag.current
     val haptic = LocalHapticFeedback.current
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -425,17 +427,19 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = ca
                 Thumbnail(doc, library)
                 Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
                 Row(
-                    Modifier.padding(start = if (LocalRoom.current.phone) 20.dp else 14.dp, top = 8.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(doc.type.icon(), tint = doc.type.tint())
                     Column(Modifier.weight(1f)) {
                         Txt(doc.name)
-                        Txt(
-                            tr("Edited {0}", ago(System.currentTimeMillis() - doc.editedAt)),
-                            style = NotesType.caption, color = colors.ink3,
-                        )
+                        // The card is narrow, so the kind of document stands beside the date and not the name.
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(doc.type.icon(), tint = doc.type.tint(), size = 12.dp)
+                            Txt(
+                                tr("Edited {0}", ago(System.currentTimeMillis() - doc.editedAt)),
+                                style = NotesType.caption, color = colors.ink3,
+                            )
+                        }
                     }
                     IconButton(R.drawable.ic_ellipsis, tr("More about {0}", doc.name), openMenu, tint = colors.ink3, iconSize = 16.dp)
                 }
@@ -448,7 +452,7 @@ private fun DocCard(doc: Doc, library: Library, actions: Actions, width: Dp = ca
 @Composable
 private fun Thumbnail(doc: Doc, library: Library) {
     val phone = LocalRoom.current.phone
-    val height = if (phone) 168.dp else 140.dp
+    val height = if (phone) 192.dp else 208.dp
     val cover = doc.cover
     Box(
         Modifier.fillMaxWidth().height(height)
@@ -461,10 +465,12 @@ private fun Thumbnail(doc: Doc, library: Library) {
             // A page lies on its desk, a canvas has no edges.
             DocPicture(doc, library, if (doc.type == DocType.Canvas) Modifier.fillMaxSize() else Modifier.padding(top = 20.dp).fillMaxWidth(.76f).fillMaxHeight())
         } else {
+            // A notebook and a PDF stand upright, as they would on a shelf. A canvas has no edges.
+            val sheet = Modifier.padding(vertical = 8.dp).fillMaxHeight().aspectRatio(COVER_RATIO)
             when (doc.type) {
                 DocType.Canvas -> Box(Modifier.fillMaxSize().dots(colors.dot))
-                DocType.Notebook -> Box(Modifier.width(168.dp).fillMaxHeight().background(colors.paper).squares(colors.grid))
-                DocType.Pdf -> FirstPage(doc.pdf, Modifier.width(168.dp).fillMaxHeight().clipToBounds())
+                DocType.Notebook -> Box(sheet.background(colors.paper).squares(colors.grid))
+                DocType.Pdf -> FirstPage(doc.pdf, sheet.clipToBounds())
             }
         }
         if (doc.starred) {
@@ -534,7 +540,11 @@ internal fun DocType.tint(colors: NotesColors) = when (this) {
     DocType.Pdf -> colors.orange
 }
 
-/** Documents below each other on an upright phone, and side by side where there is room. */
+/** Narrow enough that a card is taller than it is wide, like a notebook. Two side by side on a phone. */
+@Composable
+private fun docWidth(): Dp = LocalRoom.current.let { if (it.phone) sharing(it.width - gutter * 2, 140.dp) else 168.dp }
+
+/** Documents side by side, as many as fit. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Cards(docs: List<Doc>, library: Library, actions: Actions, modifier: Modifier) = FlowRow(

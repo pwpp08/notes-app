@@ -49,6 +49,8 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | Covers that can be designed, paper grouped by what it is for, and page settings, as Samsung Notes has them | Owner | Chosen from pictures of that app |
 | All covers and templates are drawn by the app, with its own art | Agent | The repository is public and Samsung's artwork is not ours |
 | Printed templates are a new column, not new values of `Paper` | Agent | An older app crashes on a paper name it does not know |
+| Note style and page settings are one button and one screen, one above the other, saved together with Apply | Owner, agent | Two entries for one thing was one too many. Saving together is the agent's choice |
+| Documents in the library are upright cards, notebooks and canvases alike | Owner, agent | The owner doubted that notebooks should lie on their side. One shape keeps the rows even |
 | "2-page horizontal" puts two pages beside each other and one swipe turns the pair | Agent | As an open book |
 
 ## Attaching and drawing
