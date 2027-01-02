@@ -91,6 +91,7 @@ import io.github.pwpp08.notes.ui.page.Goal
 import io.github.pwpp08.notes.ui.theme.NotesColors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.byName
 import io.github.pwpp08.notes.words.inSentence
 import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.delay
@@ -312,7 +313,7 @@ private fun Home(library: Library, actions: Actions) = Column(Modifier.fillMaxSi
             for (doc in shown.take(12)) DocCard(doc, library, actions)
         }
     }
-    val topFolders = library.folders.filter { it.parentId == null }.sortedBy { it.name.lowercase() }
+    val topFolders = library.folders.filter { it.parentId == null }.sortedWith(compareBy(byName()) { it.name })
     if (topFolders.isNotEmpty()) {
         Row(
             Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = if (phone) 24.dp else 36.dp).heightIn(min = 48.dp),
@@ -683,8 +684,8 @@ private fun Contents(
     val sort = settings.sortFor(sortKey)
     val folders = library.foldersIn(space.id, folder?.id).let { list ->
         when (sort) {
-            FolderSort.NameAsc -> list.sortedBy { it.name.lowercase() }
-            FolderSort.NameDesc -> list.sortedByDescending { it.name.lowercase() }
+            FolderSort.NameAsc -> list.sortedWith(compareBy(byName()) { it.name })
+            FolderSort.NameDesc -> list.sortedWith(compareBy(byName().reversed()) { it.name })
             FolderSort.EditedAsc -> list.sortedBy { it.createdAt }
             FolderSort.EditedDesc, FolderSort.CreatedDesc -> list.sortedByDescending { it.createdAt }
         }
@@ -693,8 +694,8 @@ private fun Contents(
         when (sort) {
             FolderSort.EditedDesc -> list.sortedByDescending { it.editedAt }
             FolderSort.EditedAsc -> list.sortedBy { it.editedAt }
-            FolderSort.NameAsc -> list.sortedBy { it.name.lowercase() }
-            FolderSort.NameDesc -> list.sortedByDescending { it.name.lowercase() }
+            FolderSort.NameAsc -> list.sortedWith(compareBy(byName()) { it.name })
+            FolderSort.NameDesc -> list.sortedWith(compareBy(byName().reversed()) { it.name })
             FolderSort.CreatedDesc -> list.sortedByDescending { it.createdAt }
         }
     }

@@ -264,6 +264,12 @@ What was chosen and why. **Owner** means that the owner said so: ask before chan
 | A star on the pen in hand instead of "Save preset" with a name; a name can be given by holding a favorite | Agent | One tap, as in the pictures. Earlier saved presets show as favorites |
 | The toolbar is arranged on a screen of its own, also from the handle of the toolbar and from Paper | Agent | The small preview in Settings was hard to drag on, and a long list is not |
 
+## Accented names (2 January 2027)
+
+| Decision | By | Why |
+| --- | --- | --- |
+| A table or text file that is not UTF-8 is read as Windows-1250 when the app or the device speaks a Central European language, else as Windows-1252 | Agent | The file does not say its code page. An English device importing a Hungarian table shows õ and û for ő and ű |
+
 ## Tables (1 January 2027)
 
 | Decision | By | Why |

@@ -24,6 +24,7 @@ import io.github.pwpp08.notes.data.Paper
 import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.ui.page.Bounds
 import io.github.pwpp08.notes.ui.page.SHEET_HEIGHT
+import io.github.pwpp08.notes.words.composed
 import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,7 +94,7 @@ class Pdfs(private val context: Context, private val folder: File, private val s
             context.contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                 ?.use { if (it.moveToFirst()) it.getString(0) else null }
         }
-        return (shown ?: source.lastPathSegment ?: "").substringAfterLast('/').replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "").trim().ifEmpty { "PDF" }
+        return composed(shown ?: source.lastPathSegment ?: "").substringAfterLast('/').replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "").trim().ifEmpty { "PDF" }
     }
 
     /**

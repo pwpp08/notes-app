@@ -26,6 +26,8 @@ The app speaks five languages. Every text a person sees or hears read out is wri
 
 ## Files from outside
 
+A name that a person reads goes through `composed` and a text file through `textOf`, and names are put in order with `byName` (all in `words/Names.kt`). Comparing names by their characters puts Á and É after Z.
+
 What another app opens or shares arrives in `extractFiles` (`MainActivity.kt`) and goes through `importFiles`, which tells files apart by their content. A batch runs in `Imports` on the app's own scope, one file after another; a screen only shows `at` and takes `finished`.
 
 ## Backup and sync

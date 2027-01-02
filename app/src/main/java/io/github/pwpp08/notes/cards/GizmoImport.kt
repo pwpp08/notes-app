@@ -46,6 +46,8 @@ import io.github.pwpp08.notes.ui.WideButton
 import io.github.pwpp08.notes.ui.colors
 import io.github.pwpp08.notes.ui.theme.NotesShapes
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.composed
+import io.github.pwpp08.notes.words.textOf
 import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,13 +76,12 @@ suspend fun findCards(context: Context, from: Uri): FoundCards = withContext(Dis
             cardsFromPrint(reader.found, reader.width)
         }
     } else {
-        val wide = bytes.size > 1 && (bytes[0].toInt() and 0xFF) + (bytes[1].toInt() and 0xFF) == 0xFF + 0xFE
-        cardsFromText(String(bytes, if (wide) Charsets.UTF_16 else Charsets.UTF_8))
+        cardsFromText(textOf(bytes))
     }
     FoundCards(nameOf(name), cards)
 }
 
-private fun nameOf(file: String) = file.substringAfterLast('/').replace(Regex("\\.\\w{2,4}$"), "").trim().ifEmpty { tr("Imported cards") }
+private fun nameOf(file: String) = composed(file).substringAfterLast('/').replace(Regex("\\.\\w{2,4}$"), "").trim().ifEmpty { tr("Imported cards") }
 
 /** Notes where every piece of text stands. A wide gap in a line begins a new piece. */
 private class PrintReader : PDFTextStripper() {

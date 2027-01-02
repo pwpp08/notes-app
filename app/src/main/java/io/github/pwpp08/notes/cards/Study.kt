@@ -1,5 +1,6 @@
 package io.github.pwpp08.notes.cards
 
+import io.github.pwpp08.notes.words.byName
 import io.github.pwpp08.notes.words.english
 import io.github.pwpp08.notes.words.tr
 
@@ -137,7 +138,7 @@ class Study private constructor(
             val byId = cards.associateBy { it.id }
             val byCard = reviews.sortedWith(order).groupBy { it.cardId }
             return Study(
-                decks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }),
+                decks.sortedWith(compareBy(byName()) { it.name }),
                 byId, byCard,
                 buildMap { for ((id, all) in byCard) if (id in byId) put(id, fsrs.replay(id, all)!!) },
                 reviews.groupingBy { days.of(it.reviewedAt) }.eachCount(),

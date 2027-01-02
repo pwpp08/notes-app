@@ -8,6 +8,7 @@ import io.github.pwpp08.notes.data.Doc
 import io.github.pwpp08.notes.data.LibraryStore
 import io.github.pwpp08.notes.data.newId
 import io.github.pwpp08.notes.pdf.PdfRefused
+import io.github.pwpp08.notes.words.composed
 import io.github.pwpp08.notes.words.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -125,5 +126,5 @@ internal suspend fun nameOf(context: Context, uri: Uri): String = withContext(Di
         Log.w("Import", "No name", e)
         null
     }
-    shown ?: uri.lastPathSegment.orEmpty()
+    composed(shown ?: uri.lastPathSegment.orEmpty())
 }

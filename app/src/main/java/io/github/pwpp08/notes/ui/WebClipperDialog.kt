@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import io.github.pwpp08.notes.data.DocType
 import io.github.pwpp08.notes.data.Library
 import io.github.pwpp08.notes.ui.theme.NotesType
+import io.github.pwpp08.notes.words.byName
 import io.github.pwpp08.notes.words.tr
 
 /** Picker shown when a web URL is shared into Notely from a browser. */
@@ -30,7 +31,7 @@ fun WebClipperDialog(
     var spaceId by remember { mutableStateOf(spaces.firstOrNull()?.id.orEmpty()) }
     var folderId by remember(spaceId) { mutableStateOf<String?>(null) }
     var docType by remember { mutableStateOf(DocType.Notebook) }
-    val folders = library.folders.filter { it.spaceId == spaceId }.sortedBy { it.name.lowercase() }
+    val folders = library.folders.filter { it.spaceId == spaceId }.sortedWith(compareBy(byName()) { it.name })
 
     NotesDialog(tr("Save web link"), onClose) {
         Txt(url, style = NotesType.caption, color = colors.ink3, maxLines = 2)
